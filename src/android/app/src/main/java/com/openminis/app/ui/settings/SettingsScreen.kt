@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
@@ -121,6 +122,8 @@ fun SettingsScreen(
             SettingsSection(
                 title = stringResource(R.string.settings_section_llm_providers),
                 footer = stringResource(R.string.settings_section_llm_providers_footer),
+                // 首段贴紧 TopAppBar：只留 8dp 呼吸感，不再是 20dp 的空白带。
+                topPadding = 8.dp,
             ) {
                 SettingsItem(
                     icon = AppIcons.Cloud,
@@ -529,17 +532,22 @@ private fun buildFeedbackMailto(): String {
 
 /**
  * A grouped settings section with header and optional footer, matching iOS grouped List sections.
+ *
+ * [T-android-settings-first-section-gap] `topPadding` 是为了区分“首段”和“中间段”：
+ * 首个 section 的上面是 TopAppBar，20dp 在真机上是一条纯空白带（用户红框指出的位置），
+ * 所以首段传 8dp 贴紧标题栏；中间各段仍用 20dp 保持分组间隔，避免两个圆角卡片贴在一起。
  */
 @Composable
 private fun SettingsSection(
     title: String,
     footer: String? = null,
+    topPadding: Dp = 20.dp,
     content: @Composable () -> Unit,
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 20.dp),
+            .padding(top = topPadding),
     ) {
         // Section header
         Text(

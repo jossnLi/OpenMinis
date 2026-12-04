@@ -222,14 +222,16 @@ fun SettingsSection(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // [T-android-settings-ui-md3] Section vertical rhythm normalized to the 4dp
-    // grid (fix_android_settings_ui.md #13): 24dp between sections instead of the
-    // off-grid 20dp. Applied as top padding so the first section under a TopAppBar
-    // keeps a consistent gap too.
+    // [T-android-section-top-gap] 段间距从 24dp 收到 16dp，原因有两个：
+    // 1) 顶部分段紧贴 TopAppBar 时，24dp 在真机上读起来像一条“空带”（用户实机截图
+    //    用红框标出的就是这一段），没有任何信息承载，纯浪费首屏高度；
+    // 2) 16dp 正好落在 8dp 网格上，与卡片内的 12dp 行距、16dp 横向边距同一套节奏，
+    //    卡片圆角 14dp 在 16dp 间距下也不会互相“挤”在一起。
+    // 段与段之间仍靠这个 inset 分隔（footer 自己另有 8dp/4dp），所以不能直接删掉。
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 24.dp),
+            .padding(top = 16.dp),
     ) {
         if (header != null) {
             Text(
