@@ -850,8 +850,19 @@ fun UnifiedModelPickerSheet(
                                                     null
                                                 },
                                                 lead = {
+                                                    // [T-model-row-context-length] The id
+                                                    // answers "which variant", the window
+                                                    // answers "how much can I paste" —
+                                                    // the second question is asked far
+                                                    // more often, so the number rides the
+                                                    // same line instead of costing a row.
+                                                    val ctx = entry.model.contextWindowTokens
                                                     Text(
-                                                        entry.baseModel.id,
+                                                        text = if (ctx > 0) {
+                                                            entry.baseModel.id + " · " + contextWindowLabel(ctx)
+                                                        } else {
+                                                            entry.baseModel.id
+                                                        },
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     )

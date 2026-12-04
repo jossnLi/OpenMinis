@@ -44,6 +44,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
@@ -51,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import com.openminis.app.data.model.ProviderType
 import com.openminis.app.data.repository.ProviderRepository
@@ -60,6 +62,7 @@ import com.openminis.app.ui.util.bringIntoViewOnFocus
 import com.openminis.app.R
 import kotlinx.coroutines.launch
 import com.openminis.app.ui.components.MinisButton
+import com.openminis.app.ui.components.contextWindowLabel
 import com.openminis.app.ui.components.MinisOutlinedButton
 import com.openminis.app.ui.components.MinisSmallButton
 import com.openminis.app.ui.components.MinisSmallOutlinedButton
@@ -689,17 +692,21 @@ fun ProviderDetailScreen(
                             onLongClick = { menuEntryId = entry.id },
                         ),
                 ) {
-                    // [T-android-model-capability-output-tags]
-                    // The list previously read INPUT modalities only, so a
-                    // generator like gpt-image-2 (image_output) or an
-                    // audio_output model showed no capability badge at all.
-                    // Surface both directions — input badges are muted, output
-                    // badges use a tinted "generate"-style glyph so they read
-                    // distinctly. Mirrors iOS #669.
-                    val inputModalities = entry.model.inputModalities.orEmpty()
-                    val outputModalities = entry.model.outputModalities.orEmpty()
-                    val hasBadge = inputModalities.any { it in modalityIconKeys } ||
-                        outputModalities.any { it in modalityOutputIconKeys }
+                    // [T-model-capability-text-chips] Capability as WORDS.
+                    //
+                    // These were 14dp glyphs (eye / waveform / sparkle) whose
+                    // meaning only became clear after tapping into the model —
+                    // a picture that needs a legend is not a label. The two
+                    // words the user actually decides on ("can it see images",
+                    // "does it reason") now say so in the row, at 9.5sp, in the
+                    // same chips the model picker uses, so the two lists read as
+                    // one app.
+                    //
+                    // Max two labels: the slot is 96dp wide so the chevron keeps
+                    // landing at the same x on every row, and a third chip would
+                    // either wrap (ragged column) or shrink the text below
+                    // legibility.
+                    val capabilityLabels = modelCapabilityLabels(entry)
                     SettingsRow(
                         title = entry.model.displayName,
                         // [T-android-hidden-models-group] No " • Hidden"
@@ -739,12 +746,18 @@ fun ProviderDetailScreen(
                         // previously the chevron slid left/right per row and the
                         // column looked ragged. Icons right-align within the slot.
                         trailing = {
+                            // Fixed 96dp (was 72dp for icons): the slot exists to
+                            // keep the chevron on one vertical line no matter how
+                            // many capabilities a model has, and text chips are
+                            // wider than glyphs. Right-aligned inside it, so the
+                            // chips hug the chevron exactly like the provider
+                            // list's status pills do.
                             Box(
-                                modifier = Modifier.width(72.dp),
+                                modifier = Modifier.width(96.dp),
                                 contentAlignment = Alignment.CenterEnd,
                             ) {
-                                if (hasBadge) {
-                                    ModalityIconsRow(inputModalities, outputModalities)
+                                if (capabilityLabels.isNotEmpty()) {
+                                    ModelCapabilityChips(capabilityLabels)
                                 }
                             }
                         },
@@ -1335,16 +1348,7 @@ private fun detailSubtitle(instance: com.openminis.app.data.model.ProviderInstan
         runCatching { java.net.URI(url).host }.getOrNull()?.takeIf { it.isNotEmpty() } ?: url
     } ?: instance.providerType.displayName
 
-/** 400_000 → "400K", 1_048_576 → "1M". */
-private fun contextWindowLabel(tokens: Int): String = when {
-    tokens >= 1_000_000 -> {
-        val millions = tokens / 1_000_000.0
-        if (millions % 1.0 == 0.0) "${millions.toInt()}M"
-        else String.format(java.util.Locale.US, "%.1fM", millions)
-    }
-    tokens >= 1_000 -> "${tokens / 1_000}K"
-    else -> tokens.toString()
-}
+
 private fun maskedKey(key: String): String {
     if (key.length <= 10) return key.replace(Regex("."), "•")
     return key.take(6) + "..." + key.takeLast(4)
@@ -1614,5 +1618,71 @@ private fun ResponseIdleTimeoutSection(instanceId: String) {
                 }
             },
         )
+    }
+}
+
+
+/**
+ * [T-model-capability-text-chips] The two most decision-relevant capabilities of
+ * a model, as words: what it can produce, then what it can see, then whether it
+ * reasons.
+ *
+ * Order is deliberate. Outputs come first because a model that draws or speaks
+ * is a different kind of tool, not a better one — that is the fact that changes
+ * what you pick it for. Inputs next ("can it read my screenshot"), reasoning
+ * last because the reasoner toggle in the chat header already states it while
+ * the model is in use.
+ *
+ * "出图/出音频/出视频" rather than "图像/音频/视频" for outputs: the same word
+ * on the input side would leave "image" ambiguous between "accepts images" and
+ * "makes images" — the exact confusion the old glyph badges had, where an eye
+ * and a sparkle differed only in tint.
+ *
+ * Capped at two. Anything beyond that is a spec sheet, and the row's job is to
+ * be scannable.
+ */
+private fun modelCapabilityLabels(entry: com.openminis.app.data.model.ModelEntry): List<String> {
+    val model = entry.model
+    val inputs = model.inputModalities.orEmpty().toSet()
+    val outputs = model.outputModalities.orEmpty().toSet()
+    return buildList {
+        if ("image" in outputs) add("出图")
+        if ("audio" in outputs) add("出音频")
+        if ("video" in outputs) add("出视频")
+        if ("image" in inputs) add("视觉")
+        if ("audio" in inputs) add("音频")
+        if ("video" in inputs) add("视频")
+        if ("pdf" in inputs) add("PDF")
+        if (model.supportsReasoning == true) add("推理")
+    }.distinct().take(2)
+}
+
+/**
+ * [T-model-capability-text-chips] The chips themselves: 9.5sp, surfaceContainerHigh,
+ * 6dp corners, 5/2dp padding.
+ *
+ * Smaller than every other label in the row on purpose — a capability tag is
+ * metadata about the model, not a control and not a value. Reading it should
+ * cost a glance, never a comparison with the model name beside it.
+ */
+@Composable
+private fun ModelCapabilityChips(labels: List<String>) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        labels.forEach { label ->
+            Text(
+                text = label,
+                fontSize = 9.5.sp,
+                lineHeight = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .padding(horizontal = 5.dp, vertical = 2.dp),
+            )
+        }
     }
 }
