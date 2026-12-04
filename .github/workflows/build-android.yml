@@ -18,6 +18,13 @@ env:
   ANDROID_PLATFORM: 'android-36'
   BUILD_TOOLS_VERSION: '35.0.0'
   NDK_VERSION: '28.0.12433566'
+  # The app module declares abiFilters but no ndkVersion, so AGP falls back to
+  # its own default (27.0.12077973 for this AGP line). Installing only
+  # NDK_VERSION left that default missing, and the :app configuration step then
+  # died with InstallFailedException before any task could run — the build
+  # failed in 15s without compiling a single line. Both NDKs are installed
+  # because the native deps scripts address NDK_VERSION explicitly.
+  AGP_NDK_VERSION: '27.0.12077973'
   CMAKE_VERSION: '3.22.1'
 
 jobs:
@@ -83,6 +90,7 @@ jobs:
             "platforms;${ANDROID_PLATFORM}" \
             "build-tools;${BUILD_TOOLS_VERSION}" \
             "ndk;${NDK_VERSION}" \
+            "ndk;${AGP_NDK_VERSION}" \
             "cmake;${CMAKE_VERSION}"
           echo "ANDROID_NDK_HOME=${ANDROID_SDK_ROOT}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=${ANDROID_SDK_ROOT}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
