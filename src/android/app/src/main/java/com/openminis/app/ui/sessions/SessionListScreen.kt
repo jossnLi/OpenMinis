@@ -1538,6 +1538,10 @@ fun SessionListScreen(
                         }
                     },
                     onMove = { viewModel.requestGroupPickerForSelection() },
+                    onPin = {
+                        viewModel.pinSessions(selectedIds)
+                        viewModel.clearSelection()
+                    },
                     onDelete = { showBulkDeleteDialog = true },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
@@ -2037,6 +2041,8 @@ private fun SelectionToolbar(
     onExport: (com.openminis.app.share.SessionExporter.Format) -> Unit,
     /** [T-android-session-grouping] Bulk-file the selection into a group. */
     onMove: () -> Unit,
+    /** [T-android-bulk-pin] Pin every selected row in one pass. */
+    onPin: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -2088,6 +2094,13 @@ private fun SelectionToolbar(
                 label = stringResource(R.string.group_move_action),
                 enabled = selectedCount > 0,
                 onClick = onMove,
+            )
+
+            SelectionAction(
+                icon = AppIcons.PushPin,
+                label = stringResource(R.string.sessionlist_pin),
+                enabled = selectedCount > 0,
+                onClick = onPin,
             )
 
             // Divider, then the destructive action stands apart on the right.

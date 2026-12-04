@@ -2980,8 +2980,12 @@ fun ChatScreen(
                             }
                             Text(
                                 text = displayTitle,
-                                fontSize = 16.sp,
-                                lineHeight = 19.sp,
+                                // [T-android-topbar-two-line] 17sp reads as a
+                                // header above the 11sp subtitle; 16sp was the
+                                // size of an ordinary list row and sat too close
+                                // to the subtitle's weight to look like a title.
+                                fontSize = 17.sp,
+                                lineHeight = 20.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = ChatColors.primaryText,
                                 maxLines = 1,
@@ -3020,164 +3024,75 @@ fun ChatScreen(
                                     ) { showModelPicker = true }
                                     .padding(horizontal = 4.dp, vertical = 1.dp),
                             ) {
-                                // Line 1: green dot + the active group OR
-                                // model name + dropdown arrow
-                                // (iOS: "● Default ⌄" / "● GPT-6 Astra ⌄")
+                                // [T-android-topbar-two-line] Frame 04 of the entry-layer spec:
+                                // the title sits on top with ONE subtitle line beneath it. The
+                                // group used to own its own row above the provider·model row,
+                                // which made the bar three lines tall and read as a stack of
+                                // small labels rather than a header. It is folded into the
+                                // subtitle now: dot + group (only while a group is actually
+                                // bound) + "provider · model" + chevron, with the thinking
+                                // badge keeping its own tap target at the end.
+                                //
+                                // The group-vs-model fallback chain is unchanged from the old
+                                // line 1: a bound group is named, a direct-entry pick names the
+                                // model in effect, and an unresolved state still says so
+                                // instead of collapsing to a bare dot.
+                                val groupNameDisplay = selectedGroupName.ifEmpty {
+                                    if (selectedGroupId == null) {
+                                        modelName
+                                    } else {
+                                        val defaultGroupId = providerRepository.defaultPrimaryGroupId
+                                        availableGroups.firstOrNull { it.id == defaultGroupId }?.name
+                                            ?: stringResource(R.string.common_default)
+                                    }
+                                }.ifEmpty {
+                                    stringResource(R.string.model_picker_no_model_selected)
+                                }
+                                val isGroupBound = selectedGroupId != null
+                                val thinkingLevelBadgeState by viewModel.thinkingLevel.collectAsState()
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                                 ) {
-                                    // [T-quota-low-dot] green / yellow (the current
-                                    // model's quota or balance is low) / orange
-                                    // (signed out).
+                                    // [T-quota-low-dot] green / yellow (quota or balance is low) /
+                                    // orange (signed out).
                                     com.openminis.app.ui.quota.ModelQuotaStatusDot(
                                         isAuthed = modelName.isNotEmpty(),
                                         activeEntryId = viewModel.activeEntryId,
                                         providerRepository = providerRepository,
                                     )
-                                    // T-android-topbar-group-name-fallback:
-                                    // _selectedGroupName is empty during the
-                                    // brief window before loadSession's group
-                                    // resolve runs, or whenever a binding
-                                    // resolve fails. Falling straight to the
-                                    // "Default" badge string masks the
-                                    // active group's real name (e.g. the
-                                    // onboarding-created "Default Models" or
-                                    // any user-renamed group). Insert a real
-                                    // fallback chain: collected VM value →
-                                    // active/default group name from the live
-                                    // config → terminal badge string. Mirrors
-                                    // the #476 TopBar title fallback pattern
-                                    // (commit b4c88775).
-                                    //
-                                    // [T-android-group-resolve-skip-uncredentialed]
-                                    // ...but only while a group is ACTUALLY
-                                    // bound. This chain used to run
-                                    // unconditionally, so a session that failed
-                                    // to resolve its group — and was therefore
-                                    // running on a model from the new-chat
-                                    // default chain, unrelated to any group —
-                                    // still displayed the default group's name.
-                                    // The header then contradicted the model
-                                    // line right below it and made a real
-                                    // routing failure read as normal operation,
-                                    // which is what made that bug hard to spot.
-                                    // Mirrors iOS, which keys the group glyph
-                                    // off the binding (`isGroupBound`) rather
-                                    // than off a name lookup.
-                                    //
-                                    // [T-android-topbar-manual-entry-name] What
-                                    // this row shows when NO group is bound.
-                                    // Returning "" there dropped the label and
-                                    // the chevron both, so picking a model by
-                                    // hand (which is exactly what unbinds the
-                                    // group) left a bare green dot with no text
-                                    // beside it — the row went blank precisely
-                                    // when the user had just made an explicit
-                                    // choice, and the only way back to the
-                                    // picker was tapping an unlabelled dot.
-                                    //
-                                    // iOS renders one always-populated label
-                                    // here: the group's name when bound, the
-                                    // MODEL's name on a direct-entry pick, and
-                                    // "No model selected" when nothing resolves
-                                    // (SessionModelPicker.displayName(for:)),
-                                    // marking the group case with an extra
-                                    // stack glyph rather than by swapping the
-                                    // text out. Match that chain so the row
-                                    // always names something.
-                                    val groupNameDisplay = selectedGroupName.ifEmpty {
-                                        if (selectedGroupId == null) {
-                                            // Direct-entry pick: name the model
-                                            // that is actually in effect.
-                                            modelName
-                                        } else {
-                                            val defaultGroupId = providerRepository.defaultPrimaryGroupId
-                                            // The full word, not the picker's
-                                            // model_picker_default_badge: that
-                                            // one is abbreviated in some locales
-                                            // to fit its capsule ("Predet.").
-                                            availableGroups.firstOrNull { it.id == defaultGroupId }?.name
-                                                ?: stringResource(R.string.common_default)
-                                        }
-                                    }.ifEmpty {
-                                        // Nothing bound and no model resolved
-                                        // yet. Still name the state instead of
-                                        // collapsing to a dot, so the picker
-                                        // keeps a visible, tappable label.
-                                        stringResource(R.string.model_picker_no_model_selected)
-                                    }
-                                    if (groupNameDisplay.isNotEmpty()) {
-                                        // [T-android-topbar-manual-entry-name]
-                                        // Row 1 now names a model as readily as
-                                        // a group, so the two cases would read
-                                        // identically without this. iOS marks
-                                        // the group case with a stack glyph
-                                        // ahead of the label; Layers is the
-                                        // same stand-in the model pickers here
-                                        // already use for `square.stack.3d.up`.
-                                        if (selectedGroupId != null) {
-                                            Icon(
-                                                AppIcons.Layers,
-                                                contentDescription = null,
-                                                tint = ChatColors.tertiaryText,
-                                                modifier = Modifier.size(10.dp),
-                                            )
-                                        }
+                                    if (isGroupBound && groupNameDisplay.isNotEmpty()) {
+                                        // Layers stands in for iOS's square.stack.3d.up, the same
+                                        // substitution the model pickers already use, so the group
+                                        // case stays distinguishable from a direct model pick now
+                                        // that both share one line.
+                                        Icon(
+                                            AppIcons.Layers,
+                                            contentDescription = null,
+                                            tint = ChatColors.tertiaryText,
+                                            modifier = Modifier.size(10.dp),
+                                        )
                                         Text(
                                             text = groupNameDisplay,
-                                            fontSize = 12.sp,
-                                            lineHeight = 14.sp,
+                                            fontSize = 11.sp,
+                                            lineHeight = 13.sp,
                                             fontWeight = FontWeight.Medium,
                                             color = ChatColors.secondaryText,
                                             maxLines = 1,
                                             style = noFontPad,
                                         )
-                                        Icon(
-                                            AppIcons.KeyboardArrowDown,
-                                            contentDescription = null,
-                                            tint = ChatColors.tertiaryText,
-                                            modifier = Modifier.size(14.dp),
+                                        Text(
+                                            text = "·",
+                                            fontSize = 11.sp,
+                                            lineHeight = 13.sp,
+                                            color = ChatColors.tertiaryText,
+                                            style = noFontPad,
                                         )
                                     }
-                                }
-                                // Line 2: "provider · model" (iOS: "MiniMax ·
-                                // MiniMax-M2.7") + the thinking-level badge laid
-                                // out as a Row of two SEPARATE tappable siblings
-                                // (mirrors iOS AIChatView row-2 HStack).
-                                //
-                                // [T-android-thinking-badge-navbar] Gesture
-                                // separation: the whole subtitle Column above owns
-                                // `clickable { showModelPicker = true }`, so a tap
-                                // on the model text still opens the model picker.
-                                // The badge declares its OWN `clickable` (see
-                                // ThinkingLevelBadge), and in Compose the innermost
-                                // clickable consumes the down/up events — so a tap
-                                // that lands on the badge opens the thinking sheet
-                                // and never bubbles up to the Column's model-picker
-                                // handler. Two hit targets, zero gesture conflict,
-                                // no pointerInput plumbing needed.
-                                //
-                                // Sizing: the model text takes `weight(1f, fill =
-                                // false)` so it truncates first (Ellipsis) when the
-                                // navbar is narrow; the badge has no weight, so it
-                                // keeps its intrinsic width and always renders in
-                                // full — the level label never gets clipped.
-                                if (providerName.isNotEmpty() || modelName.isNotEmpty()) {
-                                    val thinkingLevelBadgeState by viewModel.thinkingLevel.collectAsState()
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    ) {
-                                        // [T-codex-fast-mode] Speed badge ahead of the
-                                        // resolved model name, shown only while a
-                                        // faster tier is on AND the active model is
-                                        // eligible (iOS 9e3c76ef row-3 placement).
-                                        // [T-speed-tier-icons] Outline bolt for
-                                        // Fast, solid bolt for Ultrafast.
-                                        // displayedSpeedTier is already STANDARD for
-                                        // an ineligible model, and FAST where
-                                        // Ultrafast falls back.
+                                    if (providerName.isNotEmpty() || modelName.isNotEmpty()) {
+                                        // [T-codex-fast-mode] Speed badge ahead of the resolved
+                                        // model name, only while a faster tier is on AND the
+                                        // active model is eligible.
                                         val navSpeedTier by viewModel.displayedSpeedTier.collectAsState()
                                         SpeedTierNavBadge(navSpeedTier)
                                         Text(
@@ -3192,33 +3107,31 @@ fun ChatScreen(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             style = noFontPad,
-                                            // Yield first when space is tight; the
-                                            // badge to the right stays intrinsic.
+                                            // Yield first when space is tight; the badge to the
+                                            // right stays intrinsic.
                                             modifier = Modifier.weight(1f, fill = false),
                                         )
-                                        // Show the badge whenever thinking is on,
-                                        // and ALSO when it's Off but the active
-                                        // model supports deep thinking (iOS
-                                        // parity, e6bd75efc): the icon + "Off"
-                                        // pill is then a discoverable tap target
-                                        // for enabling thinking via the level
-                                        // sheet. The Off pill is gated on
-                                        // currentModelSupportsReasoning so
-                                        // non-reasoning models don't grow a dead
-                                        // toggle; an enabled level still shows
-                                        // unconditionally (user may have opted in
-                                        // on an unknown-capability model).
-                                        if (viewModel.availableThinkingLevels.isNotEmpty() &&
-                                            (
-                                                thinkingLevelBadgeState.isEnabled ||
-                                                    viewModel.currentModelSupportsReasoning
-                                            )
-                                        ) {
-                                            ThinkingLevelBadge(
-                                                level = thinkingLevelBadgeState,
-                                                onClick = { showThinkingLevelSheet = true },
-                                            )
-                                        }
+                                    }
+                                    Icon(
+                                        AppIcons.KeyboardArrowDown,
+                                        contentDescription = null,
+                                        tint = ChatColors.tertiaryText,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    // Show the badge whenever thinking is on, and ALSO when it is
+                                    // Off but the model supports deep thinking, so the Off pill
+                                    // stays a discoverable way in. Non-reasoning models get no
+                                    // dead toggle.
+                                    if (viewModel.availableThinkingLevels.isNotEmpty() &&
+                                        (
+                                            thinkingLevelBadgeState.isEnabled ||
+                                            viewModel.currentModelSupportsReasoning
+                                        )
+                                    ) {
+                                        ThinkingLevelBadge(
+                                            level = thinkingLevelBadgeState,
+                                            onClick = { showThinkingLevelSheet = true },
+                                        )
                                     }
                                 }
                             }
@@ -6269,7 +6182,7 @@ fun ChatScreen(
                             } else Modifier,
                         )
                         .drawBehind {
-                            val radiusPx = 20.dp.toPx()
+                            val radiusPx = 24.dp.toPx()
                             val canvas = drawContext.canvas.nativeCanvas
                             // Pass 1: symmetric ambient halo — small blur, low alpha.
                             shadowPaint.setShadowLayer(
@@ -6299,7 +6212,7 @@ fun ChatScreen(
                         // glowing, and drawn as a paint pass only — no layout,
                         // no touch interception, so the caret, the +/mic/send
                         // buttons and every hit target are untouched. The
-                        // radius matches the card's own 20.dp corner above.
+                        // radius matches the card's own 24.dp corner above.
                         //
                         // Reads `contextUsage`, which refreshes on every usage
                         // chunk, so the colour tracks pressure live rather
@@ -6308,7 +6221,7 @@ fun ChatScreen(
                         // crossfade honours it.
                         .contextUsageGlow(
                             tier = contextUsage?.tier ?: ContextUsage.Tier.NORMAL,
-                            cornerRadius = 20.dp,
+                            cornerRadius = 24.dp,
                             animate = !animationsDisabled(context),
                         )
                         .padding(top = if (attachments.isNotEmpty()) 8.dp else 4.dp),

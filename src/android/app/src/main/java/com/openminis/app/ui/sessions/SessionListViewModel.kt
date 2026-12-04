@@ -872,6 +872,27 @@ class SessionListViewModel(
             sessions.mapNotNull { it.folderId }.groupingBy { it }.eachCount()
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
+    /**
+     * [T-android-bulk-pin] Pin every row in a multi-selection in one pass.
+     *
+     * The single-row menu only ever needs a toggle, but the selection toolbar
+     * offers "Pin" as one action over N rows: toggling would PIN some and
+     * UNPIN others depending on their current state, so the intent here is
+     * explicit — set pinnedAt on every row that has none, and leave rows that
+     * are already pinned untouched (they keep their original position in the
+     * Pinned section rather than being re-stamped to "now").
+     */
+    fun pinSessions(ids: Collection<String>) {
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            ids.forEach { id ->
+                val session = chatRepository.getSession(id) ?: return@forEach
+                if (session.pinnedAt == null) chatRepository.dao.updatePinnedAt(id, now)
+            }
+        }
+    }
+
     fun togglePin(id: String) {
         viewModelScope.launch {
             val session = chatRepository.getSession(id) ?: return@launch
