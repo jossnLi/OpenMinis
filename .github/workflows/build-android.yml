@@ -115,10 +115,35 @@ jobs:
       # ------------------------------------------------------------------
       # APK
       # ------------------------------------------------------------------
+      # [T-android-release-signing] The APK must carry the same signature on
+      # every build, otherwise the installer rejects it with "应用未安装：软件包
+      # 与现有软件包存在冲突" and the only way in is an uninstall (data lost).
+      # Gradle used to sign with `debug`; a runner's debug keystore is minted
+      # per job, so every CI build was signed with a different key. The real
+      # key lives in repository secrets; when it is absent the build still runs
+      # and falls back to the debug key, which is fine for local development.
+      - name: Restore release keystore
+        env:
+          OPENMINIS_KEYSTORE_BASE64: ${{ secrets.OPENMINIS_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${OPENMINIS_KEYSTORE_BASE64:-}" ]; then
+            echo "::warning::OPENMINIS_KEYSTORE_BASE64 is not set — signing this APK with the throwaway debug key, so it will not install over a previous build"
+            exit 0
+          fi
+          keystore="$RUNNER_TEMP/openminis-release.jks"
+          printf '%s' "$OPENMINIS_KEYSTORE_BASE64" | base64 -d > "$keystore"
+          chmod 600 "$keystore"
+          echo "OPENMINIS_KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
+
       - name: Make Gradlew executable
         run: chmod +x src/android/gradlew
 
       - name: Build APK
+        env:
+          OPENMINIS_KEYSTORE_PASSWORD: ${{ secrets.OPENMINIS_KEYSTORE_PASSWORD }}
+          OPENMINIS_KEY_ALIAS: ${{ secrets.OPENMINIS_KEY_ALIAS }}
+          OPENMINIS_KEY_PASSWORD: ${{ secrets.OPENMINIS_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           cd src/android

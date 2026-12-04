@@ -85,6 +85,54 @@ android {
         }
     }
 
+    // [T-android-release-signing] Every shipped APK has to carry the SAME
+    // signature, or the installer refuses the update with
+    //
+    //   应用未安装：软件包与现有软件包存在冲突
+    //   (INSTALL_FAILED_UPDATE_INCOMPATIBLE — "the package conflicts with an
+    //   existing package", i.e. same applicationId, different signing key)
+    //
+    // Both shipped build types used to sign with `debug`. That key is per
+    // machine: locally it is ~/.android/debug.keystore, and on a CI runner it
+    // is one freshly minted for that job, so *no two CI builds shared a
+    // signature* — installing build N+1 over build N always failed, and so did
+    // installing a CI build over a local one.
+    //
+    // The real key comes from the environment (CI: repository secrets; local:
+    // the same four variables exported). Without it the build falls back to
+    // `debug` so a contributor can still build and install without the key.
+    val stableKeystore = System.getenv("OPENMINIS_KEYSTORE_PATH")
+        ?.takeIf { it.isNotBlank() }
+        ?.let { file(it) }
+        ?.takeIf { it.exists() }
+    val stableKeystorePassword = System.getenv("OPENMINIS_KEYSTORE_PASSWORD")
+    val stableKeyAlias = System.getenv("OPENMINIS_KEY_ALIAS")
+    val stableKeyPassword = System.getenv("OPENMINIS_KEY_PASSWORD")
+    val hasStableKey = stableKeystore != null &&
+        !stableKeystorePassword.isNullOrBlank() &&
+        !stableKeyAlias.isNullOrBlank()
+
+    signingConfigs {
+        if (hasStableKey) {
+            create("stable") {
+                storeFile = stableKeystore
+                storePassword = stableKeystorePassword
+                keyAlias = stableKeyAlias
+                keyPassword = stableKeyPassword?.takeIf { it.isNotBlank() }
+                    ?: stableKeystorePassword
+            }
+        }
+    }
+
+    // The one signature every shipped build carries, so an install can update
+    // the previous one in place (data kept). `perf` deliberately shares it:
+    // it is the same app, just not debuggable.
+    val shippedSigning = if (hasStableKey) {
+        signingConfigs.getByName("stable")
+    } else {
+        signingConfigs.getByName("debug")
+    }
+
     buildTypes {
         getByName("debug") {
             buildConfigField("boolean", "DEV_TOOLS", "true")
@@ -97,14 +145,14 @@ android {
         // on `debug` therefore do not represent what users run. `perf` keeps
         // the debug server and probes (DEV_TOOLS) so the measurement harness
         // works, but is profileable/AOT-compilable like a release build.
-        // Same debug signing key as release, so it installs in place.
+        // Same signature as release, so it installs in place.
         create("perf") {
             initWith(getByName("debug"))
             isDebuggable = false
             isProfileable = true
             matchingFallbacks += listOf("debug")
             buildConfigField("boolean", "DEV_TOOLS", "true")
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = shippedSigning
         }
         release {
             // [OpenMinis#363] Produce native-debug-symbols.zip alongside the
@@ -126,7 +174,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = shippedSigning
         }
     }
 
