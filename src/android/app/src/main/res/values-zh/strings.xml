@@ -2542,4 +2542,13 @@
     <string name="sessionlist_all">全部</string>
     <string name="sessionlist_new_group">新建分组</string>
     <string name="sessionlist_new_chat">新会话</string>
+    <string name="add_provider_search_hint">搜索服务商</string>
+    <string name="add_provider_tag_popular">常用</string>
+    <string name="add_provider_voice_row_meta">%1$d 个模板，只需补密钥</string>
+    <string name="add_provider_no_match_title">没有找到“%1$s”</string>
+    <string name="add_provider_no_match_body">换个关键词，或按协议添加：OpenAI 协议可接 DeepSeek、Moonshot、Groq。</string>
+    <string name="add_provider_use_custom_endpoint">用 OpenAI 协议自定义</string>
+    <string name="add_provider_continue">继续</string>
+    <string name="add_provider_recommended">推荐</string>
+    <string name="add_provider_results_count">%1$d 个结果</string>    <string name="add_provider_paste">粘贴</string>
 </resources>

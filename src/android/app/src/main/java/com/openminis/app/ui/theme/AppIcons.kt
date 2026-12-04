@@ -164,6 +164,17 @@ object AppIcons {
     val LightMode: ImageVector by lazy { mono("LightMode", "M12 2v2", "M12 20v2", "m4.93 4.93 1.41 1.41", "m17.66 17.66 1.41 1.41", "M2 12h2", "M20 12h2", "m6.34 17.66-1.41 1.41", "m19.07 4.93-1.41 1.41", "M8,12a4,4 0 1,0 8,0a4,4 0 1,0 -8,0") }
     val Link: ImageVector by lazy { mono("Link", "m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13", "m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11", "m9 15 6-6") }
     val List: ImageVector by lazy { mono("List", "M3 5h.01", "M3 12h.01", "M3 19h.01", "M8 5h13", "M8 12h13", "M8 19h13") }
+    // [T-add-provider-redesign] 「票券」——API Key 这类「一串字符换一个访问凭证」的
+    // 场景用它，刻意避开钥匙与锁：钥匙会读成「密码/开锁」，锁会读成「加密状态」，
+    // 这里要表达的是「凭这张票进场」。竖线是可撕的存根，圆点是券面标记。
+    val Ticket: ImageVector by lazy {
+        mono(
+            "Ticket",
+            "M5,6.5h14a2,2 0 0,1 2,2v7a2,2 0 0,1 -2,2h-14a2,2 0 0,1 -2,-2v-7a2,2 0 0,1 2,-2Z",
+            "M15.6 7v10",
+            "M8,12a1.5,1.5 0 1,0 3,0a1.5,1.5 0 1,0 -3,0",
+        )
+    }
     val Lock: ImageVector by lazy { mono("Lock", "M7 11V7a5 5 0 0 1 10 0v4", "M5,11h14a2,2 0 0,1 2,2v7a2,2 0 0,1 -2,2h-14a2,2 0 0,1 -2,-2v-7a2,2 0 0,1 2,-2Z") }
     val LockOpen: ImageVector by lazy { mono("LockOpen", "M7 11V7a5 5 0 0 1 9.9-1", "M5,11h14a2,2 0 0,1 2,2v7a2,2 0 0,1 -2,2h-14a2,2 0 0,1 -2,-2v-7a2,2 0 0,1 2,-2Z") }
     val Loop: ImageVector by lazy { mono("Loop", "m17 2 4 4-4 4", "M3 11v-1a4 4 0 0 1 4-4h14", "m7 22-4-4 4-4", "M21 13v1a4 4 0 0 1-4 4H3") }

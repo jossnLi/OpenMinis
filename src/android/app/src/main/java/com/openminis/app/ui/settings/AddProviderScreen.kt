@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -63,6 +64,10 @@ import com.openminis.app.R
 import kotlinx.coroutines.launch
 import java.util.UUID
 import com.openminis.app.ui.components.MinisButton
+import androidx.compose.foundation.border
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import com.openminis.app.ui.components.MinisTextButton
 import com.openminis.app.ui.components.RowLabel
 import com.openminis.app.ui.components.SectionTextField
 
@@ -225,108 +230,222 @@ private fun ChooseProviderScreen(
     onSelect: (ProviderType) -> Unit,
     onSelectVoiceTemplate: (com.openminis.app.data.model.VoiceProviderTemplate) -> Unit = {},
 ) {
+    // [T-add-provider-redesign] 两个纯 UI 状态，不进 ViewModel：
+    // 搜索词只在这一屏的生命周期内有意义；语音模板是否展开同理。把它们放进
+    // ViewModel 会让「退出再进来」记住上次的搜索词，反而像页面坏了。
+    var query by remember { mutableStateOf("") }
+    var voiceExpanded by remember { mutableStateOf(false) }
+
+    val offeredTypes = providerDisplayOrder + ProviderType.githubCopilot
+    val templates = com.openminis.app.data.model.VoiceProviderTemplate.all
+
+    // 先把「类型 → 标题 / 副标题」算成一张表：标题是产品名（保持英文，不翻译），
+    // 副标题走 stringResource。这一屏要按名称过滤，所以在组合里先算好、后面只做
+    // 字符串比对，比在每一行里现算更省，也让「无结果」判断只有一处。
+    val rows = offeredTypes.map { type ->
+        val title = when (type) {
+            ProviderType.openAI -> "OpenAI / Compatible API"
+            ProviderType.anthropic -> "Anthropic / Compatible API"
+            ProviderType.gemini -> "Google Gemini"
+            ProviderType.openRouter -> "OpenRouter"
+            ProviderType.xAI -> "xAI (Grok)"
+            ProviderType.kimiCode -> "Kimi Code"
+            ProviderType.githubCopilot -> "GitHub Copilot"
+            // [T-android-provider-type-parity] 未在精选列表里的类型回落到枚举自带的
+            // 显示名，避免这里漏一个就编译不过。
+            ProviderType.openAIResponses,
+            ProviderType.antigravity,
+            ProviderType.unsupported -> type.displayName
+        }
+        val subtitleRes = when (type) {
+            ProviderType.openAI -> R.string.add_provider_subtitle_openai
+            ProviderType.anthropic -> R.string.add_provider_subtitle_anthropic
+            ProviderType.gemini -> R.string.add_provider_subtitle_gemini
+            ProviderType.openRouter -> R.string.add_provider_subtitle_openrouter
+            ProviderType.xAI -> R.string.add_provider_subtitle_xai
+            ProviderType.kimiCode -> R.string.add_provider_subtitle_kimi
+            ProviderType.githubCopilot -> R.string.add_provider_subtitle_copilot
+            ProviderType.openAIResponses,
+            ProviderType.antigravity,
+            ProviderType.unsupported -> R.string.add_provider_subtitle_openai
+        }
+        Triple(type, title, stringResource(subtitleRes))
+    }
+
+    // 过滤两个字段：名字和副标题。副标题里写着「能接哪几家」（DeepSeek / Groq），
+    // 用户常常是拿着厂商名来找的，只比名字会让这些搜索全部落空。
+    val visibleRows = if (query.isBlank()) {
+        rows
+    } else {
+        rows.filter {
+            it.second.contains(query, ignoreCase = true) || it.third.contains(query, ignoreCase = true)
+        }
+    }
+
     SettingsScaffold(
         title = stringResource(R.string.provider_list_add_provider),
         onBack = onBack,
     ) {
-        // [T-android-copilot-row-consent-only] Copilot is a plain row here, like
-        // every other OAuth provider (xAI, Kimi Code): tap it and the sign-in
-        // flow opens on its risk notice, which must be accepted before any
-        // network call is made.
+        Spacer(Modifier.height(4.dp))
+        ProviderSearchField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = stringResource(R.string.add_provider_search_hint),
+        )
+        Spacer(Modifier.height(12.dp))
+
+        if (visibleRows.isEmpty()) {
+            // 无结果时不留一张空卡片：直接给出「按协议添加」这条真实存在的出口，
+            // 因为用户搜不到往往是因为这家没有专属模板，但它的 OpenAI 兼容端点能用。
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 32.dp, vertical = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        AppIcons.Search,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    text = stringResource(R.string.add_provider_no_match_title, query),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.add_provider_no_match_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+                Spacer(Modifier.height(14.dp))
+                ProviderType.openAI.let { type ->
+                    MinisTextButton(onClick = { onSelect(type) }) {
+                        Text(stringResource(R.string.add_provider_use_custom_endpoint))
+                    }
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 14.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                        shape = RoundedCornerShape(15.dp),
+                    ),
+            ) {
+                visibleRows.forEachIndexed { index, row ->
+                    val (type, title, subtitle) = row
+                    val (icon, iconColor) = providerIcon(type)
+                    ProviderPickRow(
+                        icon = icon,
+                        iconTint = iconColor,
+                        title = title,
+                        // [T-add-provider-redesign] 只有 OpenAI 打「常用」：它是国内用户
+                        // 接兼容端点时最先走的一条，别的服务商没有这种通用性，标了反而误导。
+                        tag = if (type == ProviderType.openAI) {
+                            stringResource(R.string.add_provider_tag_popular)
+                        } else {
+                            null
+                        },
+                        subtitle = subtitle,
+                        onClick = { onSelect(type) },
+                        showDivider = index < visibleRows.size - 1,
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        // [T-add-provider-redesign] 语音模板从「一整节」收成「一行入口」。
         //
-        // It used to be hidden behind a `copilotProviderEnabled` switch in its
-        // own section below. That was removed for the reason iOS removed the
-        // same construct: the switch and the notice carried the SAME warning,
-        // so the user read it twice and acted twice to reach one result, and
-        // the switch's section occupied a permanent titled block of this screen
-        // — subtitle and footer both restating the risk — to control the
-        // visibility of a single row. The row's own subtitle states the
-        // unofficial status, and the disclaimer dialog is the gate that
-        // actually matters, since it stands between the user and the first
-        // request.
-        val context = LocalContext.current
-        val offeredTypes = providerDisplayOrder + ProviderType.githubCopilot
-        SettingsSection(
-            header = stringResource(R.string.add_provider_choose_provider),
-            footer = stringResource(R.string.add_provider_you_can_add_multiple_instances_of_the_sa),
-        ) {
-            offeredTypes.forEachIndexed { index, type ->
-                val displayTitle = when (type) {
-                    ProviderType.openAI -> "OpenAI / Compatible API"
-                    ProviderType.anthropic -> "Anthropic / Compatible API"
-                    ProviderType.gemini -> "Google Gemini"
-                    ProviderType.openRouter -> "OpenRouter"
-                    ProviderType.xAI -> "xAI (Grok)"
-                    ProviderType.kimiCode -> "Kimi Code"
-                    ProviderType.githubCopilot -> "GitHub Copilot"
-                    // [T-android-provider-type-parity] Fall back to the enum's
-                    // own display name for types this screen doesn't curate.
-                    ProviderType.openAIResponses,
-                    ProviderType.antigravity,
-                    ProviderType.unsupported -> type.displayName
+        // 原来语音服务商与对话服务商各占一节，两节都是 5 行，看起来同等重要；但语音
+        // 模板是「按名字选一个、只需补密钥」的轻决策，页面重心应该给上面那张列表。
+        // 点开后才展开模板（仍在同一屏，不改导航层级），收起时只是一行。
+        if (voiceExpanded) {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 14.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                        shape = RoundedCornerShape(15.dp),
+                    ),
+            ) {
+                templates.forEachIndexed { index, template ->
+                    val capabilityRes = when (template.capability) {
+                        com.openminis.app.data.model.VoiceProviderTemplate.Capability.TTS ->
+                            R.string.add_provider_voice_capability_tts
+                        com.openminis.app.data.model.VoiceProviderTemplate.Capability.ASR ->
+                            R.string.add_provider_voice_capability_asr
+                        com.openminis.app.data.model.VoiceProviderTemplate.Capability.BOTH ->
+                            R.string.add_provider_voice_capability_both
+                    }
+                    ProviderPickRow(
+                        icon = AppIcons.GraphicEq,
+                        iconTint = MaterialTheme.colorScheme.onSurface,
+                        title = template.name,
+                        subtitle = stringResource(capabilityRes),
+                        onClick = { onSelectVoiceTemplate(template) },
+                        showDivider = index < templates.size - 1,
+                    )
                 }
-                // Describe which vendors each protocol supports, rather than a
-                // raw built-in model count.
-                val subtitleRes = when (type) {
-                    ProviderType.openAI -> R.string.add_provider_subtitle_openai
-                    ProviderType.anthropic -> R.string.add_provider_subtitle_anthropic
-                    ProviderType.gemini -> R.string.add_provider_subtitle_gemini
-                    ProviderType.openRouter -> R.string.add_provider_subtitle_openrouter
-                    ProviderType.xAI -> R.string.add_provider_subtitle_xai
-                    ProviderType.kimiCode -> R.string.add_provider_subtitle_kimi
-                    ProviderType.githubCopilot -> R.string.add_provider_subtitle_copilot
-                    // [T-android-provider-type-parity] Not offered for
-                    // creation; reuse the OpenAI copy for the Responses API and
-                    // a generic line for the undrivable types.
-                    ProviderType.openAIResponses -> R.string.add_provider_subtitle_openai
-                    ProviderType.antigravity,
-                    ProviderType.unsupported -> R.string.add_provider_subtitle_openai
-                }
-                val (icon, iconColor) = providerIcon(type)
-                SettingsRow(
-                    title = displayTitle,
-                    subtitle = stringResource(subtitleRes),
-                    icon = icon,
-                    iconColor = iconColor,
-                    onClick = { onSelect(type) },
-                    showDivider = index < offeredTypes.size - 1,
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 14.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                        shape = RoundedCornerShape(15.dp),
+                    ),
+            ) {
+                ProviderPickRow(
+                    icon = AppIcons.GraphicEq,
+                    iconTint = MaterialTheme.colorScheme.onSurface,
+                    title = stringResource(R.string.add_provider_voice_chat_providers),
+                    subtitle = stringResource(R.string.add_provider_voice_row_meta, templates.size),
+                    onClick = { voiceExpanded = true },
+                    showDivider = false,
                 )
             }
         }
 
-        // [T-android-provider-voice] Voice Chat Providers — one row per voice
-        // vendor template. Tapping prefills the underlying protocol + base URL
-        // and jumps to configure (mirrors iOS voiceProviderSection).
-        val templates = com.openminis.app.data.model.VoiceProviderTemplate.all
-        val templateNotes = templates.mapNotNull { it.note }
-        SettingsSection(
-            header = stringResource(R.string.add_provider_voice_chat_providers),
-            footer = (
-                listOf(stringResource(R.string.add_provider_voice_templates_footer)) + templateNotes
-                ).joinToString("\n"),
-        ) {
-            templates.forEachIndexed { index, template ->
-                val capabilityRes = when (template.capability) {
-                    com.openminis.app.data.model.VoiceProviderTemplate.Capability.TTS ->
-                        R.string.add_provider_voice_capability_tts
-                    com.openminis.app.data.model.VoiceProviderTemplate.Capability.ASR ->
-                        R.string.add_provider_voice_capability_asr
-                    com.openminis.app.data.model.VoiceProviderTemplate.Capability.BOTH ->
-                        R.string.add_provider_voice_capability_both
-                }
-                SettingsRow(
-                    title = template.name,
-                    subtitle = stringResource(capabilityRes),
-                    icon = AppIcons.GraphicEq,
-                    onClick = { onSelectVoiceTemplate(template) },
-                    showDivider = index < templates.size - 1,
-                )
-            }
-        }
+        // 页脚说明：原来是 SettingsSection 的 footer，现在列表是自绘卡片，说明直接
+        // 落在列表下方。密钥不上传这句必须保留——它是这一屏唯一的信任承诺。
+        Text(
+            text = stringResource(R.string.add_provider_you_can_add_multiple_instances_of_the_sa),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
+        )
         Spacer(Modifier.height(24.dp))
     }
 }
-
 // -- Step 2: Choose Credential Type --
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -338,40 +457,82 @@ private fun ChooseCredentialScreen(
 ) {
     val credentials = availableCredentials(providerType)
 
+    // [T-add-provider-redesign] 选中态 + 底部「继续」，而不是点一下立刻跳走。
+    //
+    // 为什么改：这一步是整条流程里唯一决定「下一页长什么样」的选择（API Key 页要填
+    // 密钥与端点，OAuth 页只要登录），点错要退回来重走两屏。给它一个确认键的代价只是
+    // 一次点击，收益是选错时不用回退。
+    //
+    // 默认选中第一项：只有一个可选项的服务商（GitHub Copilot 仅 OAuth）进来就已经是
+    // 选中状态，用户按「继续」即可，不会面对一个需要先点一下的空态。
+    var selected by remember(providerType) {
+        mutableStateOf(credentials.firstOrNull())
+    }
+
     SettingsScaffold(
         title = stringResource(R.string.add_provider_auth_method),
         onBack = onBack,
+        bottomBar = {
+            MinisButton(
+                onClick = { selected?.let(onSelect) },
+                enabled = selected != null,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+            ) {
+                Text(stringResource(R.string.add_provider_continue))
+            }
+        },
     ) {
-        SettingsSection(
-            header = stringResource(R.string.add_provider_choose_authentication),
-            footer = stringResource(R.string.add_provider_pick_the_auth_method_that_matches_your_a),
-        ) {
-            credentials.forEachIndexed { index, credential ->
-                val (title, description, icon) = when (credential) {
-                    ProviderCredential.apiKey -> Triple(
-                        stringResource(R.string.provider_list_api_key),
-                        apiKeyDescription(providerType),
-                        AppIcons.Lock,
-                    )
-                    ProviderCredential.oauth -> Triple(
-                        "OAuth",
-                        oauthDescription(providerType),
-                        AppIcons.Person,
-                    )
-                }
-                SettingsRow(
-                    title = title,
-                    subtitle = description,
-                    icon = icon,
-                    onClick = { onSelect(credential) },
-                    showDivider = index < credentials.size - 1,
+        // 顶部一句场景说明，替掉原来那一整段页脚：用户此刻需要知道「这两种方式差在
+        // 哪」，而不是「OAuth 走网页、API Key 用密钥」这种把两个选项名重复一遍的话。
+        Text(
+            text = stringResource(R.string.add_provider_pick_the_auth_method_that_matches_your_a),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 14.dp),
+        )
+
+        credentials.forEach { credential ->
+            val (title, description, icon) = when (credential) {
+                ProviderCredential.apiKey -> Triple(
+                    stringResource(R.string.provider_list_api_key),
+                    apiKeyDescription(providerType),
+                    // [T-add-provider-redesign] 票券而不是钥匙/锁：这里表达的是
+                    // 「一串字符换一张通行证」，不是「开锁」也不是「加密中」。
+                    AppIcons.Ticket,
+                )
+                ProviderCredential.oauth -> Triple(
+                    "OAuth",
+                    oauthDescription(providerType),
+                    // 地球：网页登录。和票券恰好构成「一张证 / 一个网页账号」的对照。
+                    AppIcons.Public,
                 )
             }
+            AuthOptionCard(
+                title = title,
+                description = description,
+                icon = icon,
+                selected = selected == credential,
+                badge = if (credential == ProviderCredential.apiKey && credentials.size > 1) {
+                    stringResource(R.string.add_provider_recommended)
+                } else {
+                    null
+                },
+                onClick = { selected = credential },
+            )
+            Spacer(Modifier.height(10.dp))
         }
+
+        Text(
+            text = stringResource(R.string.add_provider_choose_authentication),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
+        )
         Spacer(Modifier.height(24.dp))
     }
 }
-
 private fun apiKeyDescription(type: ProviderType): String = when (type) {
     ProviderType.openAI -> "Supports OpenAI official API and compatible third-party endpoints"
     ProviderType.anthropic -> "Use an API key from your Anthropic account"
@@ -536,6 +697,13 @@ private fun ColumnScope.ApiKeyConfigSection(
     ) {
         SettingsCardBlock {
             RowLabel(text = stringResource(R.string.provider_list_api_key))
+            // [T-add-provider-redesign] 密钥为空时给一个「粘贴」入口。
+            //
+            // 这个字段的实际操作 90% 是「从密码管理器或服务商后台复制一串 sk-...」，
+            // 而手机上的长按 → 选择 → 粘贴在这个窄输入框里很难点准；给一个明确的
+            // 按钮，等于把最常走的那一步提到表面。填了之后按钮消失，把位置让回
+            // 「显示/隐藏」，两个动作不在同一时刻争同一个角落。
+            val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
             SectionTextField(
                 value = apiKey,
                 onValueChange = onApiKeyChange,
@@ -543,11 +711,23 @@ private fun ColumnScope.ApiKeyConfigSection(
                 singleLine = true,
                 visualTransformation = if (showApiKeyPlaintext) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = {
-                    IconButton(onClick = { showApiKeyPlaintext = !showApiKeyPlaintext }) {
-                        Icon(
-                            if (showApiKeyPlaintext) AppIcons.VisibilityOff else AppIcons.Visibility,
-                            contentDescription = if (showApiKeyPlaintext) "Hide" else "Show",
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (apiKey.isEmpty()) {
+                            MinisTextButton(
+                                onClick = {
+                                    val pasted = clipboard.getText()?.text?.trim().orEmpty()
+                                    if (pasted.isNotEmpty()) onApiKeyChange(pasted)
+                                },
+                            ) {
+                                Text(stringResource(R.string.add_provider_paste))
+                            }
+                        }
+                        IconButton(onClick = { showApiKeyPlaintext = !showApiKeyPlaintext }) {
+                            Icon(
+                                if (showApiKeyPlaintext) AppIcons.VisibilityOff else AppIcons.Visibility,
+                                contentDescription = if (showApiKeyPlaintext) "Hide" else "Show",
+                            )
+                        }
                     }
                 },
             )

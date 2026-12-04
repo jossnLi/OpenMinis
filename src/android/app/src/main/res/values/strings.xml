@@ -2743,4 +2743,13 @@
     <string name="sessionlist_all">All</string>
     <string name="sessionlist_new_group">New group</string>
     <string name="sessionlist_new_chat">New chat</string>
+    <string name="add_provider_search_hint">Search providers</string>
+    <string name="add_provider_tag_popular">Popular</string>
+    <string name="add_provider_voice_row_meta">%1$d templates — just add a key</string>
+    <string name="add_provider_no_match_title">No provider matches “%1$s”</string>
+    <string name="add_provider_no_match_body">Try another keyword, or add it by protocol: the OpenAI protocol can reach DeepSeek, Moonshot and Groq.</string>
+    <string name="add_provider_use_custom_endpoint">Add with OpenAI protocol</string>
+    <string name="add_provider_continue">Continue</string>
+    <string name="add_provider_recommended">Recommended</string>
+    <string name="add_provider_results_count">%1$d result(s)</string>    <string name="add_provider_paste">Paste</string>
 </resources>
