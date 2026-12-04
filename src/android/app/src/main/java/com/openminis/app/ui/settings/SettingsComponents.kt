@@ -175,8 +175,13 @@ private fun SettingsTopBar(
                     }
                 }
 
+                // [T-topbar-title-centre] `align(Center)`: without it a Box child
+                // pins to TopStart, so the title hugged the top of the 56dp band
+                // (and of the status-bar inset above it) while the back arrow and
+                // actions were centred — the same defect as MinisTopBar.
                 Box(
                     modifier = Modifier
+                        .align(Alignment.Center)
                         .fillMaxWidth()
                         .padding(horizontal = 76.dp),
                     contentAlignment = Alignment.Center,

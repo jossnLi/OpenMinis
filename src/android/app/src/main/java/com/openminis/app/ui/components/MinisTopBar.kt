@@ -93,8 +93,18 @@ fun MinisTopBar(
             // fillMaxWidth + centre keeps the title on the screen's centreline;
             // the 76dp horizontal padding stops a long name from running under
             // the side icons.
+            //
+            // [T-topbar-title-centre] `align(Center)` is what actually centres it
+            // *vertically*: a Box's children default to TopStart, and this one
+            // wraps its content, so without the align it was pinned to the top of
+            // the 56dp band while only its inner contentAlignment (which centres
+            // within the child's own height, i.e. nothing) applied. The nav and
+            // action rows did align, so every page showed a title sitting
+            // 10–16dp above the icons beside it — on a two-line title (model
+            // groups) the first line crowded the status bar.
             Box(
                 modifier = Modifier
+                    .align(Alignment.Center)
                     .fillMaxWidth()
                     .padding(horizontal = 76.dp),
                 contentAlignment = Alignment.Center,
