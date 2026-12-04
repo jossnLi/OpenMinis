@@ -1,6 +1,7 @@
 package com.openminis.app.ui.onboarding
 
 import com.openminis.app.R
+import com.openminis.app.ui.components.AppLauncherMark
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -84,24 +85,11 @@ private fun WelcomeStep(onNext: () -> Unit) {
         // [T-mainflow-p5] The welcome page is now a centred brand block:
         // mark → title → subtitle → 3-step progress → primary CTA → caption,
         // instead of the old headlineLarge + 60%-wide button.
-        Box(
-            modifier = Modifier
-                .size(76.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(
-                    Brush.linearGradient(
-                        listOf(Color(0xFF0C7BE8), Color(0xFF54A8F5)),
-                    ),
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = AppIcons.EditNote,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(36.dp),
-            )
-        }
+        //
+        // [T-brand-mark-is-the-launcher-icon] The mark is the app's own launcher
+        // icon — the same artwork the user tapped to get here — rather than a
+        // gradient tile with a glyph that appears nowhere else.
+        AppLauncherMark(size = 76.dp, cornerRadius = 22.dp)
         Spacer(Modifier.height(28.dp))
         Text(
             text = stringResource(R.string.onboarding_welcome_title),

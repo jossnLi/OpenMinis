@@ -5335,6 +5335,21 @@ fun ChatScreen(
                                 text = text,
                                 selection = androidx.compose.ui.text.TextRange(text.length),
                             )
+                            // [T-starter-seed-placeholder-overlap] `inputFieldValue`
+                            // is only the field's own mirror of the ViewModel's
+                            // text; every other writer in this file pairs it with
+                            // `setInputText`, and this one did not. The seeded text
+                            // then existed in the field while the ViewModel still
+                            // read empty —
+                            //  · the decoration drew its placeholder under the
+                            //    seeded text ("Message <soul>" overlapping the
+                            //    starter label), and
+                            //  · the rotating hint above the card kept showing,
+                            //  · and a send read `inputText`, so tapping a starter
+                            //    and sending would have sent nothing.
+                            // Writing the ViewModel is the fix: the placeholder
+                            // hides, the hint retires, and send carries the text.
+                            viewModel.setInputText(text)
                         },
                     )
                 }
@@ -6886,7 +6901,11 @@ fun ChatScreen(
                         // while either menu is open so the two labels never compete.
                         val hintSoulName by com.openminis.app.agent.SoulStore
                             .cachedMetadata.collectAsState()
-                        if (inputText.isEmpty() && !showSlashMenu && !showMentionMenu) {
+                        // [T-starter-seed-placeholder-overlap] Both hints read the
+                        // FIELD's text, not the ViewModel mirror: the field is what
+                        // the user sees, so it is what decides whether there is
+                        // anything to hint about.
+                        if (inputFieldValue.text.isEmpty() && !showSlashMenu && !showMentionMenu) {
                             Text(
                                 text = composerPlaceholderText(
                                     placeholderIndex.coerceAtLeast(1),
@@ -7216,7 +7235,15 @@ fun ChatScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                 OutlinedTextFieldDefaults.DecorationBox(
-                                    value = inputText,
+                                    // [T-starter-seed-placeholder-overlap] The
+                                    // placeholder's visibility is decided by this
+                                    // value, and the text it must agree with is the
+                                    // one BasicTextField is drawing — the field's.
+                                    // Passing the ViewModel string here let the
+                                    // decoration believe the field was empty while
+                                    // it visibly held the seeded starter text, so
+                                    // the placeholder painted underneath it.
+                                    value = inputFieldValue.text,
                                     innerTextField = innerTextField,
                                     enabled = true,
                                     singleLine = false,

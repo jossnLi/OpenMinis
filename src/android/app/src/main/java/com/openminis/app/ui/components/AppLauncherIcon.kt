@@ -4,8 +4,25 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.AdaptiveIconDrawable
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
+import com.openminis.app.ui.theme.AppIcons
 
 /**
  * [T-default-avatar-launcher] The app's own launcher mark as a square bitmap, or
@@ -48,3 +65,56 @@ internal fun appLauncherIconBitmap(context: Context, sizePx: Int = 96): ImageBit
         }
         bitmap.asImageBitmap()
     }.getOrNull()
+
+/**
+ * [T-brand-mark-is-the-launcher-icon] The app's own launcher icon at [size], with
+ * [cornerRadius] — for the two places that introduce the app itself (the
+ * onboarding welcome and the empty chat).
+ *
+ * Both used to paint a hand-made tile instead: a blue gradient rounded square with
+ * a Material glyph centred in it. That drew a *different* logo from the one on the
+ * user's home screen, and a different glyph in each place (a notebook here, a
+ * sparkle there), so the app never once showed its actual mark in its own UI.
+ * Rendering the launcher drawable keeps every surface — light, dark and the
+ * per-variant aliases — in step with whatever icon the build ships.
+ *
+ * Falls back to the old gradient tile only if the package's icon cannot be read,
+ * which should not happen for our own package.
+ */
+@Composable
+internal fun AppLauncherMark(
+    size: Dp,
+    cornerRadius: Dp = size * 0.3f,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    // 192px: the largest surface here is 76dp, ~2.5x density of headroom.
+    val icon = remember(context) { appLauncherIconBitmap(context, 192) }
+    if (icon != null) {
+        Image(
+            bitmap = icon,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+                .size(size)
+                .clip(RoundedCornerShape(cornerRadius)),
+        )
+    } else {
+        Box(
+            modifier = modifier
+                .size(size)
+                .clip(RoundedCornerShape(cornerRadius))
+                .background(
+                    Brush.linearGradient(listOf(Color(0xFF0C7BE8), Color(0xFF54A8F5))),
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = AppIcons.EditNote,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(size * 0.47f),
+            )
+        }
+    }
+}

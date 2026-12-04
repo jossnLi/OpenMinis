@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openminis.app.R
+import com.openminis.app.ui.components.AppLauncherMark
 import com.openminis.app.ui.theme.AppIcons
 
 /**
@@ -63,24 +64,9 @@ internal fun ChatEmptyWelcome(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            modifier = Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(
-                    Brush.linearGradient(
-                        listOf(Color(0xFF0C7BE8), Color(0xFF54A8F5)),
-                    ),
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = AppIcons.EditNote,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(28.dp),
-            )
-        }
+        // [T-brand-mark-is-the-launcher-icon] The app's own icon, not a
+        // hand-drawn gradient tile with a Material glyph in it.
+        AppLauncherMark(size = 56.dp, cornerRadius = 18.dp)
         Spacer(Modifier.height(18.dp))
         Text(
             text = stringResource(R.string.chat_empty_greeting),
