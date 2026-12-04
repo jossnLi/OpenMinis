@@ -171,6 +171,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -2897,8 +2898,16 @@ fun ChatScreen(
         // under the pill instead of scrolling beneath it. The app bar keeps
         // its old indentation to keep this diff small.
         topBar = { Column {
-            TopAppBar(
-                title = {
+            // [T-mainflow-topbar-rewrite] The bar is drawn here instead of by
+            // M3's TopAppBar. TopAppBar sizes itself from `expandedHeight`,
+            // centres the title inside its own height and always keeps a fixed
+            // 4dp slot for navigation/actions — at 68dp that put the two title
+            // lines in the middle of a tall band with dead space above and
+            // below them. This layout is a fixed 56dp row: nav slot at the
+            // start, a 52dp-inset centre that cannot collide with either end,
+            // actions at the end, then a hairline that separates the bar from
+            // the transcript.
+            val topBarTitleContent: @Composable () -> Unit = {
                     // iOS-style centered layout: "Minis" + group row + provider·model row
                     Box(
                         modifier = Modifier.fillMaxWidth(),
@@ -3137,8 +3146,8 @@ fun ChatScreen(
                             }
                         }
                     }
-                },
-                navigationIcon = {
+                }
+            val topBarNavContent: @Composable () -> Unit = {
                     // [T-android-tablet-split] See `isTwoPane`.
                     if (!isTwoPane) {
                         IconButton(onClick = onBack) {
@@ -3215,8 +3224,8 @@ fun ChatScreen(
                             )
                         }
                     }
-                },
-                actions = {
+                }
+            val topBarActionsContent: @Composable () -> Unit = {
                     // iOS: "..." circle button → dropdown menu
                     Box {
                         IconButton(onClick = { showChatMenu = true }) {
@@ -3568,27 +3577,59 @@ fun ChatScreen(
                             }
                         }
                     }
-                },
-                windowInsets = WindowInsets.statusBars,
-                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
-                    containerColor = ChatColors.background.copy(alpha = 0.92f),
-                    scrolledContainerColor = ChatColors.background.copy(alpha = 0.92f),
-                ),
-                // [T-android-topbar-shrink] 76dp → 68dp. The earlier
-                // T-topbar-model-row-clip fix bumped 60dp → 76dp to give the
-                // 3-row title (14sp/lh17 + 12sp/lh14 + 11sp/lh13 ≈ 44sp text
-                // + 4dp+2dp+1dp vertical padding ≈ 51dp on mdpi, mid-60s on
-                // xxhdpi) room to breathe — but overshot, leaving visible
-                // dead-space below the model row. This trim pairs with the
-                // outer Column's vertical-padding drop (4dp→2dp above):
-                // budget is now ~44sp text + 2dp+2dp+1dp ≈ 49dp typical,
-                // ~58-62dp at xxhdpi 2.625× rounding. 68dp keeps a 6-10dp
-                // safety margin so the model name still fits at any
-                // user-configured font scale on xhdpi/xxhdpi without
-                // re-clipping (T-topbar-model-row-clip regression check).
-                // Font sizes + lineHeights stay untouched per spec.
-                expandedHeight = 68.dp,
-            )
+                }
+            // [T-mainflow-topbar-rewrite] Fixed 56dp row. `statusBarsPadding`
+            // via `windowInsetsPadding` replaces M3's `windowInsets`, so the
+            // bar still sits under the status bar; the 0.5dp hairline is the
+            // new bottom edge — at 56dp the title and model line are already
+            // tight, so the separation comes from a rule rather than from
+            // empty height.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ChatColors.background.copy(alpha = 0.92f))
+                    .windowInsetsPadding(WindowInsets.statusBars),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(start = 4.dp),
+                    ) {
+                        topBarNavContent()
+                    }
+                    // 52dp insets keep the centred title clear of the 48dp
+                    // nav touch target on the left and the 48dp kebab on the
+                    // right, so long titles ellipsize instead of sliding under
+                    // either control.
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .fillMaxWidth()
+                            .padding(horizontal = 52.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        topBarTitleContent()
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = 4.dp),
+                    ) {
+                        topBarActionsContent()
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(0.5.dp)
+                        .background(ChatColors.toolBorder),
+                )
+            }
             // [T-port-sched-pill-visible] The REAL session id, read when the
             // pill composes. A new chat opens as a "__new__…" draft and gets
             // its id on the first message, while `sessionId` here stays the
