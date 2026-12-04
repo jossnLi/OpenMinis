@@ -256,7 +256,17 @@ object AppIcons {
     val WarningAmber: ImageVector by lazy { mono("WarningAmber", "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3", "M12 9v4", "M12 17h.01") }
     val Web: ImageVector by lazy { mono("Web", "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20", "M2 12h20", "M2,12a10,10 0 1,0 20,0a10,10 0 1,0 -20,0") }
     val Wifi: ImageVector by lazy { mono("Wifi", "M12 20h.01", "M2 8.82a15 15 0 0 1 20 0", "M5 12.859a10 10 0 0 1 14 0", "M8.5 16.429a5 5 0 0 1 7 0") }
-    val ArrowLeft: ImageVector by lazy { mono("ArrowLeft", "M19 12H5", "m12 19-7-7 7-7") }
+    // [T-android-back-chevron] A bare chevron, no shaft. Every back affordance
+    // in the app reads this one glyph, so redefining it here re-styles all 34
+    // call sites at once (the old lucide arrow-left drew a 14dp horizontal bar
+    // beside the head; the reference is the angle alone).
+    //
+    // The angle is a full 90 degrees (8 across, 8 down) rather than lucide's
+    // shallow "m15 18-6-6 6-6", which reads thin and wide beside this app's
+    // other 1.75-stroke glyphs. Spans x 7..15, y 4..20 — optically centred in
+    // the 24dp box, 1dp narrower than the bar it replaced so a 24dp IconButton
+    // keeps the same visual weight.
+    val ArrowLeft: ImageVector by lazy { mono("ArrowLeft", "m15 20-8-8 8-8") }
     val LogIn: ImageVector by lazy { mono("LogIn", "m10 17 5-5-5-5", "M15 12H3", "M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4") }
     val Fingerprint: ImageVector by lazy { mono("Fingerprint", "M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4", "M14 13.12c0 2.38 0 6.38-1 8.88", "M17.29 21.02c.12-.6.43-2.3.5-3.02", "M2 12a10 10 0 0 1 18-6", "M2 16h.01", "M21.8 16c.2-2 .131-5.354 0-6", "M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2", "M8.65 22c.21-.66.45-1.32.57-2", "M9 6.8a6 6 0 0 1 9 5.2v2") }
 
