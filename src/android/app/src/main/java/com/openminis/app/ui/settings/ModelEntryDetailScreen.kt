@@ -186,8 +186,8 @@ fun ModelEntryDetailScreen(
                      else stringResource(R.string.modeldetail_identity_footer_builtin),
         ) {
             SettingsCardBlock {
-                RowLabel(text = stringResource(R.string.add_custom_model_model_id))
                 SectionTextField(
+                    rowLabel = stringResource(R.string.add_custom_model_model_id),
                     value = modelId,
                     onValueChange = { if (entry.isCustom) modelId = it },
                     singleLine = true,
@@ -195,8 +195,8 @@ fun ModelEntryDetailScreen(
                     textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                 )
                 Spacer(Modifier.height(12.dp))
-                RowLabel(text = stringResource(R.string.model_entry_display_name))
                 SectionTextField(
+                    rowLabel = stringResource(R.string.model_entry_display_name),
                     value = displayName,
                     onValueChange = { displayName = it; displayNameTouched = true },
                     singleLine = true,
@@ -215,8 +215,8 @@ fun ModelEntryDetailScreen(
             footer = stringResource(R.string.modeldetail_capabilities_footer),
         ) {
             SettingsCardBlock {
-                RowLabel(text = stringResource(R.string.modeldetail_context_window))
                 SectionTextField(
+                    rowLabel = stringResource(R.string.modeldetail_context_window),
                     value = contextWindowText,
                     onValueChange = { contextWindowText = it.filter { c -> c.isDigit() } },
                     placeholder = baseModel.contextWindow?.toString()
@@ -225,8 +225,8 @@ fun ModelEntryDetailScreen(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
                 Spacer(Modifier.height(12.dp))
-                RowLabel(text = stringResource(R.string.model_entry_max_output_tokens))
                 SectionTextField(
+                    rowLabel = stringResource(R.string.model_entry_max_output_tokens),
                     value = maxOutputTokensText,
                     onValueChange = { maxOutputTokensText = it.filter { c -> c.isDigit() } },
                     placeholder = baseModel.maxOutputTokens?.toString()

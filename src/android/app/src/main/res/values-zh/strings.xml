@@ -1103,6 +1103,7 @@
     <string name="provider_detail_manual_bearer_token">手动 Bearer Token</string>
     <string name="provider_detail_use_a_static_bearer_token_instead_of_the">使用静态 bearer token,而不是 OAuth 登录流程。</string>
     <string name="provider_detail_custom_api_base">自定义 API 地址</string>
+    <string name="provider_detail_url_row">URL</string>
     <string name="provider_detail_auto_append_v1">自动追加 /v1</string>
     <string name="provider_detail_custom_user_agent">自定义 User-Agent</string>
     <string name="provider_detail_custom_user_agent_placeholder">留空使用默认值</string>

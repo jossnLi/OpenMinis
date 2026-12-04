@@ -618,8 +618,8 @@ private fun ConfigureProviderScreen(
             footer = stringResource(R.string.add_provider_the_label_is_shown_in_the_provider_list_),
         ) {
             SettingsCardBlock {
-                RowLabel(text = stringResource(R.string.provider_detail_label))
                 SectionTextField(
+                    rowLabel = stringResource(R.string.provider_detail_label),
                     value = label,
                     onValueChange = {
                         label = it
@@ -696,7 +696,6 @@ private fun ColumnScope.ApiKeyConfigSection(
         footer = stringResource(R.string.add_provider_your_key_is_stored_securely_in_encrypted),
     ) {
         SettingsCardBlock {
-            RowLabel(text = stringResource(R.string.provider_list_api_key))
             // [T-add-provider-redesign] 密钥为空时给一个「粘贴」入口。
             //
             // 这个字段的实际操作 90% 是「从密码管理器或服务商后台复制一串 sk-...」，
@@ -705,6 +704,7 @@ private fun ColumnScope.ApiKeyConfigSection(
             // 「显示/隐藏」，两个动作不在同一时刻争同一个角落。
             val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
             SectionTextField(
+                rowLabel = stringResource(R.string.provider_list_api_key),
                 value = apiKey,
                 onValueChange = onApiKeyChange,
                 placeholder = keyPlaceholder,
@@ -765,8 +765,8 @@ private fun ColumnScope.ApiKeyConfigSection(
             footer = baseUrlFooter,
         ) {
             SettingsCardBlock {
-                RowLabel(text = stringResource(R.string.add_provider_custom_api_base_optional))
                 SectionTextField(
+                    rowLabel = stringResource(R.string.add_provider_custom_api_base_optional),
                     value = customBaseURL,
                     onValueChange = onCustomBaseURLChange,
                     placeholder = defaultUrl,
@@ -1204,16 +1204,16 @@ private fun ColumnScope.OAuthConfigSection(
             footer = stringResource(R.string.add_provider_for_third_party_coding_plans_e_g_minimax),
         ) {
             SettingsCardBlock {
-                RowLabel(text = stringResource(R.string.add_provider_custom_api_base_optional))
                 SectionTextField(
+                    rowLabel = stringResource(R.string.add_provider_custom_api_base_optional),
                     value = customBaseURL,
                     onValueChange = { customBaseURL = it },
                     placeholder = defaultUrl,
                     singleLine = true,
                 )
                 Spacer(Modifier.height(12.dp))
-                RowLabel(text = stringResource(R.string.add_provider_bearer_token))
                 SectionTextField(
+                    rowLabel = stringResource(R.string.add_provider_bearer_token),
                     value = manualToken,
                     onValueChange = { manualToken = it },
                     singleLine = true,

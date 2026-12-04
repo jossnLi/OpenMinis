@@ -402,17 +402,19 @@ fun ProviderDetailScreen(
         // ─── Custom Base URL ────────────────────────────────────────
         if (instance.providerType != ProviderType.openRouter) {
             SettingsSection(header = stringResource(R.string.provider_detail_custom_api_base)) {
-                // URL input row — tighter vertical padding to match T226's
-                // SectionTextField height shrink (~-20%).
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    SectionTextField(
-                        value = customBaseURL,
-                        onValueChange = { customBaseURL = it },
-                        singleLine = true,
-                        placeholder = stringResource(R.string.provider_detail_https_api_example_placeholder),
-                        fieldModifier = Modifier.bringIntoViewOnFocus(),
-                    )
-                }
+                // [T-settings-field-row] The URL field joins the card's row
+                // rhythm: it used to be a separate padded box floating between
+                // two hairlines, so the section read as three unrelated pieces.
+                // As a label–value row it lines up with the switch row and the
+                // save action around it.
+                SectionTextField(
+                    rowLabel = stringResource(R.string.provider_detail_url_row),
+                    value = customBaseURL,
+                    onValueChange = { customBaseURL = it },
+                    singleLine = true,
+                    placeholder = stringResource(R.string.provider_detail_https_api_example_placeholder),
+                    fieldModifier = Modifier.bringIntoViewOnFocus(),
+                )
                 HorizontalDivider(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     thickness = 0.5.dp,
@@ -458,19 +460,14 @@ fun ProviderDetailScreen(
                 val showUserAgentField = instance.providerType == ProviderType.openAI ||
                     instance.providerType == ProviderType.anthropic
                 if (showUserAgentField) {
-                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        Text(
-                            text = stringResource(R.string.provider_detail_custom_user_agent),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                        SectionTextField(
-                            value = customUserAgent,
-                            onValueChange = { customUserAgent = it },
-                            singleLine = true,
-                            placeholder = stringResource(R.string.provider_detail_custom_user_agent_placeholder),
-                            fieldModifier = Modifier.bringIntoViewOnFocus(),
-                        )
-                    }
+                    SectionTextField(
+                        rowLabel = stringResource(R.string.provider_detail_custom_user_agent),
+                        value = customUserAgent,
+                        onValueChange = { customUserAgent = it },
+                        singleLine = true,
+                        placeholder = stringResource(R.string.provider_detail_custom_user_agent_placeholder),
+                        fieldModifier = Modifier.bringIntoViewOnFocus(),
+                    )
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 16.dp),
                         thickness = 0.5.dp,
@@ -1340,6 +1337,7 @@ private fun ApiKeyCredentialBlock(
 ) {
     if (isEditing) {
         SectionTextField(
+            rowLabel = stringResource(R.string.provider_list_api_key),
             value = editValue,
             onValueChange = onEditValueChange,
             singleLine = true,

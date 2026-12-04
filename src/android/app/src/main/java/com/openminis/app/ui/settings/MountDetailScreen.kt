@@ -129,13 +129,8 @@ fun MountDetailScreen(
             HeaderCard(entry = entry)
 
             Spacer(Modifier.height(20.dp))
-            Text(
-                text = stringResource(R.string.mount_add_name_label),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(6.dp))
             SectionTextField(
+                rowLabel = stringResource(R.string.mount_add_name_label),
                 value = nameText,
                 onValueChange = { nameText = it },
                 singleLine = true,

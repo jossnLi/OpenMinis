@@ -1199,6 +1199,7 @@
     <string name="provider_detail_manual_bearer_token">Manual Bearer Token</string>
     <string name="provider_detail_use_a_static_bearer_token_instead_of_the">Use a static bearer token instead of the OAuth sign-in flow. </string>
     <string name="provider_detail_custom_api_base">Custom API Base</string>
+    <string name="provider_detail_url_row">URL</string>
     <string name="provider_detail_auto_append_v1">Auto-append /v1</string>
     <string name="provider_detail_custom_user_agent">Custom User-Agent</string>
     <string name="provider_detail_custom_user_agent_placeholder">Leave blank for default</string>

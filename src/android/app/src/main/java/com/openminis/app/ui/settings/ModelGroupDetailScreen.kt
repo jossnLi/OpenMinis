@@ -175,6 +175,7 @@ fun ModelGroupDetailScreen(
                 ) {
                     SettingsCardBlock {
                         SectionTextField(
+                            rowLabel = stringResource(R.string.model_group_detail_name),
                             value = name,
                             onValueChange = { name = it },
                             singleLine = true,

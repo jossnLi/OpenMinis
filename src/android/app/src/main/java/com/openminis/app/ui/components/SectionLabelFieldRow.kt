@@ -65,6 +65,8 @@ fun SectionLabelFieldRow(
     placeholder: String? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     textAlign: TextAlign = TextAlign.End,
+    isError: Boolean = false,
+    fieldModifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -93,11 +95,11 @@ fun SectionLabelFieldRow(
         Text(
             text = label,
             fontSize = 14.5.sp,
-            fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (focused) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+            fontWeight = if (focused || isError) FontWeight.SemiBold else FontWeight.Medium,
+            color = when {
+                isError -> MaterialTheme.colorScheme.error
+                focused -> MaterialTheme.colorScheme.primary
+                else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
             },
             modifier = Modifier.width(labelWidth),
             maxLines = 1,
@@ -110,6 +112,7 @@ fun SectionLabelFieldRow(
             },
             modifier = Modifier
                 .weight(1f)
+                .then(fieldModifier)
                 .onFocusChanged { focused = it.isFocused }
                 .bringIntoViewOnFocus(),
             enabled = enabled,

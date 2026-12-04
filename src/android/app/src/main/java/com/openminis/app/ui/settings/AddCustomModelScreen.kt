@@ -55,8 +55,8 @@ fun AddCustomModelScreen(
             footer = stringResource(R.string.add_custom_model_id_footer, instance.providerType.displayName),
         ) {
             SettingsCardBlock {
-                RowLabel(text = stringResource(R.string.add_custom_model_model_id))
                 SectionTextField(
+                    rowLabel = stringResource(R.string.add_custom_model_model_id),
                     value = modelId,
                     onValueChange = { modelId = it },
                     placeholder = stringResource(R.string.add_custom_model_eg_id_placeholder),
@@ -64,8 +64,8 @@ fun AddCustomModelScreen(
                     textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                 )
                 Spacer(Modifier.height(12.dp))
-                RowLabel(text = stringResource(R.string.add_custom_model_display_name_optional))
                 SectionTextField(
+                    rowLabel = stringResource(R.string.add_custom_model_display_name_optional),
                     value = displayName,
                     onValueChange = { displayName = it },
                     singleLine = true,

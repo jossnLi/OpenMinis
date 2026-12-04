@@ -108,6 +108,8 @@ fun SectionTextField(
             readOnly = readOnly,
             placeholder = placeholder,
             keyboardOptions = keyboardOptions,
+            isError = isError,
+            fieldModifier = fieldModifier,
             trailing = trailingIcon,
         )
         return
