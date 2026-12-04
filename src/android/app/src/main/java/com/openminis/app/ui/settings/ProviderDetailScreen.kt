@@ -217,16 +217,10 @@ fun ProviderDetailScreen(
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                     )
+                    // 第二行只说「指向哪」：模型数量已经交给下面的 hero 大字，
+                    // 同一屏里说两遍会让两个都显得不重要。
                     Text(
-                        text = detailSubtitle(instance) +
-                            if (entries.isNotEmpty()) {
-                                " · " + stringResource(
-                                    R.string.provider_list_models_count,
-                                    entries.size,
-                                )
-                            } else {
-                                ""
-                            },
+                        text = detailSubtitle(instance),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -243,6 +237,37 @@ fun ProviderDetailScreen(
             }
         },
     ) {
+        // [T-provider-detail-hero] 页面开头的概览块：一个 32dp 品牌标、
+        // 一句「12 个模型」大字、一行「兼容 Anthropic 协议 · 3 个分组引用」。
+        //
+        // 为什么需要它：原来进到这个页面，第一屏是「标签」输入框和密码框，
+        // 也就是说最重要的两个事实——这家服务商贡献了多少模型、被多少个分组
+        // 引用——要往下翻过三张卡片才拼得出来。概览块把这两件事放在今天最高
+        // 的位置，后面所有卡片都是「针对它的设置」。
+        //
+        // 协议名不是把 providerType 直接打个字：openAIResponses 跑的是同一套
+        // OpenAI 协议，只是换了端点，直接显示枚举名会让用户以为它是另一家厂；
+        // Antigravity 走的是 Gemini 账号，同理合并。
+        val heroProtocol = when (instance.providerType) {
+            com.openminis.app.data.model.ProviderType.openAI,
+            com.openminis.app.data.model.ProviderType.openAIResponses -> "OpenAI"
+            com.openminis.app.data.model.ProviderType.anthropic -> "Anthropic"
+            com.openminis.app.data.model.ProviderType.gemini,
+            com.openminis.app.data.model.ProviderType.antigravity -> "Gemini"
+            else -> instance.providerType.displayName
+        }
+        // 分组引用数按「这个实例的 entry 有没有被某个分组收进去」算，而不是
+        // 按分组数算：一个模型都不在本组里的分组不算引用，否则这个数字会虚高
+        // 到「所有分组」。
+        val heroGroupRefs = config.modelGroups.count { g ->
+            g.memberEntryIds.any { memberId -> entries.any { it.id == memberId } }
+        }
+        ProviderDetailHero(
+            providerType = instance.providerType,
+            modelCount = entries.size,
+            protocolLabel = heroProtocol,
+            groupRefCount = heroGroupRefs,
+        )
         // ─── Label ──────────────────────────────────────────────────
         SettingsSection(header = stringResource(R.string.provider_detail_label)) {
             SettingsCardBlock {
@@ -1682,6 +1707,59 @@ private fun ModelCapabilityChips(labels: List<String>) {
                     .clip(RoundedCornerShape(6.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .padding(horizontal = 5.dp, vertical = 2.dp),
+            )
+        }
+    }
+}
+
+/**
+ * [T-provider-detail-hero] 服务商详情页顶部的概览块。
+ *
+ * 三件事按重要性排序：多大（模型数，19sp 加粗）、连的是什么（协议名，弱化成
+ * 第二行）、被谁在用（分组引用数）。前两个是「这家服务商是什么」，第三个是
+ * 「动它会不会影响别处」——最后这点尤其重要，因为删掉一个被三个分组引用的
+ * 服务商，会让那三个分组同时变空，而原来的页面在做这个决定前没有任何提示。
+ *
+ * 版式上刻意不做成卡片：上面已经有一条顶栏，再来一张灰色卡片会把「页面标题」
+ * 和「页面内容」压成同一种重量。这里只留留白，让它读起来像页面的扉页而不是
+ * 第一个设置项。
+ */
+@Composable
+private fun ProviderDetailHero(
+    providerType: com.openminis.app.data.model.ProviderType,
+    modelCount: Int,
+    protocolLabel: String,
+    groupRefCount: Int,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ProviderBrandMark(providerType, size = 32.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                // 复用列表页的「%1$d 个模型」，不新造一条：两处说的是同一个
+                // 数，文案一旦分叉，改一处就会漏另一处。
+                text = stringResource(R.string.provider_list_models_count, modelCount),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = if (groupRefCount > 0) {
+                    stringResource(
+                        R.string.provider_detail_hero_meta_referenced,
+                        protocolLabel,
+                        groupRefCount,
+                    )
+                } else {
+                    stringResource(R.string.provider_detail_hero_meta, protocolLabel)
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

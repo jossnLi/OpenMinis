@@ -1155,6 +1155,8 @@
     <string name="provider_refresh_result_kept">Couldn\'t refresh: %1$s. The current list was kept.</string>
     <string name="provider_refresh_result_builtin">Couldn\'t get the provider\'s list (%1$s). Added %2$d models built into Minis.</string>
     <string name="provider_refresh_result_fallback">The provider\'s list was unavailable (%1$s); used the public catalog: %2$d models.</string>
+    <string name="provider_detail_hero_meta">%1$s protocol</string>
+    <string name="provider_detail_hero_meta_referenced">%1$s protocol · %2$d groups</string>
     <string name="provider_detail_fetch_models">Fetch models from provider</string>
     <string name="provider_detail_context_length">%1$s context</string>
     <string name="provider_detail_add_custom_model">Add Custom Model</string>

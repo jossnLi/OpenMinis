@@ -1067,17 +1067,44 @@ private fun GroupRow(
             // because it's still the source of truth for what's in the
             // group; the parenthetical reports disabled count.
             val disabledCount = totalMembers - enabledMembers
-            // Models first, strategy second: "3 models · Load balanced" answers
-            // "how big is this group, and what does it do when it runs" in the
-            // order those are asked. The old order led with "Fallback", a word
-            // that means nothing until you know there is something to fall back
-            // from.
+            // [T-modelgroups-role-subtitle] 副标题先说「这个组替 App 干什么」，
+            // 没有角色时才退回「这个组内部怎么路由」。
+            //
+            // 原因：列表这一层用户要做的判断是「要不要打开它」，而路由策略
+            // （Fallback / Load balance）是进去之后才关心的事——一个刚建的空组
+            // 也会写着 Fallback，那句话对「该点哪个」没有任何帮助。反过来，
+            // 「这个组是语音输入在用的那一个」直接决定用户敢不敢动它。
+            //
+            // 只列没有徽章的三种绑定：主/子模型已经有同名徽章挂在标题后面，
+            // 副标题再写一遍就是同一句话说两次。语音输入、语音输出、视觉这三
+            // 个绑定此前在列表页完全不可见，只能点进详情页的下拉框里一个个翻，
+            // 所以它们才是这里真正缺的信息。
+            val bindingRoles = buildList {
+                if (config.voiceInputGroupId == group.id) {
+                    add(stringResource(R.string.model_groups_voice_input))
+                }
+                if (config.voiceOutputGroupId == group.id) {
+                    add(stringResource(R.string.model_groups_voice_output))
+                }
+                if (config.visionGroupId == group.id) {
+                    add(stringResource(R.string.model_groups_vision))
+                }
+            }
+            // 有多重绑定时最多写两个：一个组同时是语音输入又是视觉组，说明它
+            // 被复用得很重，这件事值得知道；第三个开始只是把一行字挤到省略号。
+            val metaTail = if (bindingRoles.isNotEmpty()) {
+                bindingRoles.take(2).joinToString(" / ")
+            } else {
+                strategyLabel
+            }
+            // 数量永远第一位：「3 个模型」是这一行最先被读到的信息，后面的角色
+            // 或策略都是对它的注解。禁用数是附加警告，放最后，不抢主句。
             val subtitleText = buildString {
                 append(
                     stringResource(
                         R.string.model_groups_row_meta,
                         totalMembers,
-                        strategyLabel,
+                        metaTail,
                     ),
                 )
                 if (disabledCount > 0) {
