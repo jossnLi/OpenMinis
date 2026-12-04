@@ -2,8 +2,8 @@ package com.openminis.app.ui.settings
 
 import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,21 +12,23 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -35,10 +37,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,6 +53,45 @@ import com.openminis.app.BuildConfig
 import com.openminis.app.R
 import com.openminis.app.ui.components.openExternalUrl
 import com.openminis.app.i18n.uppercaseForDisplay
+
+/**
+ * Settings home — the reference layout for the whole settings surface.
+ *
+ * Everything below is a 1:1 reconstruction of the approved mock
+ * (`settings-full-final-v7.png`), so the numbers here are literal, not derived:
+ *
+ *   title bar   56dp tall, 24dp back arrow, 21sp/500 title, arrow ink 16dp from
+ *               the screen edge, ~12dp from the arrow to the title
+ *   search      38dp tall, 11dp radius, 6dp under the title bar, filters rows
+ *   section     14dp between groups, header 11.5sp / 0.6sp tracking / 20dp inset
+ *   card        16dp margins, 13dp radius, 0.5dp hairline border, surface fill
+ *   row         52dp min height, 9dp/12dp padding, 22dp glyph, 12dp gap,
+ *               14.5sp title, 11.5sp subtitle, divider inset 46dp
+ *
+ * The shared [SettingsSection]/[SettingsRow] primitives in SettingsComponents.kt
+ * are left untouched on purpose: they back ~30 sub-pages, and changing their
+ * defaults would silently restyle all of them. The primitives this screen needs
+ * are private to this file.
+ */
+
+// ─── Data ─────────────────────────────────────────────────────────────────────
+
+/** One tappable row on the settings home. */
+private data class SettingsEntry(
+    val icon: ImageVector,
+    val tint: Color,
+    val title: String,
+    val subtitle: String?,
+    val onClick: () -> Unit,
+    /** Shows the red「更新」pill right before the chevron. */
+    val showUpdate: Boolean = false,
+)
+
+/** A titled card of rows. */
+private data class SettingsGroup(
+    val header: String,
+    val entries: List<SettingsEntry>,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,20 +142,255 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     var showFeedbackSheet by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+
+    val updateBadge by com.openminis.app.data.UpdateStateStore.hasUpdateBadge.collectAsState()
+
+    // The mock's section order. Network keeps its own group (it exists on both
+    // platforms and dropping it would remove a whole settings bucket) but is
+    // styled exactly like every other group.
+    val groups = listOf(
+        SettingsGroup(
+            header = stringResource(R.string.settings_section_llm_providers),
+            entries = listOf(
+                SettingsEntry(
+                    icon = AppIcons.Cloud,
+                    tint = SettingsTints.blue,
+                    title = stringResource(R.string.settings_manage_providers),
+                    subtitle = stringResource(R.string.settings_manage_providers_subtitle),
+                    onClick = onProvidersClick,
+                ),
+                SettingsEntry(
+                    icon = AppIcons.Layers,
+                    tint = SettingsTints.indigo,
+                    title = stringResource(R.string.settings_model_groups),
+                    subtitle = stringResource(R.string.settings_model_groups_subtitle),
+                    onClick = onModelGroupsClick,
+                ),
+                SettingsEntry(
+                    icon = AppIcons.BarChart,
+                    tint = SettingsTints.green,
+                    title = stringResource(R.string.settings_token_usage),
+                    subtitle = stringResource(R.string.settings_token_usage_subtitle),
+                    onClick = onUsageClick,
+                ),
+            ),
+        ),
+        SettingsGroup(
+            header = stringResource(R.string.settings_section_appearance),
+            entries = listOf(
+                SettingsEntry(
+                    icon = AppIcons.Palette,
+                    tint = SettingsTints.orange,
+                    title = stringResource(R.string.settings_section_appearance),
+                    subtitle = stringResource(R.string.settings_appearance_subtitle),
+                    onClick = onAppearanceClick,
+                ),
+            ),
+        ),
+        SettingsGroup(
+            header = stringResource(R.string.settings_section_agent_runtime),
+            entries = listOf(
+                SettingsEntry(
+                    icon = AppIcons.Tune,
+                    tint = SettingsTints.indigo,
+                    title = stringResource(R.string.settings_agent_tools),
+                    subtitle = stringResource(R.string.settings_agent_tools_subtitle),
+                    onClick = onAgentToolsClick,
+                ),
+                SettingsEntry(
+                    icon = AppIcons.AccountTree,
+                    tint = SettingsTints.blue,
+                    title = stringResource(R.string.settings_agents),
+                    subtitle = stringResource(R.string.settings_agents_subtitle),
+                    onClick = onAgentsClick,
+                ),
+                SettingsEntry(
+                    icon = AppIcons.Extension,
+                    tint = SettingsTints.green,
+                    title = stringResource(R.string.settings_skills),
+                    subtitle = stringResource(R.string.settings_skills_subtitle),
+                    onClick = onSkillsClick,
+                ),
+                SettingsEntry(
+                    icon = AppIcons.Psychology,
+                    tint = SettingsTints.orange,
+                    title = stringResource(R.string.settings_soul),
+                    subtitle = stringResource(R.string.settings_soul_subtitle),
+                    onClick = onSoulClick,
+                ),
+                SettingsEntry(
+                    icon = AppIcons.Memory,
+                    tint = SettingsTints.indigo,
+                    title = stringResource(R.string.settings_memory),
+                    subtitle = stringResource(R.string.settings_memory_subtitle),
+                    onClick = onMemoryClick,
+                ),
+                SettingsEntry(
+                    icon = AppIcons.Hub,
+                    tint = SettingsTints.teal,
+                    title = stringResource(R.string.settings_mcp),
+                    subtitle = stringResource(R.string.settings_mcp_subtitle),
+                    onClick = onMcpClick,
+                ),
+                SettingsEntry(
+                    icon = AppIcons.Code,
+                    tint = SettingsTints.gray,
+                    title = stringResource(R.string.settings_env_vars),
+                    subtitle = stringResource(R.string.settings_env_vars_subtitle),
+                    onClick = onEnvVarsClick,
+                ),
+            ),
+        ),
+        SettingsGroup(
+            header = stringResource(R.string.settings_section_storage),
+            entries = listOf(
+                SettingsEntry(
+                    icon = AppIcons.Storage,
+                    tint = SettingsTints.blue,
+                    title = stringResource(R.string.settings_section_storage),
+                    subtitle = stringResource(R.string.settings_storage_subtitle),
+                    onClick = onRootfsClick,
+                ),
+                SettingsEntry(
+                    icon = AppIcons.FolderShared,
+                    tint = SettingsTints.green,
+                    title = stringResource(R.string.settings_shared_folders),
+                    subtitle = stringResource(R.string.settings_shared_folders_subtitle),
+                    onClick = onSharedFoldersClick,
+                ),
+                SettingsEntry(
+                    icon = AppIcons.DriveFileMove,
+                    tint = SettingsTints.teal,
+                    title = stringResource(R.string.settings_mount_external_folders),
+                    subtitle = stringResource(R.string.settings_mount_external_folders_subtitle),
+                    onClick = onMountedFoldersClick,
+                ),
+                SettingsEntry(
+                    icon = AppIcons.CloudUpload,
+                    tint = SettingsTints.indigo,
+                    title = stringResource(R.string.settings_backup_restore),
+                    subtitle = stringResource(R.string.settings_backup_restore_subtitle),
+                    onClick = onBackupClick,
+                ),
+            ),
+        ),
+        SettingsGroup(
+            header = stringResource(R.string.network_title),
+            entries = listOf(
+                SettingsEntry(
+                    icon = AppIcons.Lan,
+                    tint = SettingsTints.blue,
+                    title = stringResource(R.string.network_routing_title),
+                    subtitle = null,
+                    onClick = onNetworkClick,
+                ),
+                SettingsEntry(
+                    icon = AppIcons.Public,
+                    tint = SettingsTints.teal,
+                    title = stringResource(R.string.network_tailscale),
+                    subtitle = null,
+                    onClick = onTailscaleClick,
+                ),
+                SettingsEntry(
+                    icon = AppIcons.Router,
+                    tint = SettingsTints.orange,
+                    title = stringResource(R.string.network_proxies),
+                    subtitle = null,
+                    onClick = onProxiesClick,
+                ),
+                SettingsEntry(
+                    icon = AppIcons.Dns,
+                    tint = SettingsTints.gray,
+                    title = stringResource(R.string.network_container_dns),
+                    subtitle = null,
+                    onClick = onContainerDnsClick,
+                ),
+            ),
+        ),
+        SettingsGroup(
+            header = stringResource(R.string.settings_section_permissions),
+            entries = listOf(
+                SettingsEntry(
+                    icon = AppIcons.Fingerprint,
+                    tint = SettingsTints.blue,
+                    title = stringResource(R.string.settings_section_permissions),
+                    subtitle = stringResource(R.string.settings_permissions_subtitle),
+                    onClick = onPermissionsClick,
+                ),
+            ),
+        ),
+        SettingsGroup(
+            header = stringResource(R.string.bg_section_header),
+            entries = listOf(
+                SettingsEntry(
+                    icon = AppIcons.NotificationsActive,
+                    tint = SettingsTints.orange,
+                    title = stringResource(R.string.bg_section_header),
+                    subtitle = stringResource(R.string.bg_section_subtitle),
+                    onClick = onBackgroundClick,
+                ),
+            ),
+        ),
+        SettingsGroup(
+            header = stringResource(R.string.settings_section_logs),
+            entries = listOf(
+                SettingsEntry(
+                    icon = AppIcons.TextSnippet,
+                    tint = SettingsTints.gray,
+                    title = stringResource(R.string.settings_section_logs),
+                    subtitle = stringResource(R.string.settings_logs_subtitle),
+                    onClick = onLogsClick,
+                ),
+            ),
+        ),
+        SettingsGroup(
+            header = stringResource(R.string.settings_section_about),
+            entries = listOf(
+                SettingsEntry(
+                    icon = AppIcons.Info,
+                    tint = SettingsTints.blue,
+                    title = stringResource(R.string.settings_about_minis),
+                    subtitle = stringResource(R.string.settings_about_subtitle),
+                    onClick = onAboutClick,
+                    showUpdate = updateBadge,
+                ),
+                SettingsEntry(
+                    icon = AppIcons.Article,
+                    tint = SettingsTints.green,
+                    title = stringResource(R.string.settings_privacy_policy),
+                    subtitle = null,
+                    // iOS canonical URL — ContentView.swift / AddProviderView.swift
+                    onClick = {
+                        openExternalUrl(context, "https://openminis.github.io/privacy-policy.html")
+                    },
+                ),
+                SettingsEntry(
+                    icon = AppIcons.Feedback,
+                    tint = SettingsTints.blue,
+                    title = stringResource(R.string.settings_feedback),
+                    subtitle = null,
+                    onClick = { showFeedbackSheet = true },
+                ),
+            ),
+        ),
+    )
+
+    // Live search over titles and subtitles. Blank query keeps everything, and a
+    // group whose every row is filtered out disappears with its header, so the
+    // result list reads as a single short list rather than a run of empty cards.
+    val needle = query.trim()
+    val visibleGroups = if (needle.isEmpty()) groups else groups.mapNotNull { group ->
+        val hits = group.entries.filter { entry ->
+            entry.title.contains(needle, ignoreCase = true) ||
+                entry.subtitle?.contains(needle, ignoreCase = true) == true
+        }
+        if (hits.isEmpty()) null else group.copy(entries = hits)
+    }
+
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.settings_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            AppIcons.ArrowLeft,
-                            contentDescription = stringResource(R.string.settings_back),
-                        )
-                    }
-                },
-            )
-        },
+        topBar = { SettingsTitleBar(title = stringResource(R.string.settings_title), onBack = onBack) },
+        containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
         Column(
             modifier = Modifier
@@ -118,257 +398,28 @@ fun SettingsScreen(
                 .padding(padding)
                 .verticalScroll(rememberScrollState()),
         ) {
-            // -- LLM Providers --
-            SettingsSection(
-                title = stringResource(R.string.settings_section_llm_providers),
-                footer = stringResource(R.string.settings_section_llm_providers_footer),
-                // 首段贴紧 TopAppBar：只留 8dp 呼吸感，不再是 20dp 的空白带。
-                topPadding = 8.dp,
-            ) {
-                SettingsItem(
-                    icon = AppIcons.Cloud,
-                    iconColor = Color(0xFF007AFF),
-                    title = stringResource(R.string.settings_manage_providers),
-                    subtitle = stringResource(R.string.settings_manage_providers_subtitle),
-                    onClick = onProvidersClick,
+            SettingsSearchField(
+                query = query,
+                onQueryChange = { query = it },
+            )
+
+            if (visibleGroups.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.settings_search_empty),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 44.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
-                SettingsItem(
-                    icon = AppIcons.Layers,
-                    iconColor = Color(0xFF5856D6),
-                    title = stringResource(R.string.settings_model_groups),
-                    subtitle = stringResource(R.string.settings_model_groups_subtitle),
-                    onClick = onModelGroupsClick,
-                )
-                SettingsItem(
-                    icon = AppIcons.BarChart,
-                    iconColor = Color(0xFF34C759),
-                    title = stringResource(R.string.settings_token_usage),
-                    subtitle = stringResource(R.string.settings_token_usage_subtitle),
-                    onClick = onUsageClick,
-                    showDivider = false,
-                )
+            } else {
+                visibleGroups.forEach { group ->
+                    SettingsGroupCard(group = group)
+                }
             }
 
-            // -- Appearance --
-            SettingsSection(title = stringResource(R.string.settings_section_appearance)) {
-                SettingsItem(
-                    icon = AppIcons.Brush,
-                    iconColor = Color(0xFFFF9500),
-                    title = stringResource(R.string.settings_section_appearance),
-                    subtitle = stringResource(R.string.settings_appearance_subtitle),
-                    onClick = onAppearanceClick,
-                    showDivider = false,
-                )
-            }
-
-            // -- Agent Runtime --
-            // [T-android-settings-runtime-order] Row order matches iOS
-            // (ContentView.swift, Section "Agent Runtime"): Agent Tools, Sub
-            // Agents, Skills, Soul, Memory, MCP, Environment Variables.
-            //
-            // The order is not alphabetical or historical — it runs from what
-            // the agent may DO (tools, and who it may hand work to) to what it
-            // is made OF (skills, identity, memory) and finally to what it
-            // connects to (MCP, env). Android had grown its own order simply by
-            // appending each row as it landed, which put the two capability
-            // switches in the middle of the identity rows.
-            SettingsSection(title = stringResource(R.string.settings_section_agent_runtime)) {
-                // [T-tools-granular-switches] Which optional tools the agent may use.
-                SettingsItem(
-                    icon = AppIcons.Build,
-                    iconColor = Color(0xFF5E5CE6),
-                    title = stringResource(R.string.settings_agent_tools),
-                    subtitle = stringResource(R.string.settings_agent_tools_subtitle),
-                    onClick = onAgentToolsClick,
-                )
-                SettingsItem(
-                    icon = AppIcons.AccountTree,
-                    iconColor = Color(0xFF007AFF),
-                    title = stringResource(R.string.settings_agents),
-                    subtitle = stringResource(R.string.settings_agents_subtitle),
-                    onClick = onAgentsClick,
-                )
-                SettingsItem(
-                    icon = AppIcons.Extension,
-                    iconColor = Color(0xFF34C759),
-                    title = stringResource(R.string.settings_skills),
-                    subtitle = stringResource(R.string.settings_skills_subtitle),
-                    onClick = onSkillsClick,
-                )
-                // [T-soul-md] Between Skills and Memory, as on iOS.
-                SettingsItem(
-                    icon = AppIcons.Psychology,
-                    iconColor = Color(0xFFFF9500),
-                    title = stringResource(R.string.settings_soul),
-                    subtitle = stringResource(R.string.settings_soul_subtitle),
-                    onClick = onSoulClick,
-                )
-                SettingsItem(
-                    icon = AppIcons.Memory,
-                    iconColor = Color(0xFF5856D6),
-                    title = stringResource(R.string.settings_memory),
-                    subtitle = stringResource(R.string.settings_memory_subtitle),
-                    onClick = onMemoryClick,
-                )
-                // [T-mcp-integration-android] MCP Integrations — below Memory.
-                // [T-android-mcp-icon-distinct] Dashboard (2x2 block grid) instead of
-                // Extension so MCP no longer shares the Skills row's puzzle-piece icon —
-                // the grid reads as "multiple composed blocks/servers". teal unchanged.
-                SettingsItem(
-                    icon = AppIcons.Hub,
-                    iconColor = Color(0xFF30B0C7),
-                    title = stringResource(R.string.settings_mcp),
-                    subtitle = stringResource(R.string.settings_mcp_subtitle),
-                    onClick = onMcpClick,
-                )
-                SettingsItem(
-                    icon = AppIcons.Code,
-                    iconColor = Color(0xFF8E8E93),
-                    title = stringResource(R.string.settings_env_vars),
-                    subtitle = stringResource(R.string.settings_env_vars_subtitle),
-                    onClick = onEnvVarsClick,
-                    showDivider = false,
-                )
-            }
-
-            // -- Storage --
-            SettingsSection(title = stringResource(R.string.settings_section_storage)) {
-                SettingsItem(
-                    icon = AppIcons.Storage,
-                    iconColor = Color(0xFF007AFF),
-                    title = stringResource(R.string.settings_section_storage),
-                    subtitle = stringResource(R.string.settings_storage_subtitle),
-                    onClick = onRootfsClick,
-                )
-                SettingsItem(
-                    icon = AppIcons.FolderShared,
-                    iconColor = Color(0xFF34C759),
-                    title = stringResource(R.string.settings_shared_folders),
-                    subtitle = stringResource(R.string.settings_shared_folders_subtitle),
-                    onClick = onSharedFoldersClick,
-                )
-                SettingsItem(
-                    icon = AppIcons.DriveFileMove,
-                    iconColor = Color(0xFFFF9500),
-                    title = stringResource(R.string.settings_mount_external_folders),
-                    subtitle = stringResource(R.string.settings_mount_external_folders_subtitle),
-                    onClick = onMountedFoldersClick,
-                )
-                SettingsItem(
-                    icon = AppIcons.Backup,
-                    iconColor = Color(0xFF5856D6),
-                    title = stringResource(R.string.settings_backup_restore),
-                    subtitle = stringResource(R.string.settings_backup_restore_subtitle),
-                    onClick = onBackupClick,
-                    showDivider = false,
-                )
-            }
-
-            // -- Network -- [FEAT-261021-04, iOS c77be4fb6] its own section below
-            // Storage: Network Routing, Tailscale, Proxies and the Shell
-            // Container DNS (until now only on the Rootfs page).
-            SettingsSection(title = stringResource(R.string.network_title)) {
-                SettingsItem(
-                    icon = AppIcons.Lan,
-                    iconColor = Color(0xFF007AFF),
-                    title = stringResource(R.string.network_routing_title),
-                    subtitle = null,
-                    onClick = onNetworkClick,
-                )
-                SettingsItem(
-                    icon = AppIcons.Public,
-                    iconColor = Color(0xFF30B0C7),
-                    title = stringResource(R.string.network_tailscale),
-                    subtitle = null,
-                    onClick = onTailscaleClick,
-                )
-                SettingsItem(
-                    icon = AppIcons.Router,
-                    iconColor = Color(0xFFFF9500),
-                    title = stringResource(R.string.network_proxies),
-                    subtitle = null,
-                    onClick = onProxiesClick,
-                )
-                SettingsItem(
-                    icon = AppIcons.Dns,
-                    iconColor = Color(0xFF8E8E93),
-                    title = stringResource(R.string.network_container_dns),
-                    subtitle = null,
-                    onClick = onContainerDnsClick,
-                    showDivider = false,
-                )
-            }
-
-            // -- Permissions --
-            SettingsSection(title = stringResource(R.string.settings_section_permissions)) {
-                SettingsItem(
-                    icon = AppIcons.Fingerprint,
-                    iconColor = Color(0xFF5856D6),
-                    title = stringResource(R.string.settings_section_permissions),
-                    subtitle = stringResource(R.string.settings_permissions_subtitle),
-                    onClick = onPermissionsClick,
-                    showDivider = false,
-                )
-            }
-
-            // -- Background & Notifications (T50) --
-            SettingsSection(
-                title = stringResource(R.string.bg_section_header),
-                footer = stringResource(R.string.bg_section_footer),
-            ) {
-                SettingsItem(
-                    icon = AppIcons.NotificationsActive,
-                    iconColor = Color(0xFFFF9500),
-                    title = stringResource(R.string.bg_section_header),
-                    subtitle = stringResource(R.string.bg_section_subtitle),
-                    onClick = onBackgroundClick,
-                    showDivider = false,
-                )
-            }
-
-            // -- Logs --
-            SettingsSection(title = stringResource(R.string.settings_section_logs)) {
-                SettingsItem(
-                    icon = AppIcons.TextSnippet,
-                    iconColor = Color(0xFF8E8E93),
-                    title = stringResource(R.string.settings_section_logs),
-                    subtitle = stringResource(R.string.settings_logs_subtitle),
-                    onClick = onLogsClick,
-                    showDivider = false,
-                )
-            }
-
-            // -- About --
-            SettingsSection(title = stringResource(R.string.settings_section_about)) {
-                // [T-update-channels] The update badge's Settings layer.
-                val updateBadge by com.openminis.app.data.UpdateStateStore.hasUpdateBadge.collectAsState()
-                SettingsItem(
-                    icon = AppIcons.Info,
-                    iconColor = Color(0xFF007AFF),
-                    title = stringResource(R.string.settings_about_minis),
-                    subtitle = stringResource(R.string.settings_about_subtitle),
-                    onClick = onAboutClick,
-                    badge = updateBadge,
-                )
-                SettingsItem(
-                    icon = AppIcons.Article,
-                    iconColor = Color(0xFF34C759),
-                    title = stringResource(R.string.settings_privacy_policy),
-                    subtitle = null,
-                    // iOS canonical URL — ContentView.swift / AddProviderView.swift
-                    onClick = { openExternalUrl(context, "https://openminis.github.io/privacy-policy.html") },
-                )
-                SettingsItem(
-                    icon = AppIcons.Feedback,
-                    iconColor = Color(0xFF007AFF),
-                    title = stringResource(R.string.settings_feedback),
-                    subtitle = null,
-                    onClick = { showFeedbackSheet = true },
-                    showDivider = false,
-                )
-            }
-
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(22.dp))
         }
     }
 
@@ -402,6 +453,247 @@ fun SettingsScreen(
             }
         }
     }
+}
+
+// ─── Palette ──────────────────────────────────────────────────────────────────
+
+/** The six semantic tints the mock uses, independent of the MD3 scheme. */
+private object SettingsTints {
+    val blue = Color(0xFF0A84FF)
+    val indigo = Color(0xFF5E5CE6)
+    val green = Color(0xFF2FB457)
+    val orange = Color(0xFFF08A00)
+    val teal = Color(0xFF22A7BE)
+    val gray = Color(0xFF8E8E93)
+}
+
+// ─── Title bar ────────────────────────────────────────────────────────────────
+
+/**
+ * Inline title bar: back arrow and title on ONE row, 56dp tall.
+ *
+ * Why not TopAppBar: MD3's app bar is 64dp and indents its title slot, which
+ * neither matches the mock's 56dp nor its ~12dp arrow→title gap. The back box is
+ * 28dp wide (not the usual 40dp) so the 24dp glyph's ink lands 16dp from the
+ * edge and the title follows almost immediately; the box is still 40dp tall, so
+ * the touch target keeps its vertical reach.
+ */
+@Composable
+private fun SettingsTitleBar(
+    title: String,
+    onBack: () -> Unit,
+) {
+    Surface(color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.statusBarsPadding()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .padding(start = 8.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 28.dp, height = 40.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onBack),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = AppIcons.ArrowLeft,
+                        contentDescription = stringResource(R.string.settings_back),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                Text(
+                    text = title,
+                    fontSize = 21.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = (-0.1).sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+// ─── Search ───────────────────────────────────────────────────────────────────
+
+@Composable
+private fun SettingsSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+) {
+    val shape = RoundedCornerShape(11.dp)
+    Row(
+        modifier = Modifier
+            .padding(top = 6.dp, start = 16.dp, end = 16.dp)
+            .fillMaxWidth()
+            .height(38.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), shape)
+            .padding(horizontal = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = AppIcons.Search,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+            modifier = Modifier.size(15.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (query.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.settings_search_hint),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    maxLines = 1,
+                )
+            }
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = TextStyle(
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                ),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+// ─── Section + rows ───────────────────────────────────────────────────────────
+
+@Composable
+private fun SettingsGroupCard(group: SettingsGroup) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 14.dp),
+    ) {
+        Text(
+            text = group.header.uppercaseForDisplay(),
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 0.6.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 3.dp, bottom = 6.dp),
+        )
+
+        val shape = RoundedCornerShape(13.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surface)
+                .border(
+                    width = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    shape = shape,
+                ),
+        ) {
+            group.entries.forEachIndexed { index, entry ->
+                SettingsRowItem(
+                    entry = entry,
+                    showDivider = index < group.entries.lastIndex,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsRowItem(
+    entry: SettingsEntry,
+    showDivider: Boolean,
+) {
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .clickable(onClick = entry.onClick)
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = entry.icon,
+                contentDescription = null,
+                tint = entry.tint,
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(Modifier.width(12.dp))
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = entry.title,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (entry.subtitle != null) {
+                    Text(
+                        text = entry.subtitle,
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            if (entry.showUpdate) {
+                UpdatePill()
+                Spacer(Modifier.width(2.dp))
+            }
+
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                imageVector = AppIcons.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                modifier = Modifier.size(14.dp),
+            )
+        }
+
+        if (showDivider) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 46.dp)
+                    .height(0.5.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+            )
+        }
+    }
+}
+
+/** The red「更新」capsule, flush against the chevron. */
+@Composable
+private fun UpdatePill() {
+    Text(
+        text = stringResource(R.string.settings_update),
+        fontSize = 10.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = Color.White,
+        modifier = Modifier
+            .clip(RoundedCornerShape(9.dp))
+            .background(Color(0xFFFF453A))
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+    )
 }
 
 @Composable
@@ -529,146 +821,3 @@ private fun buildFeedbackMailto(): String {
     val encodedBody = java.net.URLEncoder.encode(body, "UTF-8")
     return "mailto:dev@openminis.app?subject=$subject&body=$encodedBody"
 }
-
-/**
- * A grouped settings section with header and optional footer, matching iOS grouped List sections.
- *
- * [T-android-settings-first-section-gap] `topPadding` 是为了区分“首段”和“中间段”：
- * 首个 section 的上面是 TopAppBar，20dp 在真机上是一条纯空白带（用户红框指出的位置），
- * 所以首段传 8dp 贴紧标题栏；中间各段仍用 20dp 保持分组间隔，避免两个圆角卡片贴在一起。
- */
-@Composable
-private fun SettingsSection(
-    title: String,
-    footer: String? = null,
-    topPadding: Dp = 20.dp,
-    content: @Composable () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = topPadding),
-    ) {
-        // Section header
-        Text(
-            text = title.uppercaseForDisplay(),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = FontWeight.Medium,
-            letterSpacing = 0.5.sp,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-        )
-
-        // Section card
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(color = MaterialTheme.colorScheme.surfaceContainerLow),
-        ) {
-            content()
-        }
-
-        // Section footer
-        if (footer != null) {
-            Text(
-                text = footer,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-                lineHeight = 16.sp,
-            )
-        }
-    }
-}
-
-/**
- * A single settings row item with colored icon, title, optional subtitle, and chevron.
- * Styled to match iOS settings rows with SF Symbol-like colored circle icons.
- */
-@Composable
-private fun SettingsItem(
-    icon: ImageVector,
-    iconColor: Color,
-    title: String,
-    subtitle: String?,
-    onClick: () -> Unit,
-    showDivider: Boolean = true,
-    // [T-update-channels] A small dot before the chevron.
-    badge: Boolean = false,
-) {
-    Column {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // Colored circle icon (matching iOS settings style)
-            Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .background(
-                        color = iconColor,
-                        shape = CircleShape,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-
-            Spacer(Modifier.width(14.dp))
-
-            // Title + subtitle
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(1.dp),
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                if (subtitle != null) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            if (badge) {
-                UpdateBadgeDot()
-                Spacer(Modifier.width(8.dp))
-            }
-
-            // Chevron
-            Icon(
-                imageVector = AppIcons.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                modifier = Modifier.size(20.dp),
-            )
-        }
-
-        // Divider between items (inset to match icon alignment)
-        if (showDivider) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 58.dp, end = 14.dp)
-                    .height(0.5.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-            )
-        }
-    }
-}
-
