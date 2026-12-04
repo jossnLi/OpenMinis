@@ -141,6 +141,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
@@ -5692,10 +5693,7 @@ fun ChatScreen(
                     // width and the popup faithfully matched the wrong number —
                     // which is exactly how the first attempt at this fix still
                     // looked broken.
-                    .onGloballyPositioned { composerWidthPx = it.size.width }
-                    .navigationBarsPadding()
-                    .padding(horizontal = 12.dp)
-                    .padding(top = 2.dp, bottom = 8.dp),
+                    .onGloballyPositioned { composerWidthPx = it.size.width },
             ) {
                 // T13 banner moved INSIDE the LazyColumn so it renders at the
                 // visual end of the message list (mirrors iOS — see the
@@ -6162,33 +6160,23 @@ fun ChatScreen(
                     }
                 }
 
-                // Input box: iOS-style floating card — no visible border, separated
-                // from the backdrop by a symmetric soft shadow painted by hand
-                // (Android's Modifier.shadow only casts downward).
-                val inputBgArgb = ChatColors.inputBg.toArgb()
-                val shadowPaint = remember(inputBgArgb) {
-                    android.graphics.Paint().apply {
-                        color = inputBgArgb
-                        isAntiAlias = true
-                    }
-                }
-                // [T-composer-single-card] Hairline for the card edge. The card
-                // used to have no border of its own and relied on the *inner*
-                // text field's 22dp border to read as a container — two nested
-                // rounded rectangles, which is exactly the "box inside a box"
-                // the redesign removes. The edge now belongs to the outer card,
-                // painted in the same pass as the shadows so no layout or hit
-                // target moves.
-                val hairlinePaint = remember {
-                    android.graphics.Paint().apply {
-                        isAntiAlias = true
-                        style = android.graphics.Paint.Style.STROKE
-                    }
-                }
+                // [T-composer-dock] Composer chrome is down to one value now:
+                // the hairline that separates the dock from the message list.
+                // The old shadowPaint / hairlinePaint pair went away with the
+                // floating card (see the Column modifier below).
+                //
                 // Resolved here, not inside drawBehind: ChatColors is a
                 // composable read, and the draw scope is not a composable
                 // context.
-                val hairlineArgb = ChatColors.toolBorder.toArgb()
+                // [T-composer-dock] The dock's top hairline is deliberately
+                // lighter than `toolBorder`: at 8% (light) / 12% (dark) it
+                // separates two near-identical surfaces without drawing a
+                // line around anything, which is the whole point of the dock.
+                val hairlineArgb = if (ChatColors.isDark) {
+                    Color(0x1FFFFFFF).toArgb()
+                } else {
+                    Color(0x12000000).toArgb()
+                }
                 // T185: Move-to-session capsule mirrors iOS
                 // AIChatView.swift:1816 (.overlay(alignment: .topTrailing))
                 // on the input card. We render it as the first child of the
@@ -6320,51 +6308,39 @@ fun ChatScreen(
                                     }
                             } else Modifier,
                         )
+                        // [T-composer-dock] The composer is a bottom dock now,
+                        // not a floating card.
+                        //
+                        // It used to be 26dp on all four corners with a 0.5dp
+                        // border and two hand-painted shadows, sitting ~12dp
+                        // inside a white page. A white card on a white page has
+                        // no tonal contrast to lift it and no shared edge to sit
+                        // on, so its border was the only thing holding the shape
+                        // together — a rectangle pasted onto the layout, which is
+                        // exactly how it read.
+                        //
+                        // The dock owns the window's left, right and bottom
+                        // edges; only its two top corners are rounded, and the
+                        // separation from the message list is one hairline
+                        // instead of a full outline. There is nothing left to
+                        // float, so nothing reads as pasted on.
+                        .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                        .background(ChatColors.inputDockBg)
                         .drawBehind {
-                            val radiusPx = 26.dp.toPx()
-                            val canvas = drawContext.canvas.nativeCanvas
-                            // Pass 1: symmetric ambient halo — small blur, low alpha.
-                            shadowPaint.setShadowLayer(
-                                6.dp.toPx(), 0f, 0f,
-                                android.graphics.Color.argb(22, 0, 0, 0),
-                            )
-                            canvas.drawRoundRect(
-                                0f, 0f, size.width, size.height,
-                                radiusPx, radiusPx,
-                                shadowPaint,
-                            )
-                            // Pass 2: soft downward shadow (spot light).
-                            shadowPaint.setShadowLayer(
-                                10.dp.toPx(), 0f, 3.dp.toPx(),
-                                android.graphics.Color.argb(24, 0, 0, 0),
-                            )
-                            canvas.drawRoundRect(
-                                0f, 0f, size.width, size.height,
-                                radiusPx, radiusPx,
-                                shadowPaint,
-                            )
-                            // Pass 3: the 0.5dp edge. Drawn last so the hairline
-                            // sits on top of the fill instead of being covered
-                            // by it, and inset by half a stroke so the line
-                            // stays inside the rounded rect.
-                            hairlinePaint.color = hairlineArgb
-                            val strokePx = 0.5.dp.toPx().coerceAtLeast(1f)
-                            hairlinePaint.strokeWidth = strokePx
-                            val inset = strokePx / 2f
-                            canvas.drawRoundRect(
-                                inset, inset, size.width - inset, size.height - inset,
-                                radiusPx, radiusPx,
-                                hairlinePaint,
+                            val h = 0.5.dp.toPx().coerceAtLeast(1f)
+                            drawRect(
+                                color = Color(hairlineArgb),
+                                topLeft = Offset(0f, 0f),
+                                size = Size(size.width, h),
                             )
                         }
                         // [T-android-context-usage-hint] Ambient inner glow
-                        // along the card's inside edge once the context window
-                        // is under pressure. Applied to the composer CARD (not
-                        // the text field) so it reads as the whole input
+                        // along the composer's inside edge once the context
+                        // window is under pressure. Applied to the composer
+                        // (not the text field) so it reads as the whole input
                         // glowing, and drawn as a paint pass only — no layout,
-                        // no touch interception, so the caret, the +/mic/send
-                        // buttons and every hit target are untouched. The
-                        // radius matches the card's own 24.dp corner above.
+                        // no touch interception, so the caret, the +/@/mic/send
+                        // buttons and every hit target are untouched.
                         //
                         // Reads `contextUsage`, which refreshes on every usage
                         // chunk, so the colour tracks pressure live rather
@@ -6373,10 +6349,16 @@ fun ChatScreen(
                         // crossfade honours it.
                         .contextUsageGlow(
                             tier = contextUsage?.tier ?: ContextUsage.Tier.NORMAL,
-                            cornerRadius = 26.dp,
+                            cornerRadius = 22.dp,
                             animate = !animationsDisabled(context),
                         )
-                        .padding(top = if (attachments.isNotEmpty()) 8.dp else 4.dp),
+                        .padding(top = if (attachments.isNotEmpty()) 12.dp else 10.dp)
+                        // [T-composer-dock] The nav-bar inset belongs INSIDE the
+                        // dock: the dock's surface has to run all the way to the
+                        // bottom edge of the window, so the inset becomes content
+                        // padding at the very end of the chain (after the
+                        // background, which therefore still covers it).
+                        .navigationBarsPadding(),
                 ) {
                     // T185: Move-to capsule lives INSIDE the composer card,
                     // pinned 8dp from the top-right corner, mirroring iOS
@@ -6470,13 +6452,13 @@ fun ChatScreen(
                     }
                     // Attachment thumbnails inside the box (iOS: 64×64 squares)
                     // [T-android-paste-placeholder] One chip per folded paste,
-                    // above the attachment row. Same 12dp gutter so the two
+                    // above the attachment row. Same 16dp gutter so the two
                     // rows share the composer's left edge.
                     if (pastedTexts.isNotEmpty()) {
                         LazyRow(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp),
+                                .padding(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             items(pastedTexts, key = { it.id }) { pasted ->
@@ -6519,7 +6501,7 @@ fun ChatScreen(
                                 // T185: 12dp horizontal so the row's left
                                 // edge lines up with the +/slash button
                                 // column and the typed text below.
-                                .padding(horizontal = 12.dp),
+                                .padding(horizontal = 16.dp),
                             // The chip itself now bakes in 8dp of trailing
                             // visual room for the remove badge that spills
                             // past the top-right; no extra spacedBy needed.
@@ -6911,10 +6893,10 @@ fun ChatScreen(
                                     hintSoulName.name,
                                 ),
                                 modifier = Modifier.padding(
-                                    start = 14.dp,
-                                    end = 14.dp,
-                                    top = 5.dp,
-                                    bottom = 2.dp,
+                                    start = 16.dp,
+                                    end = 16.dp,
+                                    top = 0.dp,
+                                    bottom = 3.dp,
                                 ),
                                 fontSize = 12.sp,
                                 color = ChatColors.secondaryText.copy(alpha = 0.42f),
@@ -7326,20 +7308,12 @@ fun ChatScreen(
                                     ),
                                     // T7: vertical 10dp → 7dp (≈ −15%) to slim the
                                     // chat composer. Settings TextFields keep
-                                    // Material3 default padding — those are
-                                    // 1-shot config inputs, not the daily-
-                                    // friction surface the user wants tightened.
-                                    // T185: 12dp horizontal lines the
-                                    // typed text up with the +/slash and
-                                    // mic/send icon-button row below
-                                    // (Modifier.padding(horizontal = 12.dp)
-                                    // there) and the attachment chip row
-                                    // (also 12dp). 16dp left an unaligned
-                                    // jog where the text started further
-                                    // right than every other composer
-                                    // element.
+                                    // [T-composer-dock] 16dp matches the dock's
+                                    // tool row and the attachment chip row, so
+                                    // text, chips and icons all start on the
+                                    // same left edge.
                                     contentPadding = PaddingValues(
-                                        horizontal = 14.dp,
+                                        horizontal = 16.dp,
                                         vertical = 10.dp,
                                     ),
                                 )
@@ -7349,30 +7323,18 @@ fun ChatScreen(
                             }
                     }
 
-                    // [T-composer-single-card] Hairline between the text area
-                    // and the tool row. This is the whole point of the
-                    // redesign: the card keeps ONE outline, and the footer is
-                    // separated by a 0.5dp rule instead of by a second
-                    // rounded rectangle around the field. Inset 14dp so the
-                    // line starts where the text and the icons start, rather
-                    // than running edge to edge.
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp)
-                            .height(0.5.dp)
-                            .background(ChatColors.toolBorder),
-                    )
+                    // [T-composer-dock] No rule between the text area and the
+                    // tool row. Inside a dock the two rows read as one control
+                    // already — a divider there re-introduced the "compartment
+                    // inside a compartment" look the dock exists to remove.
+                    // Spacing (10dp under the text) does the separation.
 
-                    // Button row below text field (iOS layout: + / ... mic send)
+                    // Button row below text field (iOS layout: + @ ... mic send)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            // [T-mainflow-p2] Aligned to the card's inner edge
-                            // (14dp). Vertical padding raised from 4dp to 6dp
-                            // now that a hairline sits above the row: 4dp left
-                            // the icons crowding the rule.
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                            // Aligned to the dock's inner edge (16dp).
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         // Left: + button (iOS: 34×34 circle, secondary bg)
@@ -8896,3 +8858,4 @@ private fun SpeedTierNavBadge(tier: com.openminis.app.data.SpeedTier, textSize: 
  */
 internal fun hasMovableShareContent(inputText: String, attachmentCount: Int): Boolean =
     inputText.isNotBlank() || attachmentCount > 0
+

@@ -26,6 +26,10 @@ data class ChatPalette(
     val background: Color,
     val secondaryBg: Color,
     val inputBg: Color,
+    // [T-composer-dock] Surface for the bottom-docked composer. It differs
+    // from `inputBg` (the card/menu surface) by a couple of percent so the
+    // dock separates from the page by tone instead of by a border.
+    val inputDockBg: Color,
     val inputIconBg: Color,
     val inputIconBorder: Color,
     val inputBorder: Color,
@@ -63,6 +67,7 @@ val LightChatPalette = ChatPalette(
     background = Color.White,
     secondaryBg = Color(0xFFF2F2F7),
     inputBg = Color.White,
+    inputDockBg = Color(0xFFFAFAFB),
     inputIconBg = Color(0xFFF2F2F7),
     inputIconBorder = Color.Transparent,
     inputBorder = Color(0x4D3C3C43),
@@ -113,6 +118,7 @@ val DarkChatPalette = ChatPalette(
     background = Color(0xFF000000),
     secondaryBg = Color(0xFF26262A),
     inputBg = Color(0xFF2C2C30),
+    inputDockBg = Color(0xFF1F1F22),
     inputIconBg = Color(0xFF1C1C1E),
     inputIconBorder = Color(0xFF595959),
     inputBorder = Color(0x40545458),
