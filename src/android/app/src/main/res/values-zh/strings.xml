@@ -2522,5 +2522,6 @@
     <string name="mcp_dcr_unreadable">%1$s 返回的数据无法读取。</string>
     <string name="sessionlist_title">会话</string>
     <string name="sessionlist_all">全部</string>
+    <string name="sessionlist_new_group">新建分组</string>
     <string name="sessionlist_new_chat">新会话</string>
 </resources>

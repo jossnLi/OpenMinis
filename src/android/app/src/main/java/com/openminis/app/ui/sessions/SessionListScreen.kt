@@ -696,6 +696,9 @@ fun SessionListScreen(
     // confirmation can restate the consequence.
     var folderToDelete by remember { mutableStateOf<Pair<FolderEntity, Int>?>(null) }
     var showBulkDeleteDialog by remember { mutableStateOf(false) }
+    // [T-android-chip-new-group] "New group" dialog, opened from the trailing
+    // + chip in the grouping row.
+    var showCreateFolder by remember { mutableStateOf(false) }
     // [T-android-session-multi-export] Multi-select export: progress while it
     // runs, then the summary (several sessions) before the share sheet.
     var multiExportProgress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
@@ -1106,7 +1109,11 @@ fun SessionListScreen(
                     )
                 }
 
-                if (!isSelecting && folderBlocks.isNotEmpty()) {
+                // [T-android-chip-new-group] The row is the sidebar's group
+                // navigator, so it also has to exist before the FIRST group
+                // does — gating it on folderBlocks.isNotEmpty() hid the only
+                // way to create one from the list.
+                if (!isSelecting && (folderBlocks.isNotEmpty() || sessions.isNotEmpty())) {
                     SessionFolderChips(
                         folders = folderBlocks.map { it.folder.id to it.folder.name },
                         onJump = { folderId ->
@@ -1114,6 +1121,7 @@ fun SessionListScreen(
                             else folderHeaderIndices[folderId] ?: 0
                             scope.launch { listState.animateScrollToItem(target) }
                         },
+                        onCreateGroup = { showCreateFolder = true },
                     )
                 }
             }
@@ -1708,6 +1716,51 @@ fun SessionListScreen(
             },
             dismissButton = {
                 MinisTextButton(onClick = { folderToRename = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    if (showCreateFolder) {
+        var name by remember { mutableStateOf("") }
+        var desc by remember { mutableStateOf("") }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showCreateFolder = false },
+            title = { Text(stringResource(R.string.sessionlist_new_group)) },
+            text = {
+                Column {
+                    // Same frame the rename dialog uses: SectionTextField has
+                    // no border of its own, and a bare one reads as an
+                    // unlabelled band of text on the dialog surface.
+                    DialogTextFieldFrame {
+                        SectionTextField(
+                            value = name,
+                            onValueChange = { name = it },
+                            placeholder = stringResource(R.string.group_new_name_hint),
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    DialogTextFieldFrame {
+                        SectionTextField(
+                            value = desc,
+                            onValueChange = { desc = it.take(FolderEntity.DESC_MAX_CHARS) },
+                            placeholder = stringResource(R.string.group_desc_hint),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                MinisTextButton(
+                    onClick = {
+                        viewModel.createEmptyFolder(name, desc)
+                        showCreateFolder = false
+                    },
+                    enabled = name.isNotBlank(),
+                ) { Text(stringResource(R.string.group_create)) }
+            },
+            dismissButton = {
+                MinisTextButton(onClick = { showCreateFolder = false }) {
                     Text(stringResource(R.string.cancel))
                 }
             },
@@ -4154,6 +4207,7 @@ private fun SessionSearchField(
 private fun SessionFolderChips(
     folders: List<Pair<String, String>>,
     onJump: (String?) -> Unit,
+    onCreateGroup: () -> Unit,
 ) {
     androidx.compose.foundation.lazy.LazyRow(
         modifier = Modifier
@@ -4178,6 +4232,36 @@ private fun SessionFolderChips(
                 )
             }
         }
+        item(key = "__new_group__") {
+            NewGroupChip(onClick = onCreateGroup)
+        }
+    }
+}
+
+/**
+ * [T-android-chip-new-group] The trailing "+" chip of the grouping row.
+ *
+ * Deliberately icon-only and on the same 30dp height as its neighbours so the
+ * row still reads as one strip of controls; the accessible label carries the
+ * meaning a glyph alone would lose.
+ */
+@Composable
+private fun NewGroupChip(onClick: () -> Unit) {
+    val label = stringResource(R.string.sessionlist_new_group)
+    Box(
+        modifier = Modifier
+            .size(30.dp)
+            .clip(RoundedCornerShape(15.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = AppIcons.Add,
+            contentDescription = label,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp),
+        )
     }
 }
 

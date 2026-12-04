@@ -832,6 +832,26 @@ class SessionListViewModel(
         viewModelScope.launch { chatRepository.toggleFolderPin(folderId) }
     }
 
+    /**
+     * [T-android-chip-new-group] Create an empty group from the list's
+     * grouping chips.
+     *
+     * Distinct from the picker's create path: that one always files a
+     * selection into the new group and therefore needs a
+     * groupPickerRequest. Here the user is only arranging their sidebar, so
+     * nothing is moved and the group simply appears (empty) for them to drag
+     * sessions into.
+     */
+    fun createEmptyFolder(name: String, description: String?) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        val desc = description?.trim()?.ifBlank { null }
+        viewModelScope.launch {
+            val folder = chatRepository.createFolder(trimmed, desc)
+            AppLogger.info(TAG, "[Group] created empty group ${folder.id.take(8)} \"${folder.name}\"")
+        }
+    }
+
     fun renameFolder(folderId: String, name: String, description: String?) {
         viewModelScope.launch { chatRepository.renameFolder(folderId, name, description) }
     }
