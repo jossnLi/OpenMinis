@@ -1,5 +1,10 @@
 package com.openminis.app.ui.settings
 
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -247,18 +252,69 @@ fun ProviderDetailScreen(
             groupRefCount = heroGroupRefs,
         )
         // ─── Label ──────────────────────────────────────────────────
-        SettingsSection(header = stringResource(R.string.provider_detail_label)) {
+        SettingsSection(
+            header = stringResource(R.string.provider_detail_section_name),
+            footer = stringResource(R.string.add_provider_the_label_is_shown_in_the_provider_list_),
+        ) {
             SettingsCardBlock {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SectionTextField(
+                var labelFocused by remember { mutableStateOf(false) }
+                // [T-provider-label-row] Label-value row instead of a
+                // full-bleed text field. The field used to be the whole card
+                // with a left-aligned value and the right half empty, and focus
+                // drew a 1dp primary box around it — a control that matched
+                // nothing else on the page. Now: fixed 92dp field name, the
+                // value right-aligned like every read-only row below it, focus
+                // signalled by the name turning primary plus a 2.6% wash (no
+                // border at all), and Save only when the value actually changed.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .background(
+                            if (labelFocused) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.026f)
+                            } else {
+                                Color.Transparent
+                            },
+                        )
+                        .padding(start = 12.dp, end = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.provider_detail_label),
+                        fontSize = 14.5.sp,
+                        fontWeight = if (labelFocused) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (labelFocused) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+                        },
+                        modifier = Modifier.width(92.dp),
+                        maxLines = 1,
+                    )
+                    BasicTextField(
                         value = label,
                         onValueChange = { label = it },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .onFocusChanged { labelFocused = it.isFocused }
+                            .bringIntoViewOnFocus(),
                         singleLine = true,
-                        fieldModifier = Modifier.bringIntoViewOnFocus(),
+                        textStyle = TextStyle(
+                            fontSize = 14.5.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.End,
+                        ),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        decorationBox = { innerTextField ->
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.CenterEnd,
+                            ) { innerTextField() }
+                        },
                     )
                     if (labelChanged) {
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(10.dp))
                         MinisSmallButton(onClick = {
                             providerRepository.updateInstance(instance.copy(label = label))
                             AppLogger.info(TAG, "Updated label for ${instance.id}: '$label'")

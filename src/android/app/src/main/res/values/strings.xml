@@ -1194,6 +1194,7 @@
     <string name="provider_list_summary">%1$d providers · %2$d models available</string>
     <string name="provider_list_disabled">Disabled</string>
     <string name="provider_detail_export">Export</string>
+    <string name="provider_detail_section_name">Name</string>
     <string name="provider_detail_label">Label</string>
     <string name="provider_detail_manual_bearer_token">Manual Bearer Token</string>
     <string name="provider_detail_use_a_static_bearer_token_instead_of_the">Use a static bearer token instead of the OAuth sign-in flow. </string>
