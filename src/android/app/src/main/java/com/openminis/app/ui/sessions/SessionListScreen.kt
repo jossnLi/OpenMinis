@@ -2776,11 +2776,11 @@ private fun FolderShowMoreRow(hidden: Int, onClick: () -> Unit) {
             AppIcons.KeyboardArrowDown,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(16.dp),
         )
         Text(
             stringResource(R.string.sessionlist_folder_show_more, FolderPages.nextPageCount(hidden), hidden),
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.primary,
         )
@@ -4473,9 +4473,9 @@ private fun NewGroupChip(onClick: () -> Unit) {
     val label = stringResource(R.string.sessionlist_new_group)
     Box(
         modifier = Modifier
-            .size(30.dp)
-            .clip(RoundedCornerShape(15.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+            .size(32.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -4496,21 +4496,22 @@ private fun EntryChip(
 ) {
     Box(
         modifier = Modifier
-            .height(30.dp)
-            .clip(RoundedCornerShape(15.dp))
+            .height(32.dp)
+            .clip(RoundedCornerShape(16.dp))
             .background(
                 if (selected) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 13.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            fontSize = 12.5.sp,
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
             color = if (selected) MaterialTheme.colorScheme.surface
-            else MaterialTheme.colorScheme.onSurface,
+            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
         )
     }
 }
