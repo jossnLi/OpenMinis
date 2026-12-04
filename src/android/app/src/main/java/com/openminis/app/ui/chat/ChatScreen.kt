@@ -7065,6 +7065,24 @@ fun ChatScreen(
                             ),
                             interactionSource = interactionSource,
                             decorationBox = { innerTextField ->
+                                // [T-mainflow-p2] The composer is one rounded
+                                // card now. The field itself paints no edge
+                                // (borders/containers below are transparent),
+                                // so this Box supplies the 22dp surface and the
+                                // 0.5dp hairline the design shows — previously
+                                // the text sat on the bare background with an
+                                // invisible boundary.
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(22.dp))
+                                        .background(ChatColors.inputBg)
+                                        .border(
+                                            0.5.dp,
+                                            ChatColors.toolBorder,
+                                            RoundedCornerShape(22.dp),
+                                        ),
+                                ) {
                                 OutlinedTextFieldDefaults.DecorationBox(
                                     value = inputText,
                                     innerTextField = innerTextField,
@@ -7165,10 +7183,11 @@ fun ChatScreen(
                                     // right than every other composer
                                     // element.
                                     contentPadding = PaddingValues(
-                                        horizontal = 12.dp,
-                                        vertical = 7.dp,
+                                        horizontal = 14.dp,
+                                        vertical = 10.dp,
                                     ),
                                 )
+                                }
                             },
                         )
                     }
@@ -7177,10 +7196,11 @@ fun ChatScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            // T185: 12dp horizontal lines the +/slash and
-                            // mic/send icon-button column up with the
-                            // attachment row + textfield + Move-to popup.
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            // [T-mainflow-p2] Aligned to the new card's inner
+                            // edge (14dp) and pulled up to 4dp so the row reads
+                            // as the card's bottom bar rather than a separate
+                            // strip floating under it.
+                            .padding(horizontal = 14.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         // Left: + button (iOS: 34×34 circle, secondary bg)

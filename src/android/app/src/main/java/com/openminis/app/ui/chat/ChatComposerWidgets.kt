@@ -317,11 +317,12 @@ internal fun InputCircleButton(
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    // [T-mainflow-p2] No filled disc and no ring: the composer's four controls
+    // read as one row of plain glyphs inside the card, like the design. The
+    // 38dp box keeps the tap target intact, and the ripple still shows press.
     Box(
         modifier = Modifier
             .size(38.dp)
-            .background(ChatColors.inputIconBg, CircleShape)
-            .border(0.5.dp, ChatColors.inputIconBorder, CircleShape)
             .clip(CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
