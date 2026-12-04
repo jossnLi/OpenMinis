@@ -6,7 +6,6 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,11 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -133,7 +129,7 @@ fun ProviderListScreen(
                 Icon(
                     AppIcons.Add,
                     contentDescription = stringResource(R.string.provider_list_add_provider),
-                    tint = Color(0xFF2E8BEF),
+                    tint = Color(0xFF0A84FF),
                 )
             }
         },
@@ -146,11 +142,17 @@ fun ProviderListScreen(
                     .padding(horizontal = 16.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                    .padding(start = 16.dp, end = 16.dp, top = 30.dp, bottom = 24.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 34.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ProvidersEmptyMark(modifier = Modifier.size(52.dp))
+                // Same mark as the settings row that leads here. Knockouts are
+                // painted in the card colour, so it has to be the card's own.
+                SettingsProviderGlyph(
+                    tint = Color(0xFF0A84FF),
+                    cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.size(42.dp),
+                )
                 Text(
                     text = stringResource(R.string.provider_list_no_providers_configured),
                     style = MaterialTheme.typography.bodyMedium,
@@ -161,23 +163,6 @@ fun ProviderListScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                 )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp)
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF171D1C))
-                        .clickable(onClick = onAddProvider),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(R.string.provider_list_add_provider),
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color.White,
-                    )
-                }
             }
         } else {
             // [T-provider-list-status-sections] Sections are STATUS, not
@@ -290,7 +275,7 @@ fun ProviderListScreen(
                         AppIcons.Add,
                         contentDescription = null,
                         modifier = Modifier.size(22.dp),
-                        tint = Color(0xFF2E8BEF),
+                        tint = Color(0xFF0A84FF),
                     )
                     Spacer(Modifier.width(16.dp))
                     Text(stringResource(R.string.provider_list_add_provider), style = MaterialTheme.typography.bodyLarge)
@@ -726,52 +711,11 @@ private fun ShadowVoiceRow(
     }
 }
 
-/**
- * Empty-state mark: a hairline card holding three provider slots, each with a
- * dot in a provider's own brand colour. It reads as "the providers you add land
- * here" — a padlock or a generic sparkle says nothing about providers and made
- * the empty screen look like a permissions wall.
- */
-@Composable
-private fun ProvidersEmptyMark(modifier: Modifier = Modifier) {
-    val frame = Color(0xFF2E8BEF)
-    val hairline = Color(0xFFD8D8DE)
-    val textLine = Color(0xFFC7C7CC)
-    Canvas(modifier = modifier) {
-        val u = size.minDimension / 24f
-        fun p(v: Float) = v * u
-
-        drawRoundRect(
-            color = frame,
-            topLeft = Offset(p(4.4f), p(3.6f)),
-            size = Size(p(15.2f), p(16.8f)),
-            cornerRadius = CornerRadius(p(2.8f)),
-            style = Stroke(width = p(1.7f)),
-        )
-        drawLine(hairline, Offset(p(4.4f), p(9.2f)), Offset(p(19.6f), p(9.2f)), strokeWidth = p(1.4f))
-        drawLine(hairline, Offset(p(4.4f), p(14.8f)), Offset(p(19.6f), p(14.8f)), strokeWidth = p(1.4f))
-
-        drawCircle(Color(0xFF10A37F), radius = p(1.15f), center = Offset(p(7.6f), p(6.4f)))
-        drawCircle(Color(0xFFD97757), radius = p(1.15f), center = Offset(p(7.6f), p(12f)))
-        drawCircle(Color(0xFF9B72CB), radius = p(1.15f), center = Offset(p(7.6f), p(17.6f)))
-
-        listOf(6.4f, 12f, 17.6f).forEach { row ->
-            drawLine(
-                textLine,
-                Offset(p(10.8f), p(row)),
-                Offset(p(15.6f), p(row)),
-                strokeWidth = p(1.5f),
-                cap = StrokeCap.Round,
-            )
-        }
-    }
-}
-
 /** Dashed hairline row that appends "add provider" to the end of the list. */
 @Composable
 private fun AddProviderGhostRow(onClick: () -> Unit) {
-    val border = Color(0xFF2E8BEF)
-    val accent = Color(0xFF2E8BEF)
+    val border = Color(0xFF0A84FF)
+    val accent = Color(0xFF0A84FF)
     Row(
         modifier = Modifier
             .fillMaxWidth()

@@ -799,6 +799,32 @@ private fun SettingsGlyphView(
     )
 }
 
+/**
+ * The "cloud + keyhole" mark, drawable from screens outside this file.
+ *
+ * The provider list's empty state sits one tap away from the settings row that
+ * opens it, so it shows the same glyph rather than a look-alike: one vector, one
+ * tint, and a change here propagates to both.
+ *
+ * [cardColor] must match the surface behind the glyph — the knockout paths (the
+ * keyhole ring and its stem) are painted in that colour, and a mismatch shows up
+ * as a pale blot on the card.
+ */
+@Composable
+internal fun SettingsProviderGlyph(
+    tint: Color,
+    cardColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val vector = remember(tint, cardColor) { SettingsGlyphs.CloudKey.toVector(tint, cardColor) }
+    Icon(
+        imageVector = vector,
+        contentDescription = null,
+        tint = Color.Unspecified,
+        modifier = modifier,
+    )
+}
+
 // ─── Title bar ────────────────────────────────────────────────────────────────
 
 /**
