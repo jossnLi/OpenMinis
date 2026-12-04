@@ -1,5 +1,6 @@
 package com.openminis.app.ui.components
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -21,17 +22,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ArrowCircleDown
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -248,7 +238,7 @@ fun UnifiedModelPickerSheet(
                         label = null,
                         leadingIcon = {
                             Icon(
-                                Icons.Default.Search,
+                                AppIcons.Search,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -258,7 +248,7 @@ fun UnifiedModelPickerSheet(
                             if (searchText.isNotEmpty()) {
                                 IconButton(onClick = { searchText = "" }) {
                                     Icon(
-                                        Icons.Default.Close,
+                                        AppIcons.Close,
                                         contentDescription = stringResource(R.string.model_picker_search_clear),
                                         modifier = Modifier.size(18.dp),
                                     )
@@ -344,8 +334,8 @@ fun UnifiedModelPickerSheet(
                                     selectedId == null ||
                                         boundGroup.memberEntryIds.contains(selectedId)
                                 Icon(
-                                    if (groupSelected) Icons.Default.CheckCircle
-                                    else Icons.Default.RadioButtonUnchecked,
+                                    if (groupSelected) AppIcons.CheckBox
+                                    else AppIcons.RadioButtonUnchecked,
                                     contentDescription = null,
                                     tint = if (groupSelected) Color(0xFF34C759)
                                     else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
@@ -353,7 +343,7 @@ fun UnifiedModelPickerSheet(
                                 )
                                 Spacer(Modifier.width(10.dp))
                                 Icon(
-                                    Icons.Default.Layers,
+                                    AppIcons.Layers,
                                     contentDescription = null,
                                     tint = Color(0xFF007AFF),
                                     modifier = Modifier.size(18.dp),
@@ -377,7 +367,7 @@ fun UnifiedModelPickerSheet(
                                                 .padding(horizontal = 5.dp, vertical = 1.dp),
                                         ) {
                                             Icon(
-                                                Icons.Default.ArrowCircleDown,
+                                                AppIcons.ArrowCircleDown,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(9.dp),
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
@@ -420,8 +410,8 @@ fun UnifiedModelPickerSheet(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        if (groupExpanded) Icons.Default.KeyboardArrowUp
-                                        else Icons.Default.KeyboardArrowDown,
+                                        if (groupExpanded) AppIcons.KeyboardArrowUp
+                                        else AppIcons.KeyboardArrowDown,
                                         contentDescription = null,
                                         modifier = Modifier.size(16.dp),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -738,8 +728,8 @@ fun UnifiedModelPickerSheet(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        if (collapsed) Icons.Default.KeyboardArrowDown
-                                        else Icons.Default.KeyboardArrowUp,
+                                        if (collapsed) AppIcons.KeyboardArrowDown
+                                        else AppIcons.KeyboardArrowUp,
                                         contentDescription = null,
                                         modifier = Modifier.size(16.dp),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -816,7 +806,7 @@ fun UnifiedModelPickerSheet(
                                             modifier = Modifier.size(32.dp),
                                         ) {
                                             Icon(
-                                                Icons.Outlined.Bolt,
+                                                AppIcons.Bolt,
                                                 contentDescription = stringResource(R.string.quicktest_button),
                                                 tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(18.dp),
@@ -869,7 +859,7 @@ private fun PickerSectionHeader(
 @Composable
 private fun SelectionMark(selected: Boolean) {
     Icon(
-        if (selected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+        if (selected) AppIcons.CheckBox else AppIcons.RadioButtonUnchecked,
         contentDescription = null,
         tint = if (selected) Color(0xFF007AFF)
         else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),

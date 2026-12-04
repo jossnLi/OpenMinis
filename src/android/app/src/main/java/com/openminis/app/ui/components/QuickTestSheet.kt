@@ -1,5 +1,6 @@
 package com.openminis.app.ui.components
 
+import com.openminis.app.ui.theme.AppIcons
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -17,16 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.GraphicEq
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -97,10 +88,10 @@ enum class QuickTestKind {
 
     val icon: ImageVector
         get() = when (this) {
-            TEXT -> Icons.Outlined.TextFields
-            IMAGE_GEN -> Icons.Outlined.Image
-            SPEECH_OUT -> Icons.Outlined.GraphicEq
-            TRANSCRIPTION -> Icons.Outlined.Mic
+            TEXT -> AppIcons.TextFields
+            IMAGE_GEN -> AppIcons.Image
+            SPEECH_OUT -> AppIcons.GraphicEq
+            TRANSCRIPTION -> AppIcons.Mic
         }
 }
 
@@ -189,7 +180,7 @@ fun QuickTestSheet(
                     enabled = !isRunning,
                 ) {
                     Icon(
-                        Icons.Filled.Refresh,
+                        AppIcons.Refresh,
                         contentDescription = stringResource(R.string.quicktest_run_again),
                     )
                 }
@@ -212,7 +203,7 @@ fun QuickTestSheet(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Outlined.Bolt,
+                        AppIcons.Bolt,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp),
@@ -282,14 +273,14 @@ private fun StatusBadge(run: QuickTestRun) {
             strokeWidth = 2.dp,
         )
         is QuickTestState.Failure -> Icon(
-            Icons.Filled.Cancel,
+            AppIcons.Cancel,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.error,
             modifier = Modifier.size(18.dp),
         )
         else -> Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                Icons.Filled.CheckCircle,
+                AppIcons.CheckBox,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(18.dp),
@@ -393,7 +384,7 @@ private fun AudioReplyContent(data: ByteArray) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { if (!isPlaying) play() }) {
             Icon(
-                if (isPlaying) Icons.Outlined.GraphicEq else Icons.Filled.PlayArrow,
+                if (isPlaying) AppIcons.GraphicEq else AppIcons.PlayArrow,
                 contentDescription = stringResource(
                     if (isPlaying) R.string.quicktest_audio_play else R.string.quicktest_audio_replay,
                 ),

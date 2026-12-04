@@ -1,5 +1,6 @@
 package com.openminis.app.ui.sandbox
 
+import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.R
 import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
@@ -21,27 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.AppShortcut
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.Terminal
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -68,11 +49,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.filled.FolderZip
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.heightIn
@@ -121,7 +97,7 @@ fun FileBrowserScreen(
                 title = { Text(stringResource(R.string.filebrowser_title)) },
                 navigationIcon = {
                     IconButton(onClick = handleBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
+                        Icon(AppIcons.ArrowLeft, contentDescription = stringResource(R.string.common_back))
                     }
                 },
                 actions = {
@@ -173,7 +149,7 @@ fun FileBrowserScreen(
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(
-                                Icons.Filled.Folder,
+                                AppIcons.Folder,
                                 contentDescription = null,
                                 modifier = Modifier.size(48.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -305,7 +281,7 @@ private fun BreadcrumbBar(
             }
             if (slotIndex < slots.lastIndex) {
                 Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    AppIcons.KeyboardArrowRight,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -366,7 +342,7 @@ private fun CollapsedBreadcrumbCapsule(
             hidden.forEach { (index, name) ->
                 DropdownMenuItem(
                     text = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leadingIcon = { Icon(Icons.Filled.Folder, contentDescription = null) },
+                    leadingIcon = { Icon(AppIcons.Folder, contentDescription = null) },
                     onClick = {
                         expanded = false
                         onNavigate(index)
@@ -507,7 +483,7 @@ private fun FileItemRow(
         if (item.isDirectory) {
             // A softer chevron than the name's color (iOS: tertiary, semibold).
             Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                AppIcons.KeyboardArrowRight,
                 contentDescription = null,
                 modifier = Modifier.padding(end = 8.dp).size(22.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
@@ -517,7 +493,7 @@ private fun FileItemRow(
             // 32 dp circles in 44 dp touch targets.
             Box {
                 RowActionButton(
-                    icon = Icons.Filled.MoreVert,
+                    icon = AppIcons.MoreVert,
                     contentDescription = stringResource(R.string.filebrowser_more_action),
                     onClick = { menuExpanded = true },
                 )
@@ -532,7 +508,7 @@ private fun FileItemRow(
                 )
             }
             RowActionButton(
-                icon = Icons.Filled.Share,
+                icon = AppIcons.Share,
                 contentDescription = stringResource(R.string.filepreview_share),
                 onClick = { shareFile(context, item) },
             )
@@ -582,7 +558,7 @@ private fun FileIconTile(kind: FileIconKind, isSymlink: Boolean) {
                     .border(1.5.dp, MaterialTheme.colorScheme.surface, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Filled.Link, contentDescription = null, modifier = Modifier.size(9.dp), tint = Color.White)
+                Icon(AppIcons.Link, contentDescription = null, modifier = Modifier.size(9.dp), tint = Color.White)
             }
         }
     }
@@ -630,7 +606,7 @@ private fun FileRowMenu(
     com.openminis.app.ui.components.MinisMenu(expanded = expanded, onDismissRequest = onDismiss) {
         DropdownMenuItem(
             text = { Text(stringResource(R.string.filebrowser_copy_abs_path)) },
-            leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
+            leadingIcon = { Icon(AppIcons.ContentCopy, contentDescription = null) },
             onClick = {
                 onDismiss()
                 val clip = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
@@ -651,7 +627,7 @@ private fun FileRowMenu(
         if (false && isHtml) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.webapp_add_to_home)) },
-                leadingIcon = { Icon(Icons.Filled.AppShortcut, contentDescription = null) },
+                leadingIcon = { Icon(AppIcons.AppShortcut, contentDescription = null) },
                 onClick = {
                     onDismiss()
                     val triple = com.openminis.app.webapp.WebAppPathResolver.inferScope(item.file)
@@ -674,7 +650,7 @@ private fun FileRowMenu(
             val danger = MaterialTheme.colorScheme.error
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.delete), color = danger) },
-                leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null, tint = danger) },
+                leadingIcon = { Icon(AppIcons.Delete, contentDescription = null, tint = danger) },
                 onClick = {
                     onDismiss()
                     onDelete()
@@ -716,16 +692,16 @@ internal enum class FileIconKind {
 }
 
 private fun FileIconKind.icon(): ImageVector = when (this) {
-    FileIconKind.FOLDER -> Icons.Filled.Folder
-    FileIconKind.CODE -> Icons.Filled.Code
-    FileIconKind.SHELL -> Icons.Filled.Terminal
-    FileIconKind.IMAGE -> Icons.Filled.Image
-    FileIconKind.AUDIO -> Icons.Filled.MusicNote
-    FileIconKind.VIDEO -> Icons.Filled.Movie
-    FileIconKind.TEXT -> Icons.Filled.Description
-    FileIconKind.PDF -> Icons.Filled.PictureAsPdf
-    FileIconKind.ARCHIVE -> Icons.Filled.FolderZip
-    FileIconKind.OTHER -> Icons.AutoMirrored.Filled.InsertDriveFile
+    FileIconKind.FOLDER -> AppIcons.Folder
+    FileIconKind.CODE -> AppIcons.Code
+    FileIconKind.SHELL -> AppIcons.Terminal
+    FileIconKind.IMAGE -> AppIcons.Image
+    FileIconKind.AUDIO -> AppIcons.MusicNote
+    FileIconKind.VIDEO -> AppIcons.Movie
+    FileIconKind.TEXT -> AppIcons.Description
+    FileIconKind.PDF -> AppIcons.PictureAsPdf
+    FileIconKind.ARCHIVE -> AppIcons.FolderZip
+    FileIconKind.OTHER -> AppIcons.InsertDriveFile
 }
 
 /** Folders take the app accent; files a fixed color per type (iOS tints). */
@@ -756,7 +732,7 @@ private fun MoreMenu(
     var expanded by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { expanded = true }) {
-            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.filebrowser_more_action))
+            Icon(AppIcons.MoreVert, contentDescription = stringResource(R.string.filebrowser_more_action))
         }
         com.openminis.app.ui.components.MinisMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             // Display options — sort key choices first so the most
@@ -771,7 +747,7 @@ private fun MoreMenu(
                     })) },
                     leadingIcon = {
                         if (key == sortKey) {
-                            Icon(Icons.Filled.Check, contentDescription = null)
+                            Icon(AppIcons.CheckBox, contentDescription = null)
                         } else {
                             Spacer(modifier = Modifier.size(24.dp))
                         }
@@ -787,7 +763,7 @@ private fun MoreMenu(
                 text = { Text(stringResource(if (ascending) R.string.filebrowser_sort_ascending else R.string.filebrowser_sort_descending)) },
                 leadingIcon = {
                     Icon(
-                        if (ascending) Icons.Filled.ArrowUpward else Icons.Filled.ArrowDownward,
+                        if (ascending) AppIcons.ArrowUpward else AppIcons.ArrowDownward,
                         contentDescription = null,
                     )
                 },
@@ -800,7 +776,7 @@ private fun MoreMenu(
                 text = { Text(stringResource(R.string.filebrowser_sort_folders_first)) },
                 leadingIcon = {
                     if (foldersFirst) {
-                        Icon(Icons.Filled.Check, contentDescription = null)
+                        Icon(AppIcons.CheckBox, contentDescription = null)
                     } else {
                         Spacer(modifier = Modifier.size(24.dp))
                     }
@@ -819,7 +795,7 @@ private fun MoreMenu(
                 },
                 leadingIcon = {
                     Icon(
-                        if (showHidden) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                        if (showHidden) AppIcons.VisibilityOff else AppIcons.Visibility,
                         contentDescription = null,
                     )
                 },

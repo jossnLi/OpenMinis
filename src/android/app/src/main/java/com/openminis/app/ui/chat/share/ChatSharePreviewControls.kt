@@ -1,5 +1,6 @@
 package com.openminis.app.ui.chat.share
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -22,11 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -124,14 +120,14 @@ internal fun ChatShareFormatSwitch(
         }
         Row {
             FormatSegment(
-                ChatExportOptions.Format.IMAGE, stringResource(R.string.chat_share_long_image), Icons.Outlined.Image,
+                ChatExportOptions.Format.IMAGE, stringResource(R.string.chat_share_long_image), AppIcons.Image,
                 selected = format == ChatExportOptions.Format.IMAGE,
                 blocked = imageUnavailable,
                 onClick = { select(ChatExportOptions.Format.IMAGE) },
                 onFrame = { frames[ChatExportOptions.Format.IMAGE] = it },
             )
             FormatSegment(
-                ChatExportOptions.Format.PDF, stringResource(R.string.chat_share_pdf), Icons.Outlined.Description,
+                ChatExportOptions.Format.PDF, stringResource(R.string.chat_share_pdf), AppIcons.Description,
                 selected = format == ChatExportOptions.Format.PDF,
                 blocked = false,
                 onClick = { select(ChatExportOptions.Format.PDF) },
@@ -217,7 +213,7 @@ internal fun ChatShareToast(message: ChatShareToastMessage?, onDone: (ChatShareT
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
             Icon(
-                if (m.info) Icons.Filled.Info else Icons.Filled.CheckCircle,
+                if (m.info) AppIcons.Info else AppIcons.CheckBox,
                 contentDescription = null,
                 tint = Color.White,
                 modifier = Modifier.size(16.dp),

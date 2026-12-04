@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings.backup
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,8 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -179,7 +178,7 @@ private fun PackageRow(
             }
             IconButton(onClick = onDelete) {
                 Icon(
-                    Icons.Outlined.Delete,
+                    AppIcons.Delete,
                     contentDescription = stringResource(R.string.backup_dest_delete_confirm),
                     tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(20.dp),

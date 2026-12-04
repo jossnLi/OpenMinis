@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.theme.AppIcons
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -19,18 +20,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.BatteryFull
-import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.Layers
-import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -147,7 +139,7 @@ fun BackgroundSettingsScreen(onBack: () -> Unit) {
                 title = { Text(stringResource(R.string.bg_section_header)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                        Icon(AppIcons.ArrowLeft, contentDescription = null)
                     }
                 },
             )
@@ -167,7 +159,7 @@ fun BackgroundSettingsScreen(onBack: () -> Unit) {
             // BackgroundSettingsRepository.DEFAULT_TASK_NOTIFICATIONS).
             BgSectionTitle(stringResource(R.string.settings_section_notifications))
             BgToggleRow(
-                icon = Icons.Outlined.NotificationsActive,
+                icon = AppIcons.NotificationsActive,
                 iconColor = Color(0xFF007AFF),
                 title = stringResource(R.string.settings_task_notifications),
                 checked = taskNotificationsEnabled,
@@ -182,7 +174,7 @@ fun BackgroundSettingsScreen(onBack: () -> Unit) {
             // immediately makes the UI reflect ready-to-use state.
             Spacer(Modifier.size(8.dp))
             BgToggleRow(
-                icon = Icons.Outlined.Layers,
+                icon = AppIcons.Layers,
                 iconColor = Color(0xFF5856D6),
                 title = stringResource(R.string.settings_bg_overlay),
                 // [T-android-overlay-toggle-reflects-intent] Reflect the user's
@@ -238,7 +230,7 @@ fun BackgroundSettingsScreen(onBack: () -> Unit) {
             // devices/versions that don't support it.
             Spacer(Modifier.size(8.dp))
             BgToggleRow(
-                icon = Icons.Outlined.Bolt,
+                icon = AppIcons.Bolt,
                 iconColor = Color(0xFF34C759),
                 title = stringResource(R.string.settings_dynamic_island),
                 checked = dynamicIslandEnabled && dynamicIslandCapable,
@@ -267,7 +259,7 @@ fun BackgroundSettingsScreen(onBack: () -> Unit) {
             var countdownMenu by remember { mutableStateOf(false) }
             Box {
                 BgRow(
-                    icon = Icons.Outlined.Timer,
+                    icon = AppIcons.Timer,
                     iconColor = Color(0xFFFF9500),
                     title = stringResource(R.string.settings_scheduled_countdown),
                     subtitle = countdownLabels.getOrNull(scheduledCountdownLead),
@@ -278,7 +270,7 @@ fun BackgroundSettingsScreen(onBack: () -> Unit) {
                         DropdownMenuItem(
                             text = { Text(label) },
                             trailingIcon = {
-                                if (i == scheduledCountdownLead) Icon(Icons.Default.Check, contentDescription = null)
+                                if (i == scheduledCountdownLead) Icon(AppIcons.CheckBox, contentDescription = null)
                             },
                             onClick = {
                                 countdownMenu = false
@@ -293,7 +285,7 @@ fun BackgroundSettingsScreen(onBack: () -> Unit) {
             Spacer(Modifier.size(16.dp))
             BgSectionTitle(stringResource(R.string.battery_opt_section_title))
             BgRow(
-                icon = Icons.Outlined.BatteryFull,
+                icon = AppIcons.BatteryFull,
                 iconColor = if (ignoringOptimizations) Color(0xFF34C759) else Color(0xFFFF9500),
                 title = stringResource(R.string.battery_opt_row_title),
                 subtitle = if (ignoringOptimizations) {
@@ -313,7 +305,7 @@ fun BackgroundSettingsScreen(onBack: () -> Unit) {
                 Spacer(Modifier.size(16.dp))
                 BgSectionTitle(stringResource(R.string.rom_autostart_section_title))
                 BgRow(
-                    icon = Icons.Outlined.PhoneAndroid,
+                    icon = AppIcons.PhoneAndroid,
                     iconColor = Color(0xFFFF9500),
                     title = stringResource(R.string.rom_autostart_row_title),
                     subtitle = stringResource(

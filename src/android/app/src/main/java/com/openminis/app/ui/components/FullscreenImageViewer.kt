@@ -1,5 +1,6 @@
 package com.openminis.app.ui.components
 
+import com.openminis.app.ui.theme.AppIcons
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ContentValues
@@ -36,11 +37,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -247,7 +243,7 @@ fun FullscreenImageViewer(
                         .padding(8.dp),
                 ) {
                     Icon(
-                        Icons.Default.Close,
+                        AppIcons.Close,
                         contentDescription = "Close",
                         tint = Color.White,
                         modifier = Modifier.size(28.dp),
@@ -287,7 +283,7 @@ fun FullscreenImageViewer(
                 ) {
                     // Copy
                     ImageActionButton(
-                        icon = Icons.Outlined.ContentCopy,
+                        icon = AppIcons.ContentCopy,
                         label = stringResource(R.string.image_action_copy),
                         onClick = {
                             // T139: copyBitmapToClipboard is now self-contained —
@@ -300,7 +296,7 @@ fun FullscreenImageViewer(
                     // concurrent loadBitmap coroutines (OOM on big PNGs).
                     var sharing by remember { mutableStateOf(false) }
                     ImageActionButton(
-                        icon = Icons.Outlined.Share,
+                        icon = AppIcons.Share,
                         label = stringResource(R.string.image_action_share),
                         onClick = onClick@{
                             if (sharing) return@onClick
@@ -318,7 +314,7 @@ fun FullscreenImageViewer(
                     val savedToAlbumMsg = stringResource(R.string.image_saved_to_album_toast)
                     val saveFailedMsg = stringResource(R.string.image_save_failed_toast)
                     ImageActionButton(
-                        icon = Icons.Outlined.Download,
+                        icon = AppIcons.Download,
                         label = stringResource(R.string.image_action_save),
                         onClick = {
                             scope.launch {

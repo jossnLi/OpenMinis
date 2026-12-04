@@ -1,5 +1,6 @@
 package com.openminis.app.ui.chat
 
+import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.ui.components.DecorativeSpinner
 import android.content.Context
 import android.content.SharedPreferences
@@ -26,14 +27,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardReturn
-import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.outlined.HelpOutline
-import androidx.compose.material.icons.outlined.StopCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -260,7 +253,7 @@ fun ComposerSendButton(
             )
         } else {
             Icon(
-                Icons.Default.ArrowUpward,
+                AppIcons.ArrowUpward,
                 contentDescription = "Send",
                 tint = if (canActivate) ChatColors.background
                 else ChatColors.primaryText.copy(alpha = 0.5f),
@@ -309,13 +302,13 @@ private fun SendReturnModeMenu(
     ) {
         ReturnModeRow(
             label = stringResource(R.string.send_return_mode_sends),
-            icon = Icons.AutoMirrored.Outlined.Send,
+            icon = AppIcons.Send,
             selected = sendsOnReturn,
             onClick = { onSelect(true) },
         )
         ReturnModeRow(
             label = stringResource(R.string.send_return_mode_newline),
-            icon = Icons.AutoMirrored.Outlined.KeyboardReturn,
+            icon = AppIcons.KeyboardReturn,
             selected = !sendsOnReturn,
             onClick = { onSelect(false) },
         )
@@ -459,7 +452,7 @@ private fun ReturnModeRow(
         )
         if (selected) {
             Icon(
-                Icons.Default.Check,
+                AppIcons.CheckBox,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp),
@@ -549,7 +542,7 @@ fun ComposerStopButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            Icons.Default.Stop,
+            AppIcons.Stop,
             contentDescription = contentDescription,
             tint = Color.White,
             modifier = Modifier.size(20.dp),
@@ -571,13 +564,13 @@ fun ComposerStopButton(
             }
             ReturnModeRow(
                 label = stringResource(R.string.stop_mode_immediately),
-                icon = Icons.Outlined.StopCircle,
+                icon = AppIcons.StopCircle,
                 selected = !confirmBeforeStopping,
                 onClick = { select(false) },
             )
             ReturnModeRow(
                 label = stringResource(R.string.appearance_confirm_before_stopping_title),
-                icon = Icons.Outlined.HelpOutline,
+                icon = AppIcons.HelpOutline,
                 selected = confirmBeforeStopping,
                 onClick = { select(true) },
             )

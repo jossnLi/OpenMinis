@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,12 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Chat
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -217,7 +212,7 @@ private fun ConfirmRow(
                 )
                 Spacer(Modifier.width(6.dp))
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    imageVector = AppIcons.ArrowForward,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.outline,
                     modifier = Modifier.padding(top = 2.dp),
@@ -241,7 +236,7 @@ private fun ConfirmRow(
             ConfigReadableDivider()
             Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(top = 2.dp)) {
                 Icon(
-                    imageVector = Icons.Outlined.Chat,
+                    imageVector = AppIcons.Chat,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 3.dp).height(14.dp).width(14.dp),
@@ -258,13 +253,13 @@ private fun ConfirmRow(
             ConfigRisk.DESTRUCTIVE -> RiskHint(
                 text = stringResource(R.string.config_confirm_risk_destructive),
                 color = MaterialTheme.colorScheme.error,
-                icon = Icons.Filled.Warning,
+                icon = AppIcons.Warning,
             )
             // iOS: exclamationmark.circle for a sensitive change.
             ConfigRisk.SENSITIVE -> RiskHint(
                 text = stringResource(R.string.config_confirm_risk_sensitive),
                 color = Color(0xFFE65100),
-                icon = Icons.Outlined.ErrorOutline,
+                icon = AppIcons.ErrorOutline,
             )
             else -> Unit
         }

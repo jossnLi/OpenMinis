@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.theme.AppIcons
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -7,9 +8,6 @@ import android.provider.Settings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Accessibility
-import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -124,7 +122,7 @@ fun OffloadPermissionScreen(
         // system-layer status, and (when system-layer is not satisfied) a
         // deeplink back to the OS settings page that fixes it.
         IntegrationSection(
-            iconVector = Icons.Outlined.Accessibility,
+            iconVector = AppIcons.Accessibility,
             iconTint = Color(0xFF34C759),
             sectionHeaderRes = R.string.perm_section_a11y,
             sectionFooterRes = R.string.perm_a11y_section_footer,
@@ -197,7 +195,7 @@ fun OffloadPermissionScreen(
         }
 
         IntegrationSection(
-            iconVector = Icons.Outlined.Shield,
+            iconVector = AppIcons.Fingerprint,
             iconTint = Color(0xFFAF52DE),
             // [T-android-privileged-backend] One section covers both Shizuku
             // and AXManager (they share the same binder slot + protocol);

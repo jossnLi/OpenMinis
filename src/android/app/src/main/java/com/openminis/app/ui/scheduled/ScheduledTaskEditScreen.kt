@@ -1,5 +1,6 @@
 package com.openminis.app.ui.scheduled
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,9 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -45,7 +43,6 @@ import androidx.compose.material3.rememberTimePickerState
 import com.openminis.app.data.model.ThinkingLevel
 import com.openminis.app.ui.chat.localizedName
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -255,7 +252,7 @@ fun ScheduledTaskEditScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
+                            AppIcons.ArrowLeft,
                             contentDescription = stringResource(R.string.back),
                         )
                     }
@@ -612,7 +609,7 @@ private fun EditFormBody(
         HorizontalDivider()
 
         MinisOutlinedButton(onClick = onRunNow, enabled = canRunNow, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(AppIcons.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.scheduled_task_run_now))
         }
@@ -778,7 +775,7 @@ private fun PickerRow(
         trailingIcon = if (onClear != null) {
             {
                 IconButton(onClick = onClear) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(0.dp))
+                    Icon(AppIcons.PlayArrow, contentDescription = null, modifier = Modifier.size(0.dp))
                     Text("✕", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -1000,7 +997,7 @@ private fun ThinkingChoiceRow(label: String, selected: Boolean, onClick: () -> U
         Text(label, modifier = Modifier.weight(1f))
         if (selected) {
             Icon(
-                Icons.Filled.Check,
+                AppIcons.CheckBox,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
             )

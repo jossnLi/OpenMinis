@@ -1,5 +1,6 @@
 package com.openminis.app.ui.chat
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,19 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckBox
-import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Done
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.QuestionMark
-import androidx.compose.material.icons.filled.RadioButtonChecked
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -241,7 +229,7 @@ private fun UserAskWaiting(t: UserAskTypography) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(Icons.Default.QuestionMark, null, tint = tint, modifier = Modifier.size(16.dp))
+        Icon(AppIcons.QuestionMark, null, tint = tint, modifier = Modifier.size(16.dp))
         Text(stringResource(R.string.user_ask_waiting), fontSize = t.secondary.tsp, color = ChatColors.secondaryText)
     }
 }
@@ -438,7 +426,7 @@ private fun PendingHeaderLeading(q: UserAskQuestion, tint: Color, t: UserAskTypo
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                if (q.type == UserAskQuestionType.CONFIRM) Icons.Default.Shield else Icons.Default.QuestionMark,
+                if (q.type == UserAskQuestionType.CONFIRM) AppIcons.CheckBox else AppIcons.QuestionMark,
                 null, tint = tint, modifier = Modifier.size(14.dp),
             )
         }
@@ -467,7 +455,7 @@ private fun Countdown(expiresAtMs: Long, t: UserAskTypography) {
     val left = ((expiresAtMs - now) / 1000).coerceAtLeast(0)
     val color = if (left <= 30) UserAskTint.medium else ChatColors.secondaryText
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        Icon(Icons.Default.Timer, stringResource(R.string.user_ask_time_left), tint = color, modifier = Modifier.size(12.dp))
+        Icon(AppIcons.Timer, stringResource(R.string.user_ask_time_left), tint = color, modifier = Modifier.size(12.dp))
         Text(String.format(java.util.Locale.US, "%d:%02d", left / 60, left % 60), fontSize = t.meta.tsp, fontWeight = FontWeight.Medium, color = color)
     }
 }
@@ -495,9 +483,9 @@ private fun OptionsBody(
         val selected = i in answer.selected && !answer.delegated
         ChoiceRow(
             icon = if (q.multiSelect) {
-                if (selected) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank
+                if (selected) AppIcons.CheckBox else AppIcons.CheckBoxOutlineBlank
             } else {
-                if (selected) Icons.Default.RadioButtonChecked else Icons.Default.RadioButtonUnchecked
+                if (selected) AppIcons.RadioButtonChecked else AppIcons.RadioButtonUnchecked
             },
             selected = selected, tint = tint, t = t,
             onClick = {
@@ -520,9 +508,9 @@ private fun OptionsBody(
     val otherSelected = other.isNotEmpty() && !answer.delegated
     ChoiceRow(
         icon = when {
-            q.isOpenEnded -> Icons.Default.Edit
-            otherSelected -> Icons.Default.RadioButtonChecked
-            else -> Icons.Default.RadioButtonUnchecked
+            q.isOpenEnded -> AppIcons.Edit
+            otherSelected -> AppIcons.RadioButtonChecked
+            else -> AppIcons.RadioButtonUnchecked
         },
         selected = otherSelected, tint = tint, t = t, onClick = { UserAskCenter.noteInteraction(ask.requestId); onInput(InputKind.OTHER) },
     ) {
@@ -536,7 +524,7 @@ private fun OptionsBody(
     }
     if (!q.isOpenEnded) {
         ChoiceRow(
-            icon = if (answer.delegated) Icons.Default.RadioButtonChecked else Icons.Default.RadioButtonUnchecked,
+            icon = if (answer.delegated) AppIcons.RadioButtonChecked else AppIcons.RadioButtonUnchecked,
             selected = answer.delegated, tint = tint, t = t,
             onClick = {
                 UserAskCenter.updateAnswer(ask.requestId, index, UserAskAnswer(delegated = true, note = answer.note))
@@ -552,7 +540,7 @@ private fun OptionsBody(
     }
     val note = answer.note?.trim().orEmpty()
     SecondaryRow(
-        icon = if (note.isEmpty()) Icons.Default.Add else Icons.Default.Edit,
+        icon = if (note.isEmpty()) AppIcons.Add else AppIcons.Edit,
         text = note.ifEmpty { stringResource(R.string.user_ask_add_note) },
         filled = note.isNotEmpty(), t = t, onClick = { UserAskCenter.noteInteraction(ask.requestId); onInput(InputKind.NOTE) },
     )
@@ -562,13 +550,13 @@ private fun OptionsBody(
 private fun ConfirmBody(q: UserAskQuestion, answer: UserAskAnswer, tint: Color, t: UserAskTypography, onInput: (InputKind) -> Unit) {
     q.impact?.takeIf { it.isNotEmpty() }?.let { impact ->
         Row(modifier = Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(Icons.Default.Warning, null, tint = tint, modifier = Modifier.size(14.dp).padding(top = 2.dp))
+            Icon(AppIcons.Warning, null, tint = tint, modifier = Modifier.size(14.dp).padding(top = 2.dp))
             Text(impact, fontSize = t.secondary.tsp, color = ChatColors.primaryText)
         }
     }
     val reason = answer.note?.trim().orEmpty()
     SecondaryRow(
-        icon = if (reason.isEmpty()) Icons.Default.Add else Icons.Default.Edit,
+        icon = if (reason.isEmpty()) AppIcons.Add else AppIcons.Edit,
         text = reason.ifEmpty { stringResource(R.string.user_ask_cancel_with_reason) },
         filled = reason.isNotEmpty(), t = t, onClick = { onInput(InputKind.DENY_REASON) },
     )
@@ -821,10 +809,10 @@ private fun UserAskResolvedCard(
     val anyTimeout = results.any { it.status == UserAskResultStatus.TIMEOUT }
     val anyDenied = results.any { it.status == UserAskResultStatus.DENIED }
     val glyph = when {
-        allDismissed -> Icons.Default.Close
-        anyTimeout -> Icons.Default.Timer
-        anyDenied -> Icons.Default.Close
-        else -> Icons.Default.Done
+        allDismissed -> AppIcons.Close
+        anyTimeout -> AppIcons.Timer
+        anyDenied -> AppIcons.Close
+        else -> AppIcons.CheckBox
     }
     val statusColor = if (dismissReason != null || anyTimeout || anyDenied) ChatColors.secondaryText else tint
     // HOOK(notification, P2): iOS appends "(from notification)" when source == NOTIFICATION.

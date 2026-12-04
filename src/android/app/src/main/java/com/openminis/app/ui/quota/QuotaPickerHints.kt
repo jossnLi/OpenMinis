@@ -1,5 +1,6 @@
 package com.openminis.app.ui.quota
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -7,10 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -121,7 +118,7 @@ fun QuotaSectionHeaderBadge(instanceId: String, onTap: (() -> Unit)?) {
             style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
         )
         if (onTap != null) {
-            Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = fg, modifier = Modifier.size(10.dp))
+            Icon(AppIcons.ChevronRight, contentDescription = null, tint = fg, modifier = Modifier.size(10.dp))
         }
     }
 }
@@ -168,7 +165,7 @@ fun ModelQuotaMemberPill(instanceId: String, modelId: String, onTap: () -> Unit)
             maxLines = 1,
             style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
         )
-        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = fg, modifier = Modifier.size(8.dp))
+        Icon(AppIcons.ChevronRight, contentDescription = null, tint = fg, modifier = Modifier.size(8.dp))
     }
 }
 
@@ -206,7 +203,7 @@ fun ModelQuotaHintView(instanceId: String, modelId: String) {
         modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = spoken },
     ) {
         Icon(
-            if (hint.status == QuotaStatus.rateLimited) Icons.Filled.Timer else Icons.Filled.Error,
+            if (hint.status == QuotaStatus.rateLimited) AppIcons.Timer else AppIcons.Error,
             contentDescription = null,
             tint = color,
             modifier = Modifier.size(10.dp),

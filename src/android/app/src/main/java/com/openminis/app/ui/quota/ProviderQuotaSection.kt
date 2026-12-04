@@ -1,5 +1,6 @@
 package com.openminis.app.ui.quota
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,10 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -116,7 +113,7 @@ fun ProviderQuotaSection(instance: ProviderInstance) {
                         modifier = Modifier.size(28.dp),
                     ) {
                         Icon(
-                            Icons.Filled.Refresh,
+                            AppIcons.Refresh,
                             contentDescription = stringResource(R.string.quota_refresh),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp),
@@ -182,7 +179,7 @@ private fun ColumnScope.SectionContent(st: QuotaState, display: QuotaInstanceDis
             modifier = rowPadding,
         )
         is QuotaInstanceDisplay.Failed -> Row(verticalAlignment = Alignment.CenterVertically, modifier = rowPadding) {
-            Icon(Icons.Outlined.WarningAmber, null, tint = quotaOrange(), modifier = Modifier.size(16.dp))
+            Icon(AppIcons.WarningAmber, null, tint = quotaOrange(), modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
             Text(QuotaText.error(context, display.error), style = MaterialTheme.typography.bodySmall, color = quotaOrange())
         }
@@ -195,7 +192,7 @@ private fun ColumnScope.SectionContent(st: QuotaState, display: QuotaInstanceDis
                     modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp),
                 ) {
                     Icon(
-                        Icons.Filled.Group, null,
+                        AppIcons.Group, null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp),
                     )
                     Spacer(Modifier.width(5.dp))
@@ -373,7 +370,7 @@ fun QuotaDetailSheet(
                     } else {
                         IconButton(onClick = { refresh() }) {
                             Icon(
-                                Icons.Filled.Refresh,
+                                AppIcons.Refresh,
                                 contentDescription = stringResource(R.string.quota_refresh),
                                 tint = MaterialTheme.colorScheme.primary,
                             )

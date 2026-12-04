@@ -1,5 +1,6 @@
 package com.openminis.app.ui.chat
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,8 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -109,7 +108,7 @@ internal fun RetryBadge(attempt: Int, maxAttempts: Int, onClick: () -> Unit) {
             }
             .padding(horizontal = 7.dp, vertical = 2.dp),
     ) {
-        Icon(Icons.Default.Refresh, contentDescription = null, tint = RetryBadgeText, modifier = Modifier.size(12.dp))
+        Icon(AppIcons.Refresh, contentDescription = null, tint = RetryBadgeText, modifier = Modifier.size(12.dp))
         Spacer(Modifier.width(3.dp))
         Text(text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = RetryBadgeText)
     }

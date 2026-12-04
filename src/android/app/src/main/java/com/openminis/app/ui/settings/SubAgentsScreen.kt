@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -11,13 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material3.Icon
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.material3.LocalTextStyle
@@ -169,7 +163,7 @@ fun SubAgentsScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
                             enabled = i > 1,
                         ) {
                             Icon(
-                                Icons.Default.KeyboardArrowUp,
+                                AppIcons.KeyboardArrowUp,
                                 contentDescription = stringResource(R.string.sub_agents_move_up),
                             )
                         }
@@ -178,7 +172,7 @@ fun SubAgentsScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
                             enabled = i < roster.lastIndex,
                         ) {
                             Icon(
-                                Icons.Default.KeyboardArrowDown,
+                                AppIcons.KeyboardArrowDown,
                                 contentDescription = stringResource(R.string.sub_agents_move_down),
                             )
                         }
@@ -191,7 +185,7 @@ fun SubAgentsScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
                 SettingsValueRow(
                     title = stringResource(R.string.sub_agents_add),
                     value = "",
-                    icon = Icons.Default.Add,
+                    icon = AppIcons.Add,
                     onClick = {
                         // [T-sub-agents-v1] Nothing is persisted yet: a
                         // nameless definition is dropped by normalize (the name
@@ -387,7 +381,7 @@ fun SubAgentDetailScreen(agentId: String, onBack: () -> Unit) {
                     thinking = if (enabled) (thinking ?: ThinkingLevel.MEDIUM) else null
                     persist()
                 },
-                icon = Icons.Default.Memory,
+                icon = AppIcons.Memory,
                 iconColor = Color(0xFFAF52DE),
                 showDivider = on,
             )
@@ -561,7 +555,7 @@ private fun SubAgentRosterRow(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                Icons.Default.Groups,
+                AppIcons.Groups,
                 contentDescription = null,
                 tint = com.openminis.app.ui.chat.HelperAccentStatic,
                 modifier = Modifier.size(20.dp),

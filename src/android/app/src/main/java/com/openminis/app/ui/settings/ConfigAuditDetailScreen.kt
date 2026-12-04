@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,9 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Undo
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -114,7 +112,7 @@ fun ConfigAuditDetailScreen(entryId: String, onBack: () -> Unit) {
                 } else {
                     Row(verticalAlignment = Alignment.Top) {
                         Icon(
-                            imageVector = Icons.Filled.History,
+                            imageVector = AppIcons.History,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp),
@@ -144,7 +142,7 @@ fun ConfigAuditDetailScreen(entryId: String, onBack: () -> Unit) {
             ConfigAuditStatus.APPLIED -> SettingsSection {
                 SettingsRow(
                     title = stringResource(R.string.config_audit_detail_revert),
-                    icon = Icons.AutoMirrored.Filled.Undo,
+                    icon = AppIcons.Undo,
                     iconColor = MaterialTheme.colorScheme.error,
                     titleColor = MaterialTheme.colorScheme.error,
                     onClick = { if (!reverting) confirmRevert = true },
@@ -155,7 +153,7 @@ fun ConfigAuditDetailScreen(entryId: String, onBack: () -> Unit) {
             ConfigAuditStatus.REVERTED -> SettingsSection {
                 SettingsRow(
                     title = stringResource(R.string.config_audit_detail_reverted),
-                    icon = Icons.AutoMirrored.Filled.Undo,
+                    icon = AppIcons.Undo,
                     iconColor = Color(0xFF8E5CD9),
                     titleColor = Color(0xFF8E5CD9),
                     showDivider = false,

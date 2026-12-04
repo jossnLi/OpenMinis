@@ -1,5 +1,6 @@
 package com.openminis.app.ui.sessions
 
+import com.openminis.app.ui.theme.AppIcons
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -44,58 +45,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Chat
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DriveFileMove
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.FolderOff
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.outlined.AddComment
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.FolderOff
-import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.Book
-import androidx.compose.material.icons.outlined.Brush
-import androidx.compose.material.icons.outlined.Calculate
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.ChecklistRtl
-import androidx.compose.material.icons.outlined.Circle
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Terminal
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Favorite
-import androidx.compose.material.icons.outlined.Forum
-import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Map
-import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Payments
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Translate
 import android.content.Intent
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -205,23 +154,23 @@ private data class CategoryStyle(val icon: ImageVector, val color: Color)
 // 16 categories matching iOS (ContentView.swift:1897-1916)
 private fun categoryStyle(category: String?): CategoryStyle {
     return when (category?.lowercase()) {
-        "code"         -> CategoryStyle(Icons.Outlined.Code, Color(0xFFF09A37))
-        "writing"      -> CategoryStyle(Icons.Outlined.Description, Color(0xFF3478F6))
-        "research"     -> CategoryStyle(Icons.Outlined.Language, Color(0xFF30B0C7))
-        "analysis"     -> CategoryStyle(Icons.Outlined.BarChart, Color(0xFF5856D6))
-        "creative"     -> CategoryStyle(Icons.Outlined.Brush, Color(0xFFFF2D55))
-        "chat"         -> CategoryStyle(Icons.Outlined.Chat, Color(0xFF34C759))
-        "math"         -> CategoryStyle(Icons.Outlined.Calculate, Color(0xFF9B59B6))
-        "translation"  -> CategoryStyle(Icons.Outlined.Translate, Color(0xFF00BCD4))
-        "health"       -> CategoryStyle(Icons.Outlined.Favorite, Color(0xFFFF3B30))
-        "finance"      -> CategoryStyle(Icons.Outlined.Payments, Color(0xFF00C7BE))
-        "travel"       -> CategoryStyle(Icons.Outlined.Map, Color(0xFFF09A37))
-        "education"    -> CategoryStyle(Icons.Outlined.Book, Color(0xFF3478F6))
-        "design"       -> CategoryStyle(Icons.Outlined.Palette, Color(0xFFFF2D55))
-        "productivity" -> CategoryStyle(Icons.Outlined.CalendarMonth, Color(0xFFFFCC00))
-        "support"      -> CategoryStyle(Icons.Outlined.Tune, Color(0xFF8B6914))
-        "other"        -> CategoryStyle(Icons.Outlined.GridView, Color(0xFF8E8E93))
-        else           -> CategoryStyle(Icons.Outlined.Chat, Color(0xFF8E8E93))
+        "code"         -> CategoryStyle(AppIcons.Code, Color(0xFFF09A37))
+        "writing"      -> CategoryStyle(AppIcons.Description, Color(0xFF3478F6))
+        "research"     -> CategoryStyle(AppIcons.Language, Color(0xFF30B0C7))
+        "analysis"     -> CategoryStyle(AppIcons.BarChart, Color(0xFF5856D6))
+        "creative"     -> CategoryStyle(AppIcons.Brush, Color(0xFFFF2D55))
+        "chat"         -> CategoryStyle(AppIcons.Chat, Color(0xFF34C759))
+        "math"         -> CategoryStyle(AppIcons.Calculate, Color(0xFF9B59B6))
+        "translation"  -> CategoryStyle(AppIcons.Translate, Color(0xFF00BCD4))
+        "health"       -> CategoryStyle(AppIcons.Favorite, Color(0xFFFF3B30))
+        "finance"      -> CategoryStyle(AppIcons.Payments, Color(0xFF00C7BE))
+        "travel"       -> CategoryStyle(AppIcons.Map, Color(0xFFF09A37))
+        "education"    -> CategoryStyle(AppIcons.Book, Color(0xFF3478F6))
+        "design"       -> CategoryStyle(AppIcons.Palette, Color(0xFFFF2D55))
+        "productivity" -> CategoryStyle(AppIcons.CalendarMonth, Color(0xFFFFCC00))
+        "support"      -> CategoryStyle(AppIcons.Tune, Color(0xFF8B6914))
+        "other"        -> CategoryStyle(AppIcons.GridView, Color(0xFF8E8E93))
+        else           -> CategoryStyle(AppIcons.Chat, Color(0xFF8E8E93))
     }
 }
 
@@ -1013,7 +962,7 @@ fun SessionListScreen(
                                 null
                             },
                         ) {
-                            Icon(Icons.Filled.Tune, contentDescription = stringResource(R.string.sessionlist_settings))
+                            Icon(AppIcons.Tune, contentDescription = stringResource(R.string.sessionlist_settings))
                         }
                     }
                 },
@@ -1046,14 +995,14 @@ fun SessionListScreen(
                             },
                         ) {
                             Icon(
-                                Icons.Outlined.Schedule,
+                                AppIcons.Schedule,
                                 contentDescription = stringResource(R.string.sessionlist_scheduled_tasks),
                             )
                         }
                         // Shell menu (matching iOS trailing shell button: Terminal, Rootfs, Browser)
                         Box {
                             IconButton(onClick = { showOverflowMenu = true }) {
-                                Icon(Icons.Outlined.Terminal, contentDescription = stringResource(R.string.sessionlist_shell))
+                                Icon(AppIcons.Terminal, contentDescription = stringResource(R.string.sessionlist_shell))
                             }
                             MinisMenu(
                                 expanded = showOverflowMenu,
@@ -1068,7 +1017,7 @@ fun SessionListScreen(
                                             viewModel.isSelecting.value = true
                                         },
                                         leadingIcon = {
-                                            Icon(Icons.Outlined.ChecklistRtl, contentDescription = null)
+                                            Icon(AppIcons.CheckBox, contentDescription = null)
                                         },
                                     )
                                     MinisMenuDivider()
@@ -1080,7 +1029,7 @@ fun SessionListScreen(
                                         onTerminalClick()
                                     },
                                     leadingIcon = {
-                                        Icon(Icons.Outlined.Terminal, contentDescription = null)
+                                        Icon(AppIcons.Terminal, contentDescription = null)
                                     },
                                 )
                                 DropdownMenuItem(
@@ -1090,7 +1039,7 @@ fun SessionListScreen(
                                         onRootfsClick()
                                     },
                                     leadingIcon = {
-                                        Icon(Icons.Outlined.Tune, contentDescription = null)
+                                        Icon(AppIcons.Tune, contentDescription = null)
                                     },
                                 )
                                 MinisMenuDivider()
@@ -1102,7 +1051,7 @@ fun SessionListScreen(
                                         showBrowserSheet = true
                                     },
                                     leadingIcon = {
-                                        Icon(Icons.Outlined.Language, contentDescription = null)
+                                        Icon(AppIcons.Language, contentDescription = null)
                                     },
                                 )
                                 DropdownMenuItem(
@@ -1112,7 +1061,7 @@ fun SessionListScreen(
                                         showBrowserSettings = true
                                     },
                                     leadingIcon = {
-                                        Icon(Icons.Outlined.Tune, contentDescription = null)
+                                        Icon(AppIcons.Tune, contentDescription = null)
                                     },
                                 )
                             }
@@ -1494,7 +1443,7 @@ fun SessionListScreen(
                                     },
                             ) {
                                 Icon(
-                                    Icons.Default.KeyboardArrowUp,
+                                    AppIcons.KeyboardArrowUp,
                                     contentDescription = stringResource(R.string.group_collapse),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp),
@@ -1905,7 +1854,7 @@ private fun DualFabRow(
                     ),
                 elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp),
             ) {
-                Icon(Icons.Outlined.AddComment, contentDescription = "New Chat", tint = Color.White, modifier = Modifier.size(24.dp))
+                Icon(AppIcons.AddComment, contentDescription = "New Chat", tint = Color.White, modifier = Modifier.size(24.dp))
             }
             DropdownMenu(
                 expanded = showGroupMenu,
@@ -1914,7 +1863,7 @@ private fun DualFabRow(
                 topGroups.forEach { group ->
                     DropdownMenuItem(
                         text = { Text(group.name) },
-                        leadingIcon = { Icon(Icons.Outlined.AddComment, contentDescription = null) },
+                        leadingIcon = { Icon(AppIcons.AddComment, contentDescription = null) },
                         onClick = {
                             showGroupMenu = false
                             onNewChatWithGroup(group.id)
@@ -1957,7 +1906,7 @@ private fun DualFabRow(
                         .shadow(6.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.15f)),
                     elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp),
                 ) {
-                    Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.sessionlist_search_action), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(24.dp))
+                    Icon(AppIcons.Search, contentDescription = stringResource(R.string.sessionlist_search_action), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(24.dp))
                 }
             }
         }
@@ -1989,7 +1938,7 @@ private fun DualFabRow(
                 singleLine = true,
                 placeholder = { Text(stringResource(R.string.search_chats_placeholder)) },
                 leadingIcon = {
-                    Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(AppIcons.Search, contentDescription = null, modifier = Modifier.size(18.dp))
                 },
                 trailingIcon = {
                     // T46: while debounce is in flight, swap the close icon
@@ -2006,7 +1955,7 @@ private fun DualFabRow(
                         )
                     } else {
                         IconButton(onClick = onSearchDismiss) {
-                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.sessionlist_dismiss), modifier = Modifier.size(18.dp))
+                            Icon(AppIcons.Close, contentDescription = stringResource(R.string.sessionlist_dismiss), modifier = Modifier.size(18.dp))
                         }
                     }
                 },
@@ -2080,7 +2029,7 @@ private fun SelectionToolbar(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
-                        Icons.Default.Share,
+                        AppIcons.Share,
                         contentDescription = stringResource(R.string.sessionlist_export),
                         modifier = Modifier.size(20.dp),
                     )
@@ -2113,7 +2062,7 @@ private fun SelectionToolbar(
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(
-                    Icons.Default.Folder,
+                    AppIcons.Folder,
                     contentDescription = stringResource(R.string.group_move_action),
                     modifier = Modifier.size(20.dp),
                 )
@@ -2129,7 +2078,7 @@ private fun SelectionToolbar(
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(
-                    Icons.Default.Delete,
+                    AppIcons.Delete,
                     contentDescription = stringResource(R.string.delete),
                     tint = if (selectedCount > 0) MaterialTheme.colorScheme.error else Color.Gray,
                     modifier = Modifier.size(20.dp),
@@ -2161,7 +2110,7 @@ private fun SectionHeader(title: String) {
     ) {
         if (isPinned) {
             Icon(
-                imageVector = Icons.Default.PushPin,
+                imageVector = AppIcons.PushPin,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
@@ -2239,7 +2188,7 @@ private fun SessionItemContent(
             isFolderMember = isFolderMember,
             leadingIcon = {
                 Icon(
-                    imageVector = if (isSelected) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
+                    imageVector = if (isSelected) AppIcons.CheckBox else AppIcons.Circle,
                     contentDescription = null,
                     tint = if (isSelected) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2327,7 +2276,7 @@ private fun SessionItemContent(
                     },
                     leadingIcon = {
                         Icon(
-                            if (isPinned) Icons.Default.Close else Icons.Default.PushPin,
+                            if (isPinned) AppIcons.Close else AppIcons.PushPin,
                             contentDescription = null,
                         )
                     },
@@ -2338,12 +2287,12 @@ private fun SessionItemContent(
                     text = {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.sessionlist_export))
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(AppIcons.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(16.dp))
                         }
                     },
                     onClick = { showExportSub = !showExportSub },
                     leadingIcon = {
-                        Icon(Icons.Default.Share, contentDescription = null)
+                        Icon(AppIcons.Share, contentDescription = null)
                     },
                 )
                 if (showExportSub) {
@@ -2370,7 +2319,7 @@ private fun SessionItemContent(
                         onEditRequest(session)
                     },
                     leadingIcon = {
-                        Icon(Icons.Default.Edit, contentDescription = null)
+                        Icon(AppIcons.Edit, contentDescription = null)
                     },
                 )
                 // Regenerate Title
@@ -2381,7 +2330,7 @@ private fun SessionItemContent(
                         onRegenerateTitle(session.id)
                     },
                     leadingIcon = {
-                        Icon(Icons.Default.Refresh, contentDescription = null)
+                        Icon(AppIcons.Refresh, contentDescription = null)
                     },
                 )
                 // Duplicate
@@ -2392,7 +2341,7 @@ private fun SessionItemContent(
                         onDuplicate(session.id)
                     },
                     leadingIcon = {
-                        Icon(Icons.Default.ContentCopy, contentDescription = null)
+                        Icon(AppIcons.ContentCopy, contentDescription = null)
                     },
                 )
                 // Move to / Change Group
@@ -2419,8 +2368,8 @@ private fun SessionItemContent(
                     },
                     leadingIcon = {
                         Icon(
-                            if (isFiled) Icons.Default.DriveFileMove
-                            else Icons.Default.Folder,
+                            if (isFiled) AppIcons.DriveFileMove
+                            else AppIcons.Folder,
                             contentDescription = null,
                         )
                     },
@@ -2437,7 +2386,7 @@ private fun SessionItemContent(
                         onEnterSelect(session.id)
                     },
                     leadingIcon = {
-                        Icon(Icons.Outlined.ChecklistRtl, contentDescription = null)
+                        Icon(AppIcons.CheckBox, contentDescription = null)
                     },
                 )
                 MinisMenuDivider()
@@ -2450,7 +2399,7 @@ private fun SessionItemContent(
                     },
                     leadingIcon = {
                         Icon(
-                            Icons.Default.Delete,
+                            AppIcons.Delete,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.error,
                         )
@@ -2585,7 +2534,7 @@ private fun FolderShowMoreRow(hidden: Int, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(
-            Icons.Filled.KeyboardArrowDown,
+            AppIcons.KeyboardArrowDown,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(18.dp),
@@ -2955,14 +2904,14 @@ private fun FolderCard(
                 ) {
                     if (block.folder.isPinned) {
                         Icon(
-                            Icons.Default.PushPin,
+                            AppIcons.PushPin,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.outline,
                             modifier = Modifier.size(12.dp),
                         )
                     }
                     Icon(
-                        Icons.Default.KeyboardArrowDown,
+                        AppIcons.KeyboardArrowDown,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.outline,
                         modifier = Modifier
@@ -3008,19 +2957,19 @@ private fun FolderCard(
                         )
                     },
                     onClick = { menuOpen = false; onTogglePin() },
-                    leadingIcon = { menuIcon(Icons.Outlined.PushPin) },
+                    leadingIcon = { menuIcon(AppIcons.PushPin) },
                 )
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.group_rename)) },
                     onClick = { menuOpen = false; onRename() },
-                    leadingIcon = { menuIcon(Icons.Outlined.Edit) },
+                    leadingIcon = { menuIcon(AppIcons.Edit) },
                 )
                 // iOS folder menu parity: "New Chat in Group" (plus.bubble)
                 // sits between Rename and the divider.
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.group_new_chat_in)) },
                     onClick = { menuOpen = false; onNewChatInGroup() },
-                    leadingIcon = { menuIcon(Icons.Outlined.AddComment) },
+                    leadingIcon = { menuIcon(AppIcons.AddComment) },
                 )
                 MinisMenuDivider()
                 // Dissolve is deliberately NOT destructive-tinted (iOS note):
@@ -3030,7 +2979,7 @@ private fun FolderCard(
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.group_dissolve)) },
                     onClick = { menuOpen = false; onDissolve() },
-                    leadingIcon = { menuIcon(Icons.Outlined.FolderOff) },
+                    leadingIcon = { menuIcon(AppIcons.FolderOff) },
                 )
                 MinisMenuDivider()
                 // The one destructive item, last, with the count in the title
@@ -3048,7 +2997,7 @@ private fun FolderCard(
                     onClick = { menuOpen = false; onDeleteWithSessions() },
                     leadingIcon = {
                         Icon(
-                            Icons.Outlined.Delete,
+                            AppIcons.Delete,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(20.dp),
@@ -3513,7 +3462,7 @@ private fun SessionBadgeOverlay(
                 // Pause glyph (⏸) — mirrors iOS's "pause.fill" badge so the
                 // cross-platform "this task was paused" affordance matches.
                 Icon(
-                    imageVector = Icons.Filled.Pause,
+                    imageVector = AppIcons.Pause,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(9.dp),
@@ -3551,7 +3500,7 @@ private fun OnboardingLanding(
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(
-            imageVector = Icons.Default.AutoAwesome,
+            imageVector = AppIcons.AutoAwesome,
             contentDescription = null,
             modifier = Modifier.size(56.dp),
             tint = MaterialTheme.colorScheme.primary,
@@ -3634,7 +3583,7 @@ private fun OnboardingLanding(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Default.History,
+                    imageVector = AppIcons.History,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -3683,7 +3632,7 @@ private fun SetupStepCard(
         ) {
             if (isDone) {
                 Icon(
-                    imageVector = Icons.Default.Check,
+                    imageVector = AppIcons.CheckBox,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(16.dp),
@@ -3718,7 +3667,7 @@ private fun SetupStepCard(
 
         if (!isDone && isEnabled) {
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                imageVector = AppIcons.KeyboardArrowRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
             )
@@ -3874,7 +3823,7 @@ internal fun SessionEditSheet(
                     Text(stringResource(R.string.sessionlist_regenerating_title))
                 } else {
                     Icon(
-                        Icons.Default.Refresh,
+                        AppIcons.Refresh,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                     )

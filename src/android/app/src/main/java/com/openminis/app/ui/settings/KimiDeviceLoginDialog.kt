@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,10 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -119,7 +116,7 @@ fun KimiDeviceLoginDialog(
                         )
                         Spacer(Modifier.width(10.dp))
                         Icon(
-                            if (copied) Icons.Default.CheckCircle else Icons.Default.ContentCopy,
+                            if (copied) AppIcons.CheckBox else AppIcons.ContentCopy,
                             contentDescription = stringResource(R.string.kimi_login_copy_code),
                             tint = if (copied) {
                                 androidx.compose.ui.graphics.Color(0xFF34C759)
@@ -145,7 +142,7 @@ fun KimiDeviceLoginDialog(
                         .padding(vertical = 8.dp),
                 ) {
                     Icon(
-                        Icons.Default.OpenInBrowser,
+                        AppIcons.OpenInBrowser,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp),

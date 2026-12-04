@@ -1,5 +1,6 @@
 package com.openminis.app.ui.markdown
 
+import com.openminis.app.ui.theme.AppIcons
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -25,15 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Audiotrack
-import androidx.compose.material.icons.filled.CheckBox
-import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.PlayCircleFilled
-import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -232,7 +224,7 @@ private fun CodeBlockView(block: MarkdownParser.Block.CodeBlock) {
                 modifier = Modifier.height(28.dp),
             ) {
                 Icon(
-                    Icons.Default.ContentCopy,
+                    AppIcons.ContentCopy,
                     contentDescription = androidx.compose.ui.res.stringResource(com.openminis.app.R.string.copy_code_block),
                     modifier = Modifier.height(16.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -312,7 +304,7 @@ private fun BulletListView(
                 if (item.checked != null) {
                     // Task list item
                     Icon(
-                        imageVector = if (item.checked) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
+                        imageVector = if (item.checked) AppIcons.CheckBox else AppIcons.CheckBoxOutlineBlank,
                         contentDescription = null,
                         tint = color.copy(alpha = 0.6f),
                         modifier = Modifier
@@ -895,7 +887,7 @@ private fun MinisVideoBlock(block: MarkdownParser.Block.Video) {
                 )
             }
             Icon(
-                imageVector = Icons.Filled.PlayCircleFilled,
+                imageVector = AppIcons.PlayCircleFilled,
                 contentDescription = "Play video",
                 tint = Color.White.copy(alpha = 0.9f),
                 modifier = Modifier.width(56.dp).height(56.dp),
@@ -908,7 +900,7 @@ private fun MinisVideoBlock(block: MarkdownParser.Block.Video) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Filled.Videocam,
+                imageVector = AppIcons.Videocam,
                 contentDescription = null,
                 tint = captionColor,
                 modifier = Modifier.width(14.dp).height(14.dp),
@@ -989,7 +981,7 @@ private fun MinisAudioBlock(block: MarkdownParser.Block.Audio) {
     ) {
         // Leading icon
         Icon(
-            imageVector = Icons.Filled.Audiotrack,
+            imageVector = AppIcons.Audiotrack,
             contentDescription = null,
             tint = subtle,
             modifier = Modifier.width(18.dp).height(18.dp),
@@ -1025,7 +1017,7 @@ private fun MinisAudioBlock(block: MarkdownParser.Block.Audio) {
             }
         }
         Icon(
-            imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+            imageVector = if (isPlaying) AppIcons.Pause else AppIcons.PlayArrow,
             contentDescription = if (isPlaying) "Pause" else "Play",
             tint = tint,
             modifier = Modifier.width(28.dp).height(28.dp),

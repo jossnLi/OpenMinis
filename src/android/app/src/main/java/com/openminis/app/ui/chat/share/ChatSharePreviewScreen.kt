@@ -1,5 +1,6 @@
 package com.openminis.app.ui.chat.share
 
+import com.openminis.app.ui.theme.AppIcons
 import android.content.Context
 import android.content.Intent
 import android.view.ViewGroup
@@ -16,14 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.outlined.Height
-import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.TableChart
-import androidx.compose.material.icons.outlined.TabletAndroid
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -228,7 +221,7 @@ private fun ChatSharePreviewContent(
             trailingContent = {
                 if (current != null) {
                     Icon(
-                        Icons.Outlined.Share,
+                        AppIcons.Share,
                         contentDescription = stringResource(R.string.common_share),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
@@ -306,7 +299,7 @@ private fun ChatSharePreviewContent(
         ChatShareControlStrip(
             items = listOf(
                 ChatShareControl(
-                    icon = if (wideLayout) Icons.Outlined.TabletAndroid else Icons.Outlined.PhoneAndroid,
+                    icon = if (wideLayout) AppIcons.TabletAndroid else AppIcons.PhoneAndroid,
                     label = widthLabel,
                     active = wideLayout,
                     onClick = {
@@ -315,7 +308,7 @@ private fun ChatSharePreviewContent(
                     },
                 ),
                 ChatShareControl(
-                    icon = if (adaptiveTables) Icons.Outlined.Height else Icons.Outlined.TableChart,
+                    icon = if (adaptiveTables) AppIcons.Height else AppIcons.TableChart,
                     iconRotation = if (adaptiveTables) 90f else 0f,
                     label = tableLabel,
                     active = adaptiveTables,
@@ -325,7 +318,7 @@ private fun ChatSharePreviewContent(
                     },
                 ),
                 ChatShareControl(
-                    icon = if (dark) Icons.Filled.DarkMode else Icons.Outlined.LightMode,
+                    icon = if (dark) AppIcons.DarkMode else AppIcons.LightMode,
                     label = appearanceLabel,
                     active = dark,
                     onClick = {

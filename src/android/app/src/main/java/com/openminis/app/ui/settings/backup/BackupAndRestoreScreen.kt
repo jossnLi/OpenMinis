@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings.backup
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -20,42 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Chat
-import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.Warning
-import androidx.compose.material.icons.outlined.Cloud
-import androidx.compose.material.icons.outlined.CloudDownload
-import androidx.compose.material.icons.outlined.CloudUpload
-import androidx.compose.material.icons.outlined.Stop
-import androidx.compose.material.icons.outlined.SwapVert
-import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material.icons.outlined.Dns
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Extension
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.FolderZip
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Forum
-import androidx.compose.material.icons.outlined.Layers
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material.icons.outlined.Psychology
-import androidx.compose.material.icons.outlined.RecordVoiceOver
-import androidx.compose.material.icons.outlined.Terminal
-import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
@@ -424,7 +389,7 @@ private fun BackupTab(
     ) {
         CategorySwitchRow(
             title = stringResource(R.string.backup_encrypt_backup),
-            icon = Icons.Outlined.Lock,
+            icon = AppIcons.Lock,
             iconColor = Color(0xFF34C759),
             checked = encrypt,
             onCheckedChange = { vm.setEncrypt(it) },
@@ -465,8 +430,8 @@ private fun BackupTab(
                             enabled = !running,
                         ) {
                             Icon(
-                                if (revealPassphrase) Icons.Default.VisibilityOff
-                                else Icons.Default.Visibility,
+                                if (revealPassphrase) AppIcons.VisibilityOff
+                                else AppIcons.Visibility,
                                 contentDescription = stringResource(
                                     if (revealPassphrase) R.string.backup_hide_passphrase
                                     else R.string.backup_show_passphrase,
@@ -559,7 +524,7 @@ private fun BackupTab(
             // on the red container rather than the same cloud-upload icon in a
             // different colour.
             PrimaryActionContent(
-                icon = if (running) Icons.Outlined.Stop else Icons.Outlined.CloudUpload,
+                icon = if (running) AppIcons.Stop else AppIcons.CloudUpload,
                 label = stringResource(
                     if (running) R.string.backup_stop else R.string.backup_start,
                 ),
@@ -705,7 +670,7 @@ private fun DeviceNameSection(enabled: Boolean) {
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.PhoneAndroid,
+                    imageVector = AppIcons.PhoneAndroid,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(17.dp),
@@ -786,7 +751,7 @@ private fun BackupHistorySection(
         }
         if (!expanded && records.size > shown.size) {
             RestoreSourceRow(
-                icon = Icons.Outlined.History,
+                icon = AppIcons.History,
                 iconColor = Color(0xFF8E8E93),
                 label = stringResource(
                     R.string.backup_history_show_all,
@@ -807,10 +772,10 @@ private fun BackupHistoryRow(
     onClick: () -> Unit,
 ) {
     val (icon, tint) = when (record.status) {
-        BackupHistory.Status.RUNNING -> Icons.Outlined.Sync to Color(0xFF8E8E93)
-        BackupHistory.Status.SUCCEEDED -> Icons.Outlined.CheckCircle to Color(0xFF34C759)
-        BackupHistory.Status.COMPLETED_WITH_ISSUES -> Icons.Outlined.Warning to Color(0xFFFF9500)
-        BackupHistory.Status.FAILED -> Icons.Outlined.ErrorOutline to Color(0xFFFF3B30)
+        BackupHistory.Status.RUNNING -> AppIcons.Sync to Color(0xFF8E8E93)
+        BackupHistory.Status.SUCCEEDED -> AppIcons.CheckBox to Color(0xFF34C759)
+        BackupHistory.Status.COMPLETED_WITH_ISSUES -> AppIcons.Warning to Color(0xFFFF9500)
+        BackupHistory.Status.FAILED -> AppIcons.ErrorOutline to Color(0xFFFF3B30)
     }
     Column {
         Row(
@@ -847,7 +812,7 @@ private fun BackupHistoryRow(
             // status readout, and the detail screen behind it goes unfound.
             Spacer(Modifier.width(4.dp))
             Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                AppIcons.KeyboardArrowRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
@@ -938,7 +903,7 @@ private fun MaxFileSizeRow(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Outlined.FolderZip, contentDescription = null,
+                    AppIcons.FolderZip, contentDescription = null,
                     tint = Color.White, modifier = Modifier.size(17.dp),
                 )
             }
@@ -964,7 +929,7 @@ private fun MaxFileSizeRow(
                     )
                     Spacer(Modifier.width(4.dp))
                     Icon(
-                        Icons.Outlined.UnfoldMore,
+                        AppIcons.UnfoldMore,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp),
@@ -980,7 +945,7 @@ private fun MaxFileSizeRow(
                         DropdownMenuItem(
                             text = { Text(text) },
                             trailingIcon = if (value == current) {
-                                { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                                { Icon(AppIcons.CheckBox, contentDescription = null, modifier = Modifier.size(18.dp)) }
                             } else null,
                             onClick = { onSelect(value); expanded = false },
                         )
@@ -1050,7 +1015,7 @@ private fun RestoreTab(
             ) {
                 serverDestinations.forEachIndexed { i, r ->
                     RestoreSourceRow(
-                        icon = Icons.Outlined.Cloud,
+                        icon = AppIcons.Cloud,
                         iconColor = Color(0xFFAF52DE),
                         label = r.name,
                         subtitle = stringResource(
@@ -1077,7 +1042,7 @@ private fun RestoreTab(
             // was pure redundancy on the restore screen. The underlying shared
             // folder support is untouched — only this duplicate entry is gone.
             RestoreSourceRow(
-                icon = Icons.Outlined.Description,
+                icon = AppIcons.Description,
                 iconColor = Color(0xFF007AFF),
                 label = if (running) status ?: stringResource(R.string.backup_reading)
                 else stringResource(R.string.backup_choose_file),
@@ -1086,7 +1051,7 @@ private fun RestoreTab(
                 showDivider = true,
             )
             RestoreSourceRow(
-                icon = Icons.Outlined.Cloud,
+                icon = AppIcons.Cloud,
                 iconColor = Color(0xFFAF52DE),
                 label = stringResource(R.string.backup_choose_server),
                 enabled = !running,
@@ -1206,8 +1171,8 @@ private fun RestoreTab(
                             enabled = !running,
                         ) {
                             Icon(
-                                if (revealRestorePassphrase) Icons.Default.VisibilityOff
-                                else Icons.Default.Visibility,
+                                if (revealRestorePassphrase) AppIcons.VisibilityOff
+                                else AppIcons.Visibility,
                                 contentDescription = stringResource(
                                     if (revealRestorePassphrase) R.string.backup_hide_passphrase
                                     else R.string.backup_show_passphrase,
@@ -1316,7 +1281,7 @@ private fun RestoreReport(
         SettingsSection(header = stringResource(R.string.backup_report_issues)) {
             Column(Modifier.padding(16.dp)) {
                 errors.forEach {
-                    ReportLine(it, Icons.Outlined.ErrorOutline, MaterialTheme.colorScheme.error)
+                    ReportLine(it, AppIcons.ErrorOutline, MaterialTheme.colorScheme.error)
                 }
             }
         }
@@ -1328,7 +1293,7 @@ private fun RestoreReport(
         ) {
             Column(Modifier.padding(16.dp)) {
                 val amber = reportNoticeColor()
-                notices.forEach { ReportLine(it, Icons.Outlined.Warning, amber) }
+                notices.forEach { ReportLine(it, AppIcons.Warning, amber) }
             }
         }
     }
@@ -1395,7 +1360,7 @@ private fun DestinationsSection(
         // would ask the user to know which mechanism they wanted before they
         // knew what either did.
         RestoreSourceRow(
-            icon = Icons.Outlined.Add,
+            icon = AppIcons.Add,
             iconColor = Color(0xFF34C759),
             label = stringResource(R.string.backup_manage_destinations),
             enabled = enabled,
@@ -1429,13 +1394,13 @@ private fun DestinationRow(
         // [T-android-backup-local-folder] A folder icon, so the one
         // destination that is NOT a server is distinguishable at a glance
         // from the five that are.
-        isLocal -> Icons.Outlined.Folder
-        remote.backend == "smb" -> Icons.Outlined.Dns
-        remote.backend == "webdav" -> Icons.Outlined.Cloud
-        remote.backend == "sftp" -> Icons.Outlined.Terminal
-        remote.backend == "s3" -> Icons.Outlined.Storage
-        remote.backend == "ftp" -> Icons.Outlined.SwapVert
-        else -> Icons.Outlined.Cloud
+        isLocal -> AppIcons.Folder
+        remote.backend == "smb" -> AppIcons.Dns
+        remote.backend == "webdav" -> AppIcons.Cloud
+        remote.backend == "sftp" -> AppIcons.Terminal
+        remote.backend == "s3" -> AppIcons.Storage
+        remote.backend == "ftp" -> AppIcons.SwapVert
+        else -> AppIcons.Cloud
     }
     Column {
         Row(
@@ -1524,7 +1489,7 @@ private fun ResultDestinationRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                if (outcome.succeeded) Icons.Outlined.CheckCircle else Icons.Outlined.Warning,
+                if (outcome.succeeded) AppIcons.CheckBox else AppIcons.Warning,
                 contentDescription = null,
                 tint = if (outcome.succeeded) Color(0xFF34C759) else Color(0xFFFF9500),
                 modifier = Modifier.size(20.dp),
@@ -1569,7 +1534,7 @@ private fun LocalExportActions(
             enabled = !saving,
             modifier = Modifier.weight(1f),
         ) {
-            Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(AppIcons.Download, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.backup_save_to_device))
         }
@@ -1577,7 +1542,7 @@ private fun LocalExportActions(
             onClick = onShare,
             modifier = Modifier.weight(1f),
         ) {
-            Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(AppIcons.Share, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.backup_share_package))
         }
@@ -1881,14 +1846,14 @@ internal fun categoryNameRes(cat: BackupCategory): Int = when (cat) {
  * nearest Compose Material icon).
  */
 private fun categoryIcon(cat: BackupCategory): ImageVector = when (cat) {
-    BackupCategory.CHATS -> Icons.Outlined.Chat                  // message
-    BackupCategory.SHARED_FILES -> Icons.Outlined.Description    // doc.fill
-    BackupCategory.SKILLS -> Icons.Outlined.Dashboard            // puzzlepiece
-    BackupCategory.MEMORY -> Icons.Outlined.Memory               // brain.head.profile
-    BackupCategory.PROVIDERS -> Icons.Outlined.Link              // link
-    BackupCategory.MCP_SERVERS -> Icons.Outlined.Layers          // square.stack.3d.up.fill
-    BackupCategory.ENVIRONMENT_VARIABLES -> Icons.Outlined.Terminal // terminal.fill
-    BackupCategory.VOICE_CORRECTIONS -> Icons.Outlined.RecordVoiceOver // waveform
+    BackupCategory.CHATS -> AppIcons.Chat                  // message
+    BackupCategory.SHARED_FILES -> AppIcons.Description    // doc.fill
+    BackupCategory.SKILLS -> AppIcons.Dashboard            // puzzlepiece
+    BackupCategory.MEMORY -> AppIcons.Memory               // brain.head.profile
+    BackupCategory.PROVIDERS -> AppIcons.Link              // link
+    BackupCategory.MCP_SERVERS -> AppIcons.Layers          // square.stack.3d.up.fill
+    BackupCategory.ENVIRONMENT_VARIABLES -> AppIcons.Terminal // terminal.fill
+    BackupCategory.VOICE_CORRECTIONS -> AppIcons.RecordVoiceOver // waveform
 }
 
 /** Tint per category, mirroring iOS BackupCategoryIcon.tint(for:). */
@@ -2018,7 +1983,7 @@ private fun RestoreProgressSection(
         modifier = Modifier.fillMaxWidth(),
     ) {
         PrimaryActionContent(
-            icon = Icons.Outlined.CloudDownload,
+            icon = AppIcons.CloudDownload,
             label = label,
             busy = running,
             fraction = fraction,

@@ -1,5 +1,6 @@
 package com.openminis.app.ui.chat
 
+import com.openminis.app.ui.theme.AppIcons
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -14,14 +15,6 @@ import com.openminis.app.agent.ToolLoopDetector
 import com.openminis.app.browser.BrowserActionInput
 import com.openminis.app.browser.BrowserTabPool
 import com.openminis.app.data.db.MessageEntity
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.Compress
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Lightbulb
-import androidx.compose.material.icons.filled.Psychology
-import androidx.compose.material.icons.outlined.Build
-import androidx.compose.material.icons.outlined.Extension
 import com.openminis.app.data.BPETokenizer
 import com.openminis.app.data.ContextOffload
 import com.openminis.app.data.ContextOverflowGuard
@@ -3780,25 +3773,25 @@ class ChatViewModel(
     internal val availableSlashCommands: List<SlashCommand> = listOf(
         SlashCommand(
             id = "clear",
-            icon = Icons.Default.Delete,
+            icon = AppIcons.Delete,
             title = "Clear",
             subtitle = "",
         ),
         SlashCommand(
             id = "compact",
-            icon = Icons.Default.Compress,
+            icon = AppIcons.Compress,
             title = "Compact",
             subtitle = "",
         ),
         SlashCommand(
             id = "memory",
-            icon = Icons.Default.Memory,
+            icon = AppIcons.Memory,
             title = "Memory",
             subtitle = "",
         ),
         SlashCommand(
             id = "thinking",
-            icon = Icons.Default.Lightbulb,
+            icon = AppIcons.Lightbulb,
             title = "Thinking",
             subtitle = "",
         ),

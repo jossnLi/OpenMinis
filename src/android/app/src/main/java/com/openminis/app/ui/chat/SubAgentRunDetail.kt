@@ -1,5 +1,6 @@
 package com.openminis.app.ui.chat
 
+import com.openminis.app.ui.theme.AppIcons
 import android.content.Context
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -19,21 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Chat
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.automirrored.filled.Notes
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ChatBubbleOutline
-import androidx.compose.material.icons.filled.Loop
-import androidx.compose.material.icons.filled.RemoveCircle
-import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.StopCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -374,38 +360,38 @@ internal fun SubAgentStatChips(digest: SubAgentRunDigest, remainingMs: Long?, bu
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         if (digest.total > 0) {
-            StatChip(Icons.Default.Build, pluralStringResource(R.plurals.subagent_detail_tool_calls, digest.total, digest.total))
+            StatChip(AppIcons.Build, pluralStringResource(R.plurals.subagent_detail_tool_calls, digest.total, digest.total))
         }
         if (digest.okCount > 0) {
             StatChip(
-                Icons.Default.CheckCircle, "${digest.okCount}", tint = HelperStatusGreen,
+                AppIcons.CheckBox, "${digest.okCount}", tint = HelperStatusGreen,
                 label = stringResource(R.string.subagent_detail_succeeded, digest.okCount),
             )
         }
         if (digest.failedCount > 0) {
             StatChip(
-                Icons.Default.Cancel, "${digest.failedCount}", tint = HelperStatusRed,
+                AppIcons.Cancel, "${digest.failedCount}", tint = HelperStatusRed,
                 label = stringResource(R.string.subagent_detail_failed, digest.failedCount),
             )
         }
         if (digest.turns > 0) {
-            StatChip(Icons.Default.Loop, pluralStringResource(R.plurals.subagent_detail_turns, digest.turns, digest.turns))
+            StatChip(AppIcons.Loop, pluralStringResource(R.plurals.subagent_detail_turns, digest.turns, digest.turns))
         }
         if (digest.hasTokens) {
             val tin = SubAgentRunDigest.compact(digest.tokensIn)
             val tout = SubAgentRunDigest.compact(digest.tokensOut)
-            StatChip(Icons.Default.SwapVert, "$tin / $tout", label = stringResource(R.string.subagent_detail_tokens, tin, tout))
+            StatChip(AppIcons.SwapVert, "$tin / $tout", label = stringResource(R.string.subagent_detail_tokens, tin, tout))
         }
         val left = remainingMs?.let { SubAgentTimeBudget.remainingLabel(it) }
         if (left != null) {
             StatChip(
-                Icons.Default.Timer,
+                AppIcons.Timer,
                 if (left.first > 0) stringResource(R.string.subagent_detail_minutes_left, left.first)
                 else stringResource(R.string.subagent_detail_seconds_left, left.second),
                 tint = if (remainingMs < 60_000L) HelperStatusYellow else null,
             )
         } else if (budgetMinutes != null) {
-            StatChip(Icons.Default.Timer, stringResource(R.string.subagent_detail_minutes_budget, budgetMinutes))
+            StatChip(AppIcons.Timer, stringResource(R.string.subagent_detail_minutes_budget, budgetMinutes))
         }
     }
 }
@@ -485,7 +471,7 @@ internal fun SubAgentCollapsibleText(text: String, monospaced: Boolean = false) 
 /** What the sub agent was asked to do: the task, and the extra context when the delegation carried any. */
 @Composable
 internal fun SubAgentTaskCard(args: SubAgentTaskArgs) {
-    AgentDetailCard(title = stringResource(R.string.subagent_detail_task), icon = Icons.AutoMirrored.Filled.Notes) {
+    AgentDetailCard(title = stringResource(R.string.subagent_detail_task), icon = AppIcons.Notes) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SubAgentCollapsibleText(args.task)
             if (args.context.isNotEmpty()) {
@@ -508,7 +494,7 @@ internal fun SubAgentTaskCard(args: SubAgentTaskArgs) {
 internal fun SubAgentToolTimelineCard(digest: SubAgentRunDigest, limit: Int = 8) {
     AgentDetailCard(
         title = stringResource(R.string.subagent_detail_recent_tool_calls),
-        icon = Icons.AutoMirrored.Filled.List,
+        icon = AppIcons.List,
         trailing = if (digest.total > limit) ({
             Text(
                 stringResource(R.string.subagent_detail_latest_of, limit, digest.total),
@@ -552,11 +538,11 @@ private fun TimelineRow(call: SubAgentRunDigest.Call) {
                 SubAgentRunDigest.CallState.RUNNING ->
                     DecorativeSpinner(color = accent, modifier = Modifier.size(11.dp), strokeWidth = 1.6.dp)
                 SubAgentRunDigest.CallState.OK ->
-                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = HelperStatusGreen, modifier = Modifier.size(12.dp))
+                    Icon(AppIcons.CheckBox, contentDescription = null, tint = HelperStatusGreen, modifier = Modifier.size(12.dp))
                 SubAgentRunDigest.CallState.FAILED ->
-                    Icon(Icons.Default.Cancel, contentDescription = null, tint = HelperStatusRed, modifier = Modifier.size(12.dp))
+                    Icon(AppIcons.Cancel, contentDescription = null, tint = HelperStatusRed, modifier = Modifier.size(12.dp))
                 SubAgentRunDigest.CallState.CANCELLED ->
-                    Icon(Icons.Default.RemoveCircle, contentDescription = null, tint = ChatColors.tertiaryText, modifier = Modifier.size(12.dp))
+                    Icon(AppIcons.RemoveCircle, contentDescription = null, tint = ChatColors.tertiaryText, modifier = Modifier.size(12.dp))
             }
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -580,7 +566,7 @@ private fun TimelineRow(call: SubAgentRunDigest.Call) {
 /** What the sub agent last wrote, while it runs (the block itself only carries a progress line). */
 @Composable
 internal fun SubAgentLatestOutputCard(text: String) {
-    AgentDetailCard(title = stringResource(R.string.subagent_detail_latest_output), icon = Icons.Default.Chat) {
+    AgentDetailCard(title = stringResource(R.string.subagent_detail_latest_output), icon = AppIcons.Chat) {
         SubAgentCollapsibleText(text)
     }
 }
@@ -598,7 +584,7 @@ internal fun SubAgentActionsCard(childSessionId: String, canSteer: Boolean) {
     var confirmStop by remember { mutableStateOf(false) }
     val isBlank = draft.isBlank()
 
-    AgentDetailCard(title = stringResource(R.string.subagent_detail_actions), icon = Icons.Default.Tune) {
+    AgentDetailCard(title = stringResource(R.string.subagent_detail_actions), icon = AppIcons.Tune) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (canSteer) {
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -627,7 +613,7 @@ internal fun SubAgentActionsCard(childSessionId: String, canSteer: Boolean) {
                         },
                     ) {
                         Icon(
-                            Icons.AutoMirrored.Filled.Send, contentDescription = sendLabel,
+                            AppIcons.Send, contentDescription = sendLabel,
                             tint = if (isBlank) ChatColors.tertiaryText else accent,
                         )
                     }
@@ -647,7 +633,7 @@ internal fun SubAgentActionsCard(childSessionId: String, canSteer: Boolean) {
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Default.StopCircle, contentDescription = null, tint = HelperStatusRed, modifier = Modifier.size(16.dp))
+                Icon(AppIcons.StopCircle, contentDescription = null, tint = HelperStatusRed, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.helper_stop), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = HelperStatusRed)
             }

@@ -1,5 +1,6 @@
 package com.openminis.app.ui.media
 
+import com.openminis.app.ui.theme.AppIcons
 import android.content.Intent
 import android.media.MediaPlayer
 import android.net.Uri
@@ -30,12 +31,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -167,7 +162,7 @@ fun InlineAudioPlayer(
                             .background(MaterialTheme.colorScheme.primary),
                     ) {
                         Icon(
-                            if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            if (isPlaying) AppIcons.Pause else AppIcons.PlayArrow,
                             contentDescription = if (isPlaying) "Pause" else "Play",
                             tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(20.dp),
@@ -208,7 +203,7 @@ fun InlineAudioPlayer(
                             modifier = Modifier.size(28.dp),
                         ) {
                             Icon(
-                                Icons.Default.Stop,
+                                AppIcons.Stop,
                                 contentDescription = "Stop",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp),
@@ -493,7 +488,7 @@ private fun FullscreenVideoContent(file: File, onDismiss: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CircleControlButton(
-                    icon = Icons.Default.Close,
+                    icon = AppIcons.Close,
                     contentDescription = "Close",
                     onClick = {
                         try { videoView?.pause() } catch (_: Throwable) {}
@@ -509,7 +504,7 @@ private fun FullscreenVideoContent(file: File, onDismiss: () -> Unit) {
                     modifier = Modifier.weight(1f),
                 )
                 CircleControlButton(
-                    icon = Icons.Default.Share,
+                    icon = AppIcons.Share,
                     contentDescription = "Share",
                     onClick = { shareMediaFile(context, file, "video/*") },
                 )
@@ -549,7 +544,7 @@ private fun FullscreenVideoContent(file: File, onDismiss: () -> Unit) {
                     modifier = Modifier.size(40.dp),
                 ) {
                     Icon(
-                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        imageVector = if (isPlaying) AppIcons.Pause else AppIcons.PlayArrow,
                         contentDescription = if (isPlaying) "Pause" else "Play",
                         tint = Color.White,
                     )

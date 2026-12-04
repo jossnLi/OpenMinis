@@ -1,12 +1,11 @@
 package com.openminis.app.ui.components
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -31,7 +30,7 @@ import androidx.compose.ui.text.TextStyle
  * Dropdown selector for use inside a [SectionCard]. Visual twin of
  * [SectionTextField] — same card color/shape, same row min-height
  * (44dp), same horizontal glyph inset (16dp). Trailing icon is
- * always Icons.Default.ArrowDropDown to signal the menu affordance.
+ * always AppIcons.ArrowDropDown to signal the menu affordance.
  *
  * [items] is the list of selectable values; [itemLabel] maps each
  * value to its menu/textfield display string. The current selection
@@ -104,7 +103,7 @@ fun <T> SectionDropdown(
                         contentPadding = contentPadding,
                         trailingIcon = {
                             Icon(
-                                imageVector = Icons.Default.ArrowDropDown,
+                                imageVector = AppIcons.ArrowDropDown,
                                 contentDescription = null,
                             )
                         },

@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,15 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import kotlinx.coroutines.launch
-import androidx.compose.material.icons.outlined.Extension
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -99,7 +92,7 @@ fun MCPIntegrationsScreen(
         onBack = onBack,
         actions = {
             IconButton(onClick = { showAddSheet = true }) {
-                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.mcp_add))
+                Icon(AppIcons.Add, contentDescription = stringResource(R.string.mcp_add))
             }
         },
     ) {
@@ -116,7 +109,7 @@ fun MCPIntegrationsScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(
-                        Icons.Outlined.Dashboard,
+                        AppIcons.Dashboard,
                         contentDescription = null,
                         modifier = Modifier.size(36.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
@@ -134,7 +127,7 @@ fun MCPIntegrationsScreen(
                 }
             } else {
                 servers.forEachIndexed { index, server ->
-                    val transportIcon = if (server.isStdio) Icons.Outlined.Terminal else Icons.Outlined.Language
+                    val transportIcon = if (server.isStdio) AppIcons.Terminal else AppIcons.Language
                     SettingsRow(
                         title = server.id,
                         subtitle = server.transportSummary.takeIf { it.isNotBlank() },

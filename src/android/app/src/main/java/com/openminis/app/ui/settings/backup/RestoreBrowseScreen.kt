@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings.backup
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -18,12 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -152,7 +147,7 @@ fun RestoreBrowseScreen(
                                 actions = if (e.isDirectory) emptyList() else listOf(
                                     SwipeRowAction(
                                         label = stringResource(R.string.backup_dest_delete_confirm),
-                                        icon = Icons.Outlined.Delete,
+                                        icon = AppIcons.Delete,
                                         containerColor = MaterialTheme.colorScheme.errorContainer,
                                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
                                         onClick = { pendingDelete = e },
@@ -275,7 +270,7 @@ private fun BreadcrumbBar(
             Crumb(rootLabel, enabled = segments.isNotEmpty()) { onNavigate(0) }
             segments.forEachIndexed { i, seg ->
                 Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    AppIcons.KeyboardArrowRight,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp),
@@ -327,7 +322,7 @@ private fun EntryRow(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    if (entry.isDirectory) Icons.Outlined.Folder else Icons.Outlined.Description,
+                    if (entry.isDirectory) AppIcons.Folder else AppIcons.Description,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(17.dp),
@@ -354,7 +349,7 @@ private fun EntryRow(
             }
             if (entry.isDirectory) {
                 Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    AppIcons.KeyboardArrowRight,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp),

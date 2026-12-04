@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.theme.AppIcons
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -10,8 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
@@ -23,8 +22,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.material3.Badge
 import androidx.compose.material3.RadioButton
 import androidx.compose.foundation.clickable
-import androidx.compose.material.icons.outlined.Science
-import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -140,7 +137,7 @@ fun CheckUpdateSection() {
         ),
     ) {
         SettingsRow(
-            icon = Icons.Outlined.SystemUpdate,
+            icon = AppIcons.SystemUpdate,
             iconColor = Color(0xFF007AFF),
             title = stringResource(
                 if (checking) R.string.check_update_checking
@@ -183,7 +180,7 @@ fun CheckUpdateSection() {
         )
         // [T-update-channels] Channel: stable (default) or beta (asks first).
         SettingsRow(
-            icon = Icons.Outlined.Science,
+            icon = AppIcons.Science,
             iconColor = Color(0xFFFF9500),
             title = stringResource(R.string.update_channel_title),
             subtitle = stringResource(
@@ -196,7 +193,7 @@ fun CheckUpdateSection() {
         // on its own, so it has nothing to switch.
         if (BuildConfig.AUTO_UPDATE_CHECK) {
             SettingsSwitchRow(
-                icon = Icons.Outlined.Autorenew,
+                icon = AppIcons.Autorenew,
                 iconColor = Color(0xFF34C759),
                 title = stringResource(R.string.update_auto_check_title),
                 checked = autoEnabled,

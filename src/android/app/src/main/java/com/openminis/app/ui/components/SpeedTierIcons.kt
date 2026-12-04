@@ -1,7 +1,6 @@
 package com.openminis.app.ui.components
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Speed
+import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeJoin
@@ -68,7 +67,7 @@ object SpeedTierIcons {
     val BoltFill: ImageVector by lazy { bolt("SpeedBoltFill", filled = true) }
 
     /** Standard and the "Speed" entry: speedometer (SF `speedometer`). */
-    val Speedometer: ImageVector get() = Icons.Outlined.Speed
+    val Speedometer: ImageVector get() = AppIcons.Speed
 
     fun forTier(tier: SpeedTier): ImageVector = when (tier) {
         SpeedTier.STANDARD -> Speedometer

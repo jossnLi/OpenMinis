@@ -1,5 +1,6 @@
 package com.openminis.app.webapp
 
+import com.openminis.app.ui.theme.AppIcons
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -30,17 +31,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AppShortcut
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.icons.filled.Insights
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.SportsEsports
-import androidx.compose.material.icons.filled.VideoLibrary
-import androidx.compose.material.icons.filled.Web
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -279,7 +269,7 @@ fun AddToHomeSheet(
                                         modifier = Modifier.size(36.dp),
                                     )
                                 } else {
-                                    Icon(Icons.Default.Web, contentDescription = null)
+                                    Icon(AppIcons.Web, contentDescription = null)
                                 }
                             }
                         }
@@ -323,10 +313,10 @@ fun AddToHomeSheet(
                                     modifier = Modifier.size(36.dp),
                                 )
                             } else {
-                                Icon(Icons.Default.PhotoLibrary, contentDescription = null)
+                                Icon(AppIcons.PhotoLibrary, contentDescription = null)
                             }
                         } else {
-                            Icon(Icons.Default.PhotoLibrary, contentDescription = null)
+                            Icon(AppIcons.PhotoLibrary, contentDescription = null)
                         }
                     }
                     Text(
@@ -452,14 +442,14 @@ private fun IconOption(
 }
 
 private enum class IconPreset(val imageVector: ImageVector) {
-    Globe(Icons.Default.Public),
-    Chart(Icons.Default.Insights),
-    Book(Icons.Default.Book),
-    App(Icons.Default.Apps),
-    Video(Icons.Default.VideoLibrary),
-    Game(Icons.Default.SportsEsports),
-    Music(Icons.Default.MusicNote),
-    Generic(Icons.Default.AppShortcut),
+    Globe(AppIcons.Public),
+    Chart(AppIcons.Insights),
+    Book(AppIcons.Book),
+    App(AppIcons.Apps),
+    Video(AppIcons.VideoLibrary),
+    Game(AppIcons.SportsEsports),
+    Music(AppIcons.MusicNote),
+    Generic(AppIcons.AppShortcut),
 }
 
 private sealed class IconChoice {

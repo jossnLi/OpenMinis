@@ -1,5 +1,6 @@
 package com.openminis.app.ui.sandbox
 
+import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.R
 import com.openminis.app.ui.components.MinisTextButton
 
@@ -16,16 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -84,7 +75,7 @@ fun RootfsManagementScreen(
                 title = { Text(stringResource(R.string.rootfs_management_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
+                        Icon(AppIcons.ArrowLeft, contentDescription = stringResource(R.string.common_back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = groupedBg),
@@ -107,7 +98,7 @@ fun RootfsManagementScreen(
                     headlineContent = { Text(stringResource(R.string.rootfs_installed_label)) },
                     trailingContent = {
                         Icon(
-                            if (state.isInstalled) Icons.Filled.CheckCircle else Icons.Filled.Cancel,
+                            if (state.isInstalled) AppIcons.CheckBox else AppIcons.Cancel,
                             contentDescription = null,
                             tint = if (state.isInstalled)
                                 MaterialTheme.colorScheme.primary
@@ -156,13 +147,13 @@ fun RootfsManagementScreen(
                         headlineContent = { Text(stringResource(R.string.rootfs_browse_files_label)) },
                         leadingContent = {
                             Icon(
-                                Icons.Filled.Folder,
+                                AppIcons.Folder,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                             )
                         },
                         trailingContent = {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                            Icon(AppIcons.KeyboardArrowRight, contentDescription = null)
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -190,7 +181,7 @@ fun RootfsManagementScreen(
                     ListItem(
                         headlineContent = { Text(stringResource(R.string.rootfs_install_label)) },
                         leadingContent = {
-                            Icon(Icons.Filled.Download, contentDescription = null)
+                            Icon(AppIcons.Download, contentDescription = null)
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -205,7 +196,7 @@ fun RootfsManagementScreen(
                         headlineContent = { Text(stringResource(R.string.rootfs_reset_label)) },
                         supportingContent = { Text(stringResource(R.string.rootfs_reset_description)) },
                         leadingContent = {
-                            Icon(Icons.Filled.Refresh, contentDescription = null)
+                            Icon(AppIcons.Refresh, contentDescription = null)
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -220,7 +211,7 @@ fun RootfsManagementScreen(
                         headlineContent = { Text(stringResource(R.string.rootfs_reset_backup_label)) },
                         supportingContent = { Text(stringResource(R.string.rootfs_reset_backup_description)) },
                         leadingContent = {
-                            Icon(Icons.Filled.Archive, contentDescription = null)
+                            Icon(AppIcons.Archive, contentDescription = null)
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -238,7 +229,7 @@ fun RootfsManagementScreen(
                         headlineContent = { Text(stringResource(R.string.rootfs_restore_label)) },
                         supportingContent = { Text(stringResource(R.string.rootfs_restore_description)) },
                         leadingContent = {
-                            Icon(Icons.Filled.Restore, contentDescription = null)
+                            Icon(AppIcons.Restore, contentDescription = null)
                         },
                         modifier = Modifier
                             .fillMaxWidth()

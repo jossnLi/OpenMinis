@@ -1,10 +1,7 @@
 package com.openminis.app.ui.settings.backup
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Cloud
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -108,7 +105,7 @@ fun RestoreServersScreen(
         ) {
             remotes.forEach { r ->
                 RestoreSourceRow(
-                    icon = Icons.Outlined.Cloud,
+                    icon = AppIcons.Cloud,
                     iconColor = MaterialTheme.colorScheme.primary,
                     label = r.name,
                     subtitle = stringResource(
@@ -125,7 +122,7 @@ fun RestoreServersScreen(
                             detail.open(r.name)
                         }) {
                             Icon(
-                                Icons.Outlined.Info,
+                                AppIcons.Info,
                                 contentDescription = stringResource(R.string.backup_dest_details),
                                 tint = MaterialTheme.colorScheme.primary,
                             )
@@ -137,7 +134,7 @@ fun RestoreServersScreen(
             // only row, which is exactly the affordance the old empty dialog
             // withheld.
             RestoreSourceRow(
-                icon = Icons.Outlined.Add,
+                icon = AppIcons.Add,
                 iconColor = MaterialTheme.colorScheme.primary,
                 label = stringResource(R.string.backup_dest_add_server),
                 enabled = true,

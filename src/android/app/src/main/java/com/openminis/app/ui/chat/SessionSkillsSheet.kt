@@ -1,5 +1,6 @@
 package com.openminis.app.ui.chat
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,11 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -144,7 +140,7 @@ fun SessionSkillsSheet(
             {
                 IconButton(onClick = { page = currentPage.back() }) {
                     Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
+                        AppIcons.ArrowLeft,
                         contentDescription = stringResource(R.string.common_back),
                     )
                 }
@@ -280,7 +276,7 @@ fun SessionSkillsSheet(
                                     ) {
                                         DropdownMenuItem(
                                             text = { Text(stringResource(R.string.skill_copy_source_url)) },
-                                            leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
+                                            leadingIcon = { Icon(AppIcons.ContentCopy, contentDescription = null) },
                                             onClick = {
                                                 menuExpanded = false
                                                 SkillSourceUrl.copy(context, sourceUrl)
@@ -315,7 +311,7 @@ private fun EmptySkillsCard() {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
-                Icons.Outlined.Description,
+                AppIcons.Description,
                 contentDescription = null,
                 modifier = Modifier.size(36.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
@@ -405,9 +401,9 @@ private fun SessionSkillDetail(
                     SettingsRow(
                         title = path,
                         icon = if (isImage) {
-                            Icons.Outlined.Image
+                            AppIcons.Image
                         } else {
-                            Icons.Outlined.Description
+                            AppIcons.Description
                         },
                         iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         titleColor = MaterialTheme.colorScheme.onSurface,

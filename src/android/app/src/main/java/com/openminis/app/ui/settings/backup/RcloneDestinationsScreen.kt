@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings.backup
 
+import com.openminis.app.ui.theme.AppIcons
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -15,10 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CreateNewFolder
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.NorthWest
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
@@ -555,7 +552,7 @@ internal fun FolderBrowser(vm: RcloneDestinationsViewModel, onSaved: (String) ->
             )
             IconButton(onClick = { showNewFolder = true }, enabled = !busy) {
                 Icon(
-                    Icons.Outlined.CreateNewFolder,
+                    AppIcons.CreateNewFolder,
                     contentDescription = stringResource(R.string.backup_dest_new_folder),
                     tint = MaterialTheme.colorScheme.primary,
                 )
@@ -576,7 +573,7 @@ internal fun FolderBrowser(vm: RcloneDestinationsViewModel, onSaved: (String) ->
             // is navigation of the same kind as going down.
             if (b.path.isNotEmpty()) {
                 FolderPickerRow(
-                    icon = Icons.Outlined.NorthWest,
+                    icon = AppIcons.NorthWest,
                     label = stringResource(R.string.backup_dest_up),
                     tint = MaterialTheme.colorScheme.primary,
                     enabled = !busy,
@@ -587,7 +584,7 @@ internal fun FolderBrowser(vm: RcloneDestinationsViewModel, onSaved: (String) ->
 
             b.entries.forEachIndexed { i, entry ->
                 FolderPickerRow(
-                    icon = Icons.Outlined.Folder,
+                    icon = AppIcons.Folder,
                     label = entry.name,
                     tint = MaterialTheme.colorScheme.primary,
                     enabled = !busy,

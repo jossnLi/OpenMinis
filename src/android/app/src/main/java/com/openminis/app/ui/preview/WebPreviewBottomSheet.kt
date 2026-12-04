@@ -1,5 +1,6 @@
 package com.openminis.app.ui.preview
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.ui.res.stringResource
 import com.openminis.app.R
 
@@ -25,17 +26,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddToHomeScreen
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DesktopWindows
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.OpenInBrowser
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -314,7 +304,7 @@ internal fun WebPreviewToolbar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ToolbarIcon(
-            icon = Icons.Default.Close,
+            icon = AppIcons.Close,
             description = stringResource(R.string.webpreview_close),
             onClick = onClose,
         )
@@ -343,14 +333,14 @@ internal fun WebPreviewToolbar(
         }
         if (isLoading) {
             ToolbarIcon(
-                icon = Icons.Default.Stop,
+                icon = AppIcons.Stop,
                 description = stringResource(R.string.webpreview_stop),
                 onClick = onStop,
             )
         }
         Box {
             ToolbarIcon(
-                icon = Icons.Default.MoreVert,
+                icon = AppIcons.MoreVert,
                 description = stringResource(R.string.webpreview_more),
                 onClick = { menuOpen = true },
             )
@@ -361,7 +351,7 @@ internal fun WebPreviewToolbar(
                 androidx.compose.material3.DropdownMenuItem(
                     text = { Text(stringResource(R.string.webpreview_open_external)) },
                     leadingIcon = {
-                        Icon(Icons.Default.OpenInBrowser, contentDescription = null)
+                        Icon(AppIcons.OpenInBrowser, contentDescription = null)
                     },
                     onClick = {
                         menuOpen = false
@@ -371,7 +361,7 @@ internal fun WebPreviewToolbar(
                 androidx.compose.material3.DropdownMenuItem(
                     text = { Text(stringResource(R.string.webpreview_reload)) },
                     leadingIcon = {
-                        Icon(Icons.Default.Refresh, contentDescription = null)
+                        Icon(AppIcons.Refresh, contentDescription = null)
                     },
                     onClick = {
                         menuOpen = false
@@ -387,8 +377,8 @@ internal fun WebPreviewToolbar(
                     },
                     leadingIcon = {
                         Icon(
-                            if (desktopMode) Icons.Default.PhoneAndroid
-                            else Icons.Default.DesktopWindows,
+                            if (desktopMode) AppIcons.PhoneAndroid
+                            else AppIcons.DesktopWindows,
                             contentDescription = null,
                         )
                     },
@@ -401,7 +391,7 @@ internal fun WebPreviewToolbar(
                     androidx.compose.material3.DropdownMenuItem(
                         text = { Text(stringResource(R.string.webpreview_open_fullscreen)) },
                         leadingIcon = {
-                            Icon(Icons.Default.Fullscreen, contentDescription = null)
+                            Icon(AppIcons.Fullscreen, contentDescription = null)
                         },
                         onClick = {
                             menuOpen = false
@@ -413,7 +403,7 @@ internal fun WebPreviewToolbar(
                     androidx.compose.material3.DropdownMenuItem(
                         text = { Text(stringResource(R.string.webpreview_pin_to_home)) },
                         leadingIcon = {
-                            Icon(Icons.Default.AddToHomeScreen, contentDescription = null)
+                            Icon(AppIcons.AddToHomeScreen, contentDescription = null)
                         },
                         onClick = {
                             menuOpen = false

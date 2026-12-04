@@ -1,5 +1,6 @@
 package com.openminis.app.ui.chat
 
+import com.openminis.app.ui.theme.AppIcons
 import android.icu.text.MeasureFormat
 import android.icu.util.Measure
 import android.icu.util.MeasureUnit
@@ -20,12 +21,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.outlined.Cancel
-import androidx.compose.material.icons.outlined.HourglassEmpty
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -335,18 +330,18 @@ private fun PillCard(
                 if (offerRunNow) {
                     DropdownMenuItem(
                         text = { Text(runNowLabel) },
-                        leadingIcon = { Icon(Icons.Filled.PlayArrow, contentDescription = null) },
+                        leadingIcon = { Icon(AppIcons.PlayArrow, contentDescription = null) },
                         onClick = { menuOpen = false; onRunNow() },
                     )
                 }
                 DropdownMenuItem(
                     text = { Text(hideLabel) },
-                    leadingIcon = { Icon(Icons.Outlined.VisibilityOff, contentDescription = null) },
+                    leadingIcon = { Icon(AppIcons.VisibilityOff, contentDescription = null) },
                     onClick = { menuOpen = false; onHide() },
                 )
                 DropdownMenuItem(
                     text = { Text(cancelLabel, color = MaterialTheme.colorScheme.error) },
-                    leadingIcon = { Icon(Icons.Outlined.Cancel, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                    leadingIcon = { Icon(AppIcons.Cancel, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
                     onClick = { menuOpen = false; onCancelAll() },
                 )
             }
@@ -379,7 +374,7 @@ private fun PillRing(fraction: Float, waiting: Boolean) {
             }
         }
         Icon(
-            if (waiting) Icons.Outlined.HourglassEmpty else Icons.Default.Schedule,
+            if (waiting) AppIcons.HourglassEmpty else AppIcons.Schedule,
             contentDescription = null,
             tint = ScheduledAccent,
             modifier = Modifier.size(12.dp),

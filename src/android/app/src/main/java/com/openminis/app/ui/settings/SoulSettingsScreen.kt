@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.theme.AppIcons
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -24,9 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -277,7 +275,7 @@ fun SoulSettingsScreen(onBack: () -> Unit) {
                         // overhanging badge was clipped to a sliver by the
                         // enclosing button label.
                         Icon(
-                            imageVector = Icons.Filled.Edit,
+                            imageVector = AppIcons.Edit,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier
@@ -540,7 +538,7 @@ internal fun SoulIconGlyph(
         // Unset: byte-for-byte the previous sparkle, so a user who never
         // touches this sees no visual change at all.
         sparkleTint != null -> Icon(
-            imageVector = Icons.Filled.AutoAwesome,
+            imageVector = AppIcons.AutoAwesome,
             contentDescription = null,
             tint = Color.White,
             modifier = Modifier

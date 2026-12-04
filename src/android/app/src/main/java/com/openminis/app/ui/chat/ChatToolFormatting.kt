@@ -1,19 +1,8 @@
 package com.openminis.app.ui.chat
 
+import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.R
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.automirrored.filled.NoteAdd
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.EditNote
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Psychology
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.ui.graphics.Color
 
 // [T-android-split-chat] Pure tool-label / duration / timestamp formatting
@@ -70,16 +59,16 @@ internal fun toolAccentColor(toolName: String): Color = when (toolName) {
 
 // Helper: tool icon (iOS: distinct SF Symbols per tool type)
 internal fun toolIconFor(toolName: String) = when (toolName) {
-    "shell_execute" -> Icons.Default.Terminal
-    "file_read" -> Icons.Default.Description         // iOS: doc.text
-    "file_write" -> Icons.AutoMirrored.Filled.NoteAdd   // iOS: doc.text.fill (filled variant)
-    "file_edit" -> Icons.Default.EditNote             // iOS: square.and.pencil
-    "browser_use" -> Icons.Default.Language            // iOS: globe
-    "read_image" -> Icons.Default.Image                // iOS: photo
-    "memory_write", "memory_get" -> Icons.Default.Memory     // brain.head.profile
-    "web_search" -> Icons.Default.Search               // iOS: magnifyingglass
-    "subagent_task", "delegate_task", "agent_status" -> Icons.Default.Groups  // iOS: person.2.wave.2
-    else -> Icons.Default.Build
+    "shell_execute" -> AppIcons.Terminal
+    "file_read" -> AppIcons.Description         // iOS: doc.text
+    "file_write" -> AppIcons.NoteAdd   // iOS: doc.text.fill (filled variant)
+    "file_edit" -> AppIcons.EditNote             // iOS: square.and.pencil
+    "browser_use" -> AppIcons.Language            // iOS: globe
+    "read_image" -> AppIcons.Image                // iOS: photo
+    "memory_write", "memory_get" -> AppIcons.Memory     // brain.head.profile
+    "web_search" -> AppIcons.Search               // iOS: magnifyingglass
+    "subagent_task", "delegate_task", "agent_status" -> AppIcons.Groups  // iOS: person.2.wave.2
+    else -> AppIcons.Build
 }
 
 // [T-android-overlay-two-row] View-layer twin of [toolIconFor], for callers

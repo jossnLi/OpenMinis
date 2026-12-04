@@ -1,5 +1,6 @@
 package com.openminis.app.ui.chat.voice
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -35,14 +36,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeDown
-import androidx.compose.material.icons.automirrored.filled.VolumeMute
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -549,7 +542,7 @@ private fun ExpandedCapsule(
             modifier = Modifier.widthIn(max = 130.dp).clickable(onClick = onModelTap),
         ) {
             Icon(
-                Icons.Default.GraphicEq,
+                AppIcons.GraphicEq,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(13.dp),
@@ -568,7 +561,7 @@ private fun ExpandedCapsule(
             // that the chip is a switcher, not a label. UnfoldMore is the
             // Material equivalent (stacked up/down chevrons).
             Icon(
-                Icons.Default.UnfoldMore,
+                AppIcons.UnfoldMore,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                 modifier = Modifier.size(12.dp),
@@ -610,7 +603,7 @@ private fun ExpandedCapsule(
         Spacer(Modifier.width(10.dp))
         // Close — read-replies fully off (capsule hides).
         Icon(
-            Icons.Default.Close,
+            AppIcons.Close,
             contentDescription = stringResource(R.string.standard_sheet_close),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(20.dp).clickable(onClick = onClose),
@@ -655,10 +648,10 @@ private fun VolumeBar(
         ) {
             Icon(
                 when {
-                    muted -> Icons.AutoMirrored.Filled.VolumeOff
-                    percent == 0 -> Icons.AutoMirrored.Filled.VolumeMute
-                    percent < 50 -> Icons.AutoMirrored.Filled.VolumeDown
-                    else -> Icons.AutoMirrored.Filled.VolumeUp
+                    muted -> AppIcons.VolumeOff
+                    percent == 0 -> AppIcons.VolumeMute
+                    percent < 50 -> AppIcons.VolumeDown
+                    else -> AppIcons.VolumeUp
                 },
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -697,7 +690,7 @@ private fun VolumeBar(
 private fun SpeakerGlyph(muted: Boolean, synthesizing: Boolean, ring: androidx.compose.ui.unit.Dp) {
     Box(contentAlignment = Alignment.Center) {
         Icon(
-            if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+            if (muted) AppIcons.VolumeOff else AppIcons.VolumeUp,
             contentDescription = null,
             tint = if (muted) MaterialTheme.colorScheme.onSurfaceVariant
             else MaterialTheme.colorScheme.primary,

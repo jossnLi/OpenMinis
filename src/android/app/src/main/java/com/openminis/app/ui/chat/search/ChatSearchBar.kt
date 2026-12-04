@@ -1,5 +1,6 @@
 package com.openminis.app.ui.chat.search
 
+import com.openminis.app.ui.theme.AppIcons
 import android.content.res.Resources
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -15,11 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -108,7 +104,7 @@ internal fun ChatSearchBar(controller: ChatSearchController, modifier: Modifier 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                Icons.Default.Search, contentDescription = null,
+                AppIcons.Search, contentDescription = null,
                 tint = ChatColors.secondaryText, modifier = Modifier.size(18.dp),
             )
             Spacer(Modifier.width(8.dp))
@@ -136,7 +132,7 @@ internal fun ChatSearchBar(controller: ChatSearchController, modifier: Modifier 
             if (q.isNotEmpty()) {
                 IconButton(onClick = { controller.updateQuery("") }, modifier = Modifier.size(36.dp)) {
                     Icon(
-                        Icons.Default.Cancel,
+                        AppIcons.Cancel,
                         contentDescription = stringResource(R.string.chat_search_clear),
                         tint = ChatColors.secondaryText,
                         modifier = Modifier.size(18.dp),
@@ -167,10 +163,10 @@ internal fun ChatSearchBar(controller: ChatSearchController, modifier: Modifier 
             }
             val canStep = controller.matchCount > 0
             IconButton(onClick = { controller.previous() }, enabled = canStep, modifier = Modifier.size(40.dp)) {
-                Icon(Icons.Default.KeyboardArrowUp, contentDescription = stringResource(R.string.chat_search_previous))
+                Icon(AppIcons.KeyboardArrowUp, contentDescription = stringResource(R.string.chat_search_previous))
             }
             IconButton(onClick = { controller.next() }, enabled = canStep, modifier = Modifier.size(40.dp)) {
-                Icon(Icons.Default.KeyboardArrowDown, contentDescription = stringResource(R.string.chat_search_next))
+                Icon(AppIcons.KeyboardArrowDown, contentDescription = stringResource(R.string.chat_search_next))
             }
             TextButton(onClick = { controller.deactivate() }) {
                 Text(stringResource(R.string.chat_search_done), fontWeight = FontWeight.SemiBold)

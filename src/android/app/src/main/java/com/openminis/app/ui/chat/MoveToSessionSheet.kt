@@ -1,5 +1,6 @@
 package com.openminis.app.ui.chat
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,26 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Chat
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.Book
-import androidx.compose.material.icons.outlined.Brush
-import androidx.compose.material.icons.outlined.Calculate
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Favorite
-import androidx.compose.material.icons.outlined.Forum
-import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Map
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Payments
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -251,7 +232,7 @@ private fun NewChatRow(onClick: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Outlined.Add,
+                imageVector = AppIcons.Add,
                 contentDescription = null,
                 tint = accent,
                 modifier = Modifier.size(20.dp),
@@ -339,23 +320,23 @@ private data class CategoryStyle(val icon: ImageVector, val color: Color)
 
 private fun categoryStyle(category: String?): CategoryStyle {
     return when (category?.lowercase()) {
-        "code"         -> CategoryStyle(Icons.Outlined.Code, Color(0xFFF09A37))
-        "writing"      -> CategoryStyle(Icons.Outlined.Description, Color(0xFF3478F6))
-        "research"     -> CategoryStyle(Icons.Outlined.Language, Color(0xFF30B0C7))
-        "analysis"     -> CategoryStyle(Icons.Outlined.BarChart, Color(0xFF5856D6))
-        "creative"     -> CategoryStyle(Icons.Outlined.Brush, Color(0xFFFF2D55))
-        "chat"         -> CategoryStyle(Icons.Outlined.Chat, Color(0xFF34C759))
-        "math"         -> CategoryStyle(Icons.Outlined.Calculate, Color(0xFF9B59B6))
-        "translation"  -> CategoryStyle(Icons.Outlined.Translate, Color(0xFF00BCD4))
-        "health"       -> CategoryStyle(Icons.Outlined.Favorite, Color(0xFFFF3B30))
-        "finance"      -> CategoryStyle(Icons.Outlined.Payments, Color(0xFF00C7BE))
-        "travel"       -> CategoryStyle(Icons.Outlined.Map, Color(0xFFF09A37))
-        "education"    -> CategoryStyle(Icons.Outlined.Book, Color(0xFF3478F6))
-        "design"       -> CategoryStyle(Icons.Outlined.Palette, Color(0xFFFF2D55))
-        "productivity" -> CategoryStyle(Icons.Outlined.CalendarMonth, Color(0xFFFFCC00))
-        "support"      -> CategoryStyle(Icons.Outlined.Tune, Color(0xFF8B6914))
-        "other"        -> CategoryStyle(Icons.Outlined.GridView, Color(0xFF8E8E93))
-        else           -> CategoryStyle(Icons.Outlined.Chat, Color(0xFF8E8E93))
+        "code"         -> CategoryStyle(AppIcons.Code, Color(0xFFF09A37))
+        "writing"      -> CategoryStyle(AppIcons.Description, Color(0xFF3478F6))
+        "research"     -> CategoryStyle(AppIcons.Language, Color(0xFF30B0C7))
+        "analysis"     -> CategoryStyle(AppIcons.BarChart, Color(0xFF5856D6))
+        "creative"     -> CategoryStyle(AppIcons.Brush, Color(0xFFFF2D55))
+        "chat"         -> CategoryStyle(AppIcons.Chat, Color(0xFF34C759))
+        "math"         -> CategoryStyle(AppIcons.Calculate, Color(0xFF9B59B6))
+        "translation"  -> CategoryStyle(AppIcons.Translate, Color(0xFF00BCD4))
+        "health"       -> CategoryStyle(AppIcons.Favorite, Color(0xFFFF3B30))
+        "finance"      -> CategoryStyle(AppIcons.Payments, Color(0xFF00C7BE))
+        "travel"       -> CategoryStyle(AppIcons.Map, Color(0xFFF09A37))
+        "education"    -> CategoryStyle(AppIcons.Book, Color(0xFF3478F6))
+        "design"       -> CategoryStyle(AppIcons.Palette, Color(0xFFFF2D55))
+        "productivity" -> CategoryStyle(AppIcons.CalendarMonth, Color(0xFFFFCC00))
+        "support"      -> CategoryStyle(AppIcons.Tune, Color(0xFF8B6914))
+        "other"        -> CategoryStyle(AppIcons.GridView, Color(0xFF8E8E93))
+        else           -> CategoryStyle(AppIcons.Chat, Color(0xFF8E8E93))
     }
 }
 

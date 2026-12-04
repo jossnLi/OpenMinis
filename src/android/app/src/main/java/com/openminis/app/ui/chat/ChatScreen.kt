@@ -1,5 +1,6 @@
 package com.openminis.app.ui.chat
 
+import com.openminis.app.ui.theme.AppIcons
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
@@ -33,18 +34,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Compress
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.VerticalAlignTop
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.AudioFile
-import androidx.compose.material.icons.filled.FolderZip
-import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.VideoFile
-import androidx.compose.material.icons.automirrored.filled.Article
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.conflate
@@ -94,52 +83,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AppShortcut
-import androidx.compose.material.icons.filled.ArrowCircleUp
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DataUsage
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.CloseFullscreen
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Lightbulb
-import androidx.compose.material.icons.filled.Psychology
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.StopCircle
-import androidx.compose.material.icons.filled.Terminal
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.outlined.IosShare
-import androidx.compose.material.icons.filled.RadioButtonChecked
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ripple
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -151,17 +94,6 @@ import com.openminis.app.data.FileMentionIndex
 import com.openminis.app.logging.AppLogger
 import com.openminis.app.ui.components.MinisAlertDialog
 import com.openminis.app.ui.components.MinisMenu
-import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.CloseFullscreen
-import androidx.compose.material.icons.outlined.Tag
-import androidx.compose.material.icons.outlined.Psychology
-import androidx.compose.material.icons.outlined.Handyman
-import androidx.compose.material.icons.outlined.Extension
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Terminal
-import androidx.compose.material.icons.outlined.Delete
 import com.openminis.app.ui.components.MinisIcons
 import com.openminis.app.ui.components.MenuItemIcon
 import com.openminis.app.ui.components.MinisMenuDivider
@@ -244,8 +176,6 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
-import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -260,19 +190,6 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.outlined.Forum
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.automirrored.filled.NoteAdd
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.EditNote
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.ArrowCircleDown
-import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.text.style.TextAlign
@@ -3201,7 +3118,7 @@ fun ChatScreen(
                                         // already use for `square.stack.3d.up`.
                                         if (selectedGroupId != null) {
                                             Icon(
-                                                Icons.Default.Layers,
+                                                AppIcons.Layers,
                                                 contentDescription = null,
                                                 tint = ChatColors.tertiaryText,
                                                 modifier = Modifier.size(10.dp),
@@ -3217,7 +3134,7 @@ fun ChatScreen(
                                             style = noFontPad,
                                         )
                                         Icon(
-                                            Icons.Default.KeyboardArrowDown,
+                                            AppIcons.KeyboardArrowDown,
                                             contentDescription = null,
                                             tint = ChatColors.tertiaryText,
                                             modifier = Modifier.size(14.dp),
@@ -3312,7 +3229,7 @@ fun ChatScreen(
                     // [T-android-tablet-split] See `isTwoPane`.
                     if (!isTwoPane) {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            Icon(AppIcons.ArrowLeft, contentDescription = "Back")
                         }
                     } else if (onToggleSidebar != null) {
                         // [T-android-tablet-sidebar-collapse] The slot the back
@@ -3373,7 +3290,7 @@ fun ChatScreen(
                             modifier = Modifier.offset(y = (-2).dp),
                         ) {
                             Icon(
-                                Icons.Filled.Menu,
+                                AppIcons.Menu,
                                 contentDescription = stringResource(
                                     if (sidebarCollapsed) {
                                         R.string.chat_show_sidebar
@@ -3390,7 +3307,7 @@ fun ChatScreen(
                     // iOS: "..." circle button → dropdown menu
                     Box {
                         IconButton(onClick = { showChatMenu = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "More")
+                            Icon(AppIcons.MoreVert, contentDescription = "More")
                         }
                         MinisMenu(
                             expanded = showChatMenu,
@@ -3435,7 +3352,7 @@ fun ChatScreen(
                                     openSharePicker(null)
                                 },
                                 leadingIcon = {
-                                    MenuItemIcon(Icons.Outlined.IosShare)
+                                    MenuItemIcon(AppIcons.IosShare)
                                 },
                             )
                             // [T-in-chat-search] Search in Chat, after Share Chat…
@@ -3448,7 +3365,7 @@ fun ChatScreen(
                                     chatSearch.activate()
                                 },
                                 leadingIcon = {
-                                    MenuItemIcon(Icons.Default.Search)
+                                    MenuItemIcon(AppIcons.Search)
                                 },
                             )
                             MinisMenuDivider()
@@ -3460,7 +3377,7 @@ fun ChatScreen(
                                     showClearChatDialog = true
                                 },
                                 leadingIcon = {
-                                    MenuItemIcon(Icons.Outlined.Delete, tint = MaterialTheme.colorScheme.error)
+                                    MenuItemIcon(AppIcons.Delete, tint = MaterialTheme.colorScheme.error)
                                 },
                             )
                             MinisMenuDivider()
@@ -3472,7 +3389,7 @@ fun ChatScreen(
                                     onOpenTerminal()
                                 },
                                 leadingIcon = {
-                                    MenuItemIcon(Icons.Outlined.Terminal)
+                                    MenuItemIcon(AppIcons.Terminal)
                                 },
                             )
                             // Open Browser (iOS parity)
@@ -3483,7 +3400,7 @@ fun ChatScreen(
                                     viewModel.toggleBrowserSheet()
                                 },
                                 leadingIcon = {
-                                    MenuItemIcon(Icons.Outlined.Language)
+                                    MenuItemIcon(AppIcons.Language)
                                 },
                             )
                             // Browse Chat Files (iOS parity) — opens file browser at /var/minis
@@ -3494,7 +3411,7 @@ fun ChatScreen(
                                     onBrowseChatFiles()
                                 },
                                 leadingIcon = {
-                                    MenuItemIcon(Icons.Outlined.Folder)
+                                    MenuItemIcon(AppIcons.Folder)
                                 },
                             )
                             MinisMenuDivider()
@@ -3507,7 +3424,7 @@ fun ChatScreen(
                                         showSkillsSheet = true
                                     },
                                     leadingIcon = {
-                                        MenuItemIcon(Icons.Outlined.Dashboard)
+                                        MenuItemIcon(AppIcons.Dashboard)
                                     },
                                 )
                             }
@@ -3520,7 +3437,7 @@ fun ChatScreen(
                                         showMcpsSheet = true
                                     },
                                     leadingIcon = {
-                                        MenuItemIcon(Icons.Outlined.Handyman)
+                                        MenuItemIcon(AppIcons.Handyman)
                                     },
                                 )
                             }
@@ -3533,7 +3450,7 @@ fun ChatScreen(
                                         viewModel.toggleMemorySheet()
                                     },
                                     leadingIcon = {
-                                        MenuItemIcon(Icons.Outlined.Memory)
+                                        MenuItemIcon(AppIcons.Memory)
                                     },
                                 )
                             }
@@ -3546,7 +3463,7 @@ fun ChatScreen(
                                     showTokenUsageSheet = true
                                 },
                                 leadingIcon = {
-                                    MenuItemIcon(Icons.Outlined.Tag)
+                                    MenuItemIcon(AppIcons.Tag)
                                 },
                             )
                             // Enhanced Cache (iOS parity, commit 57aaf122):
@@ -3571,7 +3488,7 @@ fun ChatScreen(
                                         }
                                     },
                                     leadingIcon = {
-                                        MenuItemIcon(Icons.Outlined.History)
+                                        MenuItemIcon(AppIcons.History)
                                     },
                                     trailingIcon = {
                                         SettingsSwitch(
@@ -3634,7 +3551,7 @@ fun ChatScreen(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
                                             Icon(
-                                                Icons.Default.ChevronRight,
+                                                AppIcons.ChevronRight,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.size(18.dp),
@@ -3670,7 +3587,7 @@ fun ChatScreen(
                                 text = { Text(stringResource(R.string.chat_menu_auto_compact)) },
                                 onClick = { viewModel.setAutoCompactEnabled(!autoCompactOn) },
                                 leadingIcon = {
-                                    MenuItemIcon(Icons.Outlined.CloseFullscreen)
+                                    MenuItemIcon(AppIcons.CloseFullscreen)
                                 },
                                 trailingIcon = {
                                     SettingsSwitch(
@@ -3701,7 +3618,7 @@ fun ChatScreen(
                                     },
                                     leadingIcon = {
                                         MenuItemIcon(
-                                            Icons.Outlined.BugReport,
+                                            AppIcons.BugReport,
                                             tint = MaterialTheme.colorScheme.error,
                                         )
                                     },
@@ -3727,7 +3644,7 @@ fun ChatScreen(
                                     trailingIcon = {
                                         if (tier == currentTier) {
                                             Icon(
-                                                Icons.Default.Check,
+                                                AppIcons.CheckBox,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(18.dp),
@@ -5670,7 +5587,7 @@ fun ChatScreen(
                             // an arrow pointing at a top line reads as "jump to a top
                             // anchor" for the turn-walk, and keeps this button visually
                             // distinct from the down button's plain chevron.
-                            imageVector = Icons.Default.VerticalAlignTop,
+                            imageVector = AppIcons.VerticalAlignTop,
                             contentDescription = "Scroll to previous message",
                             modifier = Modifier.size(20.dp),
                         )
@@ -5718,7 +5635,7 @@ fun ChatScreen(
                         ),
                     ) {
                         Icon(
-                            imageVector = Icons.Default.KeyboardArrowDown,
+                            imageVector = AppIcons.KeyboardArrowDown,
                             contentDescription = "Scroll to bottom",
                             modifier = Modifier.size(20.dp),
                         )
@@ -5990,7 +5907,7 @@ fun ChatScreen(
                                     }
                                     if (cmd.id == "memory") {
                                         Icon(
-                                            imageVector = if (memoryOnState) Icons.Default.CheckCircle else Icons.Default.Block,
+                                            imageVector = if (memoryOnState) AppIcons.CheckBox else AppIcons.Block,
                                             contentDescription = null,
                                             tint = if (memoryOnState) ChatColors.sendButton else ChatColors.secondaryText,
                                             modifier = Modifier.size(18.dp),
@@ -6165,7 +6082,7 @@ fun ChatScreen(
                                             // we keep it uniform here so the row stays
                                             // visually consistent at small sizes on Pixel 4a.
                                             Icon(
-                                                imageVector = Icons.Default.Description,
+                                                imageVector = AppIcons.Description,
                                                 contentDescription = null,
                                                 tint = ChatColors.secondaryText,
                                                 modifier = Modifier.size(16.dp),
@@ -6469,7 +6386,7 @@ fun ChatScreen(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
-                                            Icons.AutoMirrored.Filled.ArrowForward,
+                                            AppIcons.ArrowForward,
                                             contentDescription = null,
                                             modifier = Modifier.size(10.dp),
                                             tint = ChatColors.secondaryText,
@@ -6660,7 +6577,7 @@ fun ChatScreen(
                                             text = { Text(stringResource(R.string.webapp_add_to_home)) },
                                             leadingIcon = {
                                                 Icon(
-                                                    Icons.Default.AppShortcut,
+                                                    AppIcons.AppShortcut,
                                                     contentDescription = null,
                                                 )
                                             },
@@ -7338,7 +7255,7 @@ fun ChatScreen(
                                 onClick = { showAttachMenu = true },
                             ) {
                                 Icon(
-                                    Icons.Default.Add,
+                                    AppIcons.Add,
                                     contentDescription = "Attach",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp),
@@ -7351,7 +7268,7 @@ fun ChatScreen(
                                 // iOS parity: Take Photo / Choose Photos & Videos / Add File
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.chat_attach_take_photo)) },
-                                    leadingIcon = { Icon(Icons.Default.CameraAlt, contentDescription = null) },
+                                    leadingIcon = { Icon(AppIcons.CameraAlt, contentDescription = null) },
                                     onClick = {
                                         showAttachMenu = false
                                         val granted = ContextCompat.checkSelfPermission(
@@ -7367,7 +7284,7 @@ fun ChatScreen(
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.chat_attach_choose_photos_videos)) },
-                                    leadingIcon = { Icon(Icons.Default.PhotoLibrary, contentDescription = null) },
+                                    leadingIcon = { Icon(AppIcons.PhotoLibrary, contentDescription = null) },
                                     onClick = {
                                         showAttachMenu = false
                                         mediaPickerLauncher.safeLaunchPicker(
@@ -7381,7 +7298,7 @@ fun ChatScreen(
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.chat_attach_add_file)) },
-                                    leadingIcon = { Icon(Icons.Default.Description, contentDescription = null) },
+                                    leadingIcon = { Icon(AppIcons.Description, contentDescription = null) },
                                     onClick = {
                                         showAttachMenu = false
                                         // OpenMultipleDocuments takes a mime-
@@ -7625,7 +7542,7 @@ fun ChatScreen(
                                     .padding(horizontal = 10.dp, vertical = 6.dp),
                             ) {
                                 Icon(
-                                    if (readReplies) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                                    if (readReplies) AppIcons.VolumeUp else AppIcons.VolumeOff,
                                     contentDescription = null,
                                     modifier = Modifier.size(14.dp),
                                     tint = if (ttsEnabled) MaterialTheme.colorScheme.primary else ChatColors.secondaryText,
@@ -8560,7 +8477,7 @@ fun ChatScreen(
  *
  * Deliberately smaller than the 11sp model-name text next to it — a 9dp
  * lightbulb + 9sp level label — so it reads as secondary auxiliary info and
- * never crowds out the model name. Uses [Icons.Default.Lightbulb], the same
+ * never crowds out the model name. Uses [AppIcons.Lightbulb], the same
  * glyph the `/thinking` slash command uses.
  *
  * Colors mirror iOS AIChatView.thinkingLevelBadge exactly — a NEUTRAL look, not
@@ -8604,7 +8521,7 @@ private fun ThinkingLevelBadge(
             .padding(horizontal = 5.dp, vertical = 1.dp),
     ) {
         Icon(
-            imageVector = Icons.Default.Lightbulb,
+            imageVector = AppIcons.Lightbulb,
             contentDescription = null,
             // Dimmed in the Off state (sheet Off-row convention) so "Off" reads
             // as "thinking disabled" at a glance.
@@ -8670,7 +8587,7 @@ private fun ThinkingLevelSheet(
                         .padding(horizontal = 20.dp, vertical = 14.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Lightbulb,
+                        imageVector = AppIcons.Lightbulb,
                         contentDescription = null,
                         tint = ChatColors.thinking.copy(
                             alpha = if (level == com.openminis.app.data.model.ThinkingLevel.OFF) 0.4f else 1f,
@@ -8686,7 +8603,7 @@ private fun ThinkingLevelSheet(
                     )
                     if (isSelected) {
                         Icon(
-                            imageVector = Icons.Default.Check,
+                            imageVector = AppIcons.CheckBox,
                             contentDescription = null,
                             tint = ChatColors.thinking,
                             modifier = Modifier.size(18.dp),

@@ -1,5 +1,6 @@
 package com.openminis.app.ui.sessions
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,9 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Router
-import androidx.compose.material.icons.outlined.VpnLock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -63,7 +61,7 @@ fun NetworkStatusBadges(onOpen: (String) -> Unit) {
                 ts, applying, lastError, NetworkAlertEvent.Subject.Tailscale in failing,
             )
             val (state, color) = tailscaleDisplay(level)
-            Pill(Icons.Outlined.VpnLock, "Tailscale", state, color) { onOpen(Routes.NETWORK_TAILSCALE) }
+            Pill(AppIcons.Web, "Tailscale", state, color) { onOpen(Routes.NETWORK_TAILSCALE) }
         }
         val proxies = NetworkStatusMonitor.proxiesInUse(settings)
         if (proxies.isNotEmpty()) {
@@ -71,7 +69,7 @@ fun NetworkStatusBadges(onOpen: (String) -> Unit) {
             val (state, color) = proxyDisplay(worst)
             val single = proxies.singleOrNull()
             val name = single?.displayName ?: (stringResource(R.string.network_proxies) + " ×${proxies.size}")
-            Pill(Icons.Outlined.Router, name, state, color) {
+            Pill(AppIcons.Router, name, state, color) {
                 single?.let { NetworkHub.pendingProxyEditor.value = it.id }
                 onOpen(Routes.NETWORK_PROXIES)
             }

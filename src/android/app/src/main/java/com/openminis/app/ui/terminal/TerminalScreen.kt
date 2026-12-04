@@ -1,5 +1,6 @@
 package com.openminis.app.ui.terminal
 
+import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.R
 import androidx.compose.ui.res.stringResource
 
@@ -24,19 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.KeyboardTab
-import androidx.compose.material.icons.filled.Brush
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Eject
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.KeyboardHide
-import androidx.compose.material.icons.outlined.Cancel
-import androidx.compose.material.icons.outlined.Keyboard
-import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.ui.platform.LocalConfiguration
@@ -45,7 +33,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
-import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -339,7 +326,7 @@ private fun TerminalTopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CircularIconButton(
-            icon = Icons.Default.Close,
+            icon = AppIcons.Close,
             contentDescription = stringResource(R.string.common_close),
             tint = TerminalFg,
             onClick = onClose,
@@ -355,7 +342,7 @@ private fun TerminalTopBar(
         )
         Spacer(modifier = Modifier.weight(1f))
         CircularIconButton(
-            icon = Icons.Default.Brush,
+            icon = AppIcons.Brush,
             contentDescription = stringResource(R.string.terminal_clear),
             tint = TerminalGreen,
             onClick = onClear,
@@ -443,18 +430,18 @@ private fun KeyboardAccessoryBar(
         ) {
         QuickCommandButton(
             label = stringResource(if (keyboardVisible) R.string.terminal_hide_keyboard else R.string.terminal_show_keyboard),
-            icon = if (keyboardVisible) Icons.Default.KeyboardHide else Icons.Outlined.Keyboard,
+            icon = if (keyboardVisible) AppIcons.KeyboardHide else AppIcons.Keyboard,
             onClick = onToggleKeyboard,
         )
         // [#451] Copy the whole output (scrollback + screen). Here rather
         // than in the top bar, where it would sit next to Clear.
         QuickCommandButton(
             label = stringResource(R.string.terminal_copy_all),
-            icon = Icons.Outlined.ContentCopy,
+            icon = AppIcons.ContentCopy,
             onClick = onCopyAll,
         )
         QuickCommandButton("Esc", iconText = "⎋") { onSendRaw(byteArrayOf(0x1B)) }
-        QuickCommandButton("Tab", icon = Icons.AutoMirrored.Filled.KeyboardTab) { onSendRaw(byteArrayOf(0x09)) }
+        QuickCommandButton("Tab", icon = AppIcons.KeyboardTab) { onSendRaw(byteArrayOf(0x09)) }
         // [T-android-shell-toolbar-enter-key] The soft keyboard's Return
         // inserts a newline inside the terminal, so it can't send a real
         // carriage return to run a command line / trigger an in-CLI prompt.
@@ -462,13 +449,13 @@ private fun KeyboardAccessoryBar(
         // Placed right after Tab, mirroring iOS fa3d2f8c.
         QuickCommandButton("⏎", iconText = "⏎") { onSendRaw(byteArrayOf(0x0D)) }
         QuickCommandButton("Ctrl", iconText = "^", isActive = ctrlActive, onClick = onCtrlToggle)
-        QuickCommandButton("\u2191", icon = Icons.Default.KeyboardArrowUp) { onArrow('A') }
-        QuickCommandButton("\u2193", icon = Icons.Default.KeyboardArrowDown) { onArrow('B') }
-        QuickCommandButton("\u2190", icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft) { onArrow('D') }
-        QuickCommandButton("\u2192", icon = Icons.AutoMirrored.Filled.KeyboardArrowRight) { onArrow('C') }
-        QuickCommandButton("C-c", icon = Icons.Outlined.Cancel) { onSendRaw(byteArrayOf(0x03)) }
-        QuickCommandButton("C-d", icon = Icons.Default.Eject) { onSendRaw(byteArrayOf(0x04)) }
-        QuickCommandButton("C-z", icon = Icons.Outlined.PauseCircle) { onSendRaw(byteArrayOf(0x1A)) }
+        QuickCommandButton("\u2191", icon = AppIcons.KeyboardArrowUp) { onArrow('A') }
+        QuickCommandButton("\u2193", icon = AppIcons.KeyboardArrowDown) { onArrow('B') }
+        QuickCommandButton("\u2190", icon = AppIcons.ArrowLeft) { onArrow('D') }
+        QuickCommandButton("\u2192", icon = AppIcons.KeyboardArrowRight) { onArrow('C') }
+        QuickCommandButton("C-c", icon = AppIcons.Cancel) { onSendRaw(byteArrayOf(0x03)) }
+        QuickCommandButton("C-d", icon = AppIcons.Eject) { onSendRaw(byteArrayOf(0x04)) }
+        QuickCommandButton("C-z", icon = AppIcons.PauseCircle) { onSendRaw(byteArrayOf(0x1A)) }
         }
     }
 }

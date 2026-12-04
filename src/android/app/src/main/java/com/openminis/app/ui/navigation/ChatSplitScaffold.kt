@@ -1,5 +1,6 @@
 package com.openminis.app.ui.navigation
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.Orientation
@@ -14,9 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Chat
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -790,7 +788,7 @@ private fun NoConversationSelected(
                 Icon(
                     // Same square glyph as the chat's own toggle — see the note
                     // at ChatScreen's navigationIcon for why not `List`.
-                    Icons.Filled.Menu,
+                    AppIcons.Menu,
                     contentDescription = stringResource(
                         if (sidebarCollapsed) {
                             R.string.chat_show_sidebar

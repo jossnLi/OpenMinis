@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.theme.AppIcons
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,13 +17,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material.icons.outlined.OpenInBrowser
-import androidx.compose.material.icons.outlined.Restore
-import androidx.compose.material.icons.outlined.Troubleshoot
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -184,7 +178,7 @@ fun NetworkSettingsScreen(
             SettingsSection(footer = stringResource(R.string.network_paused_message)) {
                 SettingsRow(
                     title = stringResource(R.string.network_paused_title),
-                    icon = Icons.Outlined.Restore,
+                    icon = AppIcons.Restore,
                     iconColor = Color(0xFFFF9500),
                     trailing = {
                         MinisTextButton(onClick = { NetworkHub.resume() }) {
@@ -238,7 +232,7 @@ fun NetworkSettingsScreen(
                             )
                             else -> null
                         },
-                        icon = Icons.Outlined.OpenInBrowser,
+                        icon = AppIcons.OpenInBrowser,
                         onClick = { NetworkHub.browserLogin.begin() },
                         showChevron = !opening,
                         trailing = if (opening) ({ CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp) }) else null,
@@ -251,13 +245,13 @@ fun NetworkSettingsScreen(
                         val clipboard = LocalClipboardManager.current
                         SettingsRow(
                             title = stringResource(R.string.network_copy_login_link),
-                            icon = Icons.Outlined.ContentCopy,
+                            icon = AppIcons.ContentCopy,
                             onClick = { clipboard.setText(AnnotatedString(url)) },
                         )
                     }
                     SettingsRow(
                         title = stringResource(R.string.network_login_auth_key),
-                        icon = Icons.Outlined.Key,
+                        icon = AppIcons.Lock,
                         onClick = { showAuthKey = true },
                     )
                 }
@@ -344,7 +338,7 @@ fun NetworkSettingsScreen(
             }
             SettingsRow(
                 title = stringResource(R.string.network_add_proxy),
-                icon = Icons.Outlined.Add,
+                icon = AppIcons.Add,
                 onClick = { editingProxy = ProxyServer() },
                 showChevron = false,
                 showDivider = false,
@@ -392,7 +386,7 @@ fun NetworkSettingsScreen(
             }
             if (unrouted.isNotEmpty()) SettingsRow(
                 title = stringResource(R.string.network_add_providers),
-                icon = Icons.Outlined.Add,
+                icon = AppIcons.Add,
                 onClick = { addingProviderRoutes = true },
                 showChevron = false,
                 showDivider = false,
@@ -415,7 +409,7 @@ fun NetworkSettingsScreen(
         if (page == NetworkPage.ROUTING) SettingsSection(footer = stringResource(R.string.network_restore_direct_footer) + "\n\n" + stringResource(R.string.network_entry_note)) {
             SettingsRow(
                 title = stringResource(R.string.network_restore_direct),
-                icon = Icons.Outlined.Restore,
+                icon = AppIcons.Restore,
                 iconColor = MaterialTheme.colorScheme.error,
                 titleColor = MaterialTheme.colorScheme.error,
                 onClick = if (settings.forceDirect || settings.isUnconfigured) null else ({ NetworkHub.restoreDirect() }),
@@ -808,7 +802,7 @@ private fun DiagnosticsSection() {
     SettingsSection(footer = stringResource(R.string.network_diagnostics_footer)) {
         SettingsRow(
             title = stringResource(if (running) R.string.network_diagnostics_running else R.string.network_diagnostics),
-            icon = Icons.Outlined.Troubleshoot,
+            icon = AppIcons.Troubleshoot,
             onClick = if (running) null else ({
                 running = true
                 copied = false
@@ -843,7 +837,7 @@ private fun DiagnosticsSection() {
             }
             SettingsRow(
                 title = stringResource(if (copied) R.string.network_copied else R.string.network_diagnostics_copy),
-                icon = Icons.Outlined.ContentCopy,
+                icon = AppIcons.ContentCopy,
                 onClick = { clipboard.setText(AnnotatedString(r.toText())); copied = true },
                 showChevron = false,
                 showDivider = false,

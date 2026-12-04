@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,21 +24,6 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.ReorderableLazyListState
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Article
-import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AddPhotoAlternate
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MovieCreation
-import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -74,8 +60,6 @@ import com.openminis.app.data.repository.ProviderRepository
 import com.openminis.app.R
 import com.openminis.app.ui.components.MinisOutlinedButton
 import com.openminis.app.ui.components.MinisTextButton
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Delete
 import com.openminis.app.ui.components.SwipeRowAction
 import com.openminis.app.ui.components.SwipeRowActions
 import com.openminis.app.ui.components.SectionCard
@@ -163,12 +147,12 @@ fun ModelGroupsScreen(
                 title = { Text(stringResource(R.string.model_groups_model_groups)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.model_group_detail_back))
+                        Icon(AppIcons.ArrowLeft, contentDescription = stringResource(R.string.model_group_detail_back))
                     }
                 },
                 actions = {
                     IconButton(onClick = { showNewGroupDialog = true }) {
-                        Icon(Icons.Default.Add, contentDescription = stringResource(R.string.model_groups_new_group))
+                        Icon(AppIcons.Add, contentDescription = stringResource(R.string.model_groups_new_group))
                     }
                 },
             )
@@ -195,7 +179,7 @@ fun ModelGroupsScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Icon(
-                            Icons.Default.Layers,
+                            AppIcons.Layers,
                             contentDescription = null,
                             modifier = Modifier.size(48.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -259,14 +243,14 @@ fun ModelGroupsScreen(
                                     actions = listOf(
                                         SwipeRowAction(
                                             label = stringResource(R.string.common_edit),
-                                            icon = Icons.Filled.Edit,
+                                            icon = AppIcons.Edit,
                                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                             onClick = { onGroupClick(group.id) },
                                         ),
                                         SwipeRowAction(
                                             label = stringResource(R.string.common_delete),
-                                            icon = Icons.Filled.Delete,
+                                            icon = AppIcons.Delete,
                                             containerColor = MaterialTheme.colorScheme.errorContainer,
                                             contentColor = MaterialTheme.colorScheme.onErrorContainer,
                                             onClick = { groupToDelete = group },
@@ -675,7 +659,7 @@ private fun LazyListScope.agentLoopModelsSectionItems(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 Icon(
-                    Icons.Default.Add,
+                    AppIcons.Add,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                 )
@@ -689,7 +673,7 @@ private fun LazyListScope.agentLoopModelsSectionItems(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 Icon(
-                    Icons.Default.Add,
+                    AppIcons.Add,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                 )
@@ -736,7 +720,7 @@ private fun AgentLoopRow(
             modifier = dragHandleModifier.size(36.dp),
         ) {
             Icon(
-                imageVector = Icons.Default.DragHandle,
+                imageVector = AppIcons.DragHandle,
                 contentDescription = stringResource(R.string.model_group_detail_drag_to_reorder),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                 modifier = Modifier.size(20.dp),
@@ -768,7 +752,7 @@ private fun AgentLoopRow(
             modifier = Modifier.size(36.dp),
         ) {
             Icon(
-                imageVector = Icons.Default.Close,
+                imageVector = AppIcons.Close,
                 contentDescription = stringResource(R.string.agent_loop_section_remove),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp),
@@ -889,14 +873,14 @@ private fun GroupModalityIcon(marker: GroupModalityMarker) {
     val inputTint = MaterialTheme.colorScheme.onSurfaceVariant
     val size = Modifier.size(14.dp)
     val (vector, labelRes, tint) = when {
-        marker.isOutput && marker.kind == "video" -> Triple(Icons.Default.MovieCreation, R.string.modeldetail_video_output, outputTint)
-        marker.isOutput && marker.kind == "image" -> Triple(Icons.Default.AddPhotoAlternate, R.string.modeldetail_image_output, outputTint)
-        marker.isOutput && marker.kind == "audio" -> Triple(Icons.Default.VolumeUp, R.string.modelgroup_speech_output, outputTint)
-        marker.isOutput && marker.kind == "text" -> Triple(Icons.AutoMirrored.Filled.Article, R.string.modelgroup_text_generation, outputTint)
-        marker.kind == "audio" -> Triple(Icons.Default.Mic, R.string.modelgroup_speech_transcription, inputTint)
-        marker.kind == "video" -> Triple(Icons.Default.Videocam, R.string.modeldetail_video_input, inputTint)
-        marker.kind == "image" -> Triple(Icons.Default.Image, R.string.modeldetail_image_input, inputTint)
-        marker.kind == "pdf" -> Triple(Icons.AutoMirrored.Filled.InsertDriveFile, R.string.modeldetail_pdf_input, inputTint)
+        marker.isOutput && marker.kind == "video" -> Triple(AppIcons.MovieCreation, R.string.modeldetail_video_output, outputTint)
+        marker.isOutput && marker.kind == "image" -> Triple(AppIcons.AddPhotoAlternate, R.string.modeldetail_image_output, outputTint)
+        marker.isOutput && marker.kind == "audio" -> Triple(AppIcons.VolumeUp, R.string.modelgroup_speech_output, outputTint)
+        marker.isOutput && marker.kind == "text" -> Triple(AppIcons.Article, R.string.modelgroup_text_generation, outputTint)
+        marker.kind == "audio" -> Triple(AppIcons.Mic, R.string.modelgroup_speech_transcription, inputTint)
+        marker.kind == "video" -> Triple(AppIcons.Videocam, R.string.modeldetail_video_input, inputTint)
+        marker.kind == "image" -> Triple(AppIcons.Image, R.string.modeldetail_image_input, inputTint)
+        marker.kind == "pdf" -> Triple(AppIcons.InsertDriveFile, R.string.modeldetail_pdf_input, inputTint)
         else -> return
     }
     Icon(imageVector = vector, contentDescription = stringResource(labelRes), modifier = size, tint = tint)
@@ -965,7 +949,7 @@ private fun GroupRow(
                 modifier = dragHandleModifier.size(36.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Default.DragHandle,
+                    imageVector = AppIcons.DragHandle,
                     contentDescription = stringResource(R.string.model_group_detail_drag_to_reorder),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                     modifier = Modifier.size(20.dp),
@@ -1028,7 +1012,7 @@ private fun GroupRow(
             }
         }
         Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            AppIcons.KeyboardArrowRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.R
 import com.openminis.app.data.repository.AppIconRepository
 import com.openminis.app.ui.components.MinisTextButton
@@ -28,28 +29,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.automirrored.outlined.KeyboardReturn
-import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.BrightnessAuto
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.Chat
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.FormatSize
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Keyboard
-import androidx.compose.material.icons.outlined.StopCircle
-import androidx.compose.material.icons.outlined.Launch
-import androidx.compose.material.icons.outlined.Psychology
-import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material.icons.outlined.ScreenLockPortrait
-import androidx.compose.material.icons.outlined.UnfoldLess
-import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -326,9 +305,9 @@ fun AppearanceScreen(
         ) {
             data class ThemeRow(val label: String, val icon: ImageVector, val tint: Color)
             val themeRows = listOf(
-                ThemeRow(stringResource(R.string.appearance_theme_system), Icons.Outlined.BrightnessAuto, tilePurple),
-                ThemeRow(stringResource(R.string.appearance_theme_light), Icons.Outlined.LightMode, tileOrange),
-                ThemeRow(stringResource(R.string.appearance_theme_dark), Icons.Outlined.DarkMode, tilePurple),
+                ThemeRow(stringResource(R.string.appearance_theme_system), AppIcons.BrightnessAuto, tilePurple),
+                ThemeRow(stringResource(R.string.appearance_theme_light), AppIcons.LightMode, tileOrange),
+                ThemeRow(stringResource(R.string.appearance_theme_dark), AppIcons.DarkMode, tilePurple),
             )
             themeRows.forEachIndexed { idx, row ->
                 SettingsChoiceRow(
@@ -361,11 +340,11 @@ fun AppearanceScreen(
         ) {
             data class LaunchRow(val label: String, val icon: ImageVector, val tint: Color)
             val launchRows = listOf(
-                LaunchRow(stringResource(R.string.appearance_launch_auto), Icons.Outlined.Bolt, tileBlue),
-                LaunchRow(stringResource(R.string.appearance_launch_last), Icons.Outlined.History, tileTeal),
-                LaunchRow(stringResource(R.string.appearance_launch_new), Icons.Outlined.Chat, tileGreen),
+                LaunchRow(stringResource(R.string.appearance_launch_auto), AppIcons.Bolt, tileBlue),
+                LaunchRow(stringResource(R.string.appearance_launch_last), AppIcons.History, tileTeal),
+                LaunchRow(stringResource(R.string.appearance_launch_new), AppIcons.Chat, tileGreen),
                 // Use Chat for consistency
-                LaunchRow(stringResource(R.string.appearance_launch_home), Icons.Outlined.Home, tileBlue),
+                LaunchRow(stringResource(R.string.appearance_launch_home), AppIcons.Home, tileBlue),
             )
             launchRows.forEachIndexed { idx, row ->
                 SettingsChoiceRow(
@@ -411,13 +390,13 @@ fun AppearanceScreen(
                     leading = {
                         if (idx == 0) {
                             androidx.compose.material3.Icon(
-                                Icons.AutoMirrored.Outlined.KeyboardReturn,
+                                AppIcons.KeyboardReturn,
                                 contentDescription = null,
                                 tint = tilePurple,
                             )
                         } else {
                             androidx.compose.material3.Icon(
-                                Icons.AutoMirrored.Outlined.Send,
+                                AppIcons.Send,
                                 contentDescription = null,
                                 tint = tileGreen,
                             )
@@ -438,7 +417,7 @@ fun AppearanceScreen(
             footer = stringResource(R.string.appearance_keep_awake_footer),
         ) {
             SettingsSwitchRow(
-                icon = Icons.Outlined.ScreenLockPortrait,
+                icon = AppIcons.ScreenLockPortrait,
                 iconColor = tileGreen,
                 title = stringResource(R.string.appearance_keep_awake_title),
                 checked = keepScreenAwake,
@@ -456,7 +435,7 @@ fun AppearanceScreen(
             footer = stringResource(R.string.appearance_tool_preview_footer),
         ) {
             SettingsSwitchRow(
-                icon = Icons.Outlined.Visibility,
+                icon = AppIcons.Visibility,
                 iconColor = tileTeal,
                 title = stringResource(R.string.appearance_tool_preview_title),
                 checked = toolPreview,
@@ -476,7 +455,7 @@ fun AppearanceScreen(
             footer = stringResource(R.string.tool_fold_setting_footer),
         ) {
             SettingsSwitchRow(
-                icon = Icons.Outlined.UnfoldLess,
+                icon = AppIcons.UnfoldLess,
                 iconColor = tileTeal,
                 title = stringResource(R.string.tool_fold_setting_title),
                 checked = foldTools,
@@ -498,7 +477,7 @@ fun AppearanceScreen(
             footer = stringResource(R.string.appearance_auto_expand_thinking_footer),
         ) {
             SettingsSwitchRow(
-                icon = Icons.Outlined.Memory,
+                icon = AppIcons.Memory,
                 iconColor = tilePurple,
                 title = stringResource(R.string.appearance_auto_expand_thinking_title),
                 checked = autoExpandThinking,
@@ -518,7 +497,7 @@ fun AppearanceScreen(
             footer = stringResource(R.string.appearance_auto_focus_after_reply_footer),
         ) {
             SettingsSwitchRow(
-                icon = Icons.Outlined.Keyboard,
+                icon = AppIcons.Keyboard,
                 iconColor = tileBlue,
                 title = stringResource(R.string.appearance_auto_focus_after_reply_title),
                 checked = autoFocusAfterReply,
@@ -538,7 +517,7 @@ fun AppearanceScreen(
             footer = stringResource(R.string.appearance_confirm_before_stopping_footer),
         ) {
             SettingsSwitchRow(
-                icon = Icons.Outlined.StopCircle,
+                icon = AppIcons.StopCircle,
                 iconColor = Color(0xFFFF3B30),
                 title = stringResource(R.string.appearance_confirm_before_stopping_title),
                 checked = confirmBeforeStopping,
@@ -559,7 +538,7 @@ fun AppearanceScreen(
             footer = stringResource(R.string.appearance_show_chat_title_footer),
         ) {
             SettingsSwitchRow(
-                icon = Icons.Outlined.Chat,
+                icon = AppIcons.Chat,
                 iconColor = tileBlue,
                 title = stringResource(R.string.appearance_show_chat_title),
                 subtitle = stringResource(R.string.appearance_show_chat_title_subtitle),
@@ -580,7 +559,7 @@ fun AppearanceScreen(
             footer = stringResource(R.string.appearance_auto_grouping_footer),
         ) {
             SettingsSwitchRow(
-                icon = Icons.Outlined.Folder,
+                icon = AppIcons.Folder,
                 iconColor = tileBlue,
                 title = stringResource(R.string.appearance_auto_grouping),
                 subtitle = stringResource(R.string.appearance_auto_grouping_subtitle),
@@ -599,7 +578,7 @@ fun AppearanceScreen(
             footer = stringResource(R.string.appearance_font_size_footer),
         ) {
             SettingsRow(
-                icon = Icons.Outlined.FormatSize,
+                icon = AppIcons.FormatSize,
                 iconColor = tileOrange,
                 title = stringResource(R.string.appearance_font_scale_title),
                 subtitle = stringResource(R.string.appearance_font_scale_subtitle),
@@ -789,7 +768,7 @@ fun AppearanceScreen(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        Icons.Filled.CheckCircle,
+                                        AppIcons.CheckBox,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(22.dp),

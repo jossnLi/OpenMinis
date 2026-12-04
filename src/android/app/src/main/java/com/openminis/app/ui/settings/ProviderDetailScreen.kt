@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,21 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.AddPhotoAlternate
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.IosShare
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MovieCreation
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material.icons.filled.VolumeUp
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -193,7 +179,7 @@ fun ProviderDetailScreen(
                 AppLogger.info(TAG, "Export instance ${instance.id} (${instance.label})")
                 exportProviderInstance(exportContext, providerRepository, instance)
             }) {
-                Icon(Icons.Default.IosShare, contentDescription = stringResource(R.string.provider_detail_export))
+                Icon(AppIcons.IosShare, contentDescription = stringResource(R.string.provider_detail_export))
             }
         },
     ) {
@@ -648,7 +634,7 @@ fun ProviderDetailScreen(
                 showChevron = false,
                 trailing = {
                     Icon(
-                        Icons.Default.Refresh,
+                        AppIcons.Refresh,
                         contentDescription = stringResource(R.string.provider_detail_refresh_models),
                         tint = MaterialTheme.colorScheme.primary,
                     )
@@ -756,8 +742,8 @@ fun ProviderDetailScreen(
                             },
                             leadingIcon = {
                                 Icon(
-                                    if (entry.isHidden) Icons.Filled.Visibility
-                                    else Icons.Filled.VisibilityOff,
+                                    if (entry.isHidden) AppIcons.Visibility
+                                    else AppIcons.VisibilityOff,
                                     contentDescription = null,
                                 )
                             },
@@ -784,7 +770,7 @@ fun ProviderDetailScreen(
                             },
                             leadingIcon = {
                                 Icon(
-                                    Icons.Filled.Delete,
+                                    AppIcons.Delete,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.error,
                                 )
@@ -812,8 +798,8 @@ fun ProviderDetailScreen(
                     showDivider = hiddenExpanded,
                     trailing = {
                         Icon(
-                            if (hiddenExpanded) Icons.Default.ExpandMore
-                            else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            if (hiddenExpanded) AppIcons.ExpandMore
+                            else AppIcons.KeyboardArrowRight,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1220,7 +1206,7 @@ private fun ApiKeyCredentialBlock(
             trailingIcon = {
                 IconButton(onClick = onToggleVisibility) {
                     Icon(
-                        if (keyVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                        if (keyVisible) AppIcons.VisibilityOff else AppIcons.Visibility,
                         contentDescription = if (keyVisible) "Hide" else "Show",
                     )
                 }
@@ -1255,7 +1241,7 @@ private fun ApiKeyCredentialBlock(
             )
             IconButton(onClick = onToggleVisibility) {
                 Icon(
-                    if (keyVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                    if (keyVisible) AppIcons.VisibilityOff else AppIcons.Visibility,
                     contentDescription = if (keyVisible) "Hide" else "Show",
                 )
             }
@@ -1446,14 +1432,14 @@ private fun ModalityIconsRow(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         // Input badges (muted).
-        if ("image" in inputModalities) Icon(Icons.Default.Image, contentDescription = stringResource(R.string.modeldetail_image_input), tint = inputTint, modifier = size)
-        if ("pdf" in inputModalities) Icon(Icons.AutoMirrored.Filled.InsertDriveFile, contentDescription = stringResource(R.string.modeldetail_pdf_input), tint = inputTint, modifier = size)
-        if ("audio" in inputModalities) Icon(Icons.Default.Mic, contentDescription = stringResource(R.string.modeldetail_audio_input), tint = inputTint, modifier = size)
-        if ("video" in inputModalities) Icon(Icons.Default.Videocam, contentDescription = stringResource(R.string.modeldetail_video_input), tint = inputTint, modifier = size)
+        if ("image" in inputModalities) Icon(AppIcons.Image, contentDescription = stringResource(R.string.modeldetail_image_input), tint = inputTint, modifier = size)
+        if ("pdf" in inputModalities) Icon(AppIcons.InsertDriveFile, contentDescription = stringResource(R.string.modeldetail_pdf_input), tint = inputTint, modifier = size)
+        if ("audio" in inputModalities) Icon(AppIcons.Mic, contentDescription = stringResource(R.string.modeldetail_audio_input), tint = inputTint, modifier = size)
+        if ("video" in inputModalities) Icon(AppIcons.Videocam, contentDescription = stringResource(R.string.modeldetail_video_input), tint = inputTint, modifier = size)
         // Output badges (tinted, generate-style glyphs).
-        if ("image" in outputModalities) Icon(Icons.Default.AddPhotoAlternate, contentDescription = stringResource(R.string.modeldetail_image_output), tint = outputTint, modifier = size)
-        if ("audio" in outputModalities) Icon(Icons.Default.VolumeUp, contentDescription = stringResource(R.string.modeldetail_audio_output), tint = outputTint, modifier = size)
-        if ("video" in outputModalities) Icon(Icons.Default.MovieCreation, contentDescription = stringResource(R.string.modeldetail_video_output), tint = outputTint, modifier = size)
+        if ("image" in outputModalities) Icon(AppIcons.AddPhotoAlternate, contentDescription = stringResource(R.string.modeldetail_image_output), tint = outputTint, modifier = size)
+        if ("audio" in outputModalities) Icon(AppIcons.VolumeUp, contentDescription = stringResource(R.string.modeldetail_audio_output), tint = outputTint, modifier = size)
+        if ("video" in outputModalities) Icon(AppIcons.MovieCreation, contentDescription = stringResource(R.string.modeldetail_video_output), tint = outputTint, modifier = size)
     }
 }
 

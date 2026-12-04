@@ -5,6 +5,7 @@ package com.openminis.app.ui.chat
 // dispatcher executeSlashCommand stays in the class (entangled with compact/
 // thinking/memory). 7 slash-state fields flipped private->internal. Verbatim.
 
+import com.openminis.app.ui.theme.AppIcons
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -19,14 +20,6 @@ import com.openminis.app.agent.ToolLoopDetector
 import com.openminis.app.browser.BrowserActionInput
 import com.openminis.app.browser.BrowserTabPool
 import com.openminis.app.data.db.MessageEntity
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.filled.Compress
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Lightbulb
-import androidx.compose.material.icons.filled.Psychology
-import androidx.compose.material.icons.outlined.Build
-import androidx.compose.material.icons.outlined.Extension
 import com.openminis.app.data.BPETokenizer
 import com.openminis.app.data.ContextOffload
 import com.openminis.app.data.ContextPolicy
@@ -139,7 +132,7 @@ internal fun ChatViewModel.filteredSlashCommands(): List<SlashCommand> {
             val sub = if (trimmed.isNotEmpty()) trimmed else "Skill · v${skill.version}"
             SlashCommand(
                 id = "skill:${skill.id}",
-                icon = Icons.Outlined.Dashboard,
+                icon = AppIcons.Dashboard,
                 title = skill.name,
                 subtitle = sub,
                 isSkill = true,
@@ -158,7 +151,7 @@ internal fun ChatViewModel.filteredSlashCommands(): List<SlashCommand> {
             val sub = if (note.isNotEmpty()) "[mcp] $note" else "[mcp] ${server.transportSummary}"
             SlashCommand(
                 id = "mcp:${server.id}",
-                icon = Icons.Outlined.Build,
+                icon = AppIcons.Build,
                 title = server.id,
                 subtitle = sub,
                 isMcp = true,

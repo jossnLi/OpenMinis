@@ -1,5 +1,6 @@
 package com.openminis.app.webapp
 
+import com.openminis.app.ui.theme.AppIcons
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -30,13 +31,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Fullscreen
-import androidx.compose.material.icons.outlined.FullscreenExit
-import androidx.compose.material.icons.outlined.OpenInBrowser
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -372,22 +366,22 @@ class WebAppActivity : ComponentActivity() {
         ) {
             IconButton(onClick = onClose) {
                 Icon(
-                    imageVector = Icons.Outlined.Close,
+                    imageVector = AppIcons.Close,
                     contentDescription = stringResource(R.string.webapp_action_close),
                     tint = Color.White,
                 )
             }
             IconButton(onClick = onReload) {
                 Icon(
-                    imageVector = Icons.Outlined.Refresh,
+                    imageVector = AppIcons.Refresh,
                     contentDescription = stringResource(R.string.webapp_action_reload),
                     tint = Color.White,
                 )
             }
             IconButton(onClick = onToggleFullscreen) {
                 Icon(
-                    imageVector = if (fullscreen) Icons.Outlined.FullscreenExit
-                    else Icons.Outlined.Fullscreen,
+                    imageVector = if (fullscreen) AppIcons.FullscreenExit
+                    else AppIcons.Fullscreen,
                     contentDescription = stringResource(
                         if (fullscreen) R.string.webapp_action_exit_fullscreen
                         else R.string.webapp_action_fullscreen
@@ -397,14 +391,14 @@ class WebAppActivity : ComponentActivity() {
             }
             IconButton(onClick = onShare) {
                 Icon(
-                    imageVector = Icons.Outlined.Share,
+                    imageVector = AppIcons.Share,
                     contentDescription = stringResource(R.string.webapp_action_share),
                     tint = Color.White,
                 )
             }
             IconButton(onClick = onOpenInBrowser) {
                 Icon(
-                    imageVector = Icons.Outlined.OpenInBrowser,
+                    imageVector = AppIcons.OpenInBrowser,
                     contentDescription = stringResource(R.string.webapp_action_open_browser),
                     tint = Color.White,
                 )

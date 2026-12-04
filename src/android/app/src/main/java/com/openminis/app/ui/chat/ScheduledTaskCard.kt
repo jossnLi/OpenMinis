@@ -1,5 +1,6 @@
 package com.openminis.app.ui.chat
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,9 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AlarmOff
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -136,7 +134,7 @@ internal fun ScheduledTaskCard(
         modifier = modifier,
         icon = {
             Icon(
-                Icons.Default.Schedule,
+                AppIcons.Schedule,
                 contentDescription = null,
                 tint = ScheduledAccent,
                 modifier = Modifier.size(TaskCardMetrics.iconGlyph),
@@ -148,7 +146,7 @@ internal fun ScheduledTaskCard(
                     label = cancelLabel,
                     background = ScheduledAccent,
                     onClick = { confirming = true },
-                ) { TaskCardActionGlyph(Icons.Default.AlarmOff) }
+                ) { TaskCardActionGlyph(AppIcons.AlarmOff) }
             }
         } else {
             null

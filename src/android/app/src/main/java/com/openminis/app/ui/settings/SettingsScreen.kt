@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,39 +19,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Lan
-import androidx.compose.material.icons.outlined.Dns
-import androidx.compose.material.icons.outlined.Router
-import androidx.compose.material.icons.outlined.VpnLock
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.BatteryFull
-import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material.icons.outlined.Extension
-import androidx.compose.material.icons.outlined.Feedback
-import androidx.compose.material.icons.outlined.Backup
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.FolderShared
-import androidx.compose.material.icons.outlined.FrontHand
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Inventory2
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.Handyman
-import androidx.compose.material.icons.outlined.Psychology
-import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -135,7 +103,7 @@ fun SettingsScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
+                            AppIcons.ArrowLeft,
                             contentDescription = stringResource(R.string.settings_back),
                         )
                     }
@@ -155,21 +123,21 @@ fun SettingsScreen(
                 footer = stringResource(R.string.settings_section_llm_providers_footer),
             ) {
                 SettingsItem(
-                    icon = Icons.Outlined.Lock,
+                    icon = AppIcons.Lock,
                     iconColor = Color(0xFF007AFF),
                     title = stringResource(R.string.settings_manage_providers),
                     subtitle = stringResource(R.string.settings_manage_providers_subtitle),
                     onClick = onProvidersClick,
                 )
                 SettingsItem(
-                    icon = Icons.Outlined.Tune,
+                    icon = AppIcons.Tune,
                     iconColor = Color(0xFF007AFF),
                     title = stringResource(R.string.settings_model_groups),
                     subtitle = stringResource(R.string.settings_model_groups_subtitle),
                     onClick = onModelGroupsClick,
                 )
                 SettingsItem(
-                    icon = Icons.Outlined.BarChart,
+                    icon = AppIcons.BarChart,
                     iconColor = Color(0xFF007AFF),
                     title = stringResource(R.string.settings_token_usage),
                     subtitle = stringResource(R.string.settings_token_usage_subtitle),
@@ -181,7 +149,7 @@ fun SettingsScreen(
             // -- Appearance --
             SettingsSection(title = stringResource(R.string.settings_section_appearance)) {
                 SettingsItem(
-                    icon = Icons.Outlined.Palette,
+                    icon = AppIcons.Palette,
                     iconColor = Color(0xFF5856D6),
                     title = stringResource(R.string.settings_section_appearance),
                     subtitle = stringResource(R.string.settings_appearance_subtitle),
@@ -204,21 +172,21 @@ fun SettingsScreen(
             SettingsSection(title = stringResource(R.string.settings_section_agent_runtime)) {
                 // [T-tools-granular-switches] Which optional tools the agent may use.
                 SettingsItem(
-                    icon = Icons.Outlined.Handyman,
+                    icon = AppIcons.Handyman,
                     iconColor = Color(0xFF5E5CE6),
                     title = stringResource(R.string.settings_agent_tools),
                     subtitle = stringResource(R.string.settings_agent_tools_subtitle),
                     onClick = onAgentToolsClick,
                 )
                 SettingsItem(
-                    icon = Icons.Outlined.Groups,
+                    icon = AppIcons.Groups,
                     iconColor = com.openminis.app.ui.chat.HelperAccentStatic,
                     title = stringResource(R.string.settings_agents),
                     subtitle = stringResource(R.string.settings_agents_subtitle),
                     onClick = onAgentsClick,
                 )
                 SettingsItem(
-                    icon = Icons.Outlined.Dashboard,
+                    icon = AppIcons.Dashboard,
                     iconColor = Color(0xFF007AFF),
                     title = stringResource(R.string.settings_skills),
                     subtitle = stringResource(R.string.settings_skills_subtitle),
@@ -226,14 +194,14 @@ fun SettingsScreen(
                 )
                 // [T-soul-md] Between Skills and Memory, as on iOS.
                 SettingsItem(
-                    icon = Icons.Outlined.AutoAwesome,
+                    icon = AppIcons.AutoAwesome,
                     iconColor = Color(0xFFFF9500),
                     title = stringResource(R.string.settings_soul),
                     subtitle = stringResource(R.string.settings_soul_subtitle),
                     onClick = onSoulClick,
                 )
                 SettingsItem(
-                    icon = Icons.Outlined.Memory,
+                    icon = AppIcons.Memory,
                     iconColor = Color(0xFF5856D6),
                     title = stringResource(R.string.settings_memory),
                     subtitle = stringResource(R.string.settings_memory_subtitle),
@@ -244,14 +212,14 @@ fun SettingsScreen(
                 // Extension so MCP no longer shares the Skills row's puzzle-piece icon —
                 // the grid reads as "multiple composed blocks/servers". teal unchanged.
                 SettingsItem(
-                    icon = Icons.Outlined.Dashboard,
+                    icon = AppIcons.Dashboard,
                     iconColor = Color(0xFF30B0C7),
                     title = stringResource(R.string.settings_mcp),
                     subtitle = stringResource(R.string.settings_mcp_subtitle),
                     onClick = onMcpClick,
                 )
                 SettingsItem(
-                    icon = Icons.Outlined.Terminal,
+                    icon = AppIcons.Terminal,
                     iconColor = Color(0xFF34C759),
                     title = stringResource(R.string.settings_env_vars),
                     subtitle = stringResource(R.string.settings_env_vars_subtitle),
@@ -263,28 +231,28 @@ fun SettingsScreen(
             // -- Storage --
             SettingsSection(title = stringResource(R.string.settings_section_storage)) {
                 SettingsItem(
-                    icon = Icons.Outlined.Folder,
+                    icon = AppIcons.Folder,
                     iconColor = Color(0xFF007AFF),
                     title = stringResource(R.string.settings_section_storage),
                     subtitle = stringResource(R.string.settings_storage_subtitle),
                     onClick = onRootfsClick,
                 )
                 SettingsItem(
-                    icon = Icons.Outlined.Folder,
+                    icon = AppIcons.Folder,
                     iconColor = Color(0xFF34C759),
                     title = stringResource(R.string.settings_shared_folders),
                     subtitle = stringResource(R.string.settings_shared_folders_subtitle),
                     onClick = onSharedFoldersClick,
                 )
                 SettingsItem(
-                    icon = Icons.Outlined.FolderShared,
+                    icon = AppIcons.FolderShared,
                     iconColor = Color(0xFFFF9500),
                     title = stringResource(R.string.settings_mount_external_folders),
                     subtitle = stringResource(R.string.settings_mount_external_folders_subtitle),
                     onClick = onMountedFoldersClick,
                 )
                 SettingsItem(
-                    icon = Icons.Outlined.Backup,
+                    icon = AppIcons.Backup,
                     iconColor = Color(0xFF34C759),
                     title = stringResource(R.string.settings_backup_restore),
                     subtitle = stringResource(R.string.settings_backup_restore_subtitle),
@@ -298,28 +266,28 @@ fun SettingsScreen(
             // Container DNS (until now only on the Rootfs page).
             SettingsSection(title = stringResource(R.string.network_title)) {
                 SettingsItem(
-                    icon = Icons.Outlined.Lan,
+                    icon = AppIcons.Lan,
                     iconColor = Color(0xFF007AFF),
                     title = stringResource(R.string.network_routing_title),
                     subtitle = null,
                     onClick = onNetworkClick,
                 )
                 SettingsItem(
-                    icon = Icons.Outlined.VpnLock,
+                    icon = AppIcons.Web,
                     iconColor = Color(0xFF5856D6),
                     title = stringResource(R.string.network_tailscale),
                     subtitle = null,
                     onClick = onTailscaleClick,
                 )
                 SettingsItem(
-                    icon = Icons.Outlined.Router,
+                    icon = AppIcons.Router,
                     iconColor = Color(0xFFFF9500),
                     title = stringResource(R.string.network_proxies),
                     subtitle = null,
                     onClick = onProxiesClick,
                 )
                 SettingsItem(
-                    icon = Icons.Outlined.Dns,
+                    icon = AppIcons.Dns,
                     iconColor = Color(0xFF8E8E93),
                     title = stringResource(R.string.network_container_dns),
                     subtitle = null,
@@ -331,7 +299,7 @@ fun SettingsScreen(
             // -- Permissions --
             SettingsSection(title = stringResource(R.string.settings_section_permissions)) {
                 SettingsItem(
-                    icon = Icons.Outlined.Shield,
+                    icon = AppIcons.Fingerprint,
                     iconColor = Color(0xFF007AFF),
                     title = stringResource(R.string.settings_section_permissions),
                     subtitle = stringResource(R.string.settings_permissions_subtitle),
@@ -346,7 +314,7 @@ fun SettingsScreen(
                 footer = stringResource(R.string.bg_section_footer),
             ) {
                 SettingsItem(
-                    icon = Icons.Outlined.BatteryFull,
+                    icon = AppIcons.BatteryFull,
                     iconColor = Color(0xFFFF9500),
                     title = stringResource(R.string.bg_section_header),
                     subtitle = stringResource(R.string.bg_section_subtitle),
@@ -358,7 +326,7 @@ fun SettingsScreen(
             // -- Logs --
             SettingsSection(title = stringResource(R.string.settings_section_logs)) {
                 SettingsItem(
-                    icon = Icons.Outlined.Description,
+                    icon = AppIcons.Description,
                     iconColor = Color(0xFF007AFF),
                     title = stringResource(R.string.settings_section_logs),
                     subtitle = stringResource(R.string.settings_logs_subtitle),
@@ -372,7 +340,7 @@ fun SettingsScreen(
                 // [T-update-channels] The update badge's Settings layer.
                 val updateBadge by com.openminis.app.data.UpdateStateStore.hasUpdateBadge.collectAsState()
                 SettingsItem(
-                    icon = Icons.Outlined.Info,
+                    icon = AppIcons.Info,
                     iconColor = Color(0xFF007AFF),
                     title = stringResource(R.string.settings_about_minis),
                     subtitle = stringResource(R.string.settings_about_subtitle),
@@ -380,7 +348,7 @@ fun SettingsScreen(
                     badge = updateBadge,
                 )
                 SettingsItem(
-                    icon = Icons.Outlined.FrontHand,
+                    icon = AppIcons.FrontHand,
                     iconColor = Color(0xFF007AFF),
                     title = stringResource(R.string.settings_privacy_policy),
                     subtitle = null,
@@ -388,7 +356,7 @@ fun SettingsScreen(
                     onClick = { openExternalUrl(context, "https://openminis.github.io/privacy-policy.html") },
                 )
                 SettingsItem(
-                    icon = Icons.Outlined.Feedback,
+                    icon = AppIcons.Feedback,
                     iconColor = Color(0xFF007AFF),
                     title = stringResource(R.string.settings_feedback),
                     subtitle = null,
@@ -405,7 +373,7 @@ fun SettingsScreen(
         ModalBottomSheet(onDismissRequest = { showFeedbackSheet = false }) {
             Column(modifier = Modifier.padding(bottom = 24.dp)) {
                 FeedbackSheetItem(
-                    icon = Icons.Outlined.BugReport,
+                    icon = AppIcons.BugReport,
                     title = stringResource(R.string.settings_submit_github_issues),
                     onClick = {
                         showFeedbackSheet = false
@@ -413,7 +381,7 @@ fun SettingsScreen(
                     },
                 )
                 FeedbackSheetItem(
-                    icon = Icons.AutoMirrored.Outlined.Send,
+                    icon = AppIcons.Send,
                     title = stringResource(R.string.settings_feedback_telegram),
                     onClick = {
                         showFeedbackSheet = false
@@ -421,7 +389,7 @@ fun SettingsScreen(
                     },
                 )
                 FeedbackSheetItem(
-                    icon = Icons.Outlined.Email,
+                    icon = AppIcons.Email,
                     title = stringResource(R.string.settings_feedback_email),
                     onClick = {
                         showFeedbackSheet = false
@@ -676,7 +644,7 @@ private fun SettingsItem(
 
             // Chevron
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                imageVector = AppIcons.KeyboardArrowRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                 modifier = Modifier.size(20.dp),

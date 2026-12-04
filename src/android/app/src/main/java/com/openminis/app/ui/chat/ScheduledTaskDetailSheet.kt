@@ -1,5 +1,6 @@
 package com.openminis.app.ui.chat
 
+import com.openminis.app.ui.theme.AppIcons
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -26,15 +27,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.outlined.EventBusy
-import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -166,7 +158,7 @@ internal fun ScheduledTaskDetailSheet(
             // Nav bar: close on the left, centred title.
             Box(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 16.dp)) {
                 IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterStart)) {
-                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.scheduled_detail_close), tint = ChatColors.primaryText)
+                    Icon(AppIcons.Close, contentDescription = stringResource(R.string.scheduled_detail_close), tint = ChatColors.primaryText)
                 }
                 Text(
                     stringResource(R.string.scheduled_detail_title),
@@ -212,14 +204,14 @@ internal fun ScheduledTaskDetailSheet(
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (task != null && task.enabled) {
                         ActionCardButton(
-                            icon = Icons.Outlined.EventBusy,
+                            icon = AppIcons.EventBusy,
                             label = stringResource(R.string.scheduled_card_cancel),
                             color = StatusRed,
                             onClick = { confirmingCancel = true },
                         )
                     }
                     ActionCardButton(
-                        icon = Icons.Outlined.ContentCopy,
+                        icon = AppIcons.ContentCopy,
                         label = stringResource(R.string.scheduled_detail_copy_prompt),
                         color = ChatColors.primaryText,
                         onClick = { copy(context, prompt) },
@@ -319,7 +311,7 @@ private fun HeaderCard(name: String, trigger: String?, status: Status) {
                     .border(0.8.dp, ScheduledAccent.copy(alpha = 0.25f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Default.Schedule, contentDescription = null, tint = ScheduledAccent, modifier = Modifier.size(22.dp))
+                Icon(AppIcons.Schedule, contentDescription = null, tint = ScheduledAccent, modifier = Modifier.size(22.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -493,7 +485,7 @@ private fun PromptCard(prompt: String) {
             )
             IconButton(onClick = { copy(context, prompt) }, modifier = Modifier.size(32.dp)) {
                 Icon(
-                    Icons.Default.ContentCopy,
+                    AppIcons.ContentCopy,
                     contentDescription = stringResource(R.string.scheduled_detail_copy_prompt),
                     tint = ChatColors.secondaryText,
                     modifier = Modifier.size(16.dp),
@@ -540,8 +532,8 @@ private fun HistoryCard(rows: List<ScheduledTaskDetailModel.FireRow>) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 when (row.state) {
-                    FireState.OK -> Icon(Icons.Default.CheckCircle, null, tint = StatusGreen, modifier = Modifier.size(16.dp))
-                    FireState.FAILED -> Icon(Icons.Default.Error, null, tint = StatusRed, modifier = Modifier.size(16.dp))
+                    FireState.OK -> Icon(AppIcons.CheckBox, null, tint = StatusGreen, modifier = Modifier.size(16.dp))
+                    FireState.FAILED -> Icon(AppIcons.Error, null, tint = StatusRed, modifier = Modifier.size(16.dp))
                     FireState.RUNNING -> Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) { PulsingDot(ScheduledAccent) }
                 }
                 Spacer(Modifier.width(10.dp))
@@ -571,7 +563,7 @@ private fun HistoryCard(rows: List<ScheduledTaskDetailModel.FireRow>) {
                 }
                 if (opens) {
                     Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        AppIcons.KeyboardArrowRight,
                         contentDescription = stringResource(R.string.scheduled_detail_open_chat),
                         tint = ChatColors.secondaryText,
                         modifier = Modifier.size(18.dp),

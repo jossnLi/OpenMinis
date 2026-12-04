@@ -1,5 +1,6 @@
 package com.openminis.app.ui.chat.share
 
+import com.openminis.app.ui.theme.AppIcons
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -40,15 +41,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.VerticalAlignBottom
-import androidx.compose.material.icons.outlined.Psychology
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.VerticalAlignBottom
-import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -300,7 +292,7 @@ private fun ChatShareSelectionContent(request: ChatShareRequest, onDismiss: () -
                         showPreview = true
                     },
             ) {
-                Icon(Icons.Outlined.Share, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Icon(AppIcons.Share, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                 Text(
                     text = stringResource(R.string.chat_share_share_count, selection.size),
                     color = Color.White,
@@ -404,7 +396,7 @@ private fun ChatShareRow(
                     .clip(CircleShape)
                     .background(accent),
             ) {
-                Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(9.dp))
+                Icon(AppIcons.CheckBox, contentDescription = null, tint = Color.White, modifier = Modifier.size(9.dp))
             }
         }
         // The row's own touch layer, above the chat content: the chat's taps and
@@ -423,12 +415,12 @@ private fun ChatShareRow(
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.chat_share_select_all_below)) },
                 onClick = { menu = false; onBelow(true) },
-                leadingIcon = { Icon(Icons.Filled.VerticalAlignBottom, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                leadingIcon = { Icon(AppIcons.VerticalAlignBottom, contentDescription = null, modifier = Modifier.size(18.dp)) },
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.chat_share_deselect_all_below)) },
                 onClick = { menu = false; onBelow(false) },
-                leadingIcon = { Icon(Icons.Outlined.VerticalAlignBottom, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                leadingIcon = { Icon(AppIcons.VerticalAlignBottom, contentDescription = null, modifier = Modifier.size(18.dp)) },
             )
         }
     }
@@ -539,21 +531,21 @@ private fun ChatShareFloatingActions(
                 // the row's own width; wider → scrolls from the leading edge.
                 modifier = Modifier.widthIn(min = fullWidth).padding(horizontal = 8.dp, vertical = 6.dp),
             ) {
-                ChatShareFloatingChip(stringResource(R.string.chat_share_select_below), Icons.Filled.VerticalAlignBottom, onClick = onSelectBelow)
+                ChatShareFloatingChip(stringResource(R.string.chat_share_select_below), AppIcons.VerticalAlignBottom, onClick = onSelectBelow)
                 ChatShareFloatingChip(
                     stringResource(if (hideTools) R.string.chat_share_show_tools else R.string.chat_share_hide_tools),
-                    Icons.Outlined.Visibility, struck = hideTools, onClick = onToggleTools,
+                    AppIcons.Visibility, struck = hideTools, onClick = onToggleTools,
                 )
                 ChatShareFloatingChip(
                     stringResource(if (hideThinking) R.string.chat_share_show_thinking else R.string.chat_share_hide_thinking),
-                    Icons.Outlined.Memory, struck = hideThinking, onClick = onToggleThinking,
+                    AppIcons.Memory, struck = hideThinking, onClick = onToggleThinking,
                 )
                 AnimatedVisibility(
                     visible = hasSelection,
                     enter = fadeIn(tween(200)) + scaleIn(tween(200), initialScale = 0.9f),
                     exit = fadeOut(tween(200)) + scaleOut(tween(200), targetScale = 0.9f),
                 ) {
-                    ChatShareFloatingChip(stringResource(R.string.chat_share_clear_selection), Icons.Filled.Close, onClick = onClear)
+                    ChatShareFloatingChip(stringResource(R.string.chat_share_clear_selection), AppIcons.Close, onClick = onClear)
                 }
             }
         }
