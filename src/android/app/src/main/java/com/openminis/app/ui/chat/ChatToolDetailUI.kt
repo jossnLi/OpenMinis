@@ -164,6 +164,9 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
@@ -233,16 +236,27 @@ internal fun ToolDetailSheet(
         block.toolStatus == ToolBlockStatus.PENDING
     val toolAccent = toolAccentColor(block.toolName)
 
-    ModalBottomSheet(
+    // [T-mainflow-p4] Detail view is a card, not a bottom sheet. The sheet had
+    // to be dragged up before anything was readable and left the transcript
+    // half-covered while the user scanned a command; the spec's detail view
+    // reads like a document. Only the window changes — same content Column,
+    // same state, same callbacks. `usePlatformDefaultWidth = false` lets the
+    // card span the screen minus 10dp gutters, the 0.92 height plus 22dp clip
+    // keep it a card rather than a full-screen page, and the status/navigation
+    // bar insets are applied here because a Dialog, unlike ModalBottomSheet,
+    // does not inset this content for us.
+    Dialog(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        dragHandle = null,
-        contentWindowInsets = { WindowInsets(0) },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.85f)
+                .fillMaxHeight(0.92f)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 10.dp)
+                .clip(RoundedCornerShape(22.dp))
                 .background(ChatColors.secondaryBg),
         ) {
             // ── Top Nav Bar (iOS: X button + "Minis Computer" + action button) ──
