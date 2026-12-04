@@ -1,6 +1,7 @@
 package com.openminis.app.ui.settings
 
 import com.openminis.app.ui.theme.AppIcons
+import android.content.Context
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -36,10 +36,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.material3.Surface
@@ -65,7 +71,6 @@ fun ProviderListScreen(
 ) {
     val config by providerRepository.config.collectAsState()
     val instances = config.instances
-    val groupedInstances = instances.groupBy { it.providerType }
     val context = LocalContext.current
 
     var showMenu by remember { mutableStateOf(false) }
@@ -155,138 +160,36 @@ fun ProviderListScreen(
                 )
             }
         } else {
-            groupedInstances.forEach { (providerType, typeInstances) ->
-                SettingsSection(header = providerType.displayName) {
-                    // [T-android-provider-reorder] Long-press a row to drag it
-                    // within its provider-type section (mirrors iOS
-                    // ProviderInstancesView's .onMove).
-                    //
-                    // ReorderableColumn — not the LazyColumn variant used by
-                    // ModelGroupsScreen — because this screen renders inside
-                    // SettingsScaffold's verticalScroll Column, and the lazy
-                    // variant needs a LazyListState. Converting the whole screen
-                    // to a LazyColumn would churn the empty state and the Voice
-                    // Services section for no user-visible gain.
-                    //
-                    // `localOrder` holds the live order during the drag so the
-                    // rows follow the finger; it re-syncs whenever the repository
-                    // emits (keyed on the ids) so an external change — an import,
-                    // a delete — is not overwritten by a stale local copy.
-                    var localOrder by remember(typeInstances.map { it.id }) {
-                        mutableStateOf(typeInstances)
-                    }
-                    ReorderableColumn(
-                        list = localOrder,
-                        onSettle = { fromIndex, toIndex ->
-                            localOrder = localOrder.toMutableList().apply {
-                                add(toIndex, removeAt(fromIndex))
-                            }
-                            // Commit only THIS section's ids: reorderInstances
-                            // keeps every unmentioned instance in its existing
-                            // relative position, so other provider-type sections
-                            // are untouched. This is the Android answer to the
-                            // iOS index-mapping bug (246a8a8e) — there is no
-                            // section-local→global index arithmetic to get wrong.
-                            providerRepository.reorderInstances(localOrder.map { it.id })
-                        },
-                    ) { index, instance, isDragging ->
-                        key(instance.id) {
-                            val modelCount = providerRepository.visibleEntries(instance.id).size
-                            val apiKey = providerRepository.loadApiKey(instance.id)
-                            // Mirrors iOS `isConfigured` on ProviderInstancesView:
-                            // for OAuth providers, having a manual bearer token OR
-                            // a stored OAuth credential counts as "configured" — not
-                            // just the presence of an API key. Without this, OAuth
-                            // instances always show the gray dot even after a
-                            // successful sign-in or manual token paste.
-                            val isConfigured = if (instance.credentialType ==
-                                com.openminis.app.data.model.ProviderCredential.oauth) {
-                                val mgr = com.openminis.app.auth.OAuthManager.forInstance(context, instance)
-                                mgr?.isAuthenticated() == true
-                            } else {
-                                // [T-empty-key-compat-endpoints] A keyless
-                                // third-party compatible endpoint is
-                                // configured-by-definition (mirrors iOS).
-                                !apiKey.isNullOrBlank() || instance.allowsEmptyAPIKey
-                            }
-                            // [T-oauth-keep-credentials] Refresh rejected: the
-                            // credential is kept but the row renders red.
-                            val needsReauth = instance.credentialType ==
-                                com.openminis.app.data.model.ProviderCredential.oauth &&
-                                com.openminis.app.auth.OAuthManager.needsReauth(context, instance.id)
-                            // Lift the dragged row above its neighbours so it
-                            // reads as "picked up" (matches ModelGroupsScreen).
-                            val elevation by animateDpAsState(
-                                targetValue = if (isDragging) 4.dp else 0.dp,
-                                label = "provider_drag_elevation",
-                            )
-                            // [ISS-040b] One Column per row: ReorderableColumn wraps each
-                            // item in Box(contentAlignment = TopStart) (reorderable 2.4.0,
-                            // checked in its bytecode), so a divider emitted next to the
-                            // Surface was stacked ON TOP of the row's first pixel line
-                            // instead of below it - a line over the card's top edge, and
-                            // none before the last row. The divider now sits above every
-                            // row but the first (as in ModelGroupsScreen), giving exactly
-                            // N-1 lines between N rows.
-                            Column {
-                                if (providerRowHasDividerAbove(index)) {
-                                    val divider = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(start = 38.dp, end = 14.dp)
-                                            .height(0.5.dp)
-                                            .background(divider),
-                                    )
-                                }
-                                Surface(
-                                    shadowElevation = elevation,
-                                    color = Color.Transparent,
-                                    modifier = Modifier.longPressDraggableHandle(),
-                                ) {
-                                    // [T-android-swipe-row-actions] Swipe left for
-                                    // Edit / Delete. Edit reuses the same
-                                    // onProviderClick the tap already uses, and
-                                    // Delete routes through the SAME confirmation +
-                                    // removeInstance() the detail screen's "Delete
-                                    // Provider" button uses — no second delete path.
-                                    //
-                                    // Sits INSIDE longPressDraggableHandle, not
-                                    // around it: the handle needs to stay attached
-                                    // to the row the user presses, and the two
-                                    // gestures separate by axis (see SwipeRowActions).
-                                    SwipeRowActions(
-                                        actions = listOf(
-                                            SwipeRowAction(
-                                                label = stringResource(R.string.common_edit),
-                                                icon = AppIcons.Edit,
-                                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                onClick = { onProviderClick(instance.id) },
-                                            ),
-                                            SwipeRowAction(
-                                                label = stringResource(R.string.common_delete),
-                                                icon = AppIcons.Delete,
-                                                containerColor = MaterialTheme.colorScheme.errorContainer,
-                                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                                                onClick = { instanceToDelete = instance },
-                                            ),
-                                        ),
-                                    ) {
-                                        ProviderInstanceRow(
-                                            instance = instance,
-                                            modelCount = modelCount,
-                                            apiKey = apiKey,
-                                            isConfigured = isConfigured,
-                                            needsReauth = needsReauth,
-                                            onClick = { onProviderClick(instance.id) },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+            // [T-provider-list-status-sections] Sections are STATUS, not
+            // provider type. Grouping by type meant a router with two OpenAI
+            // instances and one Anthropic instance got three cards — one per
+            // type — and the only signal that something needed attention was a
+            // small coloured dot inside each row. Splitting connected from
+            // needs-attention puts every healthy provider in one calm block and
+            // every broken one in a short block the user can act on top-down.
+            val currentInstanceId = providerRepository.lastUsedVisibleEntry()?.providerInstanceId
+            val connectedRows = instances.filter { it.isEnabled && instanceIsConfigured(providerRepository, context, it) }
+            val attentionRows = instances.filterNot { it.isEnabled && instanceIsConfigured(providerRepository, context, it) }
+
+            if (connectedRows.isNotEmpty()) {
+                ProviderInstanceSection(
+                    header = stringResource(R.string.provider_section_connected, connectedRows.size),
+                    rows = connectedRows,
+                    providerRepository = providerRepository,
+                    currentInstanceId = currentInstanceId,
+                    onProviderClick = onProviderClick,
+                    onDeleteRequest = { instanceToDelete = it },
+                )
+            }
+            if (attentionRows.isNotEmpty()) {
+                ProviderInstanceSection(
+                    header = stringResource(R.string.provider_section_needs_attention, attentionRows.size),
+                    rows = attentionRows,
+                    providerRepository = providerRepository,
+                    currentInstanceId = currentInstanceId,
+                    onProviderClick = onProviderClick,
+                    onDeleteRequest = { instanceToDelete = it },
+                )
             }
         }
 
@@ -297,7 +200,7 @@ fun ProviderListScreen(
         val shadows = remember(config) { providerRepository.shadowVoiceProviders() }
         if (shadows.isNotEmpty()) {
             SettingsSection(
-                header = stringResource(R.string.voice_services_section),
+                header = stringResource(R.string.provider_section_voice, shadows.size),
                 footer = if (providerRepository.hasFoldedShadowDuplicates()) {
                     stringResource(R.string.voice_services_duplicate_hint)
                 } else {
@@ -305,8 +208,10 @@ fun ProviderListScreen(
                 },
             ) {
                 shadows.forEachIndexed { index, shadow ->
+                    val providerType = instances.firstOrNull { it.id == shadow.instanceId }?.providerType
                     ShadowVoiceRow(
                         shadow = shadow,
+                        providerType = providerType,
                         onClick = { onVoiceServiceClick(shadow.instanceId) },
                     )
                     if (index < shadows.size - 1) {
@@ -314,13 +219,28 @@ fun ProviderListScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = 38.dp, end = 14.dp)
+                                .padding(start = 50.dp, end = 8.dp)
                                 .height(0.5.dp)
                                 .background(divider),
                         )
                     }
                 }
             }
+        }
+
+        // Ghost "add provider" row at the tail of the list: the header "+" does
+        // the same thing, but the flow of the page (read providers → add one)
+        // deserves a target at the end of the list, where the eye already is.
+        AddProviderGhostRow(onClick = onAddProvider)
+
+        if (instances.isNotEmpty()) {
+            val totalModels = instances.sumOf { providerRepository.visibleEntries(it.id).size }
+            Text(
+                text = stringResource(R.string.provider_list_summary, instances.size, totalModels),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                modifier = Modifier.padding(start = 22.dp, end = 16.dp, top = 10.dp),
+            )
         }
         Spacer(Modifier.height(80.dp))
     }
@@ -397,34 +317,171 @@ fun ProviderListScreen(
     }
 }
 
+/**
+ * One status section: a card of draggable provider rows.
+ *
+ * [T-android-provider-reorder] Long-press a row to drag it within its section
+ * (mirrors iOS ProviderInstancesView's .onMove).
+ *
+ * ReorderableColumn — not the LazyColumn variant used by ModelGroupsScreen —
+ * because this screen renders inside SettingsScaffold's verticalScroll Column,
+ * and the lazy variant needs a LazyListState. Converting the whole screen to a
+ * LazyColumn would churn the empty state and the Voice Services section for no
+ * user-visible gain.
+ *
+ * `localOrder` holds the live order during the drag so the rows follow the
+ * finger; it re-syncs whenever the repository emits (keyed on the ids) so an
+ * external change — an import, a delete — is not overwritten by a stale copy.
+ */
+@Composable
+private fun ProviderInstanceSection(
+    header: String,
+    rows: List<ProviderInstance>,
+    providerRepository: ProviderRepository,
+    currentInstanceId: String?,
+    onProviderClick: (String) -> Unit,
+    onDeleteRequest: (ProviderInstance) -> Unit,
+) {
+    val context = LocalContext.current
+    SettingsSection(header = header) {
+        var localOrder by remember(rows.map { it.id }) {
+            mutableStateOf(rows)
+        }
+        ReorderableColumn(
+            list = localOrder,
+            onSettle = { fromIndex, toIndex ->
+                localOrder = localOrder.toMutableList().apply {
+                    add(toIndex, removeAt(fromIndex))
+                }
+                // Commit only THIS section's ids: reorderInstances keeps every
+                // unmentioned instance in its existing relative position, so
+                // other sections are untouched.
+                providerRepository.reorderInstances(localOrder.map { it.id })
+            },
+        ) { index, instance, isDragging ->
+            key(instance.id) {
+                val modelCount = providerRepository.visibleEntries(instance.id).size
+                val isConfigured = instanceIsConfigured(providerRepository, context, instance)
+                val needsReauth = instanceNeedsReauth(context, instance)
+                // Lift the dragged row above its neighbours so it reads as
+                // "picked up" (matches ModelGroupsScreen).
+                val elevation by animateDpAsState(
+                    targetValue = if (isDragging) 4.dp else 0.dp,
+                    label = "provider_drag_elevation",
+                )
+                // [ISS-040b] One Column per row: ReorderableColumn wraps each
+                // item in Box(contentAlignment = TopStart) (reorderable 2.4.0,
+                // checked in its bytecode), so a divider emitted next to the
+                // Surface was stacked ON TOP of the row's first pixel line
+                // instead of below it - a line over the card's top edge, and
+                // none before the last row. The divider now sits above every
+                // row but the first, giving exactly N-1 lines between N rows.
+                Column {
+                    if (providerRowHasDividerAbove(index)) {
+                        val divider = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 50.dp, end = 8.dp)
+                                .height(0.5.dp)
+                                .background(divider),
+                        )
+                    }
+                    Surface(
+                        shadowElevation = elevation,
+                        color = Color.Transparent,
+                        modifier = Modifier.longPressDraggableHandle(),
+                    ) {
+                        // [T-android-swipe-row-actions] Swipe left for
+                        // Edit / Delete. Edit reuses the same
+                        // onProviderClick the tap already uses, and
+                        // Delete routes through the SAME confirmation +
+                        // removeInstance() the detail screen's "Delete
+                        // Provider" button uses — no second delete path.
+                        //
+                        // Sits INSIDE longPressDraggableHandle, not
+                        // around it: the handle needs to stay attached
+                        // to the row the user presses, and the two
+                        // gestures separate by axis (see SwipeRowActions).
+                        SwipeRowActions(
+                            actions = listOf(
+                                SwipeRowAction(
+                                    label = stringResource(R.string.common_edit),
+                                    icon = AppIcons.Edit,
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    onClick = { onProviderClick(instance.id) },
+                                ),
+                                SwipeRowAction(
+                                    label = stringResource(R.string.common_delete),
+                                    icon = AppIcons.Delete,
+                                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                    onClick = { onDeleteRequest(instance) },
+                                ),
+                            ),
+                        ) {
+                            ProviderInstanceRow(
+                                instance = instance,
+                                modelCount = modelCount,
+                                isConfigured = isConfigured,
+                                needsReauth = needsReauth,
+                                isCurrent = instance.id == currentInstanceId,
+                                onClick = { onProviderClick(instance.id) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A provider row: 24dp brand mark, name + a one-line fact, and a right-hand
+ * cluster of status chip + chevron.
+ *
+ * ## Why the API key left the row
+ *
+ * The row used to read `API Key · sk-proj-…f3a2` on every instance. It cost a
+ * third line, it was truncated at every realistic label length, and it told the
+ * user nothing they could act on — the key is only ever inspected on the detail
+ * screen. The second line now answers the question the list is actually asked:
+ * how many models this provider contributes (or, for a custom endpoint, which
+ * host it points at), plus the one exception worth surfacing inline.
+ *
+ * ## Why the chip hugs the chevron
+ *
+ * The chip used to sit in a fixed-width track so chips of different widths
+ * lined up on their LEFT edge — which left a dead gap between a narrow chip
+ * ("Disabled") and the chevron. It is now sized to content and flushed right
+ * against the chevron, so the whole cluster forms one right-aligned block and
+ * every chip's right edge shares a column.
+ */
 @Composable
 private fun ProviderInstanceRow(
     instance: ProviderInstance,
     modelCount: Int,
-    apiKey: String?,
     isConfigured: Boolean,
     needsReauth: Boolean = false,
+    isCurrent: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val isActive = isConfigured && instance.isEnabled
+    val subtitle = providerRowSubtitle(
+        instance = instance,
+        modelCount = modelCount,
+        needsReauth = needsReauth,
+    )
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .height(62.dp)
+            .padding(start = 14.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .background(
-                    color = if (needsReauth) MaterialTheme.colorScheme.error
-                        else if (isActive) Color(0xFF34C759)
-                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f),
-                    shape = CircleShape,
-                ),
-        )
+        ProviderBrandMark(instance.providerType)
 
         Spacer(Modifier.width(12.dp))
 
@@ -435,93 +492,163 @@ private fun ProviderInstanceRow(
             Text(
                 text = instance.label,
                 style = MaterialTheme.typography.bodyLarge,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.provider_list_api_key),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = "·",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                )
-                Text(
-                    // [T-empty-key-compat-endpoints] Keyless compatible endpoint:
-                    // say so instead of the alarming "No API key".
-                    text = if (needsReauth) stringResource(R.string.provider_oauth_sign_in_expired)
-                        else if (!apiKey.isNullOrBlank()) maskKey(apiKey)
-                        else if (instance.allowsEmptyAPIKey) stringResource(R.string.provider_no_key_required)
-                        else stringResource(R.string.provider_no_api_key),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (needsReauth) MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
-            if (modelCount > 0) {
-                Text(
-                    text = stringResource(R.string.provider_list_models_count, modelCount),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                )
-            }
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                fontSize = 11.5.sp,
+                color = if (needsReauth) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
 
-        if (!instance.isEnabled) {
-            Text(
-                text = stringResource(R.string.provider_list_disabled),
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .background(
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        shape = RoundedCornerShape(50),
-                    )
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            )
-            Spacer(Modifier.width(8.dp))
+        // Right cluster: status chip (only when something is wrong, or when
+        // this is the provider the last message used) + chevron. Health is
+        // silent otherwise — a healthy provider needs no badge telling the user
+        // it is healthy.
+        when {
+            needsReauth -> {
+                ProviderStatusChip(
+                    text = stringResource(R.string.provider_list_sign_in_again),
+                    container = MaterialTheme.colorScheme.errorContainer,
+                    content = MaterialTheme.colorScheme.onErrorContainer,
+                )
+                Spacer(Modifier.width(6.dp))
+            }
+            !instance.isEnabled -> {
+                ProviderStatusChip(
+                    text = stringResource(R.string.provider_list_disabled),
+                    container = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    content = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.width(6.dp))
+            }
+            isCurrent -> {
+                ProviderStatusChip(
+                    text = stringResource(R.string.provider_list_currently_in_use),
+                    container = Color(0xFFE8F1FE),
+                    content = Color(0xFF2F6FED),
+                )
+                Spacer(Modifier.width(6.dp))
+            }
         }
 
         Icon(
             imageVector = AppIcons.KeyboardArrowRight,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-            modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+            modifier = Modifier.size(17.dp),
         )
     }
 }
 
-private fun maskKey(key: String): String {
-    if (key.length <= 8) return "****"
-    return key.take(6) + "..." + key.takeLast(4)
+/** Small pill used for the one status worth a badge. Sizes to its content. */
+@Composable
+private fun ProviderStatusChip(text: String, container: Color, content: Color) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Medium,
+        color = content,
+        maxLines = 1,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(container)
+            .padding(horizontal = 7.dp, vertical = 3.dp),
+    )
 }
+
+/**
+ * The row's second line. Priority: an inline warning beats a bare count, and a
+ * custom endpoint shows the host it points at instead of a model count — two
+ * LiteLLM gateways on one screen are told apart by their URL, not by "12 个模型".
+ */
+@Composable
+private fun providerRowSubtitle(
+    instance: ProviderInstance,
+    modelCount: Int,
+    needsReauth: Boolean,
+): String {
+    val host = customEndpointHost(instance.customBaseURL)
+    val fact = when {
+        host != null -> host
+        modelCount > 0 -> stringResource(R.string.provider_list_models_count, modelCount)
+        else -> ""
+    }
+    return when {
+        needsReauth && fact.isNotEmpty() ->
+            fact + " · " + stringResource(R.string.provider_oauth_sign_in_expired)
+        needsReauth -> stringResource(R.string.provider_oauth_sign_in_expired)
+        else -> fact
+    }
+}
+
+/** `http://localhost:11434/v1` → `localhost:11434`. Null for stock endpoints. */
+private fun customEndpointHost(baseURL: String?): String? {
+    val raw = baseURL?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val host = runCatching { java.net.URI(raw).host }.getOrNull()
+    return host?.takeIf { it.isNotEmpty() } ?: raw
+}
+
+/** Mirrors iOS `isConfigured` on ProviderInstancesView. */
+private fun instanceIsConfigured(
+    providerRepository: ProviderRepository,
+    context: Context,
+    instance: ProviderInstance,
+): Boolean {
+    // For OAuth providers, having a manual bearer token OR a stored OAuth
+    // credential counts as "configured" — not just the presence of an API key.
+    // Without this, OAuth instances always read as unconfigured even after a
+    // successful sign-in or manual token paste.
+    return if (instance.credentialType == com.openminis.app.data.model.ProviderCredential.oauth) {
+        val mgr = com.openminis.app.auth.OAuthManager.forInstance(context, instance)
+        mgr?.isAuthenticated() == true
+    } else {
+        // [T-empty-key-compat-endpoints] A keyless third-party compatible
+        // endpoint is configured-by-definition (mirrors iOS).
+        val key = providerRepository.loadApiKey(instance.id)
+        !key.isNullOrBlank() || instance.allowsEmptyAPIKey
+    }
+}
+
+/** [T-oauth-keep-credentials] Refresh rejected: credential kept, row reads red. */
+private fun instanceNeedsReauth(context: Context, instance: ProviderInstance): Boolean =
+    instance.credentialType == com.openminis.app.data.model.ProviderCredential.oauth &&
+        com.openminis.app.auth.OAuthManager.needsReauth(context, instance.id)
 
 /** One shadow Voice Service row: name + ASR/TTS model counts. */
 @Composable
 private fun ShadowVoiceRow(
     shadow: ProviderRepository.ShadowVoiceProvider,
+    providerType: com.openminis.app.data.model.ProviderType?,
     onClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .height(62.dp)
+            .padding(start = 14.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = AppIcons.GraphicEq,
-            contentDescription = null,
-            modifier = Modifier.size(20.dp),
-            tint = MaterialTheme.colorScheme.primary,
-        )
+        if (providerType != null) {
+            ProviderBrandMark(providerType)
+        } else {
+            Icon(
+                imageVector = AppIcons.GraphicEq,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
         Spacer(Modifier.width(12.dp))
         Column(
             modifier = Modifier.weight(1f),
@@ -530,8 +657,11 @@ private fun ShadowVoiceRow(
             Text(
                 text = shadow.displayName,
                 style = MaterialTheme.typography.bodyLarge,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             val parts = buildList {
                 if (shadow.inputModels.isNotEmpty()) {
@@ -545,15 +675,55 @@ private fun ShadowVoiceRow(
                 Text(
                     text = parts.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
+                    fontSize = 11.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
         Icon(
             imageVector = AppIcons.KeyboardArrowRight,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-            modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+            modifier = Modifier.size(17.dp),
+        )
+    }
+}
+
+/** Dashed hairline row that appends "add provider" to the end of the list. */
+@Composable
+private fun AddProviderGhostRow(onClick: () -> Unit) {
+    val border = MaterialTheme.colorScheme.outlineVariant
+    val accent = MaterialTheme.colorScheme.primary
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .padding(top = 24.dp)
+            .drawBehind {
+                drawRoundRect(
+                    color = border,
+                    cornerRadius = CornerRadius(14.dp.toPx()),
+                    style = Stroke(
+                        width = 1.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(
+                            floatArrayOf(5.dp.toPx(), 4.dp.toPx()),
+                        ),
+                    ),
+                )
+            }
+            .clickable(onClick = onClick)
+            .height(48.dp)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(AppIcons.Add, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+        Text(
+            text = stringResource(R.string.provider_list_add_provider),
+            style = MaterialTheme.typography.bodyMedium,
+            color = accent,
         )
     }
 }

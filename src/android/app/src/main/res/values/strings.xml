@@ -1121,6 +1121,12 @@
     <string name="share_provider_json_import_failed">Invalid provider configuration file</string>
     <string name="share_open_app_failed">Content saved. Couldn\'t open Minis automatically — please open the app to continue.</string>
     <string name="provider_list_api_key">API Key</string>
+    <string name="provider_section_connected">Connected %1$d</string>
+    <string name="provider_section_needs_attention">Needs attention %1$d</string>
+    <string name="provider_section_voice">Voice services %1$d</string>
+    <string name="provider_list_currently_in_use">In use</string>
+    <string name="provider_list_sign_in_again">Sign in again</string>
+    <string name="provider_list_summary">%1$d providers · %2$d models available</string>
     <string name="provider_list_disabled">Disabled</string>
     <string name="provider_detail_export">Export</string>
     <string name="provider_detail_label">Label</string>
@@ -1826,6 +1832,9 @@
     <!-- [T-android-thinking-badge-navbar] Title of the thinking-level sheet opened from the navbar badge. -->
     <string name="thinking_level_sheet_title">Thinking Intensity</string>
     <string name="model_picker_title">Choose Model</string>
+    <string name="model_picker_scope_all">All</string>
+    <string name="model_picker_scope_group">Group</string>
+    <string name="model_picker_section_count">%1$d / %2$d</string>
     <string name="model_picker_done">Done</string>
     <string name="model_picker_search_placeholder">Search models</string>
     <string name="model_picker_search_clear">Clear</string>

@@ -2,6 +2,7 @@ package com.openminis.app.ui.components
 
 import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -57,6 +58,7 @@ import com.openminis.app.data.model.SystemVoiceEntries
 import com.openminis.app.data.model.SystemVoiceIds
 import com.openminis.app.data.repository.ProviderRepository
 import com.openminis.app.speech.VoiceOutputState
+import com.openminis.app.ui.settings.ProviderBrandMark
 import com.openminis.app.ui.theme.ChatColors
 
 /**
@@ -127,6 +129,11 @@ fun UnifiedModelPickerSheet(
     // Voice scenarios keep provider sections expanded (iOS d4e3798f
     // seedCollapse note: multi-voice vendors would fold all-but-one voice).
     var collapsedInstanceIds by remember { mutableStateOf(setOf<String>()) }
+    // [T-picker-scope-search-first] All providers vs the bound group's own
+    // members. Group is only offered when a group is bound; without one the
+    // pill row collapses to a single "All" pill, which still earns its place
+    // because it states the total.
+    var pickerScope by remember { mutableStateOf(PickerScope.ALL) }
 
     fun select(id: String?) {
         onSelect(id)
@@ -188,91 +195,124 @@ fun UnifiedModelPickerSheet(
                 .fillMaxHeight(0.9f)
                 .navigationBarsPadding(),
         ) {
-            // Title bar — CENTERED title + trailing Done, byte-for-byte the
-            // main picker's layout (ChatModelPickerSheet title bar).
+            // [T-picker-scope-search-first] The old title bar stacked a centred
+            // "Select Model" over the search field, so the sheet spent its two
+            // most valuable rows on a label the caller already knows and on a
+            // search box nobody had typed into yet. The title is gone: search
+            // takes the row, "Done" rides its right edge, and the scope pills
+            // sit directly under it where the eye lands next.
+            val searchInteraction = remember { MutableInteractionSource() }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(start = 16.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Spacer(Modifier.weight(1f))
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                BasicTextField(
+                    value = searchText,
+                    onValueChange = { searchText = it },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(42.dp),
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    interactionSource = searchInteraction,
+                    decorationBox = { innerTextField ->
+                        OutlinedTextFieldDefaults.DecorationBox(
+                            value = searchText,
+                            visualTransformation = VisualTransformation.None,
+                            innerTextField = innerTextField,
+                            placeholder = { Text(stringResource(R.string.model_picker_search_placeholder)) },
+                            label = null,
+                            leadingIcon = {
+                                Icon(
+                                    AppIcons.Search,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                            trailingIcon = {
+                                if (searchText.isNotEmpty()) {
+                                    IconButton(onClick = { searchText = "" }) {
+                                        Icon(
+                                            AppIcons.Close,
+                                            contentDescription = stringResource(R.string.model_picker_search_clear),
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                            },
+                            singleLine = true,
+                            enabled = true,
+                            isError = false,
+                            interactionSource = searchInteraction,
+                            colors = OutlinedTextFieldDefaults.colors(),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                            container = {
+                                OutlinedTextFieldDefaults.Container(
+                                    enabled = true,
+                                    isError = false,
+                                    interactionSource = searchInteraction,
+                                    colors = OutlinedTextFieldDefaults.colors(),
+                                    shape = RoundedCornerShape(50),
+                                )
+                            },
+                        )
+                    },
                 )
-                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    MinisTextButton(onClick = onDismiss) {
-                        Text(stringResource(R.string.model_picker_done))
-                    }
+                MinisTextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.model_picker_done))
                 }
             }
 
-            // ── Search bar — the main picker's exact OutlinedTextField
-            // DecorationBox recipe (ChatModelPickerSheet [T-android-search-height]):
-            // outlined 50%-radius container so focus draws the primary ring,
-            // trailing ✕ clears. The previous filled-capsule stand-in had no
-            // focus feedback and no clear affordance — visibly different the
-            // moment the field was tapped.
-            val searchInteraction = remember { MutableInteractionSource() }
-            BasicTextField(
-                value = searchText,
-                onValueChange = { searchText = it },
+            // ── Scope pills ──
+            // "All" vs "Group" answers the one question this sheet is opened
+            // with: do I pick from everything, or from the group that is already
+            // bound? Previously the only way to narrow was to type — the group
+            // card sat at the top of a list that still held every provider, so
+            // "pick from the group" was a scroll-and-hunt.
+            //
+            // Counts are shown per pill: they are the sheet's map ("12 models
+            // total, 2 in the group") and they cost nothing to compute.
+            val groupMemberIds = remember(boundGroup) {
+                boundGroup?.memberEntryIds?.toSet() ?: emptySet()
+            }
+            val allScopedCount = remember(config, modalityFilter) {
+                config.modelEntries.count { !it.isHidden && modalityFilter.matches(it.model) }
+            }
+            val groupScopedCount = remember(config, boundGroup) {
+                groupMemberIds.count { id ->
+                    config.modelEntries.any { it.id == id } ||
+                        SystemVoiceEntries.resolve(id) != null
+                }
+            }
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                    .height(42.dp),
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                ),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                interactionSource = searchInteraction,
-                decorationBox = { innerTextField ->
-                    OutlinedTextFieldDefaults.DecorationBox(
-                        value = searchText,
-                        visualTransformation = VisualTransformation.None,
-                        innerTextField = innerTextField,
-                        placeholder = { Text(stringResource(R.string.model_picker_search_placeholder)) },
-                        label = null,
-                        leadingIcon = {
-                            Icon(
-                                AppIcons.Search,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        },
-                        trailingIcon = {
-                            if (searchText.isNotEmpty()) {
-                                IconButton(onClick = { searchText = "" }) {
-                                    Icon(
-                                        AppIcons.Close,
-                                        contentDescription = stringResource(R.string.model_picker_search_clear),
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        enabled = true,
-                        isError = false,
-                        interactionSource = searchInteraction,
-                        colors = OutlinedTextFieldDefaults.colors(),
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                        container = {
-                            OutlinedTextFieldDefaults.Container(
-                                enabled = true,
-                                isError = false,
-                                interactionSource = searchInteraction,
-                                colors = OutlinedTextFieldDefaults.colors(),
-                                shape = RoundedCornerShape(50),
-                            )
-                        },
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PickerScopePill(
+                    label = stringResource(R.string.model_picker_scope_all),
+                    count = allScopedCount,
+                    selected = pickerScope == PickerScope.ALL,
+                    onClick = { pickerScope = PickerScope.ALL },
+                )
+                if (boundGroup != null) {
+                    PickerScopePill(
+                        label = stringResource(R.string.model_picker_scope_group),
+                        count = groupScopedCount,
+                        selected = pickerScope == PickerScope.GROUP,
+                        onClick = { pickerScope = PickerScope.GROUP },
                     )
-                },
-            )
+                }
+            }
+
 
             // [T-android-picker-scroll-guard] See rememberSheetScrollGuard: fling
             // momentum is absorbed, a deliberate drag still dismisses.
@@ -333,14 +373,7 @@ fun UnifiedModelPickerSheet(
                                 val groupSelected =
                                     selectedId == null ||
                                         boundGroup.memberEntryIds.contains(selectedId)
-                                Icon(
-                                    if (groupSelected) AppIcons.CheckBox
-                                    else AppIcons.RadioButtonUnchecked,
-                                    contentDescription = null,
-                                    tint = if (groupSelected) Color(0xFF34C759)
-                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
-                                    modifier = Modifier.size(22.dp),
-                                )
+                                SelectionMark(selected = groupSelected)
                                 Spacer(Modifier.width(10.dp))
                                 Icon(
                                     AppIcons.Layers,
@@ -470,14 +503,22 @@ fun UnifiedModelPickerSheet(
                                     ) {
                                         SelectionMark(selected = isActive)
                                         Spacer(Modifier.width(10.dp))
-                                        Box(
-                                            modifier = Modifier
-                                                .size(6.dp)
-                                                .background(
-                                                    providerDotColor(inst?.providerType),
-                                                    CircleShape,
-                                                ),
-                                        )
+                                        // [T-picker-brand-marks] The 6dp provider
+                                        // dot said "same vendor family, roughly" in
+                                        // colour alone; the brand mark says which
+                                        // vendor outright, at no extra width.
+                                        if (inst != null) {
+                                            ProviderBrandMark(inst.providerType, size = 20.dp)
+                                        } else {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(6.dp)
+                                                    .background(
+                                                        providerDotColor(null),
+                                                        CircleShape,
+                                                    ),
+                                            )
+                                        }
                                         Spacer(Modifier.width(10.dp))
                                         // [T-model-row-premature-wrap] Name and badge on one
                                         // line when they fit, else the name keeps the width
@@ -523,7 +564,10 @@ fun UnifiedModelPickerSheet(
                 // ── System card ──
                 val systemEntries = modalityFilter.systemEntries()
                     .filter { matches(it.model.displayName) }
-                if (systemEntries.isNotEmpty()) {
+                // Group scope lists group members only — the System card is not
+                // one of them unless a member id resolves to it, in which case
+                // it is already shown through the provider cards.
+                if (systemEntries.isNotEmpty() && pickerScope == PickerScope.ALL) {
                     item("system_card") {
                         Column(
                             modifier = Modifier
@@ -653,7 +697,8 @@ fun UnifiedModelPickerSheet(
                             .sortedByReleaseRank(
                                 config.modelEntries.filter { e ->
                                     e.providerInstanceId == inst.id && !e.isHidden &&
-                                        modalityFilter.matches(e.model)
+                                        modalityFilter.matches(e.model) &&
+                                        (pickerScope == PickerScope.ALL || groupMemberIds.contains(e.id))
                                 },
                             )
                         // A provider-name hit shows the whole section (iOS
@@ -690,6 +735,26 @@ fun UnifiedModelPickerSheet(
                                     maxLines = 1,
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
+                                )
+                                // [T-picker-section-counts] Selected / total per
+                                // section. "2 / 12" answers "is anything from this
+                                // provider in play?" without expanding it, which
+                                // is the only reason a user opens a 12-model
+                                // section in a picker that closes on tap.
+                                val selectedInSection = entries.count { e ->
+                                    if (selectedId != null) e.id == selectedId
+                                    else e.id == activeGroupMemberId
+                                }
+                                Text(
+                                    text = stringResource(
+                                        R.string.model_picker_section_count,
+                                        selectedInSection,
+                                        entries.size,
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                                    modifier = Modifier.padding(end = 8.dp),
                                 )
                                 if (onEditProvider != null) {
                                     // [T-android-picker-provider-edit-text] A text "Edit" link,
@@ -764,14 +829,7 @@ fun UnifiedModelPickerSheet(
                                     ) {
                                         SelectionMark(selected = selectedId == entry.id)
                                         Spacer(Modifier.width(10.dp))
-                                        Box(
-                                            modifier = Modifier
-                                                .size(6.dp)
-                                                .background(
-                                                    providerDotColor(inst.providerType),
-                                                    CircleShape,
-                                                ),
-                                        )
+                                        ProviderBrandMark(inst.providerType, size = 20.dp)
                                         Spacer(Modifier.width(10.dp))
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
@@ -856,15 +914,98 @@ private fun PickerSectionHeader(
     }
 }
 
+/**
+ * [T-picker-selection-mark-a] The app's one "this is picked" drawing: a solid
+ * circle with a hand-drawn check, or a bare ring when it is not.
+ *
+ * It used to be Material's boxed checkbox / radio button tinted iOS-blue here
+ * and a different green in the group row — two colours, two glyphs and a 20dp
+ * box all meaning the same thing, none of them matching the session list's own
+ * multi-select mark. The ring carries the same weight as the filled state, so a
+ * column of marks reads as one control rather than as "checked / unchecked
+ * checkboxes".
+ */
 @Composable
 private fun SelectionMark(selected: Boolean) {
-    Icon(
-        if (selected) AppIcons.CheckBox else AppIcons.RadioButtonUnchecked,
-        contentDescription = null,
-        tint = if (selected) Color(0xFF007AFF)
-        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
-        modifier = Modifier.size(20.dp),
-    )
+    val markSize = 22.dp
+    if (selected) {
+        Box(
+            modifier = Modifier
+                .size(markSize)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.onSurface),
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.foundation.Canvas(modifier = Modifier.size(13.dp)) {
+                val stroke = 1.9.dp.toPx()
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(size.width * 0.06f, size.height * 0.54f)
+                    lineTo(size.width * 0.38f, size.height * 0.84f)
+                    lineTo(size.width * 0.95f, size.height * 0.16f)
+                }
+                drawPath(
+                    path = path,
+                    color = Color.White,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = stroke,
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                        join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                    ),
+                )
+            }
+        }
+    } else {
+        Box(
+            modifier = Modifier
+                .size(markSize)
+                .clip(CircleShape)
+                .border(
+                    width = 1.25.dp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f),
+                    shape = CircleShape,
+                ),
+        )
+    }
+}
+
+/** [T-picker-scope-search-first] Which slice of the model list is showing. */
+private enum class PickerScope { ALL, GROUP }
+
+/** Scope pill: a filled dark capsule when active, a quiet tinted one when not. */
+@Composable
+private fun PickerScopePill(
+    label: String,
+    count: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val container = if (selected) MaterialTheme.colorScheme.onSurface
+        else MaterialTheme.colorScheme.surfaceContainerHigh
+    val content = if (selected) MaterialTheme.colorScheme.surface
+        else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(container)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = content,
+        )
+        Text(
+            text = count.toString(),
+            style = MaterialTheme.typography.labelSmall,
+            fontSize = 11.sp,
+            color = content.copy(alpha = 0.65f),
+        )
+    }
 }
 
 /** Subtitle for the injected System virtual rows, keyed on the model id. */

@@ -185,22 +185,7 @@ private val providerDisplayOrder = listOf(
  * paired Color is [Color.Unspecified] — callers must pass that straight through as the
  * icon tint, otherwise the brand colour would be flattened to the row's content colour.
  */
-private fun providerIcon(type: ProviderType): Pair<ImageVector, Color> = when (type) {
-    ProviderType.openAI -> AppIcons.BrandOpenAI to Color.Unspecified
-    ProviderType.anthropic -> AppIcons.BrandAnthropic to Color.Unspecified
-    ProviderType.gemini -> AppIcons.BrandGemini to Color.Unspecified
-    ProviderType.openRouter -> AppIcons.BrandOpenRouter to Color.Unspecified
-    ProviderType.xAI -> AppIcons.BrandXAI to Color.Unspecified
-    ProviderType.kimiCode -> AppIcons.BrandKimi to Color.Unspecified
-    ProviderType.githubCopilot -> AppIcons.BrandCopilot to Color.Unspecified
-    // [T-android-provider-type-parity] Types that arrive only from an iOS
-    // package / newer build; never offered in addableProviderTypes, but the
-    // icon helper is also used to render an already-restored instance.
-    ProviderType.openAIResponses -> AppIcons.BrandOpenAI to Color.Unspecified
-    // Google's Antigravity rides on the Gemini account, so it wears the same mark.
-    ProviderType.antigravity -> AppIcons.BrandGemini to Color.Unspecified
-    ProviderType.unsupported -> AppIcons.Cloud to Color.Unspecified
-}
+private fun providerIcon(type: ProviderType): Pair<ImageVector, Color> = providerBrandMark(type)
 
 /** Returns available credential types per provider. */
 private fun availableCredentials(type: ProviderType): List<ProviderCredential> {
