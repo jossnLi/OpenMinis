@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -40,10 +41,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -55,30 +60,29 @@ import com.openminis.app.ui.components.openExternalUrl
 import com.openminis.app.i18n.uppercaseForDisplay
 
 /**
- * Settings home — the reference layout for the whole settings surface.
+ * Settings home — a 1:1 reconstruction of the approved mock
+ * (`settings-full-final-v7.png`). Numbers below are measured from that mock,
+ * not derived from MD3 defaults:
  *
- * Everything below is a 1:1 reconstruction of the approved mock
- * (`settings-full-final-v7.png`), so the numbers here are literal, not derived:
- *
- *   title bar   56dp tall, 24dp back arrow, 21sp/500 title, arrow ink 16dp from
- *               the screen edge, ~12dp from the arrow to the title
+ *   title bar   56dp row, 24dp arrow, 21sp/500 title, arrow ink 18.8dp from the
+ *               screen edge, arrow→title ink gap 11.4dp, title lifted 1.4dp
  *   search      38dp tall, 11dp radius, 6dp under the title bar, filters rows
- *   section     14dp between groups, header 11.5sp / 0.6sp tracking / 20dp inset
- *   card        16dp margins, 13dp radius, 0.5dp hairline border, surface fill
- *   row         52dp min height, 9dp/12dp padding, 22dp glyph, 12dp gap,
- *               14.5sp title, 11.5sp subtitle, divider inset 46dp
+ *   group       14dp between groups; header 11.5sp, .6sp tracking, 20dp inset
+ *   card        16dp margins, 13dp radius, 0.5dp hairline, surface fill
+ *   row         52dp min height, 9dp/12dp padding, 22dp duotone glyph,
+ *               12dp gap, 14.5sp title, 11.5sp subtitle, divider inset 46dp
  *
- * The shared [SettingsSection]/[SettingsRow] primitives in SettingsComponents.kt
- * are left untouched on purpose: they back ~30 sub-pages, and changing their
- * defaults would silently restyle all of them. The primitives this screen needs
- * are private to this file.
+ * Glyphs are the mock's own filled, two-tone vectors (body tinted by the row's
+ * semantic colour, knockout details painted in the card colour, exactly like
+ * the SVG `fill="#fff"` pieces in the design source). The shared mono-line
+ * [AppIcons] set is left for the 30-odd sub-pages.
  */
 
 // ─── Data ─────────────────────────────────────────────────────────────────────
 
 /** One tappable row on the settings home. */
 private data class SettingsEntry(
-    val icon: ImageVector,
+    val glyph: SettingsGlyphSpec,
     val tint: Color,
     val title: String,
     val subtitle: String?,
@@ -146,29 +150,29 @@ fun SettingsScreen(
 
     val updateBadge by com.openminis.app.data.UpdateStateStore.hasUpdateBadge.collectAsState()
 
-    // The mock's section order. Network keeps its own group (it exists on both
-    // platforms and dropping it would remove a whole settings bucket) but is
+    // Section order follows the mock. Network keeps its own group (it exists on
+    // both platforms and dropping it would remove a settings bucket) but is
     // styled exactly like every other group.
     val groups = listOf(
         SettingsGroup(
             header = stringResource(R.string.settings_section_llm_providers),
             entries = listOf(
                 SettingsEntry(
-                    icon = AppIcons.Cloud,
+                    glyph = SettingsGlyphs.CloudKey,
                     tint = SettingsTints.blue,
                     title = stringResource(R.string.settings_manage_providers),
                     subtitle = stringResource(R.string.settings_manage_providers_subtitle),
                     onClick = onProvidersClick,
                 ),
                 SettingsEntry(
-                    icon = AppIcons.Layers,
+                    glyph = SettingsGlyphs.Layers,
                     tint = SettingsTints.indigo,
                     title = stringResource(R.string.settings_model_groups),
                     subtitle = stringResource(R.string.settings_model_groups_subtitle),
                     onClick = onModelGroupsClick,
                 ),
                 SettingsEntry(
-                    icon = AppIcons.BarChart,
+                    glyph = SettingsGlyphs.Bars,
                     tint = SettingsTints.green,
                     title = stringResource(R.string.settings_token_usage),
                     subtitle = stringResource(R.string.settings_token_usage_subtitle),
@@ -180,7 +184,7 @@ fun SettingsScreen(
             header = stringResource(R.string.settings_section_appearance),
             entries = listOf(
                 SettingsEntry(
-                    icon = AppIcons.Palette,
+                    glyph = SettingsGlyphs.Palette,
                     tint = SettingsTints.orange,
                     title = stringResource(R.string.settings_section_appearance),
                     subtitle = stringResource(R.string.settings_appearance_subtitle),
@@ -192,49 +196,49 @@ fun SettingsScreen(
             header = stringResource(R.string.settings_section_agent_runtime),
             entries = listOf(
                 SettingsEntry(
-                    icon = AppIcons.Tune,
+                    glyph = SettingsGlyphs.Sliders,
                     tint = SettingsTints.indigo,
                     title = stringResource(R.string.settings_agent_tools),
                     subtitle = stringResource(R.string.settings_agent_tools_subtitle),
                     onClick = onAgentToolsClick,
                 ),
                 SettingsEntry(
-                    icon = AppIcons.AccountTree,
+                    glyph = SettingsGlyphs.Tree,
                     tint = SettingsTints.blue,
                     title = stringResource(R.string.settings_agents),
                     subtitle = stringResource(R.string.settings_agents_subtitle),
                     onClick = onAgentsClick,
                 ),
                 SettingsEntry(
-                    icon = AppIcons.Extension,
+                    glyph = SettingsGlyphs.Puzzle,
                     tint = SettingsTints.green,
                     title = stringResource(R.string.settings_skills),
                     subtitle = stringResource(R.string.settings_skills_subtitle),
                     onClick = onSkillsClick,
                 ),
                 SettingsEntry(
-                    icon = AppIcons.Psychology,
+                    glyph = SettingsGlyphs.Persona,
                     tint = SettingsTints.orange,
                     title = stringResource(R.string.settings_soul),
                     subtitle = stringResource(R.string.settings_soul_subtitle),
                     onClick = onSoulClick,
                 ),
                 SettingsEntry(
-                    icon = AppIcons.Memory,
+                    glyph = SettingsGlyphs.Memory,
                     tint = SettingsTints.indigo,
                     title = stringResource(R.string.settings_memory),
                     subtitle = stringResource(R.string.settings_memory_subtitle),
                     onClick = onMemoryClick,
                 ),
                 SettingsEntry(
-                    icon = AppIcons.Hub,
+                    glyph = SettingsGlyphs.Grid,
                     tint = SettingsTints.teal,
                     title = stringResource(R.string.settings_mcp),
                     subtitle = stringResource(R.string.settings_mcp_subtitle),
                     onClick = onMcpClick,
                 ),
                 SettingsEntry(
-                    icon = AppIcons.Code,
+                    glyph = SettingsGlyphs.Terminal,
                     tint = SettingsTints.gray,
                     title = stringResource(R.string.settings_env_vars),
                     subtitle = stringResource(R.string.settings_env_vars_subtitle),
@@ -246,28 +250,28 @@ fun SettingsScreen(
             header = stringResource(R.string.settings_section_storage),
             entries = listOf(
                 SettingsEntry(
-                    icon = AppIcons.Storage,
+                    glyph = SettingsGlyphs.Drive,
                     tint = SettingsTints.blue,
                     title = stringResource(R.string.settings_section_storage),
                     subtitle = stringResource(R.string.settings_storage_subtitle),
                     onClick = onRootfsClick,
                 ),
                 SettingsEntry(
-                    icon = AppIcons.FolderShared,
+                    glyph = SettingsGlyphs.FolderShare,
                     tint = SettingsTints.green,
                     title = stringResource(R.string.settings_shared_folders),
                     subtitle = stringResource(R.string.settings_shared_folders_subtitle),
                     onClick = onSharedFoldersClick,
                 ),
                 SettingsEntry(
-                    icon = AppIcons.DriveFileMove,
+                    glyph = SettingsGlyphs.FolderMount,
                     tint = SettingsTints.teal,
                     title = stringResource(R.string.settings_mount_external_folders),
                     subtitle = stringResource(R.string.settings_mount_external_folders_subtitle),
                     onClick = onMountedFoldersClick,
                 ),
                 SettingsEntry(
-                    icon = AppIcons.CloudUpload,
+                    glyph = SettingsGlyphs.CloudUp,
                     tint = SettingsTints.indigo,
                     title = stringResource(R.string.settings_backup_restore),
                     subtitle = stringResource(R.string.settings_backup_restore_subtitle),
@@ -279,28 +283,28 @@ fun SettingsScreen(
             header = stringResource(R.string.network_title),
             entries = listOf(
                 SettingsEntry(
-                    icon = AppIcons.Lan,
+                    glyph = SettingsGlyphs.Tree,
                     tint = SettingsTints.blue,
                     title = stringResource(R.string.network_routing_title),
                     subtitle = null,
                     onClick = onNetworkClick,
                 ),
                 SettingsEntry(
-                    icon = AppIcons.Public,
+                    glyph = SettingsGlyphs.CloudKey,
                     tint = SettingsTints.teal,
                     title = stringResource(R.string.network_tailscale),
                     subtitle = null,
                     onClick = onTailscaleClick,
                 ),
                 SettingsEntry(
-                    icon = AppIcons.Router,
+                    glyph = SettingsGlyphs.Sliders,
                     tint = SettingsTints.orange,
                     title = stringResource(R.string.network_proxies),
                     subtitle = null,
                     onClick = onProxiesClick,
                 ),
                 SettingsEntry(
-                    icon = AppIcons.Dns,
+                    glyph = SettingsGlyphs.Terminal,
                     tint = SettingsTints.gray,
                     title = stringResource(R.string.network_container_dns),
                     subtitle = null,
@@ -312,7 +316,7 @@ fun SettingsScreen(
             header = stringResource(R.string.settings_section_permissions),
             entries = listOf(
                 SettingsEntry(
-                    icon = AppIcons.Fingerprint,
+                    glyph = SettingsGlyphs.KeyCard,
                     tint = SettingsTints.blue,
                     title = stringResource(R.string.settings_section_permissions),
                     subtitle = stringResource(R.string.settings_permissions_subtitle),
@@ -324,7 +328,7 @@ fun SettingsScreen(
             header = stringResource(R.string.bg_section_header),
             entries = listOf(
                 SettingsEntry(
-                    icon = AppIcons.NotificationsActive,
+                    glyph = SettingsGlyphs.Bell,
                     tint = SettingsTints.orange,
                     title = stringResource(R.string.bg_section_header),
                     subtitle = stringResource(R.string.bg_section_subtitle),
@@ -336,7 +340,7 @@ fun SettingsScreen(
             header = stringResource(R.string.settings_section_logs),
             entries = listOf(
                 SettingsEntry(
-                    icon = AppIcons.TextSnippet,
+                    glyph = SettingsGlyphs.LogDoc,
                     tint = SettingsTints.gray,
                     title = stringResource(R.string.settings_section_logs),
                     subtitle = stringResource(R.string.settings_logs_subtitle),
@@ -348,7 +352,7 @@ fun SettingsScreen(
             header = stringResource(R.string.settings_section_about),
             entries = listOf(
                 SettingsEntry(
-                    icon = AppIcons.Info,
+                    glyph = SettingsGlyphs.Info,
                     tint = SettingsTints.blue,
                     title = stringResource(R.string.settings_about_minis),
                     subtitle = stringResource(R.string.settings_about_subtitle),
@@ -356,7 +360,7 @@ fun SettingsScreen(
                     showUpdate = updateBadge,
                 ),
                 SettingsEntry(
-                    icon = AppIcons.Article,
+                    glyph = SettingsGlyphs.Doc,
                     tint = SettingsTints.green,
                     title = stringResource(R.string.settings_privacy_policy),
                     subtitle = null,
@@ -366,7 +370,7 @@ fun SettingsScreen(
                     },
                 ),
                 SettingsEntry(
-                    icon = AppIcons.Feedback,
+                    glyph = SettingsGlyphs.Bubble,
                     tint = SettingsTints.blue,
                     title = stringResource(R.string.settings_feedback),
                     subtitle = null,
@@ -376,9 +380,8 @@ fun SettingsScreen(
         ),
     )
 
-    // Live search over titles and subtitles. Blank query keeps everything, and a
-    // group whose every row is filtered out disappears with its header, so the
-    // result list reads as a single short list rather than a run of empty cards.
+    // Live search over titles and subtitles. A group whose every row is filtered
+    // out disappears with its header, so results read as one short list.
     val needle = query.trim()
     val visibleGroups = if (needle.isEmpty()) groups else groups.mapNotNull { group ->
         val hits = group.entries.filter { entry ->
@@ -407,11 +410,11 @@ fun SettingsScreen(
                 Text(
                     text = stringResource(R.string.settings_search_empty),
                     fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 44.dp),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    textAlign = TextAlign.Center,
                 )
             } else {
                 visibleGroups.forEach { group ->
@@ -467,16 +470,325 @@ private object SettingsTints {
     val gray = Color(0xFF8E8E93)
 }
 
+// ─── Duotone glyphs (ported from the mock's SVGs) ─────────────────────────────
+
+/**
+ * One path of a glyph.
+ *
+ * [alpha] is the path's own opacity in the design (`.62`, `.35`, …); [strokeWidth]
+ * switches the path from fill to stroke; [detail] marks the knockout pieces the
+ * design paints with `fill="#fff"` — they are drawn in the CARD colour so the
+ * tint underneath shows through as a hole.
+ */
+private data class GlyphPath(
+    val d: String,
+    val alpha: Float = 1f,
+    val strokeWidth: Float = 0f,
+    val detail: Boolean = false,
+)
+
+private class SettingsGlyphSpec(
+    val name: String,
+    val paths: List<GlyphPath>,
+)
+
+private fun glyph(name: String, vararg paths: GlyphPath) = SettingsGlyphSpec(name, paths.toList())
+
+/** SVG `circle` as path data. */
+private fun circ(cx: Float, cy: Float, r: Float): String =
+    "M ${cx - r} $cy a $r $r 0 1 0 ${2 * r} 0 a $r $r 0 1 0 ${-2 * r} 0 Z"
+
+/** SVG `rect` with rx as path data (Compose's path parser has no rect node). */
+private fun rr(x: Float, y: Float, w: Float, h: Float, r: Float): String {
+    val innerW = w - 2 * r
+    val innerH = h - 2 * r
+    return "M ${x + r} $y h $innerW a $r $r 0 0 1 $r $r v $innerH " +
+        "a $r $r 0 0 1 ${-r} $r h ${-innerW} a $r $r 0 0 1 ${-r} ${-r} v ${-innerH} " +
+        "a $r $r 0 0 1 $r ${-r} Z"
+}
+
+private object SettingsGlyphs {
+
+    /** Cloud with a keyhole — LLM providers. */
+    val CloudKey = glyph(
+        "settings_cloud_key",
+        GlyphPath(
+            "M 7.2 18.6 h 9.7 a 3.75 3.75 0 0 0 .5 -7.46 A 5.6 5.6 0 0 0 6.7 10.4 " +
+                "a 4.1 4.1 0 0 0 .5 8.2 Z",
+        ),
+        GlyphPath(circ(12f, 13.4f, 1.5f), detail = true),
+        GlyphPath("M 12 15.1 v 1.6", strokeWidth = 1.5f, detail = true),
+    )
+
+    /** Stacked planes — model groups. */
+    val Layers = glyph(
+        "settings_layers",
+        GlyphPath("m 12 3.4 8.4 4.2 -8.4 4.2 L 3.6 7.6 Z"),
+        GlyphPath("m 4.8 11.6 7.2 3.6 7.2 -3.6 1.8 .9 -9 4.5 -9 -4.5 Z", alpha = 0.62f),
+        GlyphPath("m 4.8 15.6 7.2 3.6 7.2 -3.6 1.8 .9 -9 4.5 -9 -4.5 Z", alpha = 0.35f),
+    )
+
+    /** Four rising bars — token usage. */
+    val Bars = glyph(
+        "settings_bars",
+        GlyphPath(rr(3.6f, 12.4f, 3.4f, 7.4f, 1.2f)),
+        GlyphPath(rr(9.1f, 9.4f, 3.4f, 10.4f, 1.2f), alpha = 0.72f),
+        GlyphPath(rr(14.6f, 6.2f, 3.4f, 13.6f, 1.2f)),
+        GlyphPath(rr(20f, 3.6f, 3.4f, 16.2f, 1.2f), alpha = 0.38f),
+    )
+
+    /** Painter's palette — appearance. */
+    val Palette = glyph(
+        "settings_palette",
+        GlyphPath(
+            "M 12 3.4 c 4.8 0 8.6 3.5 8.6 7.9 0 2.3 -1.7 3.6 -3.6 3.6 h -1.6 " +
+                "c -.9 0 -1.5 .6 -1.5 1.4 0 .4 .2 .7 .4 1 .3 .4 .5 .8 .5 1.3 " +
+                "0 1 -.8 1.7 -1.9 1.7 -4.9 0 -8.8 -3.8 -8.8 -8.5 S 7.2 3.4 12 3.4 Z",
+        ),
+        GlyphPath(circ(8.4f, 9f, 1.25f), detail = true),
+        GlyphPath(circ(12f, 7.4f, 1.25f), detail = true),
+        GlyphPath(circ(15.6f, 9f, 1.25f), detail = true),
+        GlyphPath(circ(7.6f, 13f, 1.25f), detail = true),
+    )
+
+    /** Two sliders — available tools. */
+    val Sliders = glyph(
+        "settings_sliders",
+        GlyphPath(rr(3.4f, 6.2f, 17.2f, 2.4f, 1.2f)),
+        GlyphPath(rr(3.4f, 15.4f, 17.2f, 2.4f, 1.2f), alpha = 0.48f),
+        GlyphPath(circ(8.8f, 7.4f, 3.2f), detail = true),
+        GlyphPath(circ(8.8f, 7.4f, 2.2f)),
+        GlyphPath(circ(15.4f, 16.6f, 3.2f), detail = true),
+        GlyphPath(circ(15.4f, 16.6f, 2.2f), alpha = 0.7f),
+    )
+
+    /** Named sub-agents hanging off one node. */
+    val Tree = glyph(
+        "settings_tree",
+        GlyphPath(
+            "M 8.6 6.4 h 6.8 M 7.6 8.9 l 3.1 6.4 M 16.4 8.9 l -3.1 6.4",
+            strokeWidth = 2.1f,
+        ),
+        GlyphPath(circ(6f, 6.2f, 2.9f)),
+        GlyphPath(circ(18f, 6.2f, 2.9f), alpha = 0.55f),
+        GlyphPath(circ(12f, 18f, 2.9f), alpha = 0.8f),
+    )
+
+    /** Puzzle piece — skills. */
+    val Puzzle = glyph(
+        "settings_puzzle",
+        GlyphPath(
+            "M 9.7 4.4 a 2.1 2.1 0 0 1 4.2 0 c 0 .4 -.1 .8 -.3 1.1 h 4.1 " +
+                "a 1.5 1.5 0 0 1 1.5 1.5 v 3.3 c .3 -.2 .7 -.3 1.1 -.3 " +
+                "a 2.1 2.1 0 0 1 0 4.2 c -.4 0 -.8 -.1 -1.1 -.3 v 3.4 " +
+                "a 1.5 1.5 0 0 1 -1.5 1.5 h -3.5 c .2 .3 .3 .7 .3 1.1 " +
+                "a 2.1 2.1 0 0 1 -4.2 0 c 0 -.4 .1 -.8 .3 -1.1 H 7.1 " +
+                "a 1.5 1.5 0 0 1 -1.5 -1.5 v -3.4 c -.3 .2 -.7 .3 -1.1 .3 " +
+                "a 2.1 2.1 0 0 1 0 -4.2 c .4 0 .8 .1 1.1 .3 V 7 " +
+                "a 1.5 1.5 0 0 1 1.5 -1.5 h 4.1 c -.2 -.3 -.3 -.7 -.3 -1.1 Z",
+        ),
+    )
+
+    /** Persona card — SOUL.md. */
+    val Persona = glyph(
+        "settings_persona",
+        GlyphPath(rr(3.4f, 4.6f, 17.2f, 14.8f, 2.8f)),
+        GlyphPath(circ(9f, 10.4f, 2.5f), detail = true),
+        GlyphPath("M 5.2 17.1 c .7 -2.3 6.9 -2.3 7.6 0 Z", detail = true),
+        GlyphPath(rr(14.2f, 9.2f, 4.8f, 1.8f, 0.9f), detail = true),
+        GlyphPath(rr(14.2f, 12.8f, 3.4f, 1.8f, 0.9f), alpha = 0.8f, detail = true),
+    )
+
+    /** Memory die — persistent knowledge. */
+    val Memory = glyph(
+        "settings_memory",
+        GlyphPath(rr(4.4f, 4.4f, 15.2f, 15.2f, 3.6f)),
+        GlyphPath(rr(8.4f, 8.4f, 7.2f, 7.2f, 1.9f), detail = true),
+        GlyphPath(rr(10.4f, 10.4f, 3.2f, 3.2f, 1f)),
+    )
+
+    /** Four tiles — MCP servers. */
+    val Grid = glyph(
+        "settings_grid",
+        GlyphPath(rr(3.6f, 3.6f, 7.6f, 7.6f, 2.1f)),
+        GlyphPath(rr(12.8f, 3.6f, 7.6f, 7.6f, 2.1f), alpha = 0.6f),
+        GlyphPath(rr(3.6f, 12.8f, 7.6f, 7.6f, 2.1f), alpha = 0.6f),
+        GlyphPath(rr(12.8f, 12.8f, 7.6f, 7.6f, 2.1f), alpha = 0.33f),
+    )
+
+    /** Terminal window — environment variables. */
+    val Terminal = glyph(
+        "settings_terminal",
+        GlyphPath(rr(3.2f, 5f, 17.6f, 14f, 3.2f)),
+        GlyphPath(
+            "m 9.8 9.6 -3 2.4 3 2.4 M 14.2 9.6 l 3 2.4 -3 2.4",
+            strokeWidth = 1.9f,
+            detail = true,
+        ),
+    )
+
+    /** Drive with a status lamp — storage. */
+    val Drive = glyph(
+        "settings_drive",
+        GlyphPath(rr(3.2f, 5f, 17.6f, 14f, 3f)),
+        GlyphPath(rr(6.2f, 8.2f, 8.4f, 1.9f, 0.95f), detail = true),
+        GlyphPath(rr(6.2f, 11.8f, 5.6f, 1.9f, 0.95f), alpha = 0.8f, detail = true),
+        GlyphPath(circ(17f, 13.2f, 1.3f), detail = true),
+    )
+
+    /** Folder with an out-arrow — shared folders. */
+    val FolderShare = glyph(
+        "settings_folder_share",
+        GlyphPath(
+            "M 3.4 8.2 a 2.5 2.5 0 0 1 2.5 -2.5 H 9 l 1.9 2 h 6.6 " +
+                "a 2.5 2.5 0 0 1 2.5 2.5 v 7 a 2.5 2.5 0 0 1 -2.5 2.5 H 5.9 " +
+                "a 2.5 2.5 0 0 1 -2.5 -2.5 Z",
+        ),
+        GlyphPath(
+            "M 12 10.8 v 4.2 m 0 0 1.7 -1.7 M 12 15 l -1.7 -1.7",
+            strokeWidth = 1.8f,
+            detail = true,
+        ),
+    )
+
+    /** Two shelves with a down-arrow — mount external folder. */
+    val FolderMount = glyph(
+        "settings_folder_mount",
+        GlyphPath(rr(3.2f, 4.2f, 17.6f, 7.6f, 2.4f)),
+        GlyphPath(rr(3.2f, 14f, 17.6f, 5.8f, 2.2f), alpha = 0.5f),
+        GlyphPath(
+            "M 12 8.4 v 4.6 m 0 0 1.9 -1.9 M 12 13 L 10.1 11.1",
+            strokeWidth = 1.9f,
+            detail = true,
+        ),
+    )
+
+    /** Cloud with an up-arrow — backup & restore. */
+    val CloudUp = glyph(
+        "settings_cloud_up",
+        GlyphPath(
+            "M 7.4 19 h 9.2 a 3.7 3.7 0 0 0 .5 -7.36 A 5.5 5.5 0 0 0 6.9 10.9 " +
+                "A 4 4 0 0 0 7.4 19 Z",
+        ),
+        GlyphPath(
+            "M 12 16.2 v -5.1 m 0 0 2 2 m -2 -2 -2 2",
+            strokeWidth = 1.9f,
+            detail = true,
+        ),
+    )
+
+    /** Access card with a check — permissions. */
+    val KeyCard = glyph(
+        "settings_keycard",
+        GlyphPath(rr(3.2f, 5.4f, 17.6f, 13.2f, 2.9f)),
+        GlyphPath(rr(6f, 9f, 5f, 2f, 1f), detail = true),
+        GlyphPath(
+            "m 14.4 12.9 1.9 1.9 3.3 -3.5",
+            strokeWidth = 1.9f,
+            detail = true,
+        ),
+    )
+
+    /** Bell — background & notifications. */
+    val Bell = glyph(
+        "settings_bell",
+        GlyphPath(
+            "M 12 3.2 a 6.1 6.1 0 0 0 -6.1 6.1 v 4.2 L 4 17 h 16 l -1.9 -3.5 " +
+                "V 9.3 A 6.1 6.1 0 0 0 12 3.2 Z",
+        ),
+        GlyphPath(
+            "M 9.8 19.2 a 2.4 2.4 0 0 0 4.4 0",
+            strokeWidth = 2.1f,
+        ),
+    )
+
+    /** Folded page with rules — logs. */
+    val LogDoc = glyph(
+        "settings_log_doc",
+        GlyphPath("M 6 3.4 h 7.4 L 19.2 9 v 11.6 H 6 Z"),
+        GlyphPath("M 13.4 3.4 V 9 h 5.8", alpha = 0.5f, detail = true),
+        GlyphPath("M 9 12.4 h 6 M 9 15.6 h 4", strokeWidth = 1.8f, detail = true),
+    )
+
+    /** Info disc — about. */
+    val Info = glyph(
+        "settings_info",
+        GlyphPath(circ(12f, 12f, 8.8f)),
+        GlyphPath("M 12 10.8 v 5.4", strokeWidth = 2.1f, detail = true),
+        GlyphPath(circ(12f, 7.8f, 1.25f), detail = true),
+    )
+
+    /** Folded page with thicker rules — privacy policy. */
+    val Doc = glyph(
+        "settings_doc",
+        GlyphPath("M 5.2 3.4 h 8.2 l 5.4 5.4 v 11.8 H 5.2 Z"),
+        GlyphPath("M 13.4 3.4 v 5.4 h 5.4", alpha = 0.55f, detail = true),
+        GlyphPath("M 8.6 12.6 h 6.8 M 8.6 15.8 h 4.6", strokeWidth = 1.8f, detail = true),
+    )
+
+    /** Speech bubble — feedback. */
+    val Bubble = glyph(
+        "settings_bubble",
+        GlyphPath(
+            "M 20.4 11.4 c 0 3.9 -3.8 7 -8.4 7 -1 0 -2 -.15 -2.9 -.44 " +
+                "L 4.4 19.6 l 1.4 -3.7 a 6.6 6.6 0 0 1 -1.4 -4.5 " +
+                "c 0 -3.9 3.8 -7 8.4 -7 s 7.6 3.1 7.6 7 Z",
+        ),
+        GlyphPath(circ(9.6f, 11.6f, 1.15f), detail = true),
+        GlyphPath(circ(12.6f, 11.6f, 1.15f), detail = true),
+        GlyphPath(circ(15.6f, 11.6f, 1.15f), detail = true),
+    )
+}
+
+/** Rasterises a glyph with the row tint and the card colour as its knockout. */
+private fun SettingsGlyphSpec.toVector(tint: Color, cardColor: Color): ImageVector {
+    val builder = ImageVector.Builder(
+        name = name,
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    )
+    paths.forEach { path ->
+        val color = (if (path.detail) cardColor else tint).copy(alpha = path.alpha)
+        builder.addPath(
+            pathData = addPathNodes(path.d),
+            fill = if (path.strokeWidth <= 0f) SolidColor(color) else null,
+            stroke = if (path.strokeWidth > 0f) SolidColor(color) else null,
+            strokeLineWidth = path.strokeWidth,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
+        )
+    }
+    return builder.build()
+}
+
+@Composable
+private fun SettingsGlyphView(
+    spec: SettingsGlyphSpec,
+    tint: Color,
+    size: Dp = 22.dp,
+) {
+    val cardColor = MaterialTheme.colorScheme.surface
+    val vector = remember(spec, tint, cardColor) { spec.toVector(tint, cardColor) }
+    Icon(
+        imageVector = vector,
+        contentDescription = null,
+        tint = Color.Unspecified,
+        modifier = Modifier.size(size),
+    )
+}
+
 // ─── Title bar ────────────────────────────────────────────────────────────────
 
 /**
  * Inline title bar: back arrow and title on ONE row, 56dp tall.
  *
- * Why not TopAppBar: MD3's app bar is 64dp and indents its title slot, which
- * neither matches the mock's 56dp nor its ~12dp arrow→title gap. The back box is
- * 28dp wide (not the usual 40dp) so the 24dp glyph's ink lands 16dp from the
- * edge and the title follows almost immediately; the box is still 40dp tall, so
- * the touch target keeps its vertical reach.
+ * The mock's arrow ink starts 18.8dp from the screen edge with an 11.4dp gap to
+ * the title's ink. A 40dp touch box (8dp of padding either side of the 24dp
+ * glyph) reproduces the ink position under 4dp of row padding, and the title is
+ * pulled 6dp into the box's empty right half; its -1.4dp lift is the same
+ * optical compensation the mock applies, because CJK ink sits low in the em box.
  */
 @Composable
 private fun SettingsTitleBar(
@@ -489,12 +801,12 @@ private fun SettingsTitleBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp)
-                    .padding(start = 8.dp, end = 8.dp),
+                    .padding(start = 4.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
                     modifier = Modifier
-                        .size(width = 28.dp, height = 40.dp)
+                        .size(width = 40.dp, height = 40.dp)
                         .clip(CircleShape)
                         .clickable(onClick = onBack),
                     contentAlignment = Alignment.Center,
@@ -510,9 +822,9 @@ private fun SettingsTitleBar(
                     text = title,
                     fontSize = 21.sp,
                     fontWeight = FontWeight.Medium,
-                    letterSpacing = (-0.1).sp,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
+                    modifier = Modifier.offset(x = (-6).dp, y = (-1.4).dp),
                 )
             }
         }
@@ -534,14 +846,14 @@ private fun SettingsSearchField(
             .height(38.dp)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), shape)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f), shape)
             .padding(horizontal = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = AppIcons.Search,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
             modifier = Modifier.size(15.dp),
         )
         Spacer(Modifier.width(8.dp))
@@ -550,7 +862,7 @@ private fun SettingsSearchField(
                 Text(
                     text = stringResource(R.string.settings_search_hint),
                     fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                     maxLines = 1,
                 )
             }
@@ -583,7 +895,7 @@ private fun SettingsGroupCard(group: SettingsGroup) {
             fontSize = 11.5.sp,
             fontWeight = FontWeight.Medium,
             letterSpacing = 0.6.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.76f),
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 3.dp, bottom = 6.dp),
         )
 
@@ -596,7 +908,7 @@ private fun SettingsGroupCard(group: SettingsGroup) {
                 .background(MaterialTheme.colorScheme.surface)
                 .border(
                     width = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
                     shape = shape,
                 ),
         ) {
@@ -624,12 +936,7 @@ private fun SettingsRowItem(
                 .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = entry.icon,
-                contentDescription = null,
-                tint = entry.tint,
-                modifier = Modifier.size(22.dp),
-            )
+            SettingsGlyphView(spec = entry.glyph, tint = entry.tint)
             Spacer(Modifier.width(12.dp))
 
             Column(
@@ -648,7 +955,7 @@ private fun SettingsRowItem(
                     Text(
                         text = entry.subtitle,
                         fontSize = 11.5.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -664,7 +971,7 @@ private fun SettingsRowItem(
             Icon(
                 imageVector = AppIcons.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.32f),
                 modifier = Modifier.size(14.dp),
             )
         }
@@ -675,7 +982,7 @@ private fun SettingsRowItem(
                     .fillMaxWidth()
                     .padding(start = 46.dp)
                     .height(0.5.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
             )
         }
     }
