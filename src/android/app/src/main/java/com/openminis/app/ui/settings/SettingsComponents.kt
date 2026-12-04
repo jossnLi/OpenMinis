@@ -2,6 +2,7 @@ package com.openminis.app.ui.settings
 
 import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -16,24 +17,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -42,107 +42,70 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import com.openminis.app.R
 import com.openminis.app.i18n.uppercaseForDisplay
 
 /**
- * Shared primitives for settings pages. Grouped-card layout (iOS inset-grouped style).
+ * Shared primitives for settings pages. Grouped-card layout matching the
+ * approved settings mock (`settings-full-final-v7.png`):
  *
- * Structure:
- *   SettingsScaffold(title, actions?) {
- *     SettingsSection(header?, footer?) { SettingsRow/SwitchRow/ValueRow(...) ... }
- *     SettingsSection(...) { ... }
- *   }
+ *   top bar   56dp row, 24dp back arrow, 21sp/500 title
+ *   section   14dp between groups; header 11.5sp, .6sp tracking, 20dp inset
+ *   card      16dp margins, 13dp radius, 0.5dp hairline border, surface fill
+ *   row       52dp min height, 9dp/12dp padding, 22dp glyph, 12dp gap,
+ *             14.5sp title, 11.5sp subtitle, divider inset 46dp
+ *
+ * Every settings sub-page renders through these, so the numbers live here once.
  */
 
 // ─── Scaffold ──────────────────────────────────────────────────────────────────
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScaffold(
     title: String,
     // [T-android-settings-ui-md3] #11 onBack is nullable so an EDIT screen can
-    // suppress the back arrow and use an explicit Cancel/Save action pair instead
-    // (a back arrow + a "Cancel" action that both pop the screen is redundant and
-    // semantically muddy). Non-edit screens keep passing a non-null onBack and get
-    // the usual back arrow — unchanged.
+    // suppress the back arrow and use an explicit Cancel/Save action pair.
     onBack: (() -> Unit)? = null,
     actions: @Composable (() -> Unit)? = null,
-    // [T-android-modeldetail-savecancel-ios-parity] Optional custom
-    // navigation slot — e.g. a leading Cancel text action on modal-style
-    // edit screens. When null, the slot falls back to the back arrow iff
-    // onBack is set, so every existing caller renders unchanged.
+    // [T-android-modeldetail-savecancel-ios-parity] Optional custom navigation
+    // slot (e.g. a leading Cancel text action). Falls back to the back arrow.
     navigation: @Composable (() -> Unit)? = null,
-    // [T-android-modeldetail-savecancel-ios-parity] Center the title
-    // (CenterAlignedTopAppBar) for iOS-modal-style edit screens. Default
-    // keeps the start-aligned TopAppBar.
+    // [T-android-modeldetail-savecancel-ios-parity] Center the title for
+    // iOS-modal-style edit screens.
     centerTitle: Boolean = false,
-    // [T-android-scaffold-title-slot] Optional rich title: a brand mark plus a
-    // second line. Screens whose subject is an entity (a provider instance, an
-    // account) need to say WHICH one and WHAT it is; a single string cannot,
-    // and the previous workaround — repeating the type in the first card — spent
-    // a whole section on a caption. Null keeps every existing caller unchanged.
+    // [T-android-scaffold-title-slot] Optional rich title (brand mark plus a
+    // second line) for entity pages; null keeps the plain 21sp title.
     titleContent: (@Composable () -> Unit)? = null,
     floatingActionButton: @Composable (() -> Unit)? = null,
     scrollable: Boolean = true,
-    // [T-android-storage-usage-cache] Optional bottom action bar (e.g. a
-    // selection mode's actions). Null keeps every existing caller unchanged.
+    // [T-android-storage-usage-cache] Optional bottom action bar.
     bottomBar: @Composable (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Scaffold(
         topBar = {
-            val titleSlot: @Composable () -> Unit = {
-                if (titleContent != null) {
-                    titleContent()
-                } else {
-                    Text(
-                        title,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
-            val navigationSlot: @Composable () -> Unit = {
-                when {
-                    navigation != null -> navigation()
-                    onBack != null -> IconButton(onClick = onBack) {
-                        Icon(AppIcons.ArrowLeft, contentDescription = "Back")
-                    }
-                }
-            }
-            if (centerTitle) {
-                CenterAlignedTopAppBar(
-                    title = titleSlot,
-                    navigationIcon = navigationSlot,
-                    actions = { actions?.invoke() },
-                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                    ),
-                )
-            } else {
-                TopAppBar(
-                    title = titleSlot,
-                    navigationIcon = navigationSlot,
-                    actions = { actions?.invoke() },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                    ),
-                )
-            }
+            SettingsTopBar(
+                title = title,
+                onBack = onBack,
+                navigation = navigation,
+                actions = actions,
+                centerTitle = centerTitle,
+                titleContent = titleContent,
+            )
         },
         floatingActionButton = { floatingActionButton?.invoke() },
         bottomBar = { bottomBar?.invoke() },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
-        // T183: imePadding() shrinks the scroll container by the IME's
-        // height while the keyboard is up, giving Modifier.bringIntoView()
-        // (used by `bringIntoViewOnFocus`) a meaningful "above the
-        // keyboard" rect to scroll a focused TextField into. Without it,
-        // adjustResize + edge-to-edge leaves the scrollable column at
-        // full height behind the IME and bringIntoView is a no-op.
+        // T183: imePadding() shrinks the scroll container by the IME's height
+        // while the keyboard is up, so Modifier.bringIntoView() has a meaningful
+        // "above the keyboard" rect to scroll a focused TextField into.
         val baseMod = Modifier
             .fillMaxSize()
             .padding(padding)
@@ -154,39 +117,100 @@ fun SettingsScaffold(
     }
 }
 
+/**
+ * One-row title bar: back arrow and title on the same 56dp line.
+ *
+ * Replaces TopAppBar, whose 64dp height and indented title slot matched neither
+ * the mock nor the "arrow and title must share a row" requirement. The back box
+ * is 40dp for the touch floor; the title is pulled 6dp into the box's empty
+ * right half (and lifted 1.4dp, the CJK optical correction the mock applies), so
+ * the arrow ink keeps its edge margin while the gap to the title stays ~11dp.
+ */
+@Composable
+private fun SettingsTopBar(
+    title: String,
+    onBack: (() -> Unit)?,
+    navigation: (@Composable () -> Unit)?,
+    actions: (@Composable () -> Unit)?,
+    centerTitle: Boolean,
+    titleContent: (@Composable () -> Unit)?,
+) {
+    Surface(color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.statusBarsPadding()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .padding(start = 4.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                when {
+                    navigation != null -> navigation()
+                    onBack != null -> Box(
+                        modifier = Modifier
+                            .size(width = 40.dp, height = 40.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onBack),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.ArrowLeft,
+                            contentDescription = stringResource(R.string.settings_back),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
+
+                when {
+                    titleContent != null -> Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 2.dp, end = 8.dp),
+                    ) { titleContent() }
+
+                    centerTitle -> Text(
+                        text = title,
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+
+                    else -> Text(
+                        text = title,
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .offset(x = (-6).dp, y = (-1.4).dp),
+                    )
+                }
+
+                if (!centerTitle && titleContent == null) {
+                    Spacer(Modifier.weight(1f))
+                }
+                actions?.invoke()
+            }
+        }
+    }
+}
+
 // ─── Switch ────────────────────────────────────────────────────────────────────
 
 /**
  * [T-android-switch-row-height] A [Switch] that does not inflate the row it
- * sits in. Use this instead of Material's `Switch` inside any settings row.
- *
- * ## The problem it solves
- *
- * Compose applies `LocalMinimumInteractiveComponentSize` (48dp) to Switch, so
- * although the control DRAWS at 32dp it MEASURES at 48. Inside a row whose
- * height is `heightIn(min = 56.dp)` + 12dp vertical padding, that produced:
- *
- *     with a switch:  48 + 12 + 12  = 72dp   (heightIn never applies)
- *     without one:    30 + 12 + 12  = 54dp   -> clamped to 56dp
- *
- * Measured on a Pixel 6: switch rows rendered 190px and plain rows 147px, a
- * visible 16dp step between neighbouring rows of the same card. It read as
- * "the Encryption section has odd spacing" when in fact every switch row in
- * the app was taller than every non-switch row.
- *
- * iOS has no equivalent problem — SwiftUI's List sizes all its rows alike and
- * a Toggle does not stretch one — so this was an Android-only artefact rather
- * than an intentional difference.
- *
- * ## Why waiving the minimum is safe here
- *
- * The 48dp floor exists so a small control is still easy to hit. In these rows
- * the WHOLE ROW is clickable and at least 56dp tall, and tapping anywhere on it
- * toggles the same state, so the effective touch target grows rather than
- * shrinks. Material's own guidance allows waiving the minimum exactly when a
- * control is embedded in a larger interactive surface.
- *
- * Do NOT use this for a standalone switch that is the only touch target.
+ * sits in. Compose applies LocalMinimumInteractiveComponentSize (48dp) to
+ * Switch, so although it DRAWS at 32dp it MEASURES at 48, making every switch
+ * row ~16dp taller than its neighbours. In these rows the whole row is
+ * clickable, so waiving the floor grows the effective target rather than
+ * shrinking it. Do NOT use this for a standalone switch.
  */
 @Composable
 fun SettingsSwitch(
@@ -212,8 +236,9 @@ fun SettingsSwitch(
 // ─── Section ───────────────────────────────────────────────────────────────────
 
 /**
- * A grouped section — optional small-caps header + rounded card + optional footer caption.
- * Children (SettingsRow / SettingsSwitchRow / …) appear inside the card; dividers auto-inset.
+ * A grouped section — optional small-caps header + hairline card + optional
+ * footer caption. Children (SettingsRow / SettingsSwitchRow / …) appear inside
+ * the card; dividers auto-inset.
  */
 @Composable
 fun SettingsSection(
@@ -222,59 +247,43 @@ fun SettingsSection(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // [T-android-section-top-gap] 段间距从 24dp 收到 16dp，原因有两个：
-    // 1) 顶部分段紧贴 TopAppBar 时，24dp 在真机上读起来像一条“空带”（用户实机截图
-    //    用红框标出的就是这一段），没有任何信息承载，纯浪费首屏高度；
-    // 2) 16dp 正好落在 8dp 网格上，与卡片内的 12dp 行距、16dp 横向边距同一套节奏，
-    //    卡片圆角 14dp 在 16dp 间距下也不会互相“挤”在一起。
-    // 段与段之间仍靠这个 inset 分隔（footer 自己另有 8dp/4dp），所以不能直接删掉。
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 16.dp),
+            .padding(top = 14.dp),
     ) {
         if (header != null) {
             Text(
                 text = header.uppercaseForDisplay(),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.Medium,
-                letterSpacing = 0.5.sp,
-                // [T-android-settings-ui-md3] #5 header→card gap = 8dp (was 6dp,
-                // off-grid). Horizontal stays 32dp to align the header text with
-                // the inset card's content.
-                modifier = Modifier.padding(start = 32.dp, end = 32.dp, bottom = 8.dp),
+                letterSpacing = 0.6.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.76f),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 3.dp, bottom = 6.dp),
             )
         }
-        // [T-android-settings-section-symmetry] The card carries NO vertical
-        // padding of its own: rows already supply 12dp top AND bottom, so any
-        // tail here makes the gap below the content read larger than the gap
-        // above it. An unconditional 8dp bottom pad used to live on this
-        // Column to stop a trailing divider sitting flush against the rounded
-        // edge — but every section either suppresses its last divider
-        // (showDivider = false, or an `index < size - 1` guard) or follows it
-        // with more content, so nothing actually needed the clearance. The
-        // asymmetry it cost was invisible in a tall multi-row card and glaring
-        // in a single-row one ("Status / Enabled", "Voice Services", the
-        // thinking-rules note).
+
+        val shape = RoundedCornerShape(13.dp)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerLow),
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surface)
+                .border(
+                    width = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    shape = shape,
+                ),
             content = content,
         )
+
         if (footer != null) {
             Text(
                 text = footer,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                // [T-android-settings-ui-md3] #6 explanatory footer: 8dp below the
-                // card, 4dp before the next section (the parent's 24dp top padding
-                // already provides separation, so keep the footer's own bottom
-                // tight at 4dp).
-                modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 8.dp, bottom = 4.dp),
+                fontSize = 11.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp),
                 lineHeight = 16.sp,
             )
         }
@@ -284,7 +293,7 @@ fun SettingsSection(
 // ─── Row primitives ────────────────────────────────────────────────────────────
 
 /**
- * Generic row: left icon (optional colored circle) + title/subtitle + trailing slot + optional chevron.
+ * Generic row: left icon + title/subtitle + trailing slot + optional chevron.
  * Pass `showDivider = false` on the last row of a section.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -299,24 +308,15 @@ fun SettingsRow(
     showDivider: Boolean = true,
     titleColor: Color = MaterialTheme.colorScheme.onSurface,
     trailing: (@Composable () -> Unit)? = null,
-    // [T-android-settings-ui-md3] #8 single-line List Item is 56dp; a caller with
-    // two-line content (e.g. the model list: name + id) passes 72dp for the MD3
-    // double-line height. Default keeps every other row at the single-line 56dp.
-    minHeight: Dp = 56.dp,
-    // Long-press on a row that is also tappable (e.g. a skill's context menu).
-    // Null keeps the plain clickable, so no other row changes.
+    // Callers with two-line content (name + id) pass 72dp; the default is the
+    // mock's 52dp row.
+    minHeight: Dp = 52.dp,
     onLongClick: (() -> Unit)? = null,
 ) {
     Column {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                // [T-android-settings-ui-md3] #1/#8 fixed List Item height so every
-                // toggle/value/nav row in a section is uniform (was content-driven
-                // → 24/54/72dp mix). heightIn(min) not height() so an unexpectedly
-                // tall row can still grow; the symmetric 12dp vertical padding (was
-                // effectively asymmetric once the 0.5dp divider was added/removed)
-                // is what made a no-subtitle last row read ~50px shorter.
                 .heightIn(min = minHeight)
                 .then(
                     when {
@@ -326,37 +326,30 @@ fun SettingsRow(
                         else -> Modifier
                     },
                 )
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            // #10 keep the trailing control (Switch/value) vertically centered
-            // against the title — already centered, kept explicit.
+                .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
-                // [T-android-gpt-icons] No coloured icon container: the glyph sits on the
-                // row itself, 20dp inside a 24dp optical slot. Providers pass
-                // Color.Unspecified so their official brand mark keeps its own colour;
-                // everything else is tinted by `iconColor`.
-                Box(
-                    modifier = Modifier.size(24.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = iconColor,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+                // [T-android-gpt-icons] No coloured container: the glyph sits on
+                // the row itself. Providers pass Color.Unspecified so their brand
+                // mark keeps its own colour; everything else uses `iconColor`.
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconColor,
+                    modifier = Modifier.size(22.dp),
+                )
                 Spacer(Modifier.width(12.dp))
             }
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(1.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.bodyLarge,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Medium,
                     color = titleColor,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -364,8 +357,8 @@ fun SettingsRow(
                 if (subtitle != null) {
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -373,7 +366,7 @@ fun SettingsRow(
             }
 
             if (trailing != null) {
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(4.dp))
                 trailing()
             }
 
@@ -382,20 +375,20 @@ fun SettingsRow(
                 Icon(
                     imageVector = AppIcons.KeyboardArrowRight,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.32f),
+                    modifier = Modifier.size(14.dp),
                 )
             }
         }
 
         if (showDivider) {
-            val insetStart = if (icon != null) 58.dp else 14.dp
+            val insetStart = if (icon != null) 46.dp else 12.dp
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = insetStart, end = 14.dp)
+                    .padding(start = insetStart)
                     .height(0.5.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
             )
         }
     }
@@ -455,7 +448,7 @@ fun SettingsValueRow(
         trailing = {
             Text(
                 value,
-                style = MaterialTheme.typography.bodyMedium,
+                fontSize = 13.sp,
                 color = valueColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -464,7 +457,7 @@ fun SettingsValueRow(
     )
 }
 
-/** Single-choice row (tap to select; shows check on selected). Used for radio-style lists. */
+/** Single-choice row (tap to select; shows check on selected). */
 @Composable
 fun SettingsChoiceRow(
     title: String,
@@ -477,11 +470,9 @@ fun SettingsChoiceRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                // [T-android-settings-ui-md3] #1 match SettingsRow's 56dp min so
-                // choice/radio rows line up with toggle/value rows in mixed lists.
-                .heightIn(min = 56.dp)
+                .heightIn(min = 52.dp)
                 .clickable(onClick = onSelect)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (leading != null) {
@@ -490,7 +481,8 @@ fun SettingsChoiceRow(
             }
             Text(
                 title,
-                style = MaterialTheme.typography.bodyLarge,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
@@ -507,9 +499,9 @@ fun SettingsChoiceRow(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 14.dp)
+                    .padding(start = if (leading != null) 46.dp else 12.dp)
                     .height(0.5.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
             )
         }
     }
@@ -526,7 +518,7 @@ fun SettingsCardBlock(
 ) {
     Column(
         modifier = modifier
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 12.dp, vertical = 9.dp)
             .fillMaxWidth(),
         content = content,
     )
