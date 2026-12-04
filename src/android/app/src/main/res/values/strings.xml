@@ -188,6 +188,21 @@
     <string name="settings_search_hint">Search settings</string>
     <string name="settings_search_empty">No matching settings</string>
     <string name="settings_update">Update</string>
+    <!-- Group footnotes on the settings home (one line each, mock v8). -->
+    <string name="settings_note_llm">Models, keys and fallback</string>
+    <string name="settings_note_appearance">Theme, text size and density</string>
+    <string name="settings_note_agent_runtime">Tools, sub-agents, skills and memory</string>
+    <string name="settings_note_storage">Space, mounts and backups</string>
+    <string name="settings_note_network">Routing, mesh and proxies</string>
+    <string name="settings_note_permissions">System capabilities and grants</string>
+    <string name="settings_note_background">Background policy and alerts</string>
+    <string name="settings_note_logs">Run logs and diagnostics</string>
+    <string name="settings_note_about">Version, licences and feedback</string>
+    <!-- Network rows on the settings home. -->
+    <string name="settings_network_routing_subtitle">Direct, proxied or forwarded in the container</string>
+    <string name="settings_network_tailscale_subtitle">Reach the device over a private network</string>
+    <string name="settings_network_proxies_subtitle">HTTP and SOCKS proxy settings</string>
+    <string name="settings_network_dns_subtitle">Resolver used inside the sandbox</string>
     <string name="settings_section_llm_providers">LLM Providers</string>
     <string name="settings_section_llm_providers_footer">Configure which models the Agent uses, manage API keys &amp; OAuth for each provider, and create model groups for fallback or load balancing.</string>
     <string name="settings_manage_providers">Manage Providers</string>

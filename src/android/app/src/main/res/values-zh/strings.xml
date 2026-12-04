@@ -156,6 +156,21 @@
     <string name="settings_search_hint">搜索设置</string>
     <string name="settings_search_empty">没有匹配的设置</string>
     <string name="settings_update">更新</string>
+    <!-- 设置首页的分组说明（一行，对应设计稿 v8）。 -->
+    <string name="settings_note_llm">模型、密钥与回退策略</string>
+    <string name="settings_note_appearance">主题、字号与显示密度</string>
+    <string name="settings_note_agent_runtime">工具、子代理、技能与记忆</string>
+    <string name="settings_note_storage">空间、挂载与备份</string>
+    <string name="settings_note_network">路由、组网与代理</string>
+    <string name="settings_note_permissions">系统能力与授权范围</string>
+    <string name="settings_note_background">常驻策略与提醒方式</string>
+    <string name="settings_note_logs">运行日志与诊断导出</string>
+    <string name="settings_note_about">版本、许可与反馈渠道</string>
+    <!-- 设置首页的网络分组行。 -->
+    <string name="settings_network_routing_subtitle">直连、代理或容器内转发</string>
+    <string name="settings_network_tailscale_subtitle">通过私有网络访问设备</string>
+    <string name="settings_network_proxies_subtitle">HTTP 与 SOCKS 代理配置</string>
+    <string name="settings_network_dns_subtitle">沙箱内的域名解析服务器</string>
     <string name="settings_section_llm_providers">LLM 提供商</string>
     <string name="settings_section_llm_providers_footer">配置 Agent 使用的模型,管理每个提供商的 API key 与 OAuth,并创建模型组用于回退或负载均衡。</string>
     <string name="settings_manage_providers">管理提供商</string>

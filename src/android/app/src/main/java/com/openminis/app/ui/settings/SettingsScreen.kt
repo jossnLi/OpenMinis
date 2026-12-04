@@ -91,10 +91,11 @@ private data class SettingsEntry(
     val showUpdate: Boolean = false,
 )
 
-/** A titled card of rows. */
+/** A titled card of rows, plus the one-line footnote under it. */
 private data class SettingsGroup(
     val header: String,
     val entries: List<SettingsEntry>,
+    val note: String? = null,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -179,6 +180,7 @@ fun SettingsScreen(
                     onClick = onUsageClick,
                 ),
             ),
+            note = stringResource(R.string.settings_note_llm),
         ),
         SettingsGroup(
             header = stringResource(R.string.settings_section_appearance),
@@ -191,6 +193,7 @@ fun SettingsScreen(
                     onClick = onAppearanceClick,
                 ),
             ),
+            note = stringResource(R.string.settings_note_appearance),
         ),
         SettingsGroup(
             header = stringResource(R.string.settings_section_agent_runtime),
@@ -245,6 +248,7 @@ fun SettingsScreen(
                     onClick = onEnvVarsClick,
                 ),
             ),
+            note = stringResource(R.string.settings_note_agent_runtime),
         ),
         SettingsGroup(
             header = stringResource(R.string.settings_section_storage),
@@ -278,39 +282,41 @@ fun SettingsScreen(
                     onClick = onBackupClick,
                 ),
             ),
+            note = stringResource(R.string.settings_note_storage),
         ),
         SettingsGroup(
             header = stringResource(R.string.network_title),
             entries = listOf(
                 SettingsEntry(
-                    glyph = SettingsGlyphs.Tree,
+                    glyph = SettingsGlyphs.Route,
                     tint = SettingsTints.blue,
                     title = stringResource(R.string.network_routing_title),
-                    subtitle = null,
+                    subtitle = stringResource(R.string.settings_network_routing_subtitle),
                     onClick = onNetworkClick,
                 ),
                 SettingsEntry(
                     glyph = SettingsGlyphs.CloudKey,
                     tint = SettingsTints.teal,
                     title = stringResource(R.string.network_tailscale),
-                    subtitle = null,
+                    subtitle = stringResource(R.string.settings_network_tailscale_subtitle),
                     onClick = onTailscaleClick,
                 ),
                 SettingsEntry(
                     glyph = SettingsGlyphs.Sliders,
                     tint = SettingsTints.orange,
                     title = stringResource(R.string.network_proxies),
-                    subtitle = null,
+                    subtitle = stringResource(R.string.settings_network_proxies_subtitle),
                     onClick = onProxiesClick,
                 ),
                 SettingsEntry(
                     glyph = SettingsGlyphs.Terminal,
                     tint = SettingsTints.gray,
                     title = stringResource(R.string.network_container_dns),
-                    subtitle = null,
+                    subtitle = stringResource(R.string.settings_network_dns_subtitle),
                     onClick = onContainerDnsClick,
                 ),
             ),
+            note = stringResource(R.string.settings_note_network),
         ),
         SettingsGroup(
             header = stringResource(R.string.settings_section_permissions),
@@ -323,6 +329,7 @@ fun SettingsScreen(
                     onClick = onPermissionsClick,
                 ),
             ),
+            note = stringResource(R.string.settings_note_permissions),
         ),
         SettingsGroup(
             header = stringResource(R.string.bg_section_header),
@@ -335,6 +342,7 @@ fun SettingsScreen(
                     onClick = onBackgroundClick,
                 ),
             ),
+            note = stringResource(R.string.settings_note_background),
         ),
         SettingsGroup(
             header = stringResource(R.string.settings_section_logs),
@@ -347,6 +355,7 @@ fun SettingsScreen(
                     onClick = onLogsClick,
                 ),
             ),
+            note = stringResource(R.string.settings_note_logs),
         ),
         SettingsGroup(
             header = stringResource(R.string.settings_section_about),
@@ -377,6 +386,7 @@ fun SettingsScreen(
                     onClick = { showFeedbackSheet = true },
                 ),
             ),
+            note = stringResource(R.string.settings_note_about),
         ),
     )
 
@@ -689,6 +699,17 @@ private object SettingsGlyphs {
         ),
     )
 
+    /** A→B route with two endpoints — network routing. */
+    val Route = glyph(
+        "settings_route",
+        GlyphPath(
+            "M 4.6 17.2 h 4.6 a 3 3 0 0 0 3 -3 V 9.8 a 3 3 0 0 1 3 -3 h 3.4",
+            strokeWidth = 2.1f,
+        ),
+        GlyphPath(circ(4.4f, 17.2f, 2.6f)),
+        GlyphPath(circ(19.6f, 6.8f, 2.6f), alpha = 0.6f),
+    )
+
     /** Bell — background & notifications. */
     val Bell = glyph(
         "settings_bell",
@@ -918,6 +939,17 @@ private fun SettingsGroupCard(group: SettingsGroup) {
                     showDivider = index < group.entries.lastIndex,
                 )
             }
+        }
+
+        // 分组说明：卡片下方一行，和组头同 20dp 缩进，距卡片 6dp。
+        if (group.note != null) {
+            Text(
+                text = group.note,
+                fontSize = 11.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                lineHeight = 15.sp,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
+            )
         }
     }
 }
