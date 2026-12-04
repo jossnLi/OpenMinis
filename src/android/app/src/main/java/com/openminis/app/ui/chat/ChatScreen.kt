@@ -7256,51 +7256,84 @@ fun ChatScreen(
                                     modifier = Modifier.size(20.dp),
                                 )
                             }
-                            MinisMenu(
-                                expanded = showAttachMenu,
-                                onDismissRequest = { showAttachMenu = false },
-                            ) {
-                                // iOS parity: Take Photo / Choose Photos & Videos / Add File
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.chat_attach_take_photo)) },
-                                    leadingIcon = { Icon(AppIcons.CameraAlt, contentDescription = null) },
-                                    onClick = {
-                                        showAttachMenu = false
-                                        val granted = ContextCompat.checkSelfPermission(
-                                            context,
-                                            android.Manifest.permission.CAMERA,
-                                        ) == PackageManager.PERMISSION_GRANTED
-                                        if (granted) {
-                                            launchCamera()
-                                        } else {
-                                            cameraPermissionLauncher.launch(android.Manifest.permission.CAMERA)
-                                        }
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.chat_attach_choose_photos_videos)) },
-                                    leadingIcon = { Icon(AppIcons.PhotoLibrary, contentDescription = null) },
-                                    onClick = {
-                                        showAttachMenu = false
-                                        mediaPickerLauncher.safeLaunchPicker(
-                                            androidx.activity.result.PickVisualMediaRequest(
-                                                ActivityResultContracts.PickVisualMedia.ImageAndVideo,
-                                            ),
-                                            context,
-                                            "ChatScreen",
+                            // [T-mainflow-p11] A sheet, not a dropdown. The
+                            // former MinisMenu hung a three-line text menu off
+                            // the plus button — it read as a settings list for
+                            // what is a content picker, and its 48dp rows were
+                            // a quarter of the screen away from the thumb. Each
+                            // source now gets its own tile with an icon, the
+                            // shape the design uses and the shape thumbs expect
+                            // when the plus sits at the bottom edge.
+                            if (showAttachMenu) {
+                                ModalBottomSheet(
+                                    onDismissRequest = { showAttachMenu = false },
+                                    containerColor = ChatColors.background,
+                                    shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .navigationBarsPadding()
+                                            .padding(bottom = 12.dp),
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.chat_attach_title),
+                                            fontSize = 15.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.padding(start = 20.dp, bottom = 14.dp),
                                         )
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.chat_attach_add_file)) },
-                                    leadingIcon = { Icon(AppIcons.Description, contentDescription = null) },
-                                    onClick = {
-                                        showAttachMenu = false
-                                        // OpenMultipleDocuments takes a mime-
-                                        // type array; "*/*" stays the wildcard.
-                                        filePickerLauncher.safeLaunchPicker(arrayOf("*/*"), context, "ChatScreen")
-                                    },
-                                )
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            AttachSourceTile(
+                                                icon = AppIcons.CameraAlt,
+                                                label = stringResource(R.string.chat_attach_short_camera),
+                                                modifier = Modifier.weight(1f),
+                                            ) {
+                                                showAttachMenu = false
+                                                val granted = ContextCompat.checkSelfPermission(
+                                                    context,
+                                                    android.Manifest.permission.CAMERA,
+                                                ) == PackageManager.PERMISSION_GRANTED
+                                                if (granted) {
+                                                    launchCamera()
+                                                } else {
+                                                    cameraPermissionLauncher.launch(android.Manifest.permission.CAMERA)
+                                                }
+                                            }
+                                            AttachSourceTile(
+                                                icon = AppIcons.PhotoLibrary,
+                                                label = stringResource(R.string.chat_attach_short_photos),
+                                                modifier = Modifier.weight(1f),
+                                            ) {
+                                                showAttachMenu = false
+                                                mediaPickerLauncher.safeLaunchPicker(
+                                                    androidx.activity.result.PickVisualMediaRequest(
+                                                        ActivityResultContracts.PickVisualMedia.ImageAndVideo,
+                                                    ),
+                                                    context,
+                                                    "ChatScreen",
+                                                )
+                                            }
+                                            AttachSourceTile(
+                                                icon = AppIcons.Description,
+                                                label = stringResource(R.string.chat_attach_short_file),
+                                                modifier = Modifier.weight(1f),
+                                            ) {
+                                                showAttachMenu = false
+                                                // OpenMultipleDocuments takes a
+                                                // mime-type array; "*/*" stays
+                                                // the wildcard.
+                                                filePickerLauncher.safeLaunchPicker(
+                                                    arrayOf("*/*"), context, "ChatScreen",
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
 

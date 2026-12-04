@@ -1416,6 +1416,10 @@
     <string name="tool_longpress_copy_details">拷贝工具信息</string>
     <string name="tool_longpress_copied_toast">已拷贝工具信息</string>
     <string name="chat_attach_take_photo">拍照</string>
+    <string name="chat_attach_title">添加内容</string>
+    <string name="chat_attach_short_camera">相机</string>
+    <string name="chat_attach_short_photos">照片</string>
+    <string name="chat_attach_short_file">文件</string>
     <string name="chat_attach_choose_photos_videos">选择照片和视频</string>
     <string name="chat_attach_add_file">添加文件</string>
     <string name="add_models_to_group_all_in_group">所有模型都已在该分组里。</string>

@@ -1340,3 +1340,39 @@ internal fun ThinkingLevelPicker(
         }
     }
 }
+
+
+// [T-mainflow-p11] One source in the Add content sheet. A 96dp block rather
+// than a menu row on purpose: three sit side by side under the thumb, each a
+// 22dp glyph over a 12.5sp label, so the choice is made by shape and position
+// instead of by reading three lines of text and aiming at a full-width row.
+@Composable
+internal fun AttachSourceTile(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+            .clickable(onClick = onClick)
+            .padding(vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(22.dp),
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = label,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}

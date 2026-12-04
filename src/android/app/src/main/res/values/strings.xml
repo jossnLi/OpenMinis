@@ -1549,6 +1549,10 @@
     <string name="tool_longpress_copy_details">Copy tool details</string>
     <string name="tool_longpress_copied_toast">Tool details copied</string>
     <string name="chat_attach_take_photo">Take Photo</string>
+    <string name="chat_attach_title">Add content</string>
+    <string name="chat_attach_short_camera">Camera</string>
+    <string name="chat_attach_short_photos">Photos</string>
+    <string name="chat_attach_short_file">Files</string>
     <string name="chat_attach_choose_photos_videos">Choose Photos &amp; Videos</string>
     <string name="chat_attach_add_file">Add File</string>
 
