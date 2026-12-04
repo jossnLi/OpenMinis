@@ -1,34 +1,48 @@
 package com.openminis.app.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.openminis.app.R
 import com.openminis.app.ui.components.MinisTextButton
+import com.openminis.app.ui.theme.AppIcons
 
 /**
- * App-wide confirmation dialog. Tighter than the Material 3 default
- * (16 dp radius, titleLarge instead of headlineSmall) so small
- * confirmation prompts don't read as oversized cards. The destructive
- * variant tints the confirm button with `colorScheme.error`, matching
- * the pattern iOS uses for `UIAlertActionStyle.destructive`.
+ * App-wide confirmation dialog.
+ *
+ * [T-mainflow-p10] Rebuilt on the newer dialog spec: a 22dp card with a soft
+ * shadow instead of Material's flat tonal elevation, a 17sp/SemiBold title, a
+ * 13.5sp explanation at 62% and a destructive glyph block above the title.
+ *
+ * The previous version leaned on `titleLarge` (22sp) and 24dp insets, which
+ * read as an oversized Material card next to the rest of the app's 13–17sp
+ * type ramp. Button semantics — order, neutral slot, destructive tint — are
+ * unchanged, so every existing caller keeps its behaviour.
  */
 @Composable
 fun MinisAlertDialog(
@@ -62,27 +76,50 @@ fun MinisAlertDialog(
         properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = true),
     ) {
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(22.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
+            shadowElevation = 14.dp,
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
+                if (isDestructive) {
+                    Box(
+                        modifier = Modifier
+                            .padding(start = 22.dp, end = 22.dp, top = 22.dp)
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(MaterialTheme.colorScheme.error.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Delete,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(17.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(14.dp))
+                } else {
+                    Spacer(Modifier.height(22.dp))
+                }
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleLarge,
+                    fontSize = 17.sp,
+                    lineHeight = 22.sp,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp),
+                    modifier = Modifier.padding(horizontal = 22.dp),
                 )
                 if (text != null) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text(
                         text = text,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 24.dp),
+                        fontSize = 13.5.sp,
+                        lineHeight = 20.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                        modifier = Modifier.padding(horizontal = 22.dp),
                     )
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(Modifier.height(18.dp))
                 val confirmColor = if (isDestructive) {
                     MaterialTheme.colorScheme.error
                 } else {
@@ -95,7 +132,7 @@ fun MinisAlertDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                            .padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
                         horizontalAlignment = Alignment.End,
                     ) {
                         MinisTextButton(onClick = onDismiss) {
@@ -105,20 +142,26 @@ fun MinisAlertDialog(
                             Text(text = confirmText, color = confirmColor)
                         }
                         MinisTextButton(onClick = onNeutral) {
-                            Text(text = neutralText, color = neutralColor ?: confirmColor)
+                            Text(
+                                text = neutralText,
+                                color = neutralColor ?: confirmColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 } else {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                            .padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
                         horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         MinisTextButton(onClick = onDismiss) {
                             Text(dismissText)
                         }
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(Modifier.width(6.dp))
                         MinisTextButton(onClick = onConfirm) {
                             Text(text = confirmText, color = confirmColor)
                         }
