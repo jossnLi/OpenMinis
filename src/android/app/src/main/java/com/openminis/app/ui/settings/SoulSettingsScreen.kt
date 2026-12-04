@@ -52,7 +52,9 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -535,19 +537,19 @@ internal fun SoulIconGlyph(
                 .clip(RoundedCornerShape(sizeDp * SoulIcon.CORNER_RADIUS_FRACTION)),
         )
         icon.isNotEmpty() -> Text(text = icon, fontSize = emojiSp)
-        // Unset: byte-for-byte the previous sparkle, so a user who never
-        // touches this sees no visual change at all.
-        sparkleTint != null -> Icon(
-            imageVector = AppIcons.AutoAwesome,
+        // [T-default-avatar-launcher] Unset icon now renders the app's own
+        // launcher mark instead of the sparkle. The sparkle read as a
+        // generic "AI" badge and never matched the icon the user taps on the
+        // home screen; the launcher asset does, and it is the same asset name
+        // (R.mipmap.ic_launcher) so every density — including the adaptive
+        // variant — resolves without extra wiring.
+        sparkleTint != null -> Image(
+            painter = painterResource(R.mipmap.ic_launcher),
             contentDescription = null,
-            tint = Color.White,
+            contentScale = ContentScale.Crop,
             modifier = Modifier
                 .size(sizeDp)
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(brush = sparkleTint, blendMode = BlendMode.SrcIn)
-                },
+                .clip(RoundedCornerShape(sizeDp * SoulIcon.CORNER_RADIUS_FRACTION)),
         )
         else -> Text(text = SoulMetadata.DISPLAY_EMOJI, fontSize = emojiSp)
     }

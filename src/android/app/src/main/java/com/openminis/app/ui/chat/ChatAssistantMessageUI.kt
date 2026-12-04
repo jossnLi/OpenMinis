@@ -251,7 +251,7 @@ internal fun AssistantHeader() {
             emojiSp = 15.sp,
             sparkleTint = sparkleGradient,
         )
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.width(7.dp))
         Text(
             text = displayName,
             fontSize = 16.sp,
