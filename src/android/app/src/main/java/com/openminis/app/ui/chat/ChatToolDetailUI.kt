@@ -260,20 +260,22 @@ internal fun ToolDetailSheet(
                 .clip(RoundedCornerShape(22.dp))
                 .background(ChatColors.secondaryBg),
         ) {
-            // ── Top Nav Bar (iOS: X button + "Minis Computer" + action button) ──
+            // [T-mainflow-p4-header] Document-style header: close at the start,
+            // title beside it, action at the end. The old three-part iOS sheet
+            // layout — round outlined button, centred title, round outlined
+            // button — was drawn for a drawer whose top edge is its affordance.
+            // On a card the title is a heading, so it sits left, absorbs the
+            // free width and ellipsizes instead of being squeezed between two
+            // 32dp buttons.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(ChatColors.sheetHeaderBg)
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Close button (iOS: xmark in circle)
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
-                        .background(ChatColors.secondaryBg, CircleShape)
-                        .border(0.5.dp, ChatColors.inputIconBorder, CircleShape)
+                        .size(36.dp)
                         .clip(CircleShape)
                         .clickable { onDismiss() },
                     contentAlignment = Alignment.Center,
@@ -282,25 +284,27 @@ internal fun ToolDetailSheet(
                         AppIcons.Close,
                         contentDescription = "Close",
                         tint = ChatColors.primaryText,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
 
-                Spacer(modifier = Modifier.weight(1f))
-
-                // [T-step-timestamp v3 aa8b1128] Sheet header reverted to a
-                // single-line title. The HH:mm:ss + duration line was moved
-                // out to the inline ToolCallPill's trailing column (under
-                // the elapsed-duration text) so it sits next to where the
-                // user is already scanning timing info.
+                // [T-step-timestamp v3 aa8b1128] Single-line title. The
+                // HH:mm:ss + duration line moved out to the inline
+                // ToolCallPill's trailing column (under the elapsed-duration
+                // text) so it sits next to where the user is already scanning
+                // timing info.
                 Text(
                     text = "Minis Computer",
-                    fontSize = 15.sp,
+                    fontSize = 16.sp,
+                    lineHeight = 20.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = ChatColors.primaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 6.dp),
                 )
-
-                Spacer(modifier = Modifier.weight(1f))
 
                 // Action button: dispatches per tool kind.
                 //  - shell_execute → opens the in-app terminal pre-filled
@@ -351,9 +355,7 @@ internal fun ToolDetailSheet(
                 val agentChildId = if (isAgentTool) com.openminis.app.agent.jobs.HelperRunner.childSessionIdFrom(block.content) else null
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
-                        .background(ChatColors.secondaryBg, CircleShape)
-                        .border(0.5.dp, ChatColors.inputIconBorder, CircleShape)
+                        .size(36.dp)
                         .clip(CircleShape)
                         .clickable {
                             if (isAgentTool) {
@@ -406,7 +408,7 @@ internal fun ToolDetailSheet(
                             else -> stringResource(R.string.common_copy)
                         },
                         tint = ChatColors.primaryText,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
                 LaunchedEffect(copyDone) {
@@ -418,7 +420,9 @@ internal fun ToolDetailSheet(
             }
 
             // Divider
-            HorizontalDivider(thickness = 1.dp, color = ChatColors.sheetHeaderBorder)
+            // Hairline, not a 1dp rule: on a card the header is separated by
+            // weight, not by a visible band.
+            HorizontalDivider(thickness = 0.5.dp, color = ChatColors.toolBorder)
 
             // ── Content Area (iOS: tool-specific rendering) ──
             val outputScrollState = rememberScrollState()
