@@ -353,4 +353,65 @@ object AppIcons {
         )
     }
 
+    // ─── Session-category glyphs (wider 32-scenario picker) ─────────────────
+    // Added so the Edit Session sheet can offer the full scenario list from the
+    // approved mock. Same 24 grid / 1.75 stroke as everything else.
+
+    val Scale: ImageVector by lazy {
+        mono(
+            "Scale",
+            "M12 3v18",
+            "M7 21h10",
+            "M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2",
+            "m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z",
+            "m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z",
+        )
+    }
+
+    val MedicalCross: ImageVector by lazy {
+        mono("MedicalCross", "M10.2 4.8h3.6v5.4h5.4v3.6h-5.4v5.4h-3.6v-5.4H4.8v-3.6h5.4Z")
+    }
+
+    val Check: ImageVector by lazy {
+        mono("Check", "m5 12.6 4.6 4.6L19 6.8")
+    }
+
+    val Dumbbell: ImageVector by lazy {
+        mono(
+            "Dumbbell",
+            "M6.6 9v6",
+            "M3.8 10.4v3.2",
+            "M17.4 9v6",
+            "M20.2 10.4v3.2",
+            "M6.6 12h10.8",
+        )
+    }
+
+    val Utensils: ImageVector by lazy {
+        mono(
+            "Utensils",
+            "M7.6 3.6v6.2a2 2 0 0 0 4 0V3.6",
+            "M9.6 9.6v10.8",
+            "M16.8 3.6c1.8 0 2.8 2 2.8 4.4s-1 3.6-2.8 3.6v8.8",
+        )
+    }
+
+    val ShoppingBag: ImageVector by lazy {
+        mono(
+            "ShoppingBag",
+            "M5.2 7.8h13.6l-1 12.2a1.6 1.6 0 0 1-1.6 1.4H7.8a1.6 1.6 0 0 1-1.6-1.4Z",
+            "M8.8 10V6.6a3.2 3.2 0 0 1 6.4 0V10",
+        )
+    }
+
+    val PawPrint: ImageVector by lazy {
+        mono(
+            "PawPrint",
+            "M5.5,8.4a1.9,1.9 0 1,0 3.8,0a1.9,1.9 0 1,0 -3.8,0",
+            "M10.1,6.4a1.9,1.9 0 1,0 3.8,0a1.9,1.9 0 1,0 -3.8,0",
+            "M14.7,8.4a1.9,1.9 0 1,0 3.8,0a1.9,1.9 0 1,0 -3.8,0",
+            "M12 11.6c3 0 5.2 2 5.2 4.4 0 1.6-1.2 2.6-2.8 2.4-1-.2-1.6-.6-2.4-.6s-1.4.4-2.4.6c-1.6.2-2.8-.8-2.8-2.4 0-2.4 2.2-4.4 5.2-4.4Z",
+        )
+    }
+
 }

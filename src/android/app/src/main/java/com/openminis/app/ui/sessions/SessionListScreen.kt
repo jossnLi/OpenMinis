@@ -151,12 +151,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 
 private data class CategoryStyle(val icon: ImageVector, val color: Color)
 
-// 16 categories matching iOS (ContentView.swift:1897-1916)
+// 32 scenario categories — the first 16 are the original iOS set (kept verbatim
+// so existing rows keep their glyph), the next 16 widen the picker to cover the
+// scenarios the mock lists. Colors are the approved mock palette; every glyph is
+// the same 24-grid / 1.75-stroke monoline so the grid reads as one family.
 private fun categoryStyle(category: String?): CategoryStyle {
     return when (category?.lowercase()) {
         "code"         -> CategoryStyle(AppIcons.Code, Color(0xFFF09A37))
         "writing"      -> CategoryStyle(AppIcons.Description, Color(0xFF3478F6))
-        "research"     -> CategoryStyle(AppIcons.Language, Color(0xFF30B0C7))
+        "research"     -> CategoryStyle(AppIcons.Public, Color(0xFF30B0C7))
         "analysis"     -> CategoryStyle(AppIcons.BarChart, Color(0xFF5856D6))
         "creative"     -> CategoryStyle(AppIcons.Brush, Color(0xFFFF2D55))
         "chat"         -> CategoryStyle(AppIcons.Chat, Color(0xFF34C759))
@@ -166,10 +169,27 @@ private fun categoryStyle(category: String?): CategoryStyle {
         "finance"      -> CategoryStyle(AppIcons.Payments, Color(0xFF00C7BE))
         "travel"       -> CategoryStyle(AppIcons.Map, Color(0xFFF09A37))
         "education"    -> CategoryStyle(AppIcons.Book, Color(0xFF3478F6))
-        "design"       -> CategoryStyle(AppIcons.Palette, Color(0xFFFF2D55))
-        "productivity" -> CategoryStyle(AppIcons.CalendarMonth, Color(0xFFFFCC00))
-        "support"      -> CategoryStyle(AppIcons.Tune, Color(0xFF8B6914))
-        "other"        -> CategoryStyle(AppIcons.GridView, Color(0xFF8E8E93))
+        "design"       -> CategoryStyle(AppIcons.Palette, Color(0xFFE0457B))
+        "productivity" -> CategoryStyle(AppIcons.CalendarMonth, Color(0xFFE0A800))
+        "support"      -> CategoryStyle(AppIcons.Tune, Color(0xFFC08552))
+        "other"        -> CategoryStyle(AppIcons.GridView, Color(0xFFFF8A65))
+        // ── wider scenario set ──
+        "image"        -> CategoryStyle(AppIcons.Image, Color(0xFF7B74E4))
+        "video"        -> CategoryStyle(AppIcons.MovieCreation, Color(0xFFE5684F))
+        "audio"        -> CategoryStyle(AppIcons.GraphicEq, Color(0xFF12A594))
+        "data"         -> CategoryStyle(AppIcons.Storage, Color(0xFF0C7BE8))
+        "automation"   -> CategoryStyle(AppIcons.Bolt, Color(0xFF7C4DFF))
+        "legal"        -> CategoryStyle(AppIcons.Scale, Color(0xFF8E6BC8))
+        "medical"      -> CategoryStyle(AppIcons.MedicalCross, Color(0xFF00897B))
+        "food"         -> CategoryStyle(AppIcons.Utensils, Color(0xFFE9772E))
+        "fitness"      -> CategoryStyle(AppIcons.Dumbbell, Color(0xFF2E9E5B))
+        "shopping"     -> CategoryStyle(AppIcons.ShoppingBag, Color(0xFFC2185B))
+        "home"         -> CategoryStyle(AppIcons.Home, Color(0xFFC97C5D))
+        "pet"          -> CategoryStyle(AppIcons.PawPrint, Color(0xFFF4A261))
+        "work"         -> CategoryStyle(AppIcons.Inventory2, Color(0xFF7A6FF0))
+        "mail"         -> CategoryStyle(AppIcons.Email, Color(0xFF1E88E5))
+        "social"       -> CategoryStyle(AppIcons.Groups, Color(0xFF00A0A0))
+        "checklist"    -> CategoryStyle(AppIcons.List, Color(0xFF8E7CC3))
         else           -> CategoryStyle(AppIcons.Chat, Color(0xFF8E8E93))
     }
 }
@@ -3850,12 +3870,60 @@ private fun SetupStepCard(
 
 // ─── Edit Title & Category Sheet (matching iOS SessionEditSheet) ──────────
 
+// 32 scenarios, grouped the way the mock arranges them in the sheet:
+// create / daily / life / work. Values are the lowercase keys stored in the DB,
+// so the first 16 keep every existing session's category working untouched.
 private val allCategories = listOf(
-    "Code", "Writing", "Research", "Analysis",
-    "Creative", "Chat", "Math", "Translation",
-    "Health", "Finance", "Travel", "Education",
-    "Design", "Productivity", "Support", "Other",
+    "Code", "Writing", "Creative", "Design",
+    "Image", "Video", "Audio", "Research",
+    "Analysis", "Data", "Chat", "Math",
+    "Translation", "Automation", "Education", "Finance",
+    "Legal", "Medical", "Health", "Travel",
+    "Food", "Fitness", "Shopping", "Home",
+    "Pet", "Work", "Mail", "Social",
+    "Productivity", "Support", "Checklist", "Other",
 )
+
+/** Localized label for a category key; falls back to the raw value. */
+@Composable
+private fun categoryLabel(category: String): String {
+    val res = when (category.lowercase()) {
+        "code" -> R.string.sessionlist_cat_code
+        "writing" -> R.string.sessionlist_cat_writing
+        "creative" -> R.string.sessionlist_cat_creative
+        "design" -> R.string.sessionlist_cat_design
+        "image" -> R.string.sessionlist_cat_image
+        "video" -> R.string.sessionlist_cat_video
+        "audio" -> R.string.sessionlist_cat_audio
+        "research" -> R.string.sessionlist_cat_research
+        "analysis" -> R.string.sessionlist_cat_analysis
+        "data" -> R.string.sessionlist_cat_data
+        "chat" -> R.string.sessionlist_cat_chat
+        "math" -> R.string.sessionlist_cat_math
+        "translation" -> R.string.sessionlist_cat_translation
+        "automation" -> R.string.sessionlist_cat_automation
+        "education" -> R.string.sessionlist_cat_education
+        "finance" -> R.string.sessionlist_cat_finance
+        "legal" -> R.string.sessionlist_cat_legal
+        "medical" -> R.string.sessionlist_cat_medical
+        "health" -> R.string.sessionlist_cat_health
+        "travel" -> R.string.sessionlist_cat_travel
+        "food" -> R.string.sessionlist_cat_food
+        "fitness" -> R.string.sessionlist_cat_fitness
+        "shopping" -> R.string.sessionlist_cat_shopping
+        "home" -> R.string.sessionlist_cat_home
+        "pet" -> R.string.sessionlist_cat_pet
+        "work" -> R.string.sessionlist_cat_work
+        "mail" -> R.string.sessionlist_cat_mail
+        "social" -> R.string.sessionlist_cat_social
+        "productivity" -> R.string.sessionlist_cat_productivity
+        "support" -> R.string.sessionlist_cat_support
+        "checklist" -> R.string.sessionlist_cat_checklist
+        "other" -> R.string.sessionlist_cat_other
+        else -> null
+    }
+    return res?.let { stringResource(it) } ?: category
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -3892,122 +3960,196 @@ internal fun SessionEditSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 32.dp)
-                .navigationBarsPadding(),
+                .navigationBarsPadding()
+                .padding(bottom = 28.dp),
         ) {
-            // Title bar
+            // Title bar — 48dp, Cancel / Edit Session / Save
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp)
+                    .height(48.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                MinisTextButton(onClick = onDismiss) { Text("Cancel") }
+                MinisTextButton(onClick = onDismiss) {
+                    Text(
+                        stringResource(R.string.sessionlist_edit_cancel),
+                        fontSize = 15.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Spacer(Modifier.weight(1f))
                 Text(
-                    "Edit Session",
-                    style = MaterialTheme.typography.titleMedium,
+                    stringResource(R.string.sessionlist_edit_sheet_title),
+                    fontSize = 15.5.sp,
                     fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.weight(1f))
                 MinisTextButton(
                     onClick = { onSave(title.ifBlank { "New Chat" }, selectedCategory) },
-                ) { Text("Save") }
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            // Title field
-            OutlinedTextField(
-                value = title,
-                onValueChange = { title = it },
-                label = { Text("Title") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-            )
-
-            Spacer(Modifier.height(20.dp))
-
-            Text(
-                "Category",
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
-
-            // Category grid (4 columns, matching iOS LazyVGrid)
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(4),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.height(240.dp),
-            ) {
-                items(allCategories) { cat ->
-                    val isSelected = selectedCategory?.equals(cat, ignoreCase = true) == true
-                    val style = categoryStyle(cat.lowercase())
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(
-                                if (isSelected) style.color.copy(alpha = 0.2f)
-                                else MaterialTheme.colorScheme.surfaceContainerHigh
-                            )
-                            .clickable {
-                                selectedCategory = if (isSelected) null else cat.lowercase()
-                            }
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                imageVector = style.icon,
-                                contentDescription = null,
-                                tint = style.color,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                cat,
-                                fontSize = 11.sp,
-                                color = if (isSelected) style.color
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                            )
-                        }
-                    }
+                ) {
+                    Text(
+                        stringResource(R.string.sessionlist_edit_save),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                Spacer(Modifier.height(6.dp))
 
-            // [T-android-sessionedit-regenerate-button] Regenerate Title —
-            // matches iOS SessionEditSheet's dedicated section below Category.
-            // Reuses SessionListViewModel.regenerateTitle; shows a spinner and
-            // disables while running (regeneratingIds) to prevent double taps.
-            MinisOutlinedButton(
-                onClick = onRegenerate,
-                enabled = !isRegenerating,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                if (isRegenerating) {
-                    androidx.compose.material3.CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
+                Text(
+                    stringResource(R.string.sessionlist_edit_title_label),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.4.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(7.dp))
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = 16.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    ),
+                )
+
+                Spacer(Modifier.height(18.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(R.string.sessionlist_edit_icon_label),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.sessionlist_regenerating_title))
-                } else {
-                    Icon(
-                        AppIcons.Refresh,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        stringResource(R.string.sessionlist_edit_icon_count, allCategories.size),
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.sessionlist_regenerate_title))
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                // 4-column scenario grid — fixed height keeps the sheet compact
+                // while still scrolling so all 32 glyphs stay reachable.
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(4),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.height(258.dp),
+                ) {
+                    items(allCategories) { cat ->
+                        val key = cat.lowercase()
+                        val isSelected = selectedCategory?.equals(cat, ignoreCase = true) == true
+                        val style = categoryStyle(key)
+                        val shape = RoundedCornerShape(14.dp)
+                        Box(
+                            modifier = Modifier
+                                .height(64.dp)
+                                .clip(shape)
+                                .background(
+                                    if (isSelected) style.color.copy(alpha = 0.11f)
+                                    else MaterialTheme.colorScheme.surfaceContainerHigh
+                                )
+                                .then(
+                                    if (isSelected) {
+                                        Modifier.border(1.4.dp, style.color.copy(alpha = 0.42f), shape)
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                                .clickable { selectedCategory = if (isSelected) null else key },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                                modifier = Modifier.padding(horizontal = 2.dp),
+                            ) {
+                                Icon(
+                                    imageVector = style.icon,
+                                    contentDescription = null,
+                                    tint = style.color,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                                Spacer(Modifier.height(5.dp))
+                                Text(
+                                    categoryLabel(cat),
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    color = if (isSelected) style.color
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                )
+                            }
+                            if (isSelected) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(5.dp)
+                                        .size(16.dp)
+                                        .clip(CircleShape)
+                                        .background(style.color)
+                                        .border(1.5.dp, MaterialTheme.colorScheme.surface, CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = AppIcons.Check,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(9.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(18.dp))
+
+                // [T-android-sessionedit-regenerate-button] Regenerate Title —
+                // matches iOS SessionEditSheet's dedicated section below Category.
+                // Reuses SessionListViewModel.regenerateTitle; shows a spinner and
+                // disables while running (regeneratingIds) to prevent double taps.
+                MinisOutlinedButton(
+                    onClick = onRegenerate,
+                    enabled = !isRegenerating,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    if (isRegenerating) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.sessionlist_regenerating_title))
+                    } else {
+                        Icon(
+                            AppIcons.Refresh,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.sessionlist_regenerate_title))
+                    }
                 }
             }
         }
     }
 }
-
 // ─── Export Session ────────────────────────────────────────────────────────
 
 /** [T-android-session-multi-export] Hand a finished export to the share sheet. */
