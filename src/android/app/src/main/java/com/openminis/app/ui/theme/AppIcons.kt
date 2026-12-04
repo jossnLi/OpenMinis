@@ -301,10 +301,10 @@ object AppIcons {
 
     val BrandXAI: ImageVector by lazy {
         brand("BrandXAI", 0.0464f, 1.1814f, 0f, SolidColor(Color(0xFF0D0D0D)),
-            "M0.12 undefinedL182.71 undefinedL234.14 undefinedL516.92 undefinedL338.15 undefinedL516.92 undefinedL104.13 undefinedL182.71 undefinedL0.12 undefinedL182.71 undefinedZ",
-            "M0 undefinedL516.92 undefinedL104.08 undefinedL516.92 undefinedL156.08 undefinedL442.67 undefinedL104.04 undefinedL368.34 undefinedL0 undefinedL516.92 undefinedZ",
-            "M466.04 undefinedL0 undefinedL361.96 undefinedL0 undefinedL182.1 undefinedL256.86 undefinedL234.15 undefinedL331.18 undefinedL466.04 undefinedL0 undefinedZ",
-            "M380.78 undefinedL516.92 undefinedL466.04 undefinedL516.92 undefinedL466.04 undefinedL37.16 undefinedL380.78 undefinedL158.92 undefinedL380.78 undefinedL516.92 undefinedZ",
+            "M0.12 182.71L234.14 516.92L338.15 516.92L104.13 182.71Z",
+            "M0 516.92L104.08 516.92L156.08 442.67L104.04 368.34Z",
+            "M466.04 0L361.96 0L182.1 256.86L234.15 331.18Z",
+            "M380.78 516.92L466.04 516.92L466.04 37.16L380.78 158.92Z",
         )
     }
 
