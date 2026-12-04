@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
@@ -1233,7 +1234,21 @@ private fun MicCircleButton(
             // micShadowNoOffset for why this is drawn rather than expressed as
             // an elevation.
             .micShadowNoOffset(10.dp)
-            .background(Color.White, CircleShape)
+            // [T-mainflow-p18] Recording / idle uses the brand blue disc with
+            // white glyph, matching the p18 design; transcribing keeps the
+            // neutral white disc so the spinning arc stays the only accent.
+            .then(
+                if (isTranscribing) {
+                    Modifier.background(Color.White, CircleShape)
+                } else {
+                    Modifier.background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF0C7BE8), Color(0xFF54A8F5)),
+                        ),
+                        CircleShape,
+                    )
+                },
+            )
             .clip(CircleShape)
             .clickable(enabled = enabled) { onTap() },
         contentAlignment = Alignment.Center,
@@ -1245,7 +1260,10 @@ private fun MicCircleButton(
             )
         }
         when {
-            isRecording -> InlineMiniWaveform(levels = levels)
+            isRecording -> InlineMiniWaveform(
+                levels = levels,
+                barColor = Color.White.copy(alpha = 0.95f),
+            )
             isTranscribing -> Icon(
                 AppIcons.Close,
                 contentDescription = stringResource(R.string.voice_panel_cancel_transcription),
@@ -1255,7 +1273,7 @@ private fun MicCircleButton(
             else -> Icon(
                 AppIcons.Mic,
                 contentDescription = stringResource(R.string.voice_panel_toggle_recording),
-                tint = Color.Black,
+                tint = Color.White,
                 modifier = Modifier.size(26.dp),
             )
         }
@@ -1306,9 +1324,12 @@ private fun TranscribingRing(
     }
 }
 
-/** 7 dark bars inside the white mic button (iOS InlineMiniWaveform). */
+/** 7 bars inside the mic button — white on the blue disc, black on white. */
 @Composable
-private fun InlineMiniWaveform(levels: List<Float>) {
+private fun InlineMiniWaveform(
+    levels: List<Float>,
+    barColor: Color = Color.Black.copy(alpha = 0.85f),
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -1338,7 +1359,7 @@ private fun InlineMiniWaveform(levels: List<Float>) {
                 modifier = Modifier
                     .width(3.dp)
                     .height((5 + animated * 21).dp.coerceAtMost(26.dp))
-                    .background(Color.Black.copy(alpha = 0.85f), RoundedCornerShape(50)),
+                    .background(barColor, RoundedCornerShape(50)),
             )
         }
     }
