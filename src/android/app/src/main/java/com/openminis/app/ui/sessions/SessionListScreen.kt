@@ -839,6 +839,25 @@ fun SessionListScreen(
     // collect the one-shot event and scroll, skipping it during search (which
     // reorders the list) and selection mode (so it can't fight #765 multi-select).
     val listState = rememberLazyListState()
+
+    // [T-android-chips-active-group] The chips used to light "All" forever,
+    // because nothing tied them to the list's position. Derive the active group
+    // from the topmost visible item: the last group header at or above it. Above
+    // every header (the Pinned bucket, or a short list that has not scrolled yet)
+    // nothing is claimed, so "All" is the honest state.
+    //
+    // Read through derivedStateOf so scrolling recomposes the chips only when the
+    // ANSWER changes, not on every pixel of scroll.
+    val selectedFolderId by remember(listState, folderHeaderIndices) {
+        derivedStateOf {
+            val top = listState.firstVisibleItemIndex
+            folderHeaderIndices.entries
+                .filter { it.value <= top }
+                .maxByOrNull { it.value }
+                ?.key
+        }
+    }
+
     LaunchedEffect(Unit) {
         viewModel.newTopSessionEvent.collect {
             if (!viewModel.isSearchActive.value && !viewModel.isSelecting.value) {
@@ -1116,6 +1135,7 @@ fun SessionListScreen(
                 if (!isSelecting && (folderBlocks.isNotEmpty() || sessions.isNotEmpty())) {
                     SessionFolderChips(
                         folders = folderBlocks.map { it.folder.id to it.folder.name },
+                        selectedId = selectedFolderId,
                         onJump = { folderId ->
                             val target = if (folderId == null) 0
                             else folderHeaderIndices[folderId] ?: 0
@@ -2823,7 +2843,11 @@ internal fun memberTileCells(n: Int): List<MemberTileCell> {
  * keeps Android's 68dp row (44dp avatar) and, with [LIST_GUTTER], the 16dp
  * content keyline.
  */
-private val AVATAR_INSET = 12.dp
+// [T-android-row-height-64] 10dp, not 12: the 44dp avatar plus two insets is
+// the row's height, so 12 made every row 68dp. Frame 01 of the entry-layer
+// spec is a 64dp row, and the avatar is still equidistant from its fill's
+// left, top and bottom — only the ring of padding moved in by 2dp.
+private val AVATAR_INSET = 10.dp
 
 /** [PAR-261022-02] The space between the screen edge and a row's fill or a group card. */
 private val LIST_GUTTER = 4.dp
@@ -4206,6 +4230,8 @@ private fun SessionSearchField(
 @Composable
 private fun SessionFolderChips(
     folders: List<Pair<String, String>>,
+    /** [T-android-chips-active-group] null = "All". */
+    selectedId: String?,
     onJump: (String?) -> Unit,
     onCreateGroup: () -> Unit,
 ) {
@@ -4219,7 +4245,7 @@ private fun SessionFolderChips(
         item(key = "__all__") {
             EntryChip(
                 label = stringResource(R.string.sessionlist_all),
-                selected = true,
+                selected = selectedId == null,
                 onClick = { onJump(null) },
             )
         }
@@ -4227,7 +4253,7 @@ private fun SessionFolderChips(
             item(key = pair.first) {
                 EntryChip(
                     label = pair.second,
-                    selected = false,
+                    selected = pair.first == selectedId,
                     onClick = { onJump(pair.first) },
                 )
             }
