@@ -1000,6 +1000,21 @@ fun SessionListScreen(
                             )
                         }
                     }
+                } else if (isSearchActive) {
+                    // [T-mainflow-p12] Search is a mode, not a strip. While it
+                    // is on the field itself takes the 56dp title row, and the
+                    // title, the network strip and the folder chips all step
+                    // aside. The old layout stacked the field under an
+                    // unrelated title bar and kept pills plus chips visible,
+                    // so the user read three headers before reaching a result.
+                    SessionSearchField(
+                        query = searchQuery,
+                        onQueryChange = { viewModel.searchQuery.value = it },
+                        onDismiss = {
+                            viewModel.searchQuery.value = ""
+                            viewModel.isSearchActive.value = false
+                        },
+                    )
                 } else {
                     Row(
                         modifier = Modifier
@@ -1137,12 +1152,16 @@ fun SessionListScreen(
                     // big 26sp title; the bar is a single 56dp line now, so they
                     // get their own strip below it. NetworkStatusBadges draws
                     // nothing when routing is off, so the strip is 0dp tall.
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp),
-                    ) {
-                        NetworkStatusBadges(onOpen = onNetworkPageClick)
+                    // [T-mainflow-p12] Network pills belong to the normal list
+                    // header; in search mode the field already owns the row.
+                    if (!isSearchActive) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp),
+                        ) {
+                            NetworkStatusBadges(onOpen = onNetworkPageClick)
+                        }
                     }
                     // [T-mainflow-p1] Always-visible 38dp search capsule, as in
                     // the design. Tapping it opens the same search mode the
@@ -1181,30 +1200,16 @@ fun SessionListScreen(
                     }
                 }
 
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = isSearchActive,
-                    enter = androidx.compose.animation.fadeIn(
-                        androidx.compose.animation.core.tween(160),
-                    ),
-                    exit = androidx.compose.animation.fadeOut(
-                        androidx.compose.animation.core.tween(120),
-                    ),
-                ) {
-                    SessionSearchField(
-                        query = searchQuery,
-                        onQueryChange = { viewModel.searchQuery.value = it },
-                        onDismiss = {
-                            viewModel.searchQuery.value = ""
-                            viewModel.isSearchActive.value = false
-                        },
-                    )
-                }
+                // [T-mainflow-p12] The field now lives in the title row above,
+                // so the separate fade-in strip below the header is gone.
 
                 // [T-android-chip-new-group] The row is the sidebar's group
                 // navigator, so it also has to exist before the FIRST group
                 // does — gating it on folderBlocks.isNotEmpty() hid the only
                 // way to create one from the list.
-                if (!isSelecting && (folderBlocks.isNotEmpty() || sessions.isNotEmpty())) {
+                if (!isSelecting && !isSearchActive &&
+                    (folderBlocks.isNotEmpty() || sessions.isNotEmpty())
+                ) {
                     SessionFolderChips(
                         folders = folderBlocks.map { it.folder.id to it.folder.name },
                         selectedId = selectedFolderId,
@@ -4358,7 +4363,8 @@ private fun SessionSearchField(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            .height(56.dp)
+            .padding(start = 16.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BasicTextField(
@@ -4413,11 +4419,16 @@ private fun SessionSearchField(
                 }
             },
         )
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(6.dp))
         Text(
             text = stringResource(R.string.cancel),
-            fontSize = 14.sp,
-            modifier = Modifier.clickable(onClick = onDismiss),
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onDismiss)
+                .padding(horizontal = 8.dp, vertical = 6.dp),
         )
     }
 }
