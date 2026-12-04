@@ -86,7 +86,32 @@ fun SectionTextField(
      * screen shifts.
      */
     contentHorizontalPadding: Dp = 0.dp,
+    /**
+     * [T-settings-field-row] When set, this field renders as a label–value row
+     * (fixed field name on the left, right-aligned value, no border, focus shown
+     * as a primary name + 2.6% wash) instead of a bordered box. That is the
+     * provider "Name" row pattern, and it is what every settings screen now
+     * shares so no input reads as a foreign control pasted onto a card of rows.
+     *
+     * Left null, the component keeps its original full-bleed card-in-field
+     * rendering, which sheet and dialog callers still rely on.
+     */
+    rowLabel: String? = null,
 ) {
+    if (rowLabel != null) {
+        SectionLabelFieldRow(
+            label = rowLabel,
+            value = value,
+            onValueChange = onValueChange,
+            modifier = modifier,
+            enabled = enabled,
+            readOnly = readOnly,
+            placeholder = placeholder,
+            keyboardOptions = keyboardOptions,
+            trailing = trailingIcon,
+        )
+        return
+    }
     val interactionSource = remember { MutableInteractionSource() }
     val colors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = Color.Transparent,
