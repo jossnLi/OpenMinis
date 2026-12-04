@@ -1681,6 +1681,8 @@
     <string name="thinking_level_sheet_title">思考强度</string>
     <string name="model_picker_title">选择模型</string>
     <string name="model_picker_scope_all">全部</string>
+    <string name="model_picker_scope_recent">最近</string>
+
     <string name="model_picker_scope_group">分组</string>
     <string name="model_picker_section_count">%1$d / %2$d</string>
     <string name="model_picker_done">完成</string>

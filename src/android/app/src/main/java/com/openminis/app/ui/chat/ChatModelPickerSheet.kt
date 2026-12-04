@@ -237,6 +237,15 @@ internal fun ModelPickerSheet(
     /** [T-android-picker-provider-edit] Edit button on each provider section
      *  header — opens that provider instance's settings. Null hides it. */
     onEditProvider: ((instanceId: String) -> Unit)? = null,
+    /**
+     * [T-picker-recent-models] 「最近」胶囊的数据源：最近真的用过的 entry.id，按使用
+     * 时间倒序。传 entry.id 而不是 modelId：同一模型可能挂在两个服务商下，只有 entry
+     * 才能唯一点中，否则用户点「最近用过的 GPT-5」可能切到另一个账号计费。
+     *
+     * 默认空列表：新装用户还没用过任何模型，给一个点开就空的胶囊是纯噪音，空列表时
+     * 整行胶囊都不渲染。
+     */
+    recentEntryIds: List<String> = emptyList(),
 ) {
     val openTime = remember { System.nanoTime() }
 
@@ -284,6 +293,25 @@ internal fun ModelPickerSheet(
         else groups.filter { com.openminis.app.ui.components.ModelSearch.score(it.name, query) > 0 }
     }
 
+    // [T-picker-recent-models] 「全部 / 最近」作用域。
+    //
+    // 为什么做成胶囊而不是新增一个页面：用户想切回刚才那个模型时，缺的从来不是
+    // 「一个模型浏览器」，而是「少翻两屏」。所以它只是同一个列表的一个更窄的视图，
+    // 位置、行样式、点击行为全部复用。
+    var entryScope by remember { mutableStateOf(PickerEntryScope.ALL) }
+
+    // 两个强制回落：
+    //  - 最近列表为空（新装 / 服务商全删）→ 停在「最近」会得到一个空面板，用户以为坏了；
+    //  - 一旦开始搜索 → 搜索结果本身已经是一次收窄，再叠一层作用域只会让人怀疑搜索结果
+    //    不全，所以搜索期间静默回到「全部」，胶囊也一并隐藏。
+    LaunchedEffect(query, recentEntryIds) {
+        if (query.isNotEmpty() || recentEntryIds.isEmpty()) entryScope = PickerEntryScope.ALL
+    }
+
+    // 「最近」视图下不展示模型分组：分组是「怎么调用」的配置，不是「用过哪个模型」，
+    // 混在里面会让人以为分组也进过历史。
+    val shownGroups = if (entryScope == PickerEntryScope.RECENT) emptyList() else filteredGroups
+
     // [T-picker-search-cap] Provider sections built ONCE per config: one pass
     // grouping entries by instance. This used to re-filter the whole entry
     // list once per provider on every keystroke, in composition, and log a
@@ -323,9 +351,31 @@ internal fun ModelPickerSheet(
                 "${"%.1f".format((System.nanoTime() - t0) / 1_000_000.0)}ms",
         )
     }
-    val allInstancesWithEntries: List<Pair<com.openminis.app.data.model.ProviderInstance, List<ModelEntry>>> =
+    val rawInstancesWithEntries: List<Pair<com.openminis.app.data.model.ProviderInstance, List<ModelEntry>>> =
         if (query.isEmpty()) baseSections
         else searchResult?.sections?.map { it.key to it.entries } ?: baseSections
+
+    // [T-picker-recent-models] 作用域的裁剪放在「已分节」之后做，而不是回到 config 里
+    // 重新筛一遍：baseSections 已经是一次性算好的（见上面的注释），在这里按 id 求交集
+    // 只是几十个元素的集合运算，不需要再重建整张 provider → entries 的映射。
+    //
+    // 排序用调用方给的 rank：最近列表本身是「最后使用时间倒序」，所以 rank 小的更新。
+    // 服务商之间按各自第一行的 rank 排，保证「最近用的那个模型」永远在最上面——否则
+    // 按 config 顺序排，「最近」看起来就像换了个皮肤的「全部」。
+    val allInstancesWithEntries: List<Pair<com.openminis.app.data.model.ProviderInstance, List<ModelEntry>>> =
+        remember(rawInstancesWithEntries, entryScope, recentEntryIds) {
+            if (entryScope != PickerEntryScope.RECENT) {
+                rawInstancesWithEntries
+            } else {
+                val rank = recentEntryIds.withIndex().associate { it.value to it.index }
+                rawInstancesWithEntries
+                    .map { (instance, entries) ->
+                        instance to entries.filter { it.id in rank }.sortedBy { rank.getValue(it.id) }
+                    }
+                    .filter { it.second.isNotEmpty() }
+                    .sortedBy { (_, entries) -> rank.getValue(entries.first().id) }
+            }
+        }
     val truncatedSearch = searchResult?.takeIf { query.isNotEmpty() && it.truncated }
 
     ModalBottomSheet(
@@ -461,6 +511,32 @@ internal fun ModelPickerSheet(
                 },
             )
 
+            // [T-picker-recent-models] 作用域胶囊。只在没搜索时出现（搜索期间列表已被
+            // 收窄，再叠一层会让人怀疑搜索漏了结果），「最近」为空时只剩一个「全部」，
+            // 一个单选项没有存在意义，于是一整行都不画。
+            if (searchText.isEmpty() && recentEntryIds.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PickerScopePill(
+                        label = stringResource(R.string.model_picker_scope_all),
+                        count = config.modelEntries.count { !it.isHidden },
+                        selected = entryScope == PickerEntryScope.ALL,
+                        onClick = { entryScope = PickerEntryScope.ALL },
+                    )
+                    PickerScopePill(
+                        label = stringResource(R.string.model_picker_scope_recent),
+                        count = recentEntryIds.size,
+                        selected = entryScope == PickerEntryScope.RECENT,
+                        onClick = { entryScope = PickerEntryScope.RECENT },
+                    )
+                }
+            }
+
             // [T-android-picker-scroll-guard] Swallow fling momentum at the top
             // of the list so it cannot dismiss the sheet, while leaving a
             // deliberate finger drag free to close it.
@@ -478,9 +554,9 @@ internal fun ModelPickerSheet(
             var selectedGroupRowOnScreen by remember { mutableStateOf(false) }
             val pickerJumpTarget: Pair<Int, Int>? = run {
                 var index = 0
-                if (filteredGroups.isNotEmpty()) {
+                if (shownGroups.isNotEmpty()) {
                     if (selectedGroupId != null) {
-                        return@run if (filteredGroups.any { it.id == selectedGroupId }) 0 to selectedGroupRowTop else null
+                        return@run if (shownGroups.any { it.id == selectedGroupId }) 0 to selectedGroupRowTop else null
                     }
                     index += if (searchText.isEmpty()) 2 else 1
                 }
@@ -514,7 +590,7 @@ internal fun ModelPickerSheet(
                     .nestedScroll(pickerScrollGuard),
             ) {
                 // ── Model Groups (grouped section card with embedded header) ──
-                if (filteredGroups.isNotEmpty()) {
+                if (shownGroups.isNotEmpty()) {
                     // Section card: header + rows live in the same surface so
                     // the visual unit is unambiguous. Header uses the
                     // titleSmall + onSurfaceVariant pair so it reads as a
@@ -565,7 +641,7 @@ internal fun ModelPickerSheet(
                                     }
                                 }
                             }
-                            filteredGroups.forEachIndexed { index, group ->
+                            shownGroups.forEachIndexed { index, group ->
                                 val isSelected = group.id == selectedGroupId
                                 val isDefault = group.id == defaultPrimaryGroupId
                                 val isExpanded = expandedGroupIds.contains(group.id)
@@ -593,7 +669,7 @@ internal fun ModelPickerSheet(
                                 // first-row corners are no longer rounded
                                 // (only the bottom row of the last group is).
                                 val groupShape = when {
-                                    index == filteredGroups.size - 1 -> RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp)
+                                    index == shownGroups.size - 1 -> RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp)
                                     else -> RoundedCornerShape(0.dp)
                                 }
 
@@ -880,7 +956,7 @@ internal fun ModelPickerSheet(
                                 }
 
                                 // Inset hairline between groups, matches MinisMenuDivider rhythm.
-                                if (index < filteredGroups.size - 1) {
+                                if (index < shownGroups.size - 1) {
                                     HorizontalDivider(
                                         modifier = Modifier.padding(start = 48.dp, end = 16.dp),
                                         thickness = 0.5.dp,
@@ -1241,7 +1317,7 @@ internal fun ModelPickerSheet(
                 }
 
                 // ── Empty / No Results ──
-                if (filteredGroups.isEmpty() && allInstancesWithEntries.isEmpty()) {
+                if (shownGroups.isEmpty() && allInstancesWithEntries.isEmpty()) {
                     item {
                         Column(
                             modifier = Modifier
@@ -1445,3 +1521,51 @@ private fun providerDotColor(providerType: ProviderType?): Color = when (provide
     ProviderType.unsupported -> Color(0xFF8E8E93)
     null -> Color(0xFF8E8E93)                    // gray
 }
+
+/**
+ * [T-picker-recent-models] 面板顶部的「全部 / 最近」胶囊。
+ *
+ * 三处刻意的取舍：
+ *  - 选中态用 primary 实心 + onPrimary 文字，而不是加一个勾：胶囊本身就在两三个之间
+ *    切换，形状已经说明了状态，再塞图标就把它做成按钮了；
+ *  - 计数写在标签里（「全部 128」）而不是右侧另起一列：作用域的意义就是「这一档有多
+ *    少东西」，分开写会让人先读标签再找数字；
+ *  - 高度写死 28dp 且不做最小宽度：短标签（「最近」）不该被撑成和长标签一样宽，否则
+ *    两个胶囊之间会出现一段说不清用途的空隙。
+ */
+@Composable
+private fun PickerScopePill(
+    label: String,
+    count: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .height(28.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                if (selected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.surfaceContainerHigh
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "$label $count",
+            style = MaterialTheme.typography.labelMedium,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * [T-picker-recent-models] 模型面板的列表作用域。
+ *
+ * 只有两档：全部、最近用过。刻意不做「收藏 / 隐藏 / 分组」——收藏是配置行为，
+ * 该去设置里做；隐藏已经在 entry 上生效（这里只列 !isHidden）；分组在「全部」里
+ * 单独占一张卡，不属于「筛选」。
+ */
+internal enum class PickerEntryScope { ALL, RECENT }

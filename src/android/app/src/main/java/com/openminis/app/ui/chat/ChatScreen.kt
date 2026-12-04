@@ -8166,7 +8166,29 @@ fun ChatScreen(
         fun entryById(entryId: String): ModelEntry? =
             config.modelEntries.firstOrNull { it.id == entryId }
 
+        // [T-picker-recent-models] 面板顶部「最近」胶囊的数据源。
+        //
+        // 这里做的是「消息快照 → 当前配置里的 entry」的一次翻译：数据库里存的是
+        // (providerInstanceId, modelId)，而面板的每一行、以及选中回调，认的都是
+        // entry.id。两个 id 一起比对才能唯一命中——只比 modelId 的话，同一模型挂在
+        // 官方和某中转下时会随机落到其中一个。
+        //
+        // 查不到就丢掉（mapNotNull）：服务商被删、模型被隐藏、或快照是旧版本写入的
+        // 半条记录，都会自然落空；宁可少一条，也不能凭空造一个点不开的行。
+        //
+        // key 用 config：换服务商、拉取模型、改隐藏项都会重建 config，最近列表得跟着
+        // 重新翻译一遍，否则会拿旧对象去匹配新配置。
+        val recentEntryIds by produceState(initialValue = emptyList<String>(), key1 = config) {
+            val rows = runCatching { chatRepository.recentModelAttributions(24) }.getOrDefault(emptyList())
+            value = rows.mapNotNull { row ->
+                config.modelEntries.firstOrNull {
+                    it.providerInstanceId == row.instanceId && it.model.id == row.modelId
+                }?.id
+            }.distinct()
+        }
+
         ModelPickerSheet(
+            recentEntryIds = recentEntryIds,
             groups = availableGroups,
             selectedGroupId = selectedGroupId,
             activeEntryId = activeEntryId,

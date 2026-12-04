@@ -1840,6 +1840,8 @@
     <string name="thinking_level_sheet_title">Thinking Intensity</string>
     <string name="model_picker_title">Choose Model</string>
     <string name="model_picker_scope_all">All</string>
+    <string name="model_picker_scope_recent">Recent</string>
+
     <string name="model_picker_scope_group">Group</string>
     <string name="model_picker_section_count">%1$d / %2$d</string>
     <string name="model_picker_done">Done</string>

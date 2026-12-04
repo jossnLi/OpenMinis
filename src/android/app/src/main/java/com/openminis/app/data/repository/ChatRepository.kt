@@ -6,6 +6,7 @@ import com.openminis.app.data.db.ChatSessionEntity
 import com.openminis.app.data.db.FolderEntity
 import com.openminis.app.data.db.MessageEntity
 import com.openminis.app.data.db.MessageHeadRow
+import com.openminis.app.data.db.RecentModelAttribution
 import com.openminis.app.data.model.ModelAttributionSnapshot
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
@@ -15,6 +16,16 @@ import java.util.UUID
 class ChatRepository(internal val dao: ChatDao) {
 
     fun observeSessions(): Flow<List<ChatSessionEntity>> = dao.observeSessions()
+    /**
+     * [T-picker-recent-models] 最近用过的模型归属（实例 + 模型 + 最后使用时间），
+     * 供模型选择面板的「最近」胶囊使用。
+     *
+     * 一次性读，不做成 Flow：这个列表只在面板弹出的那一刻需要，而且是只增不改
+     * 的历史——为了它常驻一个观察者，等于让整个 App 每次发消息都多推一次面板
+     * 状态。
+     */
+    suspend fun recentModelAttributions(limit: Int = 24): List<RecentModelAttribution> =
+        dao.recentModelAttributions(limit)
 
     suspend fun createSession(
         modelId: String,

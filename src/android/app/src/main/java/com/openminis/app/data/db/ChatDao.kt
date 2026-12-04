@@ -401,6 +401,30 @@ interface ChatDao {
     """)
     suspend fun usageRowsSince(sinceMs: Long): List<UsageRowRecord>
 
+    /**
+     * [T-picker-recent-models] 最近真正用过的模型，按「最后一次使用时间」倒序。
+     *
+     * 为什么查 messages 而不是 sessions：`sessions.model_id` 是可变的单值列，
+     * 用户每次切换模型都会被改写，读它只能得到「这个会话此刻指向谁」，得不到
+     * 「我先后用过谁」。messages 上那张快照表（model_id + provider_instance_id，
+     * 写消息时定死）才带时间维度，用它去重后就是真实的最近使用序列。
+     *
+     * 用 GROUP BY 而不是 SELECT DISTINCT + ORDER BY：SQLite 的裸 DISTINCT 会
+     * 先排序再丢弃，拿不到「每个组合最后一次出现的时间」；这里分组后取
+     * MAX(created_at) 既做了去重，又给了排序键。
+     *
+     * 两个 id 都必须非空：老数据（这次迁移之前写入的消息）没有快照列，拼不出
+     * 一个可点击的模型，直接排除，不让调用方拿到半条记录。
+     */
+    @Query("""
+        SELECT provider_instance_id AS instanceId, model_id AS modelId, MAX(created_at) AS lastUsedAt
+        FROM messages
+        WHERE provider_instance_id IS NOT NULL AND model_id IS NOT NULL
+        GROUP BY provider_instance_id, model_id
+        ORDER BY lastUsedAt DESC
+        LIMIT :limit
+    """)
+    suspend fun recentModelAttributions(limit: Int): List<RecentModelAttribution>
     // Last message preview for session list
     @Query("""
         SELECT parts_json FROM messages
@@ -637,4 +661,18 @@ data class FolderMemberTitle(
     val folderId: String,
     val title: String,
     val updatedAt: Long,
+)
+
+/**
+ * [T-picker-recent-models] 一条「最近使用」记录：哪个实例下的哪个模型、最后
+ * 一次使用的时间戳。
+ *
+ * 同时带 instanceId 和 modelId 是必须的：同一个模型 id 可以挂在两个服务商
+ * 下（官方 + 中转），只靠 modelId 反查 entry 会随机命中其中一个，用户点「最近
+ * 用过的 GPT-5」却切到了另一个账号的费用上。
+ */
+data class RecentModelAttribution(
+    val instanceId: String,
+    val modelId: String,
+    val lastUsedAt: Long,
 )
