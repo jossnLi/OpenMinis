@@ -70,7 +70,11 @@ val LightChatPalette = ChatPalette(
     secondaryText = Color(0x993C3C43),
     tertiaryText = Color(0x4D3C3C43),
     disabledText = Color(0x2E3C3C43),
-    userBubble = Color(0x1E787880),
+    // [T-mainflow-p2] The 12%-alpha grey bubble read as a haze on white and
+    // made the user's own turn look like a disabled control. A solid, very
+    // light neutral (#F1F2F4) gives the bubble a real edge while keeping the
+    // message list airy — the design's "grey pill, black text" treatment.
+    userBubble = Color(0xFFF1F2F4),
     toolBg = Color(0xFFF2F2F7),
     toolBorder = Color(0x14000000),
     toolCapsuleBg = Color(0xFFF2F2F7),

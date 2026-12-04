@@ -374,12 +374,18 @@ internal fun UserMessageBubble(
                                     // [T-in-chat-search] matches painted in place
                                     text = com.openminis.app.ui.chat.search.rememberChatSearchHighlighted(message.content, com.openminis.app.ui.chat.search.ChatSearchUnits.BODY),
                                     color = textColor,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.5.sp),
+                                    // [T-mainflow-p2] 16sp, not 16.5sp: the half
+                                    // point made long bubbles feel loose next
+                                    // to the 15.5sp assistant body; padding
+                                    // 14/9 keeps two-line bubbles optically
+                                    // square.
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp),
+                                    lineHeight = 22.sp,
                                     modifier = bubbleModifier
                                         .background(bubbleBg, shape)
                                         .clip(shape)
                                         .then(dashedStroke)
-                                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                                        .padding(horizontal = 14.dp, vertical = 9.dp),
                                 )
                             }
                         }
