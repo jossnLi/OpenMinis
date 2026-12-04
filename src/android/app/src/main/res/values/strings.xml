@@ -1577,6 +1577,16 @@
     <string name="shared_folder_name_memory">Memory</string>
     <string name="shared_folder_detail_title">Folder Details</string>
     <string name="shared_folder_browse_files">Browse Files</string>
+    <string name="shared_folder_copy_path">Copy Path</string>
+    <string name="shared_folder_path_copied">Path copied</string>
+    <string name="shared_folder_permission_rw">Read &amp; write</string>
+    <string name="shared_folder_permission_ro">Read only</string>
+    <string name="shared_folder_meta_permission">Access</string>
+    <string name="shared_folder_meta_type">Kind</string>
+    <string name="shared_folder_meta_type_value">Local dir</string>
+    <string name="shared_folder_meta_source">Source</string>
+    <string name="shared_folder_meta_source_value">Minis sandbox</string>
+    <string name="shared_folder_detail_footer">Anything written here is visible to every session immediately. The Skills and Memory folders are maintained by agent tools and stay read-only so hand edits cannot desync them.</string>
 
     <!-- T219-2 — Mount External Folders settings UI -->
     <string name="settings_mount_external_folders">Mount External Folders</string>

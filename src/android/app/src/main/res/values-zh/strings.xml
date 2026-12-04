@@ -1435,6 +1435,16 @@
     <string name="shared_folder_name_memory">记忆</string>
     <string name="shared_folder_detail_title">文件夹详情</string>
     <string name="shared_folder_browse_files">浏览文件</string>
+    <string name="shared_folder_copy_path">复制路径</string>
+    <string name="shared_folder_path_copied">路径已复制</string>
+    <string name="shared_folder_permission_rw">可读写</string>
+    <string name="shared_folder_permission_ro">只读</string>
+    <string name="shared_folder_meta_permission">权限</string>
+    <string name="shared_folder_meta_type">类型</string>
+    <string name="shared_folder_meta_type_value">本地目录</string>
+    <string name="shared_folder_meta_source">来源</string>
+    <string name="shared_folder_meta_source_value">Minis 沙箱</string>
+    <string name="shared_folder_detail_footer">写入此目录的文件会立即对所有会话可见。技能与记忆目录由智能体维护、默认只读，避免手动改动后不同步。</string>
     <string name="settings_mount_external_folders">挂载外部文件夹</string>
     <string name="settings_mount_external_folders_subtitle">将选定文件夹绑定到 /var/minis/mounts/</string>
     <string name="settings_backup_restore">备份与恢复</string>
