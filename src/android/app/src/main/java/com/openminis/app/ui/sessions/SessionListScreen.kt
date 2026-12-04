@@ -1004,18 +1004,24 @@ fun SessionListScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 20.dp, end = 6.dp, top = 2.dp, bottom = 4.dp),
+                            .height(56.dp)
+                            .padding(horizontal = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.sessionlist_title),
-                                fontSize = 26.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = (-0.6).sp,
-                            )
-                            NetworkStatusBadges(onOpen = onNetworkPageClick)
-                        }
+                        // [T-mainflow-p1] 56dp single-line title bar: the leading
+                        // spacer mirrors the two 40dp actions on the right so the
+                        // 15.5sp title lands dead centre, matching the settings
+                        // pages' title treatment.
+                        Spacer(Modifier.width(80.dp))
+                        Text(
+                            text = stringResource(R.string.sessionlist_title),
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Center,
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.sp,
+                            maxLines = 1,
+                        )
                         val updateBadge by com.openminis.app.data.UpdateStateStore.hasUpdateBadge.collectAsState()
                         val updateChannel by com.openminis.app.data.UpdateStateStore.channel.collectAsState()
                         val hasHomeBadge = com.openminis.app.data.UpdatePolicy
@@ -1123,6 +1129,52 @@ fun SessionListScreen(
                                     leadingIcon = {
                                         Icon(AppIcons.Tune, contentDescription = null)
                                     },
+                                )
+                            }
+                        }
+                    }
+                    // [T-mainflow-p1] The network pills used to live under the
+                    // big 26sp title; the bar is a single 56dp line now, so they
+                    // get their own strip below it. NetworkStatusBadges draws
+                    // nothing when routing is off, so the strip is 0dp tall.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp),
+                    ) {
+                        NetworkStatusBadges(onOpen = onNetworkPageClick)
+                    }
+                    // [T-mainflow-p1] Always-visible 38dp search capsule, as in
+                    // the design. Tapping it opens the same search mode the
+                    // toolbar icon does; it hides once the inline field is up.
+                    if (!isSearchActive) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(38.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+                                    .clickable { viewModel.isSearchActive.value = true }
+                                    .padding(horizontal = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    AppIcons.Search,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(R.string.sessionlist_search_action),
+                                    fontSize = 13.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                                    maxLines = 1,
                                 )
                             }
                         }
@@ -2255,25 +2307,26 @@ private fun SectionHeader(title: String) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .padding(top = 4.dp),
+            .padding(horizontal = 20.dp)
+            .padding(top = 14.dp, bottom = 6.dp),
     ) {
         if (isPinned) {
             Icon(
                 imageVector = AppIcons.PushPin,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 modifier = Modifier
-                    .size(14.dp)
+                    .size(12.dp)
                     .padding(end = 0.dp),
             )
             Spacer(modifier = Modifier.width(4.dp))
         }
         Text(
             text = title,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.03.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
         )
     }
 }
@@ -3044,7 +3097,7 @@ private fun FolderCard(
                     // [T-search-folder-expand] A folder-name hit is highlighted like a title hit.
                     if (searchQuery != null) highlightedAnnotatedString(block.folder.name, searchQuery)
                     else androidx.compose.ui.text.AnnotatedString(block.folder.name),
-                    fontSize = 16.sp,
+                    fontSize = 15.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -3069,8 +3122,8 @@ private fun FolderCard(
                             stringResource(R.string.group_n_chats, block.totalCount)
                         else -> stringResource(R.string.group_empty)
                     },
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -3082,8 +3135,8 @@ private fun FolderCard(
             ) {
                 Text(
                     dateText,
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.outline,
+                    fontSize = 11.5.sp,
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.8f),
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -3345,20 +3398,19 @@ private fun SessionRow(
         Box(
             modifier = Modifier.size(44.dp),
         ) {
+            // [T-mainflow-p1] Bare glyph, no 18%-tinted circle behind it: the
+            // category icon sits directly on the row surface in its semantic
+            // colour. The 44dp slot is kept so titles stay on one left column
+            // and the row height does not shift.
             Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .background(
-                        color = style.color.copy(alpha = 0.18f),
-                        shape = CircleShape,
-                    ),
+                modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = style.icon,
                     contentDescription = null,
                     tint = style.color,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(26.dp),
                 )
             }
             if (isActive) {
@@ -3396,7 +3448,7 @@ private fun SessionRow(
             if (searchQuery.isNotBlank()) {
                 Text(
                     text = highlightedAnnotatedString(titleText, searchQuery),
-                    fontSize = 16.sp,
+                    fontSize = 15.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -3405,7 +3457,7 @@ private fun SessionRow(
             } else {
                 Text(
                     text = titleText,
-                    fontSize = 16.sp,
+                    fontSize = 15.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -3418,16 +3470,16 @@ private fun SessionRow(
             if (searchQuery.isNotBlank() && searchSnippet != null) {
                 Text(
                     text = highlightedAnnotatedString(searchSnippet, searchQuery),
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             } else {
                 Text(
                     text = session.lastMessage ?: "No messages yet",
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -3440,11 +3492,11 @@ private fun SessionRow(
         // and leaves the preview line running full width underneath.
         Text(
             text = timeText,
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.outline,
+            fontSize = 11.5.sp,
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.8f),
             modifier = Modifier
                 .align(Alignment.Top)
-                .padding(top = 8.dp),
+                .padding(top = 10.dp),
         )
     }
 }
@@ -4315,11 +4367,11 @@ private fun SessionSearchField(
             ),
             modifier = Modifier
                 .weight(1f)
-                .height(36.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                .height(38.dp)
+                .clip(RoundedCornerShape(19.dp))
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
                 .focusRequester(focusRequester)
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 14.dp),
             decorationBox = { inner ->
                 Row(
                     modifier = Modifier.fillMaxSize(),
