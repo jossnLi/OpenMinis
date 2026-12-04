@@ -976,8 +976,22 @@ fun SessionListScreen(
                             .padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        MinisTextButton(onClick = { viewModel.clearSelection() }) {
-                            Text(stringResource(R.string.cancel), fontSize = 15.sp)
+                        // [T-mainflow-p13] Close glyph instead of a "Cancel"
+                        // word: in selection mode the exact same word sat in the
+                        // search bar one state earlier, and a leading word
+                        // button makes the bar look like a dialog. A 40dp icon
+                        // also keeps the leading slot the same width as the
+                        // two 40dp actions on the title bar, so the count stays
+                        // optically centred between them.
+                        IconButton(
+                            onClick = { viewModel.clearSelection() },
+                            modifier = Modifier.size(40.dp),
+                        ) {
+                            Icon(
+                                AppIcons.Close,
+                                contentDescription = stringResource(R.string.cancel),
+                                modifier = Modifier.size(20.dp),
+                            )
                         }
                         Text(
                             text = stringResource(R.string.sessionlist_n_selected, selectedIds.size),
@@ -996,7 +1010,8 @@ fun SessionListScreen(
                                     if (allSelected) R.string.sessionlist_deselect_all
                                     else R.string.sessionlist_select_all,
                                 ),
-                                fontSize = 15.sp,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Medium,
                             )
                         }
                     }
@@ -2395,7 +2410,16 @@ private fun SessionItemContent(
             onLongClick = null,
             searchQuery = searchQuery,
             searchSnippet = searchSnippet,
-            rowBackground = rowBackground,
+            // [T-mainflow-p13] Selected rows now carry a faint wash as well as
+            // the tick. The 24dp tick alone is a small mark the eye has to hunt
+            // for while scrolling a long list; the wash marks the whole band.
+            // Applied only when the caller passed no background of its own, so
+            // folder containers keep their welded fill.
+            rowBackground = if (isSelected && rowBackground == null) {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f)
+            } else {
+                rowBackground
+            },
             isFolderMember = isFolderMember,
             // [T-android-pick-a] One layer only: a filled 24dp circle with a
             // hand-drawn tick, instead of the old square-check glyph nested in
