@@ -2195,10 +2195,13 @@ private fun SelectionToolbar(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        shape = RoundedCornerShape(20.dp),
+            // [T-mainflow-p13] Clear the gesture bar: the bar used to sit on
+            // top of the home indicator at the old 12dp bottom inset.
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 8.dp,
+        shadowElevation = 10.dp,
     ) {
         Row(
             modifier = Modifier
