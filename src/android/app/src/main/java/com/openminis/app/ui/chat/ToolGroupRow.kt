@@ -1,6 +1,9 @@
 package com.openminis.app.ui.chat
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -69,14 +72,21 @@ internal fun ToolGroupRow(item: FlatChatItem.AssistantToolGroup, onToggle: () ->
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .height(28.dp)
+                .height(30.dp)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(15.dp))
+                .background(ChatColors.toolCapsuleBg.copy(alpha = 0.6f))
+                .border(
+                    0.5.dp,
+                    ChatColors.toolBorder,
+                    androidx.compose.foundation.shape.RoundedCornerShape(15.dp),
+                )
                 // [ISS-017] Expand/collapse row: no ripple (expandToggleClickable).
                 .expandToggleClickable(onClick = onToggle)
-                // [T-fold-row-chevron-align] No start inset: the chevron's
-                // visible left edge sits on the same line as the reply text and
-                // the tool pills above and below. The 4 dp moved to the end, so
-                // the tap target keeps its old width (was 4 + content + 4).
-                .padding(start = 0.dp, end = 8.dp)
+                // [T-mainflow-p4] The folded run is a chip now, not a bare line
+                // of text: 30dp tall, 15dp corners, 4% capsule fill and the
+                // tool hairline, so it sits in the same family as the tool
+                // pills it summarises. Padding moved inside the chip.
+                .padding(start = 10.dp, end = 10.dp)
                 .clearAndSetSemantics {
                     contentDescription = spoken
                     stateDescription = hint
@@ -85,10 +95,10 @@ internal fun ToolGroupRow(item: FlatChatItem.AssistantToolGroup, onToggle: () ->
                 },
         ) {
             FoldChevron(angle = chevronAngle.value, color = ChatColors.secondaryText)
-            Spacer(Modifier.width(5.dp))
+            Spacer(Modifier.width(6.dp))
             Text(
                 text = text,
-                fontSize = 13.sp,
+                fontSize = 12.5.sp,
                 color = ChatColors.secondaryText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
