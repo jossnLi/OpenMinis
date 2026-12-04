@@ -77,7 +77,7 @@ fun MinisAlertDialog(
     ) {
         Surface(
             shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surface,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
             shadowElevation = 14.dp,
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {

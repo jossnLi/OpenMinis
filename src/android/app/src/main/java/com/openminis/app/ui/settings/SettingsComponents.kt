@@ -269,7 +269,7 @@ fun SettingsSection(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 14.dp),
+            .padding(top = 16.dp),
     ) {
         if (header != null) {
             Text(
@@ -288,7 +288,7 @@ fun SettingsSection(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .clip(shape)
-                .background(MaterialTheme.colorScheme.surface)
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
                 .border(
                     width = 0.5.dp,
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),

@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -168,9 +169,27 @@ fun SwipeRowActions(
             modifier = Modifier
                 .fillMaxWidth()
                 .onSizeChanged { rowHeightPx = it.height }
-                // offset{} reads the drag value in the LAYOUT phase, so a drag
-                // reposition never invalidates composition.
-                .offset { IntOffset(state.requireOffset().roundToInt(), 0) }
+                // The row gives up width from its trailing edge instead of
+                // sliding bodily to the left. With a full-width translate the
+                // label itself left the screen and all that stayed visible was
+                // a chevron fragment; reclaiming the width keeps the provider
+                // name readable while the actions are open.
+                // Layout-phase read of the drag offset, so a drag never
+                // invalidates composition.
+                .layout { measurable, constraints ->
+                    // `offset` is NaN until the anchors settle on a first value.
+                    val drag = state.offset
+                    val reveal = if (drag.isNaN()) 0
+                    else (-drag).roundToInt().coerceIn(0, constraints.maxWidth)
+                    val placeable = measurable.measure(
+                        constraints.copy(
+                            maxWidth = (constraints.maxWidth - reveal).coerceAtLeast(0),
+                        ),
+                    )
+                    layout(placeable.width, placeable.height) {
+                        placeable.place(0, 0)
+                    }
+                }
                 // The row must be OPAQUE: the action buttons are painted behind
                 // it, so a transparent row leaves them permanently visible
                 // instead of revealed-on-swipe. [rowColor] defaults to the card
