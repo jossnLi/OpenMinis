@@ -105,6 +105,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Brush.Companion.linearGradient
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.SolidColor
@@ -3814,33 +3816,52 @@ private fun OnboardingLanding(
             .fillMaxSize()
             // Bottom padding ≈ top-bar height so the content visually centers
             // relative to the whole screen, not just the Scaffold inner area.
-            .padding(horizontal = 32.dp)
+            .padding(horizontal = 28.dp)
             .padding(bottom = 64.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(
-            imageVector = AppIcons.AutoAwesome,
-            contentDescription = null,
-            modifier = Modifier.size(56.dp),
-            tint = MaterialTheme.colorScheme.primary,
-        )
-        Spacer(Modifier.height(16.dp))
+        // [T-mainflow-welcome-parity] Same brand block the onboarding welcome
+        // step uses: a gradient mark in a rounded square, not a bare 56dp
+        // glyph floating on the page. The two screens greet the same user at
+        // the same moment of first run, and they used to look like they
+        // belonged to different apps.
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .background(
+                    Brush.linearGradient(listOf(Color(0xFF0C7BE8), Color(0xFF54A8F5))),
+                    RoundedCornerShape(19.dp),
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = AppIcons.AutoAwesome,
+                contentDescription = null,
+                modifier = Modifier.size(30.dp),
+                tint = Color.White,
+            )
+        }
+        Spacer(Modifier.height(18.dp))
 
         Text(
             text = stringResource(R.string.sessionlist_welcome_title),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
+            fontSize = 21.sp,
+            lineHeight = 27.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(7.dp))
         Text(
             text = stringResource(R.string.sessionlist_welcome_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 13.5.sp,
+            lineHeight = 19.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
             textAlign = TextAlign.Center,
         )
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(26.dp))
 
         Column(
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -3932,56 +3953,73 @@ private fun SetupStepCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            // [T-mainflow-welcome-parity] One card idiom for the three steps:
+            // surface fill, 0.5dp hairline, 16dp corners, 52dp of content —
+            // the settings row's metrics. The old 12dp fill with no border
+            // read as a tinted stripe rather than something tappable.
             .background(
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(16.dp),
             )
+            .border(
+                width = 0.5.dp,
+                color = ChatColors.toolBorder,
+                shape = RoundedCornerShape(16.dp),
+            )
+            .clip(RoundedCornerShape(16.dp))
             .clickable(enabled = isEnabled, onClick = onClick)
-            .padding(14.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(32.dp)
+                .size(28.dp)
                 .background(
-                    color = if (isDone) Color(0xFF34C759) else MaterialTheme.colorScheme.primary,
+                    color = if (isDone) Color(0xFF34C759)
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
                     shape = CircleShape,
                 ),
             contentAlignment = Alignment.Center,
         ) {
             if (isDone) {
                 Icon(
-                    imageVector = AppIcons.CheckBox,
+                    imageVector = AppIcons.Check,
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(15.dp),
                 )
             } else {
                 Text(
                     text = "$number",
-                    color = Color.White,
-                    fontSize = 15.sp,
+                    color = if (isLocked) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    else MaterialTheme.colorScheme.onSurface,
+                    fontSize = 13.5.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
         }
 
         Column(
-            modifier = Modifier.weight(1f).height(56.dp),
-            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
-                color = if (isDone) MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (isLocked) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
                 else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.5.sp,
+                lineHeight = 17.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isLocked) 0.4f else 0.66f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
 
@@ -3989,7 +4027,8 @@ private fun SetupStepCard(
             Icon(
                 imageVector = AppIcons.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                modifier = Modifier.size(18.dp),
             )
         }
     }
