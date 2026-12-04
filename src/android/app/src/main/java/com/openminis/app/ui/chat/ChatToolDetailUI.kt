@@ -227,7 +227,8 @@ internal fun ToolDetailSheet(
      *  button opens the child's full-screen transcript. */
     onOpenAgentTranscript: ((childSessionId: String) -> Unit)? = null,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // [T-mainflow-p4] No sheet state any more: the detail view is a Dialog card
+    // with no drag-to-expand, so the ModalBottomSheet state had no reader.
     var currentIdx by remember { mutableStateOf(initialIndex.coerceIn(0, toolBlocks.lastIndex.coerceAtLeast(0))) }
     val block = toolBlocks.getOrNull(currentIdx) ?: return onDismiss()
 
