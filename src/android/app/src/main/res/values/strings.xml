@@ -1902,6 +1902,8 @@
     <string name="mount_add_failed">Could not add mount. Name may be taken or invalid.</string>
 
     <!-- T241: slash command panel + Choose Model sheet -->
+    <string name="slash_menu_header">Commands</string>
+    <string name="slash_menu_count">%1$d items</string>
     <string name="slash_compact_subtitle">Compress conversation history into summary</string>
     <string name="slash_memory_writes_on">Writes on — tap to toggle</string>
     <string name="slash_memory_writes_off">Writes off — tap to toggle</string>

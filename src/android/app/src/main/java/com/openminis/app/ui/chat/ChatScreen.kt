@@ -354,8 +354,28 @@ private fun slashPickerHeight(
     }
 }
 
-/** Rows visible in the picker band before it starts scrolling. */
 /**
+ * [T-slash-sheet-visual] Band height for the slash sheet: 4 single-line rows of
+ * 46dp + the "Commands / N items" header (28dp) + 6dp of top and bottom inset.
+ *
+ * Kept separate from [slashPickerHeight] because the mention picker still uses
+ * the older two-line row metrics; sharing one function would have meant either
+ * regressing the mention list or threading a second metric set through it.
+ * Scales with the system font like the mention band does, up to a ceiling that
+ * leaves the composer reachable on a small screen.
+ */
+@Composable
+private fun slashSheetHeight(): Dp {
+    val fixed = 224.dp
+    val fontScale = LocalDensity.current.fontScale
+    if (fontScale <= 1f) return fixed
+    return with(LocalDensity.current) {
+        val rowHeight = maxOf(14.sp.toDp() * 1.2f, 18.dp)
+        (rowHeight * SLASH_PICKER_VISIBLE_ROWS + 40.dp).coerceIn(fixed, 320.dp)
+    }
+}
+
+/** Rows visible in the picker band before it starts scrolling. *//**
  * [T-android-fab-up-anr] How many viewport-sized probes the scroll-to-previous-
  * turn fallback may spend hunting an off-screen row.
  *
@@ -5709,10 +5729,12 @@ fun ChatScreen(
                                 ): androidx.compose.ui.unit.IntOffset {
                                     // Anchor: top-edge of the composer column. Place
                                     // the popup so its bottom sits 12dp above that edge.
-                                    // T301: bumped from 6dp — at 6dp the panel was
-                                    // visually glued to the composer; 12dp gives a
-                                    // clear breathing gap matching the iOS spacing.
-                                    val gap = 12
+                                    // T301: 6dp→12dp→8dp. 12dp read as a second,
+                                    // separate surface floating over the card;
+                                    // 8dp is the gap the composer uses internally
+                                    // between its own rows, so the menu and the
+                                    // card now read as one stacked unit.
+                                    val gap = 8
                                     val x = ((anchorBounds.left + anchorBounds.right - popupContentSize.width) / 2)
                                         .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
                                     val y = (anchorBounds.top - popupContentSize.height - gap)
@@ -5746,7 +5768,7 @@ fun ChatScreen(
                         // Skills + built-ins from pushing the menu past
                         // the input bar / off the top of the screen.
                         val slashListState = androidx.compose.foundation.lazy.rememberLazyListState()
-                        Box(
+                        Column(
                             modifier = Modifier
                                 // [T-android-slash-popup-width] Match the
                                 // composer, not the window. A Popup is its own
@@ -5766,12 +5788,43 @@ fun ChatScreen(
                                     },
                                 )
                                 .padding(horizontal = 12.dp)
-                                // T240: keep a thin visible border instead of the
-                                // diffuse 8dp halo that bled out past the panel edge.
-                                .shadow(elevation = 3.dp, shape = RoundedCornerShape(10.dp))
-                                .background(ChatColors.inputBg, RoundedCornerShape(10.dp))
-                                .border(0.5.dp, ChatColors.toolBorder, RoundedCornerShape(10.dp)),
+                                // [T-slash-sheet-visual] Same corner language as the
+                                // composer card (18dp), white surface, 0.5dp hairline
+                                // and a restrained shadow. The old 10dp radius + 3dp
+                                // diffuse halo + tinted fill made the panel look like
+                                // a detached dropdown from another app.
+                                .shadow(elevation = 6.dp, shape = RoundedCornerShape(18.dp))
+                                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(18.dp))
+                                .border(0.5.dp, ChatColors.toolBorder, RoundedCornerShape(18.dp))
+                                .padding(top = 6.dp, bottom = 6.dp),
                         ) {
+                            // [T-slash-sheet-visual] Section header: what this panel
+                            // is and how many entries it holds. Without it the first
+                            // row started flush at the card edge and the panel read
+                            // as an unlabelled list.
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.slash_menu_header),
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 0.6.sp,
+                                    color = ChatColors.secondaryText.copy(alpha = 0.8f),
+                                )
+                                Spacer(modifier = Modifier.weight(1f))
+                                Text(
+                                    text = stringResource(
+                                        R.string.slash_menu_count,
+                                        filteredSlashCommands.size,
+                                    ),
+                                    fontSize = 11.sp,
+                                    color = ChatColors.secondaryText.copy(alpha = 0.6f),
+                                )
+                            }
                             androidx.compose.foundation.lazy.LazyColumn(
                                 state = slashListState,
                                 modifier = Modifier
@@ -5779,7 +5832,7 @@ fun ChatScreen(
                                     // [T-android-slash-picker-fontscale] Defaults
                                     // match this list's own row (14sp/11sp text,
                                     // 7dp padding, 18dp icon).
-                                    .height(slashPickerHeight())
+                                    .height(slashSheetHeight())
                                     .verticalScrollbar(slashListState),
                             ) {
                             itemsIndexed(filteredSlashCommands, key = { _, c -> c.id }) { index, cmd ->
@@ -5845,9 +5898,13 @@ fun ChatScreen(
                                             } else it
                                         }
                                         // [T-android-slash-menu-density] Tighter
-                                        // vertical padding (10→7) so slash rows
-                                        // read as compact as iOS, not sparse.
-                                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                                        // vertical padding (10→7→row floor only) so
+                                        // slash rows read as compact as iOS, not sparse.
+                                        // [T-slash-sheet-visual] 46dp floor replaces the
+                                        // internal padding: one line of text centres in a
+                                        // fixed row instead of the row growing with font.
+                                        .heightIn(min = 46.dp)
+                                        .padding(horizontal = 14.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Icon(
@@ -5862,24 +5919,27 @@ fun ChatScreen(
                                             text = "/${cmd.title.lowercase()}",
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.SemiBold,
+                                            fontFamily = FontFamily.Monospace,
                                             color = titleColor,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
-                                        // Cap to one line + ellipsis (mirrors
-                                        // iOS T-slash-picker-product-rules
-                                        // 051896e2). Long Skill descriptions
-                                        // would otherwise stretch the row,
-                                        // breaking the locked 4-row band and
-                                        // crowding the menu visually.
-                                        Text(
-                                            text = cmd.subtitle,
-                                            fontSize = 11.sp,
-                                            color = subtitleColor,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
                                     }
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    // [T-slash-sheet-visual] Description rides the
+                                    // right edge on the same line as the command, the
+                                    // way the design sheet reads. The old two-line row
+                                    // (title over subtitle) doubled the row height and
+                                    // made a four-row panel look crowded.
+                                    Text(
+                                        text = cmd.subtitle,
+                                        modifier = Modifier.weight(1f),
+                                        fontSize = 12.5.sp,
+                                        color = subtitleColor.copy(alpha = 0.72f),
+                                        textAlign = TextAlign.End,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                     if (cmd.id == "memory") {
                                         Icon(
                                             imageVector = if (memoryOnState) AppIcons.CheckBox else AppIcons.Block,
@@ -6648,6 +6708,7 @@ fun ChatScreen(
                     // Text field (iOS: placeholder "Message Minis", no border)
                     run {
                         val interactionSource = remember { MutableInteractionSource() }
+                        Column(modifier = Modifier.fillMaxWidth()) {
                         // [T-android-composer-placeholder-rotation] Which entry
                         // of the placeholder pool is showing, and whether the
                         // composer has ever been focused in this session.
@@ -6806,6 +6867,29 @@ fun ChatScreen(
                                 tracedScrollToItem("SEND-PATH(keyboard-imeAction)/settle", 0, 0)
                             }
                             true
+                        }
+                        // [T-slash-sheet-visual] The rotating feature hint no longer
+                        // takes over the placeholder: "Message <soul>" stays put and
+                        // the hint rides above the card as 12sp / 42% text, hidden
+                        // while either menu is open so the two labels never compete.
+                        val hintSoulName by com.openminis.app.agent.SoulStore
+                            .cachedMetadata.collectAsState()
+                        if (inputText.isEmpty() && !showSlashMenu && !showMentionMenu) {
+                            Text(
+                                text = composerPlaceholderText(
+                                    placeholderIndex.coerceAtLeast(1),
+                                    hintSoulName.name,
+                                ),
+                                modifier = Modifier.padding(
+                                    start = 14.dp,
+                                    end = 14.dp,
+                                    bottom = 6.dp,
+                                ),
+                                fontSize = 12.sp,
+                                color = ChatColors.secondaryText.copy(alpha = 0.42f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                         BasicTextField(
                             value = inputFieldValue,
@@ -7167,9 +7251,15 @@ fun ChatScreen(
                                         // page turn cross-fades. Usage entries
                                         // of the focus rotation draw the same
                                         // way, from the latest figures.
+                                        // [T-slash-sheet-visual] The pool rotation is
+                                        // retired from the placeholder itself: the
+                                        // composer always reads "Message <soul>", and
+                                        // the rotating copy moved above the card. The
+                                        // usage line still borrows this slot — it is
+                                        // transient and about the same turn.
                                         Crossfade(
                                             targetState = shownHint?.let { -1 - (it.generation * 2 + usagePage) }
-                                                ?: placeholderIndex,
+                                                ?: ComposerPlaceholderRotation.DEFAULT_INDEX,
                                             animationSpec = tween(durationMillis = fadeMs),
                                             label = "composerPlaceholder",
                                         ) { key ->
@@ -7231,6 +7321,7 @@ fun ChatScreen(
                                 }
                             },
                         )
+                            }
                     }
 
                     // Button row below text field (iOS layout: + / ... mic send)

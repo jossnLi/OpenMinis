@@ -1745,6 +1745,8 @@
     <string name="mount_detail_name_invalid">挂载名称不能为空，不能包含 \'/\'，也不能是 \'.\' 或 \'..\'</string>
     <string name="mount_path_unavailable">路径不可用</string>
     <string name="mount_add_failed">无法添加挂载，名称可能已被使用或无效。</string>
+    <string name="slash_menu_header">命令</string>
+    <string name="slash_menu_count">%1$d 项</string>
     <string name="slash_compact_subtitle">压缩对话历史为摘要</string>
     <string name="slash_memory_writes_on">写入已开启 — 点击切换</string>
     <string name="slash_memory_writes_off">写入已关闭 — 点击切换</string>
