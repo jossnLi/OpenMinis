@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openminis.app.R
+import com.openminis.app.ui.components.SectionTextField
 import com.openminis.app.ui.components.MinisButton
 import com.openminis.app.ui.components.MinisOutlinedButton
 import com.openminis.app.ui.components.MinisTextButton
@@ -328,26 +329,29 @@ fun SoulSettingsScreen(onBack: () -> Unit) {
         SettingsSection(
             header = stringResource(R.string.soul_section_identity),
         ) {
-            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                OutlinedTextField(
+            // [T-settings-field-row] Name and style are label–value rows now.
+            // Two stacked outlined boxes with floating labels read as a form
+            // bolted onto the section; as rows they sit on the same card rhythm
+            // as every other setting, with no border to compete with the
+            // language row below them.
+            Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                SectionTextField(
+                    rowLabel = stringResource(R.string.soul_field_name),
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.soul_field_name)) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(8.dp))
                 // Emoji field intentionally removed — identity emoji is
                 // locked to ✨; only name / style / lang are editable.
-                OutlinedTextField(
+                SectionTextField(
+                    rowLabel = stringResource(R.string.soul_field_style),
                     value = style,
                     onValueChange = { style = it },
-                    label = { Text(stringResource(R.string.soul_field_style)) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 LangPicker(lang = lang, onLangChange = { lang = it })
+                Spacer(Modifier.height(4.dp))
             }
         }
 

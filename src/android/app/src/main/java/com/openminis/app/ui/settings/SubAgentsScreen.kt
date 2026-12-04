@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.components.SectionTextField
 import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -296,14 +297,13 @@ fun SubAgentDetailScreen(agentId: String, onBack: () -> Unit) {
             }
         } else {
             SettingsSection(footer = error) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    OutlinedTextField(
+                Column(Modifier.padding(vertical = 4.dp)) {
+                    SectionTextField(
+                        rowLabel = stringResource(R.string.sub_agent_name),
                         value = name,
                         onValueChange = { name = it.take(SubAgentLimits.NAME_MAX_LENGTH) },
-                        label = { Text(stringResource(R.string.sub_agent_name)) },
                         singleLine = true,
                         isError = error != null,
-                        modifier = Modifier.fillMaxWidth(),
                     )
                     FieldCounter(name.length, SubAgentLimits.NAME_MAX_LENGTH)
                 }
