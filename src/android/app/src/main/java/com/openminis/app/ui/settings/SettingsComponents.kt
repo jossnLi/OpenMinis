@@ -80,6 +80,12 @@ fun SettingsScaffold(
     // (CenterAlignedTopAppBar) for iOS-modal-style edit screens. Default
     // keeps the start-aligned TopAppBar.
     centerTitle: Boolean = false,
+    // [T-android-scaffold-title-slot] Optional rich title: a brand mark plus a
+    // second line. Screens whose subject is an entity (a provider instance, an
+    // account) need to say WHICH one and WHAT it is; a single string cannot,
+    // and the previous workaround — repeating the type in the first card — spent
+    // a whole section on a caption. Null keeps every existing caller unchanged.
+    titleContent: (@Composable () -> Unit)? = null,
     floatingActionButton: @Composable (() -> Unit)? = null,
     scrollable: Boolean = true,
     // [T-android-storage-usage-cache] Optional bottom action bar (e.g. a
@@ -90,10 +96,14 @@ fun SettingsScaffold(
     Scaffold(
         topBar = {
             val titleSlot: @Composable () -> Unit = {
-                Text(
-                    title,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                if (titleContent != null) {
+                    titleContent()
+                } else {
+                    Text(
+                        title,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
             val navigationSlot: @Composable () -> Unit = {
                 when {

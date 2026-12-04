@@ -4,6 +4,8 @@ import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -144,7 +146,30 @@ fun ModelGroupsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.model_groups_model_groups)) },
+                // [T-modelgroups-two-line-title] Two-line title: the label alone
+                // said "Model Groups" on a screen whose first question is "how
+                // many do I have and how many models do they hold?". Both
+                // numbers were only obtainable by counting rows and reading each
+                // subtitle. Distinct entry ids — not the sum of member counts —
+                // because one model can sit in several groups, and a total that
+                // double-counts it is a wrong number, not a total.
+                title = {
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            text = stringResource(R.string.model_groups_model_groups),
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.model_groups_summary,
+                                groups.size,
+                                groups.flatMap { it.memberEntryIds }.distinct().size,
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(AppIcons.ArrowLeft, contentDescription = stringResource(R.string.model_group_detail_back))
@@ -224,7 +249,10 @@ fun ModelGroupsScreen(
                             Box(
                                 modifier = Modifier.cardRow(
                                     isFirst = index == 0,
-                                    isLast = index == groups.lastIndex,
+                                    // Not the last visual row any more: the
+                                    // "New group" row below closes the card, so
+                                    // every group row keeps square bottom corners.
+                                    isLast = false,
                                 ),
                             ) {
                                 // [T-android-swipe-row-actions] Swipe left for
@@ -271,6 +299,45 @@ fun ModelGroupsScreen(
                     }
                 }
 
+                // [T-modelgroups-new-group-row] "New group" as the last row of
+                // the groups card, not only as a "+" in the top bar.
+                //
+                // The plus is a 24dp glyph in a corner the eye reaches last, and
+                // it says nothing about what it creates. A row at the end of the
+                // list — where a user who has scrolled past every group already
+                // is — names the action, and it is the same shape as the rows
+                // above it, because creating a group is the natural next row in
+                // this list.
+                item("new_group_row") {
+                    Column {
+                        SectionDividerInsetCard()
+                        Box(
+                            modifier = Modifier.cardRow(isFirst = false, isLast = true),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { showNewGroupDialog = true }
+                                    .heightIn(min = 48.dp)
+                                    .padding(horizontal = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Add,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = stringResource(R.string.model_groups_new_group),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                    }
+                }
                 // T313 — Section 2 (Defaults). Two dropdown rows in one card
                 // with SectionDivider between them, footer caption outside.
                 item("defaults_section_spacer") {
@@ -904,14 +971,23 @@ private fun GroupRow(
      */
     dragHandleModifier: Modifier? = null,
 ) {
-    val memberNames = group.memberEntryIds.mapNotNull { entryId ->
-        config.modelEntries.find { it.id == entryId }?.model?.displayName
-    }
-    val preview = if (memberNames.size <= 3) {
-        memberNames.joinToString(", ")
-    } else {
-        memberNames.take(3).joinToString(", ") + " +${memberNames.size - 3}"
-    }
+    // [T-modelgroups-member-marks] The row used to spend a third line listing
+    // up to three member names ("GPT-5, o4-mini, Claude Sonnet 4.6 +2"), which
+    // was truncated by the next long model name and answered the wrong
+    // question: at this level the user is deciding WHICH group to open, and a
+    // group is told apart by the vendors it draws on, not by an exhaustive
+    // roster. The stack below shows that in one 18dp strip, and the full list
+    // is still one tap away inside the group.
+    val memberProviderTypes = group.memberEntryIds
+        .mapNotNull { entryId ->
+            val instanceId = config.modelEntries
+                .find { it.id == entryId }
+                ?.providerInstanceId
+                ?: return@mapNotNull null
+            config.instances.find { it.id == instanceId }?.providerType
+        }
+        .distinct()
+        .take(3)
     val isPrimary = config.defaultPrimaryGroupId == group.id
     val isSub = config.defaultSubGroupId == group.id
     val strategyLabel = when (group.strategy) {
@@ -991,10 +1067,28 @@ private fun GroupRow(
             // because it's still the source of truth for what's in the
             // group; the parenthetical reports disabled count.
             val disabledCount = totalMembers - enabledMembers
-            val subtitleText = if (disabledCount > 0) {
-                "$strategyLabel · $totalMembers models ($disabledCount disabled)"
-            } else {
-                "$strategyLabel · $totalMembers models"
+            // Models first, strategy second: "3 models · Load balanced" answers
+            // "how big is this group, and what does it do when it runs" in the
+            // order those are asked. The old order led with "Fallback", a word
+            // that means nothing until you know there is something to fall back
+            // from.
+            val subtitleText = buildString {
+                append(
+                    stringResource(
+                        R.string.model_groups_row_meta,
+                        totalMembers,
+                        strategyLabel,
+                    ),
+                )
+                if (disabledCount > 0) {
+                    append(" · ")
+                    append(
+                        stringResource(
+                            R.string.model_groups_row_disabled,
+                            disabledCount,
+                        ),
+                    )
+                }
             }
             Text(
                 text = subtitleText,
@@ -1002,19 +1096,46 @@ private fun GroupRow(
                 color = if (allDisabled) MaterialTheme.colorScheme.error
                         else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (preview.isNotEmpty()) {
-                Text(
-                    text = preview,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline,
-                    maxLines = 1,
-                )
-            }
+        }
+        if (memberProviderTypes.isNotEmpty()) {
+            GroupMemberMarkStack(memberProviderTypes)
+            Spacer(Modifier.width(6.dp))
         }
         Icon(
             AppIcons.KeyboardArrowRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/**
+ * [T-modelgroups-member-marks] Up to three overlapping brand marks, one per
+ * vendor the group draws on.
+ *
+ * Overlap, not spacing: three marks at 6dp apart read as three separate items
+ * competing with the chevron for the row's right edge, while a 6dp overlap
+ * reads as one stack — "these together". The 1dp surface ring around each mark
+ * is what keeps the overlapping shapes legible instead of a smear of colour,
+ * the same trick iOS uses for avatar stacks.
+ */
+@Composable
+private fun GroupMemberMarkStack(types: List<com.openminis.app.data.model.ProviderType>) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy((-6).dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        types.forEach { type ->
+            Box(
+                modifier = Modifier
+                    .size(18.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(1.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                ProviderBrandMark(type, size = 15.dp)
+            }
+        }
     }
 }

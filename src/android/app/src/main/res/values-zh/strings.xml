@@ -1059,6 +1059,8 @@
     <string name="provider_refresh_result_kept">刷新失败：%1$s。已保留当前列表。</string>
     <string name="provider_refresh_result_builtin">无法获取服务商的模型列表（%1$s），已补上 Minis 内置的 %2$d 个模型。</string>
     <string name="provider_refresh_result_fallback">服务商的模型列表不可用（%1$s），已改用公开目录：%2$d 个模型。</string>
+    <string name="provider_detail_fetch_models">从服务商拉取模型</string>
+    <string name="provider_detail_context_length">%1$s 上下文</string>
     <string name="provider_detail_add_custom_model">添加自定义模型</string>
     <string name="provider_detail_delete_provider">删除 AI 服务商</string>
     <string name="provider_detail_delete_model">Delete Model</string>
@@ -1185,6 +1187,9 @@
     <string name="model_group_detail_context_limit_unavailable">分组成员未声明上下文窗口，无法启用上限。请先添加模型或检查模型元数据。</string>
     <string name="model_group_detail_context_limit_runtime_capped">当前分组成员最大 ctx=%1$s，配置值 %2$s 会被运行时裁剪。配置值已保留，添加更高上下文模型后会重新生效。</string>
     <string name="model_groups_model_groups">模型分组</string>
+    <string name="model_groups_summary">%1$d 个分组 · %2$d 个模型</string>
+    <string name="model_groups_row_meta">%1$d 个模型 · %2$s</string>
+    <string name="model_groups_row_disabled">%1$d 个不可用</string>
     <string name="model_groups_new_group">新建分组</string>
     <string name="model_groups_no_model_groups">暂无模型分组</string>
     <string name="model_groups_groups_let_you_combine_models_for_fallba">模型分组可实现回退或负载均衡。</string>

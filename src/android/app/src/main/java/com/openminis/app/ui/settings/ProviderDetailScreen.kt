@@ -171,9 +171,66 @@ fun ProviderDetailScreen(
 
     val exportContext = androidx.compose.ui.platform.LocalContext.current
 
+    // [T-provider-detail-fetch-cta] One refresh implementation. It used to be an
+    // inline lambda on a row inside the Models card, where the page's single
+    // real action read as one more setting between "Thinking Rules" and the
+    // model list. It is now the bottom primary button.
+    fun refreshModels() {
+        if (isRefreshing) return
+        isRefreshing = true
+        refreshAuthError = false
+        refreshOutcome = null
+        scope.launch {
+            try {
+                // [T-codex-dynamic-discovery GH#319] forceRefresh: this is the
+                // manual tap, which must bypass the discovery cache — a Refresh
+                // that returns a cached list is not one.
+                refreshOutcome = providerRepository.refreshModels(instance, forceRefresh = true)
+                AppLogger.info(TAG, "Refreshed models for ${instance.id}")
+            } catch (e: com.openminis.app.data.repository.CodexDiscoveryAuthException) {
+                AppLogger.warning(TAG, "Refresh rejected credential: ${e.message}")
+                refreshAuthError = true
+            } finally {
+                isRefreshing = false
+            }
+        }
+    }
+
     SettingsScaffold(
         title = instance.label,
         onBack = onBack,
+        // [T-android-scaffold-title-slot] Two-line title: the mark says which
+        // vendor, the label says which instance, the second line says where it
+        // points and how much it brings. The old single-line title repeated the
+        // label and left the endpoint to a card three scrolls down.
+        titleContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ProviderBrandMark(instance.providerType, size = 26.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        text = instance.label,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = detailSubtitle(instance) +
+                            if (entries.isNotEmpty()) {
+                                " · " + stringResource(
+                                    R.string.provider_list_models_count,
+                                    entries.size,
+                                )
+                            } else {
+                                ""
+                            },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
+        },
         actions = {
             IconButton(onClick = {
                 AppLogger.info(TAG, "Export instance ${instance.id} (${instance.label})")
@@ -590,57 +647,9 @@ fun ProviderDetailScreen(
         SettingsSection(
             header = stringResource(R.string.provider_detail_models_count_header, entries.size),
         ) {
-            // Refresh action sits as the first row, mirroring the iOS
-            // tap-to-refresh affordance in the section header area.
-            SettingsRow(
-                title = stringResource(if (isRefreshing) R.string.provider_refreshing_models else R.string.provider_refresh_model_list),
-                subtitle = refreshOutcome?.let { o ->
-                    val error = o.vendorError
-                    when {
-                        error == null -> stringResource(R.string.provider_refresh_result_ok, o.total, o.added)
-                        // [FIX-261025-18] Nothing from the provider, but the
-                        // built-in models it lacked were added.
-                        o.source == com.openminis.app.data.repository.ProviderRepository.ModelRefreshSource.KEPT && o.added > 0 ->
-                            stringResource(R.string.provider_refresh_result_builtin, error, o.added)
-                        o.source == com.openminis.app.data.repository.ProviderRepository.ModelRefreshSource.KEPT ->
-                            stringResource(R.string.provider_refresh_result_kept, error)
-                        else -> stringResource(R.string.provider_refresh_result_fallback, error, o.total)
-                    }
-                },
-                onClick = if (isRefreshing) {
-                    null
-                } else {
-                    {
-                        isRefreshing = true
-                        refreshAuthError = false
-                        refreshOutcome = null
-                        scope.launch {
-                            try {
-                                // [T-codex-dynamic-discovery GH#319]
-                                // forceRefresh: this is the manual Refresh tap,
-                                // which must bypass the discovery cache — a
-                                // Refresh that returns a cached list is not one.
-                                refreshOutcome = providerRepository.refreshModels(instance, forceRefresh = true)
-                                AppLogger.info(TAG, "Refreshed models for ${instance.id}")
-                            } catch (e: com.openminis.app.data.repository.CodexDiscoveryAuthException) {
-                                AppLogger.warning(TAG, "Refresh rejected credential: ${e.message}")
-                                refreshAuthError = true
-                            } finally {
-                                isRefreshing = false
-                            }
-                        }
-                    }
-                },
-                showChevron = false,
-                trailing = {
-                    Icon(
-                        AppIcons.Refresh,
-                        contentDescription = stringResource(R.string.provider_detail_refresh_models),
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                },
-                showDivider = entries.isNotEmpty() || true,
-            )
+            // The refresh row that used to sit here moved to the bottom primary
+            // button (see refreshModels). Keeping both would have made "Refresh"
+            // the first and last thing on the page.
 
             // One row for both lists, so a hidden row behaves exactly like a
             // visible one apart from its dimming and menu label.
@@ -696,7 +705,25 @@ fun ProviderDetailScreen(
                         // [T-android-hidden-models-group] No " • Hidden"
                         // suffix: a hidden row now sits under the Hidden
                         // models group, which already says so.
-                        subtitle = entry.model.id,
+                        //
+                        // [T-model-row-context-length] The id alone left the
+                        // most decision-relevant number on this screen — how
+                        // much this model can hold — visible only after opening
+                        // it. "400K context" next to the id costs no extra row
+                        // (the subtitle already wraps to 3 lines).
+                        subtitle = buildString {
+                            append(entry.model.id)
+                            val ctx = entry.model.contextWindowTokens
+                            if (ctx > 0) {
+                                append(" · ")
+                                append(
+                                    stringResource(
+                                        R.string.provider_detail_context_length,
+                                        contextWindowLabel(ctx),
+                                    ),
+                                )
+                            }
+                        },
                         // onClick = null so SettingsRow doesn't add a second
                         // clickable that would swallow the long-press. The
                         // wrapping Box owns both gestures.
@@ -813,16 +840,62 @@ fun ProviderDetailScreen(
             }
         }
 
-        // Pure-action rows render as standalone buttons — no Section/Card wrap.
-        // Match iOS visual: button sits on the page background with horizontal
-        // gutter padding only. The 20dp top padding mirrors SettingsSection's
-        // top spacing so the rhythm against the cards above stays consistent.
-        MinisOutlinedButton(
+        // ── Primary action: fetch the model list ──
+        // Black capsule on the page background (same weight as the session
+        // list's "New chat"), with the secondary "add a model by hand" reduced
+        // to a text button under it. The two used to be an outlined button and a
+        // list row of equal weight, so the page had no main action at all.
+        MinisButton(
+            onClick = { refreshModels() },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(top = 24.dp),
+            enabled = !isRefreshing,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.onSurface,
+                contentColor = MaterialTheme.colorScheme.surface,
+            ),
+        ) {
+            Icon(
+                AppIcons.Refresh,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                stringResource(
+                    if (isRefreshing) R.string.provider_refreshing_models
+                    else R.string.provider_detail_fetch_models,
+                ),
+            )
+        }
+        // What the last fetch did, stated under the button that caused it: a
+        // silent no-op reads as a broken button.
+        refreshOutcome?.let { o ->
+            val error = o.vendorError
+            val message = when {
+                error == null -> stringResource(R.string.provider_refresh_result_ok, o.total, o.added)
+                o.source == com.openminis.app.data.repository.ProviderRepository.ModelRefreshSource.KEPT && o.added > 0 ->
+                    stringResource(R.string.provider_refresh_result_builtin, error, o.added)
+                o.source == com.openminis.app.data.repository.ProviderRepository.ModelRefreshSource.KEPT ->
+                    stringResource(R.string.provider_refresh_result_kept, error)
+                else -> stringResource(R.string.provider_refresh_result_fallback, error, o.total)
+            }
+            Text(
+                text = message,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp),
+            )
+        }
+
+        MinisTextButton(
             onClick = onAddCustomModel,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .padding(top = 20.dp),
+                .padding(top = 4.dp),
         ) {
             Text(stringResource(R.string.provider_detail_add_custom_model))
         }
@@ -1252,6 +1325,26 @@ private fun ApiKeyCredentialBlock(
     }
 }
 
+/**
+ * [T-android-scaffold-title-slot] Second title line: where this instance points
+ * and what it brings. A stock endpoint has no host worth printing, so it shows
+ * the protocol family instead of repeating the label.
+ */
+private fun detailSubtitle(instance: com.openminis.app.data.model.ProviderInstance): String =
+    instance.customBaseURL?.trim()?.takeIf { it.isNotEmpty() }?.let { url ->
+        runCatching { java.net.URI(url).host }.getOrNull()?.takeIf { it.isNotEmpty() } ?: url
+    } ?: instance.providerType.displayName
+
+/** 400_000 → "400K", 1_048_576 → "1M". */
+private fun contextWindowLabel(tokens: Int): String = when {
+    tokens >= 1_000_000 -> {
+        val millions = tokens / 1_000_000.0
+        if (millions % 1.0 == 0.0) "${millions.toInt()}M"
+        else String.format(java.util.Locale.US, "%.1fM", millions)
+    }
+    tokens >= 1_000 -> "${tokens / 1_000}K"
+    else -> tokens.toString()
+}
 private fun maskedKey(key: String): String {
     if (key.length <= 10) return key.replace(Regex("."), "•")
     return key.take(6) + "..." + key.takeLast(4)

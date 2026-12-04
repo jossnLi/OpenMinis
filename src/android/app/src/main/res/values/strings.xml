@@ -1155,6 +1155,8 @@
     <string name="provider_refresh_result_kept">Couldn\'t refresh: %1$s. The current list was kept.</string>
     <string name="provider_refresh_result_builtin">Couldn\'t get the provider\'s list (%1$s). Added %2$d models built into Minis.</string>
     <string name="provider_refresh_result_fallback">The provider\'s list was unavailable (%1$s); used the public catalog: %2$d models.</string>
+    <string name="provider_detail_fetch_models">Fetch models from provider</string>
+    <string name="provider_detail_context_length">%1$s context</string>
     <string name="provider_detail_add_custom_model">Add Custom Model</string>
     <string name="provider_detail_delete_provider">Delete Provider</string>
     <string name="provider_detail_delete_model">Delete Model</string>
@@ -1289,6 +1291,9 @@
     <string name="model_group_detail_context_limit_unavailable">Group members did not declare a context window — cannot apply a limit. Add a model or check model metadata first.</string>
     <string name="model_group_detail_context_limit_runtime_capped">Current member max ctx=%1$s; saved %2$s will be clipped at runtime. The saved value is preserved and re-applies if you add a higher-context model.</string>
     <string name="model_groups_model_groups">Model Groups</string>
+    <string name="model_groups_summary">%1$d groups · %2$d models</string>
+    <string name="model_groups_row_meta">%1$d models · %2$s</string>
+    <string name="model_groups_row_disabled">%1$d disabled</string>
     <string name="model_groups_new_group">New Group</string>
     <string name="model_groups_no_model_groups">No model groups</string>
     <string name="model_groups_groups_let_you_combine_models_for_fallba">Groups let you combine models for fallback or load balancing.</string>
