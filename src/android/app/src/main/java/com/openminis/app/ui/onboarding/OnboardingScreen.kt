@@ -47,6 +47,7 @@ import com.openminis.app.data.model.ModelGroup
 import com.openminis.app.data.model.ProviderInstance
 import com.openminis.app.data.model.ProviderType
 import com.openminis.app.data.repository.ProviderRepository
+import com.openminis.app.ui.components.SectionTextField
 import com.openminis.app.ui.components.MinisButton
 import com.openminis.app.ui.components.MinisTextButton
 import com.openminis.app.ui.theme.AppIcons
@@ -216,11 +217,11 @@ private fun ApiKeyStep(
 
             Spacer(Modifier.height(16.dp))
 
-            OutlinedTextField(
+            SectionTextField(
+                rowLabel = stringResource(R.string.onboarding_provider_api_key_label, selectedType.displayName),
+                rowLabelWidth = 132.dp,
                 value = apiKey,
                 onValueChange = { apiKey = it; saved = false },
-                label = { Text(stringResource(R.string.onboarding_provider_api_key_label, selectedType.displayName)) },
-                modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
 

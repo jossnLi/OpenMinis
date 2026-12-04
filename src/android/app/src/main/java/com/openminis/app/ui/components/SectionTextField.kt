@@ -97,6 +97,8 @@ fun SectionTextField(
      * rendering, which sheet and dialog callers still rely on.
      */
     rowLabel: String? = null,
+    /** Field-name column width for the [rowLabel] row; widen for longer captions. */
+    rowLabelWidth: Dp = 92.dp,
 ) {
     if (rowLabel != null) {
         SectionLabelFieldRow(
@@ -104,6 +106,7 @@ fun SectionTextField(
             value = value,
             onValueChange = onValueChange,
             modifier = modifier,
+            labelWidth = rowLabelWidth,
             enabled = enabled,
             readOnly = readOnly,
             placeholder = placeholder,
