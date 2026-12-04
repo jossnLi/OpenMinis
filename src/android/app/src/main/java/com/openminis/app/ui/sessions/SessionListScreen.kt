@@ -2597,36 +2597,31 @@ private fun SessionItemContent(
                         )
                     },
                 )
-                // Export submenu (JSON / Plain Text)
-                var showExportSub by remember { mutableStateOf(false) }
+                // [T-mainflow-p9] Export was an in-place expander: one tap to
+                // reveal, then two label-only rows indented 24dp with no icon,
+                // the menu growing under the finger and shifting everything
+                // below it. Two flat entries state the same choice in one tap
+                // and keep the icon-plus-label grid every other row follows.
                 DropdownMenuItem(
-                    text = {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.sessionlist_export))
-                            Icon(AppIcons.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(16.dp))
-                        }
+                    text = { Text(stringResource(R.string.sessionlist_export_json)) },
+                    onClick = {
+                        showContextMenu = false
+                        onExportRequest(session, "json")
                     },
-                    onClick = { showExportSub = !showExportSub },
                     leadingIcon = {
-                        Icon(AppIcons.Share, contentDescription = null)
+                        Icon(AppIcons.Code, contentDescription = null)
                     },
                 )
-                if (showExportSub) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.sessionlist_export_json), modifier = Modifier.padding(start = 24.dp)) },
-                        onClick = {
-                            showContextMenu = false
-                            onExportRequest(session, "json")
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.sessionlist_export_plain), modifier = Modifier.padding(start = 24.dp)) },
-                        onClick = {
-                            showContextMenu = false
-                            onExportRequest(session, "text")
-                        },
-                    )
-                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.sessionlist_export_plain)) },
+                    onClick = {
+                        showContextMenu = false
+                        onExportRequest(session, "text")
+                    },
+                    leadingIcon = {
+                        Icon(AppIcons.Description, contentDescription = null)
+                    },
+                )
                 // Edit Title & Category
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.sessionlist_edit_title_category)) },
