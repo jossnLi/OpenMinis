@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -803,13 +802,19 @@ private fun SettingsGlyphView(
 // ─── Title bar ────────────────────────────────────────────────────────────────
 
 /**
- * Inline title bar: back arrow and title on ONE row, 56dp tall.
+ * Inline title bar: back arrow at the start, title centred on the screen, 56dp
+ * tall — the same geometry as [com.openminis.app.ui.components.MinisTopBar].
  *
- * The mock's arrow ink starts 18.8dp from the screen edge with an 11.4dp gap to
- * the title's ink. A 40dp touch box (8dp of padding either side of the 24dp
- * glyph) reproduces the ink position under 4dp of row padding, and the title is
- * pulled 6dp into the box's empty right half; its -1.4dp lift is the same
- * optical compensation the mock applies, because CJK ink sits low in the em box.
+ * [T-settings-title-centred] It used to be a Row: a 40dp back box then a 21sp
+ * left-aligned title. Settings was the last page whose header did not centre its
+ * title, so landing here after any sub-page read as a different app — and the
+ * title's ink started at 50dp while every other header's title sits on the
+ * screen's centreline. Centring it with the standard 76dp gutters (which keep a
+ * long name clear of the arrow) and the shared 16sp / SemiBold / -0.22sp spec
+ * makes this header identical to the other 27.
+ *
+ * The old 1.4dp optical lift and 6dp pull were compensation for left-aligned CJK
+ * ink in a Row; a centred single line needs neither, so both are gone.
  */
 @Composable
 private fun SettingsTitleBar(
@@ -818,15 +823,15 @@ private fun SettingsTitleBar(
 ) {
     Surface(color = MaterialTheme.colorScheme.background) {
         Column(Modifier.statusBarsPadding()) {
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
-                    .padding(start = 4.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .height(56.dp),
             ) {
                 Box(
                     modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = 4.dp)
                         .size(width = 40.dp, height = 40.dp)
                         .clip(CircleShape)
                         .clickable(onClick = onBack),
@@ -839,14 +844,24 @@ private fun SettingsTitleBar(
                         modifier = Modifier.size(24.dp),
                     )
                 }
-                Text(
-                    text = title,
-                    fontSize = 21.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    modifier = Modifier.offset(x = (-6).dp, y = (-1.4).dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .fillMaxWidth()
+                        .padding(horizontal = 76.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = title,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = (-0.22).sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }
