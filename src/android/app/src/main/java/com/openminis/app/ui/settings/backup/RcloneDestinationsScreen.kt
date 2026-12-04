@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.openminis.app.R
+import com.openminis.app.ui.components.SectionTextField
 import com.openminis.app.ui.components.MinisButton
 import com.openminis.app.ui.components.MinisOutlinedButton
 import com.openminis.app.ui.components.MinisTextButton
@@ -296,14 +297,13 @@ internal fun AddServerForm(
             }
         }
 
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        Spacer(Modifier.height(4.dp))
+        SectionTextField(
+            rowLabel = stringResource(R.string.backup_dest_display_name),
             value = displayName,
             onValueChange = { displayName = it },
-            label = { Text(stringResource(R.string.backup_dest_display_name)) },
             singleLine = true,
             enabled = !busy,
-            modifier = Modifier.fillMaxWidth(),
         )
 
         backend.fields.forEach { f ->
@@ -316,15 +316,14 @@ internal fun AddServerForm(
             )
         }
 
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        Spacer(Modifier.height(4.dp))
+        SectionTextField(
+            rowLabel = stringResource(R.string.backup_dest_start_path),
             value = startPath,
             onValueChange = { startPath = it },
-            label = { Text(stringResource(R.string.backup_dest_start_path)) },
-            placeholder = { Text(stringResource(R.string.backup_dest_start_path_hint)) },
+            placeholder = stringResource(R.string.backup_dest_start_path_hint),
             singleLine = true,
             enabled = !busy,
-            modifier = Modifier.fillMaxWidth(),
         )
 
         // [T-android-rclone-tls-timeout] Shown ONLY after the server has been

@@ -62,6 +62,7 @@ import com.openminis.app.R
 import com.openminis.app.backup.BackupCategory
 import com.openminis.app.backup.BackupFormat
 import com.openminis.app.backup.BackupHistory
+import com.openminis.app.ui.components.SectionTextField
 import com.openminis.app.ui.components.MinisMenu
 import com.openminis.app.ui.components.MinisButton
 import com.openminis.app.ui.components.MinisOutlinedButton
@@ -401,11 +402,11 @@ private fun BackupTab(
             // pair: the user is typing the same secret twice and needs to
             // compare them, so revealing only one half would defeat the point.
             var revealPassphrase by remember { mutableStateOf(false) }
-            Column(Modifier.padding(16.dp)) {
-                OutlinedTextField(
+            Column(Modifier.padding(vertical = 4.dp)) {
+                SectionTextField(
+                    rowLabel = stringResource(R.string.backup_passphrase),
                     value = passphrase,
                     onValueChange = onPassphraseChange,
-                    label = { Text(stringResource(R.string.backup_passphrase)) },
                     singleLine = true,
                     enabled = !running,
                     // [T-android-backup-passphrase-keyboard] (GH#345)
@@ -439,13 +440,11 @@ private fun BackupTab(
                             )
                         }
                     },
-                    modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
+                SectionTextField(
+                    rowLabel = stringResource(R.string.backup_confirm_passphrase),
                     value = confirm,
                     onValueChange = onConfirmChange,
-                    label = { Text(stringResource(R.string.backup_confirm_passphrase)) },
                     singleLine = true,
                     enabled = !running,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -455,7 +454,6 @@ private fun BackupTab(
                         PasswordVisualTransformation()
                     },
                     isError = confirm.isNotEmpty() && confirm != passphrase,
-                    modifier = Modifier.fillMaxWidth(),
                 )
                 if (confirm.isNotEmpty() && confirm != passphrase) {
                     Text(
@@ -1148,15 +1146,15 @@ private fun RestoreTab(
         SettingsSection(
             footer = stringResource(R.string.backup_restore_passphrase_footer),
         ) {
-            Column(Modifier.padding(16.dp)) {
+            Column(Modifier.padding(vertical = 4.dp)) {
                 // [T-android-backup-passphrase-keyboard] (GH#345) Same
                 // treatment as the backup side — see the comment there for why
                 // the keyboard type matters beyond the masking.
                 var revealRestorePassphrase by remember { mutableStateOf(false) }
-                OutlinedTextField(
+                SectionTextField(
+                    rowLabel = stringResource(R.string.backup_passphrase),
                     value = passphrase,
                     onValueChange = onPassphraseChange,
-                    label = { Text(stringResource(R.string.backup_passphrase)) },
                     singleLine = true,
                     enabled = !running,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -1180,7 +1178,6 @@ private fun RestoreTab(
                             )
                         }
                     },
-                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }

@@ -27,6 +27,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -67,6 +68,7 @@ fun SectionLabelFieldRow(
     textAlign: TextAlign = TextAlign.End,
     isError: Boolean = false,
     fieldModifier: Modifier = Modifier,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -119,6 +121,7 @@ fun SectionLabelFieldRow(
             readOnly = readOnly,
             singleLine = true,
             keyboardOptions = keyboardOptions,
+            visualTransformation = visualTransformation,
             interactionSource = interactionSource,
             textStyle = TextStyle(
                 fontSize = 14.5.sp,

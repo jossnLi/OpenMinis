@@ -110,6 +110,7 @@ fun SectionTextField(
             keyboardOptions = keyboardOptions,
             isError = isError,
             fieldModifier = fieldModifier,
+            visualTransformation = visualTransformation,
             trailing = trailingIcon,
         )
         return
