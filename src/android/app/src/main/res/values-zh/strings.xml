@@ -619,6 +619,12 @@
     <string name="chat_input_placeholder_hint_2">输入 / 使用技能和快捷命令</string>
     <string name="chat_input_placeholder_hint_3">试试把文本拖进对话即可发送</string>
     <string name="chat_input_placeholder_hint_4">长按回复的任意位置，可全选并复制</string>
+    <string name="chat_empty_greeting">有什么可以帮你？</string>
+    <string name="chat_empty_subtitle">直接提问，或从下面任选一个开始。</string>
+    <string name="chat_empty_starter_1">总结一份文档</string>
+    <string name="chat_empty_starter_2">写代码或排查报错</string>
+    <string name="chat_empty_starter_3">对比几个备选方案</string>
+    <string name="chat_empty_starter_4">整理一个文件夹</string>
     <string name="browser_takeover">接管</string>
     <string name="browser_settings_done">完成</string>
     <string name="browser_settings_user_agent">用户代理</string>

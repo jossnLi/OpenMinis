@@ -685,6 +685,12 @@
     <string name="chat_input_placeholder_hint_2">Type / for SKILLs and quick commands</string>
     <string name="chat_input_placeholder_hint_3">Try dragging text into the chat to send it</string>
     <string name="chat_input_placeholder_hint_4">Long-press anywhere in a reply to select and copy it all</string>
+    <string name="chat_empty_greeting">What can I help with?</string>
+    <string name="chat_empty_subtitle">Ask anything, or start from one of these.</string>
+    <string name="chat_empty_starter_1">Summarize a document</string>
+    <string name="chat_empty_starter_2">Write or debug some code</string>
+    <string name="chat_empty_starter_3">Compare a few options</string>
+    <string name="chat_empty_starter_4">Organize a folder of files</string>
     <string name="browser_takeover">Takeover</string>
     <string name="browser_settings_done">Done</string>
     <string name="browser_settings_user_agent">User Agent</string>

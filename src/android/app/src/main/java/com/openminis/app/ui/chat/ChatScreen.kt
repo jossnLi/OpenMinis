@@ -5255,6 +5255,27 @@ fun ChatScreen(
                     listState = listState,
                     reverseLayout = true,
                 )
+                // [T-mainflow-p3] New-chat welcome. Drawn as an overlay in the
+                // message area's Box so the LazyColumn stays mounted: the first
+                // send just adds a row and the block disappears, with no layout
+                // swap and no scroll-state reset. Suppressed during the entry
+                // indicator so "…" is not covered.
+                if (flatItems.isEmpty() && !enteringSession) {
+                    ChatEmptyWelcome(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(horizontal = 24.dp),
+                        onPick = { text ->
+                            // Seed the composer instead of sending: the user
+                            // still gets to edit before anything leaves the
+                            // device.
+                            inputFieldValue = androidx.compose.ui.text.input.TextFieldValue(
+                                text = text,
+                                selection = androidx.compose.ui.text.TextRange(text.length),
+                            )
+                        },
+                    )
+                }
                 } // Box (selection scope)
                 } // CompositionLocalProvider
 
