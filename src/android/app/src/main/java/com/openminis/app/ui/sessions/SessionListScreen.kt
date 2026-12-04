@@ -1256,14 +1256,62 @@ fun SessionListScreen(
                 // even with no member: the list shows it rather than "no results".
                 if (sessions.isEmpty() && !(searchResultsActive && folderBlocks.isNotEmpty())) {
                     if (isSearchActive && searchQuery.isNotBlank()) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center,
+                        // [T-mainflow-p12-empty] An empty result used to be one
+                        // centred grey line, which read as a rendering glitch
+                        // rather than an answer: no icon, no context, and no way
+                        // back except finding the "cancel" in the bar above.
+                        // Now a small block states the outcome, repeats the
+                        // query, and offers the exit.
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 40.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    AppIcons.Search,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            Text(
+                                text = stringResource(R.string.search_empty_title),
+                                fontSize = 15.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center,
+                            )
+                            Spacer(Modifier.height(6.dp))
                             Text(
                                 text = stringResource(R.string.search_no_results, searchQuery),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 13.5.sp,
+                                lineHeight = 19.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                                textAlign = TextAlign.Center,
+                            )
+                            Spacer(Modifier.height(18.dp))
+                            Text(
+                                text = stringResource(R.string.search_empty_clear),
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .clickable {
+                                        viewModel.searchQuery.value = ""
+                                        viewModel.isSearchActive.value = false
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
                             )
                         }
                     } else if (configLoaded) {
