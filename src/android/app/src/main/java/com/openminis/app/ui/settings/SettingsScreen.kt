@@ -123,22 +123,22 @@ fun SettingsScreen(
                 footer = stringResource(R.string.settings_section_llm_providers_footer),
             ) {
                 SettingsItem(
-                    icon = AppIcons.Lock,
+                    icon = AppIcons.Cloud,
                     iconColor = Color(0xFF007AFF),
                     title = stringResource(R.string.settings_manage_providers),
                     subtitle = stringResource(R.string.settings_manage_providers_subtitle),
                     onClick = onProvidersClick,
                 )
                 SettingsItem(
-                    icon = AppIcons.Tune,
-                    iconColor = Color(0xFF007AFF),
+                    icon = AppIcons.Layers,
+                    iconColor = Color(0xFF5856D6),
                     title = stringResource(R.string.settings_model_groups),
                     subtitle = stringResource(R.string.settings_model_groups_subtitle),
                     onClick = onModelGroupsClick,
                 )
                 SettingsItem(
                     icon = AppIcons.BarChart,
-                    iconColor = Color(0xFF007AFF),
+                    iconColor = Color(0xFF34C759),
                     title = stringResource(R.string.settings_token_usage),
                     subtitle = stringResource(R.string.settings_token_usage_subtitle),
                     onClick = onUsageClick,
@@ -149,8 +149,8 @@ fun SettingsScreen(
             // -- Appearance --
             SettingsSection(title = stringResource(R.string.settings_section_appearance)) {
                 SettingsItem(
-                    icon = AppIcons.Palette,
-                    iconColor = Color(0xFF5856D6),
+                    icon = AppIcons.Brush,
+                    iconColor = Color(0xFFFF9500),
                     title = stringResource(R.string.settings_section_appearance),
                     subtitle = stringResource(R.string.settings_appearance_subtitle),
                     onClick = onAppearanceClick,
@@ -172,29 +172,29 @@ fun SettingsScreen(
             SettingsSection(title = stringResource(R.string.settings_section_agent_runtime)) {
                 // [T-tools-granular-switches] Which optional tools the agent may use.
                 SettingsItem(
-                    icon = AppIcons.Handyman,
+                    icon = AppIcons.Build,
                     iconColor = Color(0xFF5E5CE6),
                     title = stringResource(R.string.settings_agent_tools),
                     subtitle = stringResource(R.string.settings_agent_tools_subtitle),
                     onClick = onAgentToolsClick,
                 )
                 SettingsItem(
-                    icon = AppIcons.Groups,
-                    iconColor = com.openminis.app.ui.chat.HelperAccentStatic,
+                    icon = AppIcons.AccountTree,
+                    iconColor = Color(0xFF007AFF),
                     title = stringResource(R.string.settings_agents),
                     subtitle = stringResource(R.string.settings_agents_subtitle),
                     onClick = onAgentsClick,
                 )
                 SettingsItem(
-                    icon = AppIcons.Dashboard,
-                    iconColor = Color(0xFF007AFF),
+                    icon = AppIcons.Extension,
+                    iconColor = Color(0xFF34C759),
                     title = stringResource(R.string.settings_skills),
                     subtitle = stringResource(R.string.settings_skills_subtitle),
                     onClick = onSkillsClick,
                 )
                 // [T-soul-md] Between Skills and Memory, as on iOS.
                 SettingsItem(
-                    icon = AppIcons.AutoAwesome,
+                    icon = AppIcons.Psychology,
                     iconColor = Color(0xFFFF9500),
                     title = stringResource(R.string.settings_soul),
                     subtitle = stringResource(R.string.settings_soul_subtitle),
@@ -212,15 +212,15 @@ fun SettingsScreen(
                 // Extension so MCP no longer shares the Skills row's puzzle-piece icon —
                 // the grid reads as "multiple composed blocks/servers". teal unchanged.
                 SettingsItem(
-                    icon = AppIcons.Dashboard,
+                    icon = AppIcons.Hub,
                     iconColor = Color(0xFF30B0C7),
                     title = stringResource(R.string.settings_mcp),
                     subtitle = stringResource(R.string.settings_mcp_subtitle),
                     onClick = onMcpClick,
                 )
                 SettingsItem(
-                    icon = AppIcons.Terminal,
-                    iconColor = Color(0xFF34C759),
+                    icon = AppIcons.Code,
+                    iconColor = Color(0xFF8E8E93),
                     title = stringResource(R.string.settings_env_vars),
                     subtitle = stringResource(R.string.settings_env_vars_subtitle),
                     onClick = onEnvVarsClick,
@@ -231,21 +231,21 @@ fun SettingsScreen(
             // -- Storage --
             SettingsSection(title = stringResource(R.string.settings_section_storage)) {
                 SettingsItem(
-                    icon = AppIcons.Folder,
+                    icon = AppIcons.Storage,
                     iconColor = Color(0xFF007AFF),
                     title = stringResource(R.string.settings_section_storage),
                     subtitle = stringResource(R.string.settings_storage_subtitle),
                     onClick = onRootfsClick,
                 )
                 SettingsItem(
-                    icon = AppIcons.Folder,
+                    icon = AppIcons.FolderShared,
                     iconColor = Color(0xFF34C759),
                     title = stringResource(R.string.settings_shared_folders),
                     subtitle = stringResource(R.string.settings_shared_folders_subtitle),
                     onClick = onSharedFoldersClick,
                 )
                 SettingsItem(
-                    icon = AppIcons.FolderShared,
+                    icon = AppIcons.DriveFileMove,
                     iconColor = Color(0xFFFF9500),
                     title = stringResource(R.string.settings_mount_external_folders),
                     subtitle = stringResource(R.string.settings_mount_external_folders_subtitle),
@@ -253,7 +253,7 @@ fun SettingsScreen(
                 )
                 SettingsItem(
                     icon = AppIcons.Backup,
-                    iconColor = Color(0xFF34C759),
+                    iconColor = Color(0xFF5856D6),
                     title = stringResource(R.string.settings_backup_restore),
                     subtitle = stringResource(R.string.settings_backup_restore_subtitle),
                     onClick = onBackupClick,
@@ -273,8 +273,8 @@ fun SettingsScreen(
                     onClick = onNetworkClick,
                 )
                 SettingsItem(
-                    icon = AppIcons.Web,
-                    iconColor = Color(0xFF5856D6),
+                    icon = AppIcons.Public,
+                    iconColor = Color(0xFF30B0C7),
                     title = stringResource(R.string.network_tailscale),
                     subtitle = null,
                     onClick = onTailscaleClick,
@@ -300,7 +300,7 @@ fun SettingsScreen(
             SettingsSection(title = stringResource(R.string.settings_section_permissions)) {
                 SettingsItem(
                     icon = AppIcons.Fingerprint,
-                    iconColor = Color(0xFF007AFF),
+                    iconColor = Color(0xFF5856D6),
                     title = stringResource(R.string.settings_section_permissions),
                     subtitle = stringResource(R.string.settings_permissions_subtitle),
                     onClick = onPermissionsClick,
@@ -314,7 +314,7 @@ fun SettingsScreen(
                 footer = stringResource(R.string.bg_section_footer),
             ) {
                 SettingsItem(
-                    icon = AppIcons.BatteryFull,
+                    icon = AppIcons.NotificationsActive,
                     iconColor = Color(0xFFFF9500),
                     title = stringResource(R.string.bg_section_header),
                     subtitle = stringResource(R.string.bg_section_subtitle),
@@ -326,8 +326,8 @@ fun SettingsScreen(
             // -- Logs --
             SettingsSection(title = stringResource(R.string.settings_section_logs)) {
                 SettingsItem(
-                    icon = AppIcons.Description,
-                    iconColor = Color(0xFF007AFF),
+                    icon = AppIcons.TextSnippet,
+                    iconColor = Color(0xFF8E8E93),
                     title = stringResource(R.string.settings_section_logs),
                     subtitle = stringResource(R.string.settings_logs_subtitle),
                     onClick = onLogsClick,
@@ -348,8 +348,8 @@ fun SettingsScreen(
                     badge = updateBadge,
                 )
                 SettingsItem(
-                    icon = AppIcons.FrontHand,
-                    iconColor = Color(0xFF007AFF),
+                    icon = AppIcons.Article,
+                    iconColor = Color(0xFF34C759),
                     title = stringResource(R.string.settings_privacy_policy),
                     subtitle = null,
                     // iOS canonical URL — ContentView.swift / AddProviderView.swift
