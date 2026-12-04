@@ -67,7 +67,7 @@ val LightChatPalette = ChatPalette(
     background = Color.White,
     secondaryBg = Color(0xFFF2F2F7),
     inputBg = Color.White,
-    inputDockBg = Color(0xFFFAFAFB),
+    inputDockBg = Color(0xFFF7F8FA),
     inputIconBg = Color(0xFFF2F2F7),
     inputIconBorder = Color.Transparent,
     inputBorder = Color(0x4D3C3C43),
@@ -170,3 +170,4 @@ val ChatColors: ChatPalette
     @Composable
     @ReadOnlyComposable
     get() = LocalChatPalette.current
+

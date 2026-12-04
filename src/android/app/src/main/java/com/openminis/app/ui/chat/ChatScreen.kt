@@ -6169,13 +6169,13 @@ fun ChatScreen(
                 // composable read, and the draw scope is not a composable
                 // context.
                 // [T-composer-dock] The dock's top hairline is deliberately
-                // lighter than `toolBorder`: at 8% (light) / 12% (dark) it
+                // lighter than `toolBorder`: at 8.6% (light) / 12% (dark) it
                 // separates two near-identical surfaces without drawing a
                 // line around anything, which is the whole point of the dock.
                 val hairlineArgb = if (ChatColors.isDark) {
                     Color(0x1FFFFFFF).toArgb()
                 } else {
-                    Color(0x12000000).toArgb()
+                    Color(0x16000000).toArgb()
                 }
                 // T185: Move-to-session capsule mirrors iOS
                 // AIChatView.swift:1816 (.overlay(alignment: .topTrailing))
@@ -8858,4 +8858,5 @@ private fun SpeedTierNavBadge(tier: com.openminis.app.data.SpeedTier, textSize: 
  */
 internal fun hasMovableShareContent(inputText: String, attachmentCount: Int): Boolean =
     inputText.isNotBlank() || attachmentCount > 0
+
 
