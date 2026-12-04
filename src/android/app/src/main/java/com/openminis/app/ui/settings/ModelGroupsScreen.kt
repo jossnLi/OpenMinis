@@ -37,6 +37,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -103,6 +107,8 @@ fun ModelGroupsScreen(
     // [T-android-swipe-row-actions] Pending swipe-delete target, hoisted out of
     // the row so the confirmation survives recomposition/reorder.
     var groupToDelete by remember { mutableStateOf<ModelGroup?>(null) }
+    // Which default-model slot the bottom picker is editing.
+    var pickerSlot by remember { mutableStateOf<DefaultSlot?>(null) }
 
     // T186: parent LazyListState shared with rememberReorderableLazyListState
     // so each agent-loop pinned row (rendered as its own LazyColumn item)
@@ -156,6 +162,20 @@ fun ModelGroupsScreen(
         }
     }
 
+    // Resolve a slot id to the group name shown on the "Default models" rows.
+    fun groupName(id: String?): String? =
+        id?.let { gid -> groups.firstOrNull { it.id == gid }?.name }
+
+    fun applySlot(slot: DefaultSlot, id: String?) {
+        when (slot) {
+            DefaultSlot.Primary -> providerRepository.defaultPrimaryGroupId = id
+            DefaultSlot.Sub -> providerRepository.defaultSubGroupId = id
+            DefaultSlot.VoiceInput -> providerRepository.voiceInputGroupId = id
+            DefaultSlot.VoiceOutput -> providerRepository.voiceOutputGroupId = id
+            DefaultSlot.Vision -> providerRepository.visionGroupId = id
+        }
+    }
+
     Scaffold(
         topBar = {
             MinisTopBar(
@@ -205,53 +225,33 @@ fun ModelGroupsScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .background(SectionDesign.screenBackgroundColor()),
+            contentPadding = PaddingValues(bottom = 24.dp),
         ) {
             item("top_gap") { Spacer(modifier = Modifier.height(SectionDesign.FirstSectionTopGap)) }
 
+            // T-ux-modelgroups: the Groups section is ALWAYS on screen.
+            //
+            // The old layout deleted the entire section — header included —
+            // when the list was empty and dropped a floating glyph + caption
+            // in the middle of the page, which left the screen without any
+            // skeleton: you could not tell what it was for or where a new
+            // group would appear. The empty state now lives INSIDE the card,
+            // in the same shape as a row, with "New group" closing it.
+            item("groups_section_header") {
+                SectionHeader(text = stringResource(R.string.agent_loop_models_groups))
+            }
             if (groups.isEmpty()) {
-                item("empty_state") {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                item("groups_empty_card") {
+                    Box(
+                        modifier = Modifier.cardRow(isFirst = true, isLast = false),
                     ) {
-                        Icon(
-                            AppIcons.Layers,
-                            contentDescription = null,
-                            modifier = Modifier.size(48.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = stringResource(R.string.model_groups_no_model_groups),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = stringResource(R.string.model_groups_groups_let_you_combine_models_for_fallba),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        ModelGroupsEmptyRow()
                     }
                 }
             } else {
-                // T313 — Section 1 (Groups).
-                //
-                // [T-android-modelgroup-reorder] The section used to be ONE
-                // LazyColumn item wrapping a SectionCard with a forEach inside
-                // — which is exactly why the groups could not be reordered:
-                // ReorderableLazyListState only sees direct LazyColumn items.
-                // Rows are now individual items keyed "group:<id>" with the
-                // per-row cardRow(first/last) treatment, the same composition
-                // the agent-loop section below has used since T186. Swipe-to-
-                // delete and tap-to-open are unchanged; dragging lives on the
-                // explicit leading handle (consistent with AgentLoopRow, and
-                // it keeps clickable/swipe gestures conflict-free).
-                item("groups_section_header") {
-                    SectionHeader(text = stringResource(R.string.agent_loop_models_groups))
-                }
+                // [T-android-modelgroup-reorder] Rows stay top-level
+                // LazyColumn items so ReorderableLazyListState can see them;
+                // the card visual is painted per row by cardRow().
                 itemsIndexed(groups, key = { _, g -> "group:${g.id}" }) { index, group ->
                     ReorderableItem(
                         state = reorderState,
@@ -262,24 +262,12 @@ fun ModelGroupsScreen(
                             Box(
                                 modifier = Modifier.cardRow(
                                     isFirst = index == 0,
-                                    // Not the last visual row any more: the
-                                    // "New group" row below closes the card, so
-                                    // every group row keeps square bottom corners.
                                     isLast = false,
                                 ),
                             ) {
                                 // [T-android-swipe-row-actions] Swipe left for
-                                // Edit / Delete.
-                                //
-                                // This REPLACES a SwipeToDismissBox that called
-                                // removeGroup() the instant the swipe crossed its
-                                // threshold — no confirmation and no undo, so a
-                                // stray horizontal gesture silently destroyed a
-                                // group (and, via removeGroup, cleared it from
-                                // every default slot that referenced it). Delete
-                                // now routes through the SAME dialog copy and the
-                                // same repository call as ModelGroupDetailScreen's
-                                // "Delete Group" button; Edit opens that screen.
+                                // Edit / Delete (confirmation in the dialog
+                                // below, same copy as ModelGroupDetailScreen).
                                 SwipeRowActions(
                                     actions = listOf(
                                         SwipeRowAction(
@@ -311,109 +299,89 @@ fun ModelGroupsScreen(
                         }
                     }
                 }
+            }
 
-                // [T-modelgroups-new-group-row] "New group" as the last row of
-                // the groups card, not only as a "+" in the top bar.
-                //
-                // The plus is a 24dp glyph in a corner the eye reaches last, and
-                // it says nothing about what it creates. A row at the end of the
-                // list — where a user who has scrolled past every group already
-                // is — names the action, and it is the same shape as the rows
-                // above it, because creating a group is the natural next row in
-                // this list.
-                item("new_group_row") {
-                    Column {
-                        SectionDividerInsetCard()
-                        Box(
-                            modifier = Modifier.cardRow(isFirst = false, isLast = true),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { showNewGroupDialog = true }
-                                    .heightIn(min = 48.dp)
-                                    .padding(horizontal = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Icon(
-                                    imageVector = AppIcons.Add,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Text(
-                                    text = stringResource(R.string.model_groups_new_group),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        }
-                    }
-                }
-                // T313 — Section 2 (Defaults). Two dropdown rows in one card
-                // with SectionDivider between them, footer caption outside.
-                item("defaults_section_spacer") {
-                    Spacer(modifier = Modifier.height(SectionDesign.SectionTopGap))
-                }
-                item("defaults_section_header") {
-                    SectionHeader(text = "Defaults")
-                }
-                item("defaults_section_card") {
-                    SectionCard {
-                        GroupDropdown(
-                            label = "Default Primary",
-                            groups = groups,
-                            selectedId = config.defaultPrimaryGroupId,
-                            onSelect = { providerRepository.defaultPrimaryGroupId = it },
-                        )
-                        SectionDivider()
-                        GroupDropdown(
-                            label = "Default Sub",
-                            groups = groups,
-                            selectedId = config.defaultSubGroupId,
-                            onSelect = { providerRepository.defaultSubGroupId = it },
-                        )
-                        // [T-android-provider-voice] Voice group bindings —
-                        // mirrors iOS voiceInputGroupId / voiceOutputGroupId.
-                        SectionDivider()
-                        GroupDropdown(
-                            label = stringResource(R.string.model_groups_voice_input),
-                            groups = groups,
-                            selectedId = config.voiceInputGroupId,
-                            onSelect = { providerRepository.voiceInputGroupId = it },
-                        )
-                        SectionDivider()
-                        GroupDropdown(
-                            label = stringResource(R.string.model_groups_voice_output),
-                            groups = groups,
-                            selectedId = config.voiceOutputGroupId,
-                            onSelect = { providerRepository.voiceOutputGroupId = it },
-                        )
-                        // [T-android-vision-group / GH#182] Vision Group — the
-                        // group whose vision-capable members read images for a
-                        // main model that cannot natively see them.
-                        SectionDivider()
-                        GroupDropdown(
-                            label = stringResource(R.string.model_groups_vision),
-                            groups = groups,
-                            selectedId = config.visionGroupId,
-                            onSelect = { providerRepository.visionGroupId = it },
+            // "New group" closes the groups card, empty or not.
+            item("new_group_row") {
+                Column {
+                    SectionDividerInsetCard()
+                    Box(
+                        modifier = Modifier.cardRow(isFirst = groups.isEmpty(), isLast = true),
+                    ) {
+                        ModelGroupsActionRow(
+                            label = stringResource(R.string.model_groups_new_group),
+                            onClick = { showNewGroupDialog = true },
                         )
                     }
-                }
-                item("defaults_section_footer") {
-                    SectionFooter(
-                        text = stringResource(R.string.model_groups_primary_is_used_for_main_agent_tasks_sub),
-                    )
                 }
             }
 
-            // T182 / T185 / T186: Agent Loop Models section. Mirrors iOS
-            // ModelGroupsView.swift L77-79's inline AgentLoopModelsSection
-            // — header + curated rows + add-row + footer all directly in
-            // this LazyColumn so the rows can participate in the parent's
-            // ReorderableLazyListState (T186 drag-to-reorder).
+            // Section 2 — Default models. The five Material outlined dropdowns
+            // are now label/value rows: a list of five fields each ~72dp tall
+            // was the densest block on the page, and the floating label sat on
+            // top of the value. Tapping a row opens one bottom sheet.
+            item("defaults_section_spacer") {
+                Spacer(modifier = Modifier.height(SectionDesign.SectionTopGap))
+            }
+            item("defaults_section_header") {
+                SectionHeader(text = stringResource(R.string.model_groups_defaults_section))
+            }
+            item("defaults_section_card") {
+                SectionCard {
+                    DefaultModelRow(
+                        icon = AppIcons.AutoAwesome,
+                        tint = ModelGroupsPalette.green,
+                        label = stringResource(R.string.model_groups_default_primary),
+                        value = groupName(config.defaultPrimaryGroupId)
+                            ?: stringResource(R.string.model_groups_unset),
+                        onClick = { pickerSlot = DefaultSlot.Primary },
+                    )
+                    SectionDivider()
+                    DefaultModelRow(
+                        icon = AppIcons.Tune,
+                        tint = ModelGroupsPalette.purple,
+                        label = stringResource(R.string.model_groups_default_sub),
+                        value = groupName(config.defaultSubGroupId)
+                            ?: stringResource(R.string.model_groups_inherits_primary),
+                        onClick = { pickerSlot = DefaultSlot.Sub },
+                    )
+                    SectionDivider()
+                    DefaultModelRow(
+                        icon = AppIcons.Mic,
+                        tint = ModelGroupsPalette.orange,
+                        label = stringResource(R.string.model_groups_voice_input),
+                        value = groupName(config.voiceInputGroupId)
+                            ?: stringResource(R.string.model_groups_unset),
+                        onClick = { pickerSlot = DefaultSlot.VoiceInput },
+                    )
+                    SectionDivider()
+                    DefaultModelRow(
+                        icon = AppIcons.VolumeUp,
+                        tint = ModelGroupsPalette.red,
+                        label = stringResource(R.string.model_groups_voice_output),
+                        value = groupName(config.voiceOutputGroupId)
+                            ?: stringResource(R.string.model_groups_unset),
+                        onClick = { pickerSlot = DefaultSlot.VoiceOutput },
+                    )
+                    SectionDivider()
+                    DefaultModelRow(
+                        icon = AppIcons.Visibility,
+                        tint = ModelGroupsPalette.blue,
+                        label = stringResource(R.string.model_groups_vision),
+                        value = groupName(config.visionGroupId)
+                            ?: stringResource(R.string.model_groups_unset),
+                        onClick = { pickerSlot = DefaultSlot.Vision },
+                    )
+                }
+            }
+            item("defaults_section_footer") {
+                SectionFooter(
+                    text = stringResource(R.string.model_groups_primary_is_used_for_main_agent_tasks_sub),
+                )
+            }
+
+            // Section 3 — models the Agent may call at runtime. Rows keep
+            // their own LazyColumn items (drag to reorder, T186).
             agentLoopModelsSectionItems(
                 providerRepository = providerRepository,
                 config = config,
@@ -421,6 +389,55 @@ fun ModelGroupsScreen(
                 onAddModelsTap = onAddAgentLoopModels,
                 onAddGroupsTap = onAddAgentLoopGroups,
             )
+        }
+    }
+
+    // Default-model picker: one sheet for all five slots. Rows keep the
+    // screen's icon/value language instead of a Material dropdown menu.
+    pickerSlot?.let { slot ->
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val currentId = when (slot) {
+            DefaultSlot.Primary -> config.defaultPrimaryGroupId
+            DefaultSlot.Sub -> config.defaultSubGroupId
+            DefaultSlot.VoiceInput -> config.voiceInputGroupId
+            DefaultSlot.VoiceOutput -> config.voiceOutputGroupId
+            DefaultSlot.Vision -> config.visionGroupId
+        }
+        ModalBottomSheet(
+            onDismissRequest = { pickerSlot = null },
+            sheetState = sheetState,
+            containerColor = SectionDesign.cardColor(),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+                Text(
+                    text = stringResource(
+                        R.string.model_groups_pick_group_title,
+                        stringResource(slot.labelRes()),
+                    ),
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 6.dp),
+                )
+                DefaultSlotPickerRow(
+                    label = stringResource(R.string.model_groups_none),
+                    selected = currentId == null,
+                    onClick = {
+                        applySlot(slot, null)
+                        pickerSlot = null
+                    },
+                )
+                groups.forEach { group ->
+                    DefaultSlotPickerRow(
+                        label = group.name,
+                        selected = currentId == group.id,
+                        onClick = {
+                            applySlot(slot, group.id)
+                            pickerSlot = null
+                        },
+                    )
+                }
+            }
         }
     }
 
@@ -441,7 +458,7 @@ fun ModelGroupsScreen(
             text = {
                 Column {
                     Text(
-                        "Enter a name for the new model group.",
+                        stringResource(R.string.model_groups_new_group_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -541,51 +558,166 @@ private fun BadgeLabel(text: String, color: androidx.compose.ui.graphics.Color) 
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun GroupDropdown(
-    label: String,
-    groups: List<ModelGroup>,
-    selectedId: String?,
-    onSelect: (String?) -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    val selectedName = groups.find { it.id == selectedId }?.name ?: stringResource(R.string.model_groups_none)
+/** Fixed accent colours for this screen's semantic glyphs. Theme-derived
+ *  colours would collapse the five slots into one tint in some themes; these
+ *  stay put in light and dark, the way the settings rows' accents do. */
+private object ModelGroupsPalette {
+    val purple = Color(0xFF7C63DE)
+    val green = Color(0xFF10A37F)
+    val teal = Color(0xFF12A594)
+    val orange = Color(0xFFEE7B2E)
+    val red = Color(0xFFDE5A4E)
+    val blue = Color(0xFF2F80ED)
+}
 
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { expanded = it },
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-    ) {
-        OutlinedTextField(
-            value = selectedName,
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(label) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-            modifier = Modifier
-                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                .fillMaxWidth(),
+/** The one icon treatment this screen uses: a 21dp tinted glyph in a 23dp
+ *  column, no container, no background — the same optical weight as the
+ *  settings rows so the two screens read as one product. */
+@Composable
+private fun ModelGroupGlyph(icon: ImageVector, tint: Color) {
+    Box(modifier = Modifier.size(23.dp), contentAlignment = Alignment.Center) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(21.dp),
         )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.model_groups_none)) },
-                onClick = {
-                    onSelect(null)
-                    expanded = false
-                },
+    }
+}
+
+/** Empty state rendered inside the groups card, so the section keeps its
+ *  skeleton and "New group" stays where the first group will appear. */
+@Composable
+private fun ModelGroupsEmptyRow() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = SectionDesign.RowHorizontalPadding, vertical = 14.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        ModelGroupGlyph(AppIcons.Layers, ModelGroupsPalette.purple)
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(
+                text = stringResource(R.string.model_groups_no_model_groups),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
             )
-            groups.forEach { group ->
-                DropdownMenuItem(
-                    text = { Text(group.name) },
-                    onClick = {
-                        onSelect(group.id)
-                        expanded = false
-                    },
-                )
-            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.model_groups_empty_description),
+                fontSize = 11.5.sp,
+                lineHeight = 17.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
+}
+
+/** "＋ Label" row that closes a card (New group / Add models / Add groups). */
+@Composable
+private fun ModelGroupsActionRow(label: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .heightIn(min = 52.dp)
+            .padding(horizontal = SectionDesign.RowHorizontalPadding),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(modifier = Modifier.size(23.dp), contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = AppIcons.Add,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(19.dp),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = label,
+            fontSize = 15.sp,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
+/** label / current value / chevron — replaces the outlined dropdowns. */
+@Composable
+private fun DefaultModelRow(
+    icon: ImageVector,
+    tint: Color,
+    label: String,
+    value: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .heightIn(min = 52.dp)
+            .padding(start = SectionDesign.RowHorizontalPadding, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ModelGroupGlyph(icon, tint)
+        Spacer(Modifier.width(12.dp))
+        Text(text = label, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+        Spacer(Modifier.weight(1f))
+        Text(
+            text = value,
+            fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+        Spacer(Modifier.width(4.dp))
+        Icon(
+            imageVector = AppIcons.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+/** One choice inside the default-slot bottom sheet. */
+@Composable
+private fun DefaultSlotPickerRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            fontSize = 15.sp,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        if (selected) {
+            Icon(
+                imageVector = AppIcons.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+/** Which default-model slot the bottom sheet is editing. */
+private enum class DefaultSlot { Primary, Sub, VoiceInput, VoiceOutput, Vision }
+
+/** Sheet title for a slot ("Choose a group for %s"). */
+private fun DefaultSlot.labelRes(): Int = when (this) {
+    DefaultSlot.Primary -> R.string.model_groups_default_primary
+    DefaultSlot.Sub -> R.string.model_groups_default_sub
+    DefaultSlot.VoiceInput -> R.string.model_groups_voice_input
+    DefaultSlot.VoiceOutput -> R.string.model_groups_voice_output
+    DefaultSlot.Vision -> R.string.model_groups_vision
 }
 
 /**
@@ -642,14 +774,32 @@ private fun LazyListScope.agentLoopModelsSectionItems(
     }
 
     if (isEmpty) {
+        // One status row instead of a bare white box: it names the list, says
+        // what is missing, and sits in the same card as the two add actions.
         item("agent_loop_section_empty") {
-            Box(modifier = Modifier.cardRow(isFirst = true, isLast = true)) {
-                Text(
-                    text = stringResource(R.string.agent_loop_section_empty_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
-                )
+            Box(modifier = Modifier.cardRow(isFirst = true, isLast = false)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = SectionDesign.RowHorizontalPadding, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ModelGroupGlyph(AppIcons.Terminal, ModelGroupsPalette.blue)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            text = stringResource(R.string.model_groups_agent_callable),
+                            fontSize = 15.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = stringResource(R.string.agent_loop_section_empty_hint),
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         }
     } else {
@@ -662,7 +812,7 @@ private fun LazyListScope.agentLoopModelsSectionItems(
                 val resolvedCount = group.memberEntryIds.count { mid ->
                     config.modelEntries.any { it.id == mid }
                 }
-                val subtitle = if (resolvedCount == 1) {
+                val countLabel = if (resolvedCount == 1) {
                     stringResource(R.string.agent_loop_models_model_count_singular)
                 } else {
                     stringResource(R.string.agent_loop_models_model_count_plural, resolvedCount)
@@ -672,13 +822,14 @@ private fun LazyListScope.agentLoopModelsSectionItems(
                     Box(
                         modifier = Modifier.cardRow(
                             isFirst = index == 0,
-                            isLast = index == totalRows - 1,
+                            isLast = false,
                         ),
                     ) {
                         AgentLoopRow(
+                            icon = AppIcons.Layers,
+                            tint = ModelGroupsPalette.purple,
                             title = group.name,
-                            subtitle = subtitle,
-                            badge = stringResource(R.string.agent_loop_section_group_badge),
+                            subtitle = stringResource(R.string.agent_loop_section_group_badge) + " · " + countLabel,
                             onRemove = { providerRepository.removeAgentLoopGroup(group.id) },
                             dragHandleModifier = Modifier.then(
                                 with(this@ReorderableItem) {
@@ -705,13 +856,14 @@ private fun LazyListScope.agentLoopModelsSectionItems(
                     Box(
                         modifier = Modifier.cardRow(
                             isFirst = absIndex == 0,
-                            isLast = absIndex == totalRows - 1,
+                            isLast = false,
                         ),
                     ) {
                         AgentLoopRow(
+                            icon = AppIcons.Terminal,
+                            tint = ModelGroupsPalette.blue,
                             title = entry.model.displayName,
                             subtitle = instanceLabel,
-                            badge = null,
                             onRemove = { providerRepository.removeAgentLoopEntry(entry.id) },
                             dragHandleModifier = Modifier.then(
                                 with(this@ReorderableItem) {
@@ -725,40 +877,27 @@ private fun LazyListScope.agentLoopModelsSectionItems(
         }
     }
 
-    item("agent_loop_section_add_buttons") {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            MinisOutlinedButton(
-                onClick = onAddModelsTap,
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(50),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            ) {
-                Icon(
-                    AppIcons.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+    // The two 50% pill buttons are gone: each add action is now a row of the
+    // same card, so the section reads as one list with two ways to extend it.
+    item("agent_loop_add_models") {
+        Column {
+            SectionDividerInsetCard()
+            Box(modifier = Modifier.cardRow(isFirst = false, isLast = false)) {
+                ModelGroupsActionRow(
+                    label = stringResource(R.string.agent_loop_section_add_models),
+                    onClick = onAddModelsTap,
                 )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(stringResource(R.string.agent_loop_section_add_models))
             }
-            MinisOutlinedButton(
-                onClick = onAddGroupsTap,
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(50),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            ) {
-                Icon(
-                    AppIcons.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+        }
+    }
+    item("agent_loop_add_groups") {
+        Column {
+            SectionDividerInsetCard()
+            Box(modifier = Modifier.cardRow(isFirst = false, isLast = true)) {
+                ModelGroupsActionRow(
+                    label = stringResource(R.string.agent_loop_section_add_groups),
+                    onClick = onAddGroupsTap,
                 )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(stringResource(R.string.agent_loop_section_add_groups))
             }
         }
     }
@@ -778,51 +917,45 @@ private fun LazyListScope.agentLoopModelsSectionItems(
  *  scope-agnostic. */
 @Composable
 private fun AgentLoopRow(
+    icon: ImageVector,
+    tint: Color,
     title: String,
     subtitle: String?,
-    badge: String?,
     onRemove: () -> Unit,
     dragHandleModifier: Modifier = Modifier,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 4.dp)
+            .heightIn(min = 52.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // T198: drag handle must be wrapped in IconButton — Icon is raw
-        // vector graphics with no pointer consumer, so reorderable v2.4.0's
-        // draggableHandle() never sees ACTION_DOWN/MOVE on a bare Icon.
-        // IconButton is Compose's clickable container and consumes pointer
-        // events, letting the dragHandleModifier route gestures correctly.
+        // T198: the handle must be an IconButton — a bare Icon has no pointer
+        // consumer, so reorderable's draggableHandle() never gets ACTION_DOWN.
         IconButton(
             onClick = {},
-            modifier = dragHandleModifier.size(36.dp),
+            modifier = dragHandleModifier.size(32.dp),
         ) {
             Icon(
                 imageVector = AppIcons.DragHandle,
                 contentDescription = stringResource(R.string.model_group_detail_drag_to_reorder),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                modifier = Modifier.size(18.dp),
             )
         }
-        Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Medium,
-                )
-                if (badge != null) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    BadgeLabel(badge, MaterialTheme.colorScheme.primary)
-                }
-            }
+        ModelGroupGlyph(icon, tint)
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 15.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
             if (!subtitle.isNullOrEmpty()) {
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    fontSize = 11.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -834,8 +967,8 @@ private fun AgentLoopRow(
             Icon(
                 imageVector = AppIcons.Close,
                 contentDescription = stringResource(R.string.agent_loop_section_remove),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                modifier = Modifier.size(16.dp),
             )
         }
     }
@@ -1044,8 +1177,10 @@ private fun GroupRow(
                     modifier = Modifier.size(20.dp),
                 )
             }
-            Spacer(modifier = Modifier.width(4.dp))
+            Spacer(modifier = Modifier.width(2.dp))
         }
+        ModelGroupGlyph(AppIcons.Layers, ModelGroupsPalette.purple)
+        Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1144,7 +1279,8 @@ private fun GroupRow(
         Icon(
             AppIcons.KeyboardArrowRight,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+            modifier = Modifier.size(20.dp),
         )
     }
 }
