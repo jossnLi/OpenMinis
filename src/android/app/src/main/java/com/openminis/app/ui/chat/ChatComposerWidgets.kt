@@ -349,11 +349,15 @@ internal fun MicButton(
     // slot switches back to text input — keyboard glyph (mirrors iOS "T").
     isVoiceActive: Boolean = false,
 ) {
-    val bg = if (isRecording) Color.Red.copy(alpha = 0.15f)
-             else ChatColors.inputIconBg
+    // [T-mainflow-p2-consistency] Idle is a bare glyph, same as the plus and
+    // slash controls after the composer rewrite. Keeping the mic's own disc and
+    // hairline ring made one button in the row look pressable and the other
+    // three look like decoration. Recording keeps its red wash because that
+    // fill carries state, not affordance.
+    val bg = if (isRecording) Color.Red.copy(alpha = 0.15f) else Color.Transparent
     val tint = if (isRecording) Color.Red
                else MaterialTheme.colorScheme.onSurfaceVariant
-    val borderColor = if (isRecording) Color.Transparent else ChatColors.inputIconBorder
+    val borderColor = Color.Transparent
     Box(
         modifier = Modifier
             .size(38.dp)
