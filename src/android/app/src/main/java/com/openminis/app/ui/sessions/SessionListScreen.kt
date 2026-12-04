@@ -56,6 +56,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Surface
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.openminis.app.ui.components.MinisAlertDialog
 import com.openminis.app.ui.components.MinisOutlinedButton
 import com.openminis.app.ui.components.MinisMenu
@@ -1759,24 +1761,68 @@ fun SessionListScreen(
 
     // Bulk delete confirmation
     multiExportProgress?.let { (done, total) ->
-        AlertDialog(
-            onDismissRequest = {},
-            title = { Text(stringResource(R.string.sessionlist_export)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(R.string.export_progress_running, done, total))
+        // [T-mainflow-dialog-parity] Was a raw Material AlertDialog: 24dp
+        // title, bodyMedium copy and a 4dp-thick indeterminate bar, so the one
+        // dialog the user watches while a batch export runs was the only card
+        // in the app still on Material defaults. Same card as MinisAlertDialog
+        // (22dp corners, soft shadow, 17sp title, 13.5sp/62% body), a 5dp
+        // rounded progress track, and the percentage spelled out beside the
+        // count so the wait has a readable end.
+        Dialog(onDismissRequest = {}) {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 14.dp,
+            ) {
+                Column(modifier = Modifier.padding(22.dp).fillMaxWidth()) {
+                    Text(
+                        text = stringResource(R.string.sessionlist_export),
+                        fontSize = 17.sp,
+                        lineHeight = 22.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.export_progress_running, done, total),
+                            fontSize = 13.5.sp,
+                            lineHeight = 19.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (total > 0) {
+                            Text(
+                                text = "${(done * 100 / total).coerceIn(0, 100)}%",
+                                fontSize = 12.5.sp,
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
                     if (total > 0) {
                         LinearProgressIndicator(
                             progress = { (done.toFloat() / total).coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(5.dp)
+                                .clip(RoundedCornerShape(2.5.dp)),
                         )
                     } else {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(5.dp)
+                                .clip(RoundedCornerShape(2.5.dp)),
+                        )
                     }
                 }
-            },
-            confirmButton = {},
-        )
+            }
+        }
     }
     multiExportResult?.let { result ->
         SessionExportSummaryDialog(
