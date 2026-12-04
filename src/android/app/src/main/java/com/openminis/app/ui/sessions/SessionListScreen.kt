@@ -11,8 +11,10 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.indication
@@ -36,13 +38,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import android.content.Intent
@@ -92,7 +93,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
@@ -920,95 +920,113 @@ fun SessionListScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    if (isSelecting) {
-                        Text(
-                            if (selectedIds.isEmpty())
-                                stringResource(R.string.sessionlist_select_title)
-                            else
-                                stringResource(R.string.sessionlist_n_selected, selectedIds.size),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp,
-                        )
-                    } else {
-                        Column {
-                            Text(
-                                stringResource(R.string.app_name),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 20.sp,
-                            )
-                            // [FEAT-261021-07] Tailscale / proxy state; nothing when neither is set up.
-                            NetworkStatusBadges(onOpen = onNetworkPageClick)
-                        }
-                    }
-                },
-                navigationIcon = {
-                    if (isSelecting) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.background)
+                    .statusBarsPadding(),
+            ) {
+                if (isSelecting) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         MinisTextButton(onClick = { viewModel.clearSelection() }) {
-                            Text(stringResource(R.string.cancel))
+                            Text(stringResource(R.string.cancel), fontSize = 15.sp)
                         }
-                    } else {
-                        // [T-update-channels] Beta only: the update badge's
-                        // third layer, derived - no state of its own.
-                        val updateBadge by com.openminis.app.data.UpdateStateStore.hasUpdateBadge.collectAsState()
-                        val updateChannel by com.openminis.app.data.UpdateStateStore.channel.collectAsState()
-                        // [T-android-badge-clip] Badge outside the button's clip.
-                        com.openminis.app.ui.components.BadgedIconButton(
-                            onClick = onSettingsClick,
-                            badge = if (com.openminis.app.data.UpdatePolicy.hasHomeBadge(updateBadge, updateChannel)) {
-                                { Badge() }
-                            } else {
-                                null
-                            },
-                        ) {
-                            Icon(AppIcons.Tune, contentDescription = stringResource(R.string.sessionlist_settings))
-                        }
-                    }
-                },
-                actions = {
-                    if (isSelecting) {
-                        // [FIX-261025-07] Counts against the rows the list shows
-                        // (search results during a search), as toggleSelectAll does.
-                        val allSelected = allShownSelected(selectedIds, persistedSessions.mapTo(HashSet()) { it.id })
+                        Text(
+                            text = stringResource(R.string.sessionlist_n_selected, selectedIds.size),
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Center,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        val allSelected = allShownSelected(
+                            selectedIds,
+                            persistedSessions.mapTo(HashSet()) { it.id },
+                        )
                         MinisTextButton(onClick = { viewModel.toggleSelectAll() }) {
                             Text(
                                 stringResource(
                                     if (allSelected) R.string.sessionlist_deselect_all
-                                    else R.string.sessionlist_select_all
-                                )
+                                    else R.string.sessionlist_select_all,
+                                ),
+                                fontSize = 15.sp,
                             )
                         }
-                    } else {
-                        // [T-android-scheduled-tasks-design] Scheduled-tasks entry,
-                        // sits to the left of the Shell button on the home toolbar.
-                        // [T-android-scheduled-tasks-full] Badge shows the count of
-                        // scheduled tasks so the user can see at a glance how many
-                        // are configured without opening the list.
-                        // [T-android-badge-clip] The count badge used to sit INSIDE
-                        // the IconButton, whose 40dp circle clip cut off its
-                        // top-right corner; BadgedIconButton keeps it outside.
-                        com.openminis.app.ui.components.BadgedIconButton(
-                            onClick = onScheduledTasksClick,
-                            badge = scheduledBadgeCount?.let { n ->
-                                { Badge { Text("$n") } }
-                            },
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 20.dp, end = 6.dp, top = 2.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.sessionlist_title),
+                                fontSize = 26.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = (-0.6).sp,
+                            )
+                            NetworkStatusBadges(onOpen = onNetworkPageClick)
+                        }
+                        val updateBadge by com.openminis.app.data.UpdateStateStore.hasUpdateBadge.collectAsState()
+                        val updateChannel by com.openminis.app.data.UpdateStateStore.channel.collectAsState()
+                        val hasHomeBadge = com.openminis.app.data.UpdatePolicy
+                            .hasHomeBadge(updateBadge, updateChannel)
+                        IconButton(
+                            onClick = { viewModel.isSearchActive.value = true },
+                            modifier = Modifier.size(40.dp),
                         ) {
                             Icon(
-                                AppIcons.Schedule,
-                                contentDescription = stringResource(R.string.sessionlist_scheduled_tasks),
+                                AppIcons.Search,
+                                contentDescription = stringResource(R.string.sessionlist_search_action),
+                                modifier = Modifier.size(20.dp),
                             )
                         }
-                        // Shell menu (matching iOS trailing shell button: Terminal, Rootfs, Browser)
                         Box {
-                            IconButton(onClick = { showOverflowMenu = true }) {
-                                Icon(AppIcons.Terminal, contentDescription = stringResource(R.string.sessionlist_shell))
+                            IconButton(
+                                onClick = { showOverflowMenu = true },
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                Icon(
+                                    AppIcons.MoreHoriz,
+                                    contentDescription = stringResource(R.string.sessionlist_settings),
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                if (hasHomeBadge || scheduledBadgeCount != null) {
+                                    Badge(modifier = Modifier.align(Alignment.TopEnd))
+                                }
                             }
                             MinisMenu(
                                 expanded = showOverflowMenu,
                                 onDismissRequest = { showOverflowMenu = false },
                                 offset = DpOffset(0.dp, 0.dp),
                             ) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.sessionlist_settings)) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onSettingsClick()
+                                    },
+                                    leadingIcon = {
+                                        Icon(AppIcons.Tune, contentDescription = null)
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.sessionlist_scheduled_tasks)) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onScheduledTasksClick()
+                                    },
+                                    leadingIcon = {
+                                        Icon(AppIcons.Schedule, contentDescription = null)
+                                    },
+                                )
                                 if (sessions.isNotEmpty()) {
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.sessionlist_select_action)) },
@@ -1020,8 +1038,8 @@ fun SessionListScreen(
                                             Icon(AppIcons.CheckBox, contentDescription = null)
                                         },
                                     )
-                                    MinisMenuDivider()
                                 }
+                                MinisMenuDivider()
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.sessionlist_shell_terminal)) },
                                     onClick = {
@@ -1039,7 +1057,7 @@ fun SessionListScreen(
                                         onRootfsClick()
                                     },
                                     leadingIcon = {
-                                        Icon(AppIcons.Tune, contentDescription = null)
+                                        Icon(AppIcons.Storage, contentDescription = null)
                                     },
                                 )
                                 MinisMenuDivider()
@@ -1067,8 +1085,38 @@ fun SessionListScreen(
                             }
                         }
                     }
-                },
-            )
+                }
+
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = isSearchActive,
+                    enter = androidx.compose.animation.fadeIn(
+                        androidx.compose.animation.core.tween(160),
+                    ),
+                    exit = androidx.compose.animation.fadeOut(
+                        androidx.compose.animation.core.tween(120),
+                    ),
+                ) {
+                    SessionSearchField(
+                        query = searchQuery,
+                        onQueryChange = { viewModel.searchQuery.value = it },
+                        onDismiss = {
+                            viewModel.searchQuery.value = ""
+                            viewModel.isSearchActive.value = false
+                        },
+                    )
+                }
+
+                if (!isSelecting && folderBlocks.isNotEmpty()) {
+                    SessionFolderChips(
+                        folders = folderBlocks.map { it.folder.id to it.folder.name },
+                        onJump = { folderId ->
+                            val target = if (folderId == null) 0
+                            else folderHeaderIndices[folderId] ?: 0
+                            scope.launch { listState.animateScrollToItem(target) }
+                        },
+                    )
+                }
+            }
         },
         // No default FAB — we draw dual FABs manually at bottom
     ) { padding ->
@@ -1494,17 +1542,7 @@ fun SessionListScreen(
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             } else if (hasProviders && (sessions.isNotEmpty() || isSearchActive)) {
-                // Dual FAB row (matching iOS: New Chat left + Search right, or vice versa).
-                // Hidden while the onboarding landing is showing — Step 3 provides the CTA.
-                // T46: stay visible while search is active even when the result
-                // set is empty, so the user can edit / clear the query without
-                // having to rediscover the search FAB after a 0-hit query.
-                DualFabRow(
-                    isDark = isDark,
-                    isSearchActive = isSearchActive,
-                    searchQuery = searchQuery,
-                    isSearching = isSearching,
-                    hasSessions = sessions.isNotEmpty() || isSearchActive,
+                NewChatFab(
                     onNewChat = {
                         scope.launch {
                             val sessionId = viewModel.createNewSession()
@@ -1518,20 +1556,9 @@ fun SessionListScreen(
                         }
                     },
                     modelGroups = providerConfig.modelGroups,
-                    onSearchToggle = {
-                        if (isSearchActive) {
-                            viewModel.searchQuery.value = ""
-                            viewModel.isSearchActive.value = false
-                        } else {
-                            viewModel.isSearchActive.value = true
-                        }
-                    },
-                    onSearchQueryChange = { viewModel.searchQuery.value = it },
-                    onSearchDismiss = {
-                        viewModel.searchQuery.value = ""
-                        viewModel.isSearchActive.value = false
-                    },
-                    modifier = Modifier.align(Alignment.BottomCenter),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 16.dp, bottom = 16.dp),
                 )
             }
         }
@@ -2013,84 +2040,101 @@ private fun SelectionToolbar(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    var showExportMenu by remember { mutableStateOf(false) }
+    Surface(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.95f))
-            .padding(vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 8.dp,
     ) {
-        // Export button (matching iOS: a menu of JSON / Plain Text)
-        var showExportMenu by remember { mutableStateOf(false) }
-        Box {
-            MinisTextButton(
-                onClick = { showExportMenu = true },
-                enabled = selectedCount > 0,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        AppIcons.Share,
-                        contentDescription = stringResource(R.string.sessionlist_export),
-                        modifier = Modifier.size(20.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            // Export (menu of JSON / Plain Text)
+            Box {
+                SelectionAction(
+                    icon = AppIcons.Share,
+                    label = stringResource(R.string.sessionlist_export),
+                    enabled = selectedCount > 0,
+                    onClick = { showExportMenu = true },
+                )
+                DropdownMenu(expanded = showExportMenu, onDismissRequest = { showExportMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.sessionlist_export_json)) },
+                        onClick = {
+                            showExportMenu = false
+                            onExport(com.openminis.app.share.SessionExporter.Format.JSON)
+                        },
                     )
-                    Spacer(Modifier.height(4.dp))
-                    Text(stringResource(R.string.sessionlist_export), fontSize = 11.sp)
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.sessionlist_export_plain)) },
+                        onClick = {
+                            showExportMenu = false
+                            onExport(com.openminis.app.share.SessionExporter.Format.PLAIN_TEXT)
+                        },
+                    )
                 }
             }
-            DropdownMenu(expanded = showExportMenu, onDismissRequest = { showExportMenu = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.sessionlist_export_json)) },
-                    onClick = {
-                        showExportMenu = false
-                        onExport(com.openminis.app.share.SessionExporter.Format.JSON)
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.sessionlist_export_plain)) },
-                    onClick = {
-                        showExportMenu = false
-                        onExport(com.openminis.app.share.SessionExporter.Format.PLAIN_TEXT)
-                    },
-                )
-            }
-        }
 
-        // Move to Group button
-        MinisTextButton(
-            onClick = onMove,
-            enabled = selectedCount > 0,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(
-                    AppIcons.Folder,
-                    contentDescription = stringResource(R.string.group_move_action),
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(stringResource(R.string.group_move_action), fontSize = 11.sp)
-            }
-        }
+            SelectionAction(
+                icon = AppIcons.DriveFileMove,
+                label = stringResource(R.string.group_move_action),
+                enabled = selectedCount > 0,
+                onClick = onMove,
+            )
 
-        // Delete button (matching iOS)
-        MinisTextButton(
-            onClick = onDelete,
-            enabled = selectedCount > 0,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(
-                    AppIcons.Delete,
-                    contentDescription = stringResource(R.string.delete),
-                    tint = if (selectedCount > 0) MaterialTheme.colorScheme.error else Color.Gray,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    stringResource(R.string.delete),
-                    fontSize = 11.sp,
-                    color = if (selectedCount > 0) MaterialTheme.colorScheme.error else Color.Gray,
-                )
-            }
+            // Divider, then the destructive action stands apart on the right.
+            Box(
+                modifier = Modifier
+                    .width(0.5.dp)
+                    .height(24.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant),
+            )
+            SelectionAction(
+                icon = AppIcons.Delete,
+                label = stringResource(R.string.delete),
+                enabled = selectedCount > 0,
+                onClick = onDelete,
+                tint = if (selectedCount > 0) MaterialTheme.colorScheme.error else Color.Gray,
+            )
         }
+    }
+}
+
+@Composable
+private fun SelectionAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    tint: Color = MaterialTheme.colorScheme.onSurface,
+) {
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (enabled) tint else tint.copy(alpha = 0.4f),
+            modifier = Modifier.size(19.dp),
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = label,
+            fontSize = 10.5.sp,
+            color = if (enabled) tint else tint.copy(alpha = 0.4f),
+        )
     }
 }
 
@@ -2186,14 +2230,47 @@ private fun SessionItemContent(
             searchSnippet = searchSnippet,
             rowBackground = rowBackground,
             isFolderMember = isFolderMember,
+            // [T-android-pick-a] One layer only: a filled 24dp circle with a
+            // hand-drawn tick, instead of the old square-check glyph nested in
+            // a circle (which read as two containers stacked).
             leadingIcon = {
-                Icon(
-                    imageVector = if (isSelected) AppIcons.CheckBox else AppIcons.Circle,
-                    contentDescription = null,
-                    tint = if (isSelected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(
+                            if (isSelected) MaterialTheme.colorScheme.onSurface
+                            else Color.Transparent,
+                        )
+                        .border(
+                            width = 1.5.dp,
+                            color = if (isSelected) MaterialTheme.colorScheme.onSurface
+                            else MaterialTheme.colorScheme.outlineVariant,
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isSelected) {
+                        androidx.compose.foundation.Canvas(modifier = Modifier.size(14.dp)) {
+                            val w = size.width
+                            val stroke = w * 0.15f
+                            drawLine(
+                                color = Color.White,
+                                start = androidx.compose.ui.geometry.Offset(w * 0.14f, w * 0.52f),
+                                end = androidx.compose.ui.geometry.Offset(w * 0.42f, w * 0.79f),
+                                strokeWidth = stroke,
+                                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                            )
+                            drawLine(
+                                color = Color.White,
+                                start = androidx.compose.ui.geometry.Offset(w * 0.42f, w * 0.79f),
+                                end = androidx.compose.ui.geometry.Offset(w * 0.87f, w * 0.23f),
+                                strokeWidth = stroke,
+                                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                            )
+                        }
+                    }
+                }
             },
         )
     } else {
@@ -3247,11 +3324,17 @@ private fun SessionRow(
             }
         }
 
-        // Relative timestamp
+        // [T-android-entry-row-time] Relative timestamp pinned to the TOP-right,
+        // level with the title's cap height, instead of centred on the two-line
+        // block. Frame 01 of the entry-layer spec puts the age beside the title
+        // and leaves the preview line running full width underneath.
         Text(
             text = timeText,
-            fontSize = 13.sp,
+            fontSize = 12.sp,
             color = MaterialTheme.colorScheme.outline,
+            modifier = Modifier
+                .align(Alignment.Top)
+                .padding(top = 8.dp),
         )
     }
 }
@@ -3968,3 +4051,201 @@ private fun exportSession(
     }
 }
 
+// ─── Entry-layer redesign (2026-12) ─────────────────────────────────────────
+// Header search field: 36dp pill under the 26sp title, replaces the floating
+// search FAB. BasicTextField keeps it exact-height instead of Material's 56dp.
+
+@Composable
+private fun SessionSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(60)
+        runCatching { focusRequester.requestFocus() }
+        keyboard?.show()
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                color = MaterialTheme.colorScheme.onSurface,
+            ),
+            modifier = Modifier
+                .weight(1f)
+                .height(36.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                .focusRequester(focusRequester)
+                .padding(horizontal = 12.dp),
+            decorationBox = { inner ->
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (query.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.search_chats_placeholder),
+                                fontSize = 13.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        inner()
+                    }
+                    if (query.isNotEmpty()) {
+                        Icon(
+                            imageVector = AppIcons.Close,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .size(14.dp)
+                                .clickable { onQueryChange("") },
+                        )
+                    }
+                }
+            },
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = stringResource(R.string.cancel),
+            fontSize = 14.sp,
+            modifier = Modifier.clickable(onClick = onDismiss),
+        )
+    }
+}
+
+// Folder quick-jump chips: tap = scroll that folder's section to the top.
+
+@Composable
+private fun SessionFolderChips(
+    folders: List<Pair<String, String>>,
+    onJump: (String?) -> Unit,
+) {
+    androidx.compose.foundation.lazy.LazyRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        item(key = "__all__") {
+            EntryChip(
+                label = stringResource(R.string.sessionlist_all),
+                selected = true,
+                onClick = { onJump(null) },
+            )
+        }
+        folders.forEach { pair ->
+            item(key = pair.first) {
+                EntryChip(
+                    label = pair.second,
+                    selected = false,
+                    onClick = { onJump(pair.first) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EntryChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .height(30.dp)
+            .clip(RoundedCornerShape(15.dp))
+            .background(
+                if (selected) MaterialTheme.colorScheme.onSurface
+                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            fontSize = 12.5.sp,
+            color = if (selected) MaterialTheme.colorScheme.surface
+            else MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+// Single new-chat FAB (was a pair of 56dp circles + drag-to-swap). The search
+// entry moved into the header, so only one control is left at the bottom.
+
+@Composable
+private fun NewChatFab(
+    onNewChat: () -> Unit,
+    onNewChatWithGroup: (String) -> Unit,
+    modelGroups: List<com.openminis.app.data.model.ModelGroup>,
+    modifier: Modifier = Modifier,
+) {
+    var showGroupMenu by remember { mutableStateOf(false) }
+    val topGroups = remember(modelGroups) { modelGroups.take(10) }
+    Box(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .height(48.dp)
+                .shadow(6.dp, RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(24.dp))
+                .background(minisFabColor())
+                .combinedClickable(
+                    onClick = onNewChat,
+                    onLongClick = { if (topGroups.isNotEmpty()) showGroupMenu = true },
+                )
+                .padding(start = 16.dp, end = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = AppIcons.EditNote,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(19.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.sessionlist_new_chat),
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+        DropdownMenu(expanded = showGroupMenu, onDismissRequest = { showGroupMenu = false }) {
+            topGroups.forEach { group ->
+                DropdownMenuItem(
+                    text = { Text(group.name) },
+                    leadingIcon = { Icon(AppIcons.AddComment, contentDescription = null) },
+                    onClick = {
+                        showGroupMenu = false
+                        onNewChatWithGroup(group.id)
+                    },
+                )
+            }
+        }
+    }
+}

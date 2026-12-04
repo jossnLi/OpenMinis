@@ -2721,4 +2721,7 @@
     <string name="mcp_dcr_registration_unreadable">The registration response could not be read.</string>
     <string name="mcp_dcr_http_status">%1$s returned HTTP %2$d.</string>
     <string name="mcp_dcr_unreadable">%1$s returned data that could not be read.</string>
+    <string name="sessionlist_title">Chats</string>
+    <string name="sessionlist_all">All</string>
+    <string name="sessionlist_new_chat">New chat</string>
 </resources>
