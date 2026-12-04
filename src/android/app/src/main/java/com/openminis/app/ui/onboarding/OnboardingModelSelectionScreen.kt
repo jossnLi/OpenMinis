@@ -1,9 +1,13 @@
 package com.openminis.app.ui.onboarding
 
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.theme.AppIcons
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.R
 import androidx.compose.ui.res.stringResource
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.MinisButton
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.MinisTextButton
 
 import androidx.compose.foundation.background
@@ -32,7 +36,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -55,7 +58,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.data.model.ModelGroup
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.data.repository.ProviderRepository
 
 /**
@@ -159,7 +164,7 @@ fun OnboardingModelSelectionScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            MinisTopBar(
                 title = { Text(stringResource(R.string.onboarding_select_models_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

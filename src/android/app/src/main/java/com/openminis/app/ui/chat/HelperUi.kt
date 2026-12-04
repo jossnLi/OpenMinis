@@ -1,5 +1,6 @@
 package com.openminis.app.ui.chat
 
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.theme.AppIcons
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
@@ -36,7 +37,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -63,16 +63,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.data.model.ThinkingLevel
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.R
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.agent.jobs.AgentCallback
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.agent.jobs.AgentJobRegistry
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.agent.jobs.HelperRunner
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.debug.HeadlessChatRunner
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.theme.ChatColors
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.DisplayBitmapLimits
 import kotlinx.coroutines.delay
 import org.json.JSONObject
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.DecorativeSpinner
 
 // [T-p2-agent-series] Dedicated rendering for a `delegate_task` (agent)
@@ -1399,7 +1408,7 @@ fun AgentTranscriptScreen(sessionId: String, onBack: () -> Unit) {
         containerColor = ChatColors.background,
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            TopAppBar(
+            MinisTopBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = ChatColors.background),
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(AppIcons.ArrowLeft, contentDescription = stringResource(R.string.helper_close), tint = ChatColors.primaryText) }

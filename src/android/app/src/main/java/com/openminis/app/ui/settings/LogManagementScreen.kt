@@ -1,7 +1,10 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.theme.AppIcons
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.R
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.MinisTextButton
 
 import android.content.Context
@@ -30,7 +33,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.logging.AppLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -475,7 +478,7 @@ fun LogDetailScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            MinisTopBar(
                 title = { Text(fileName) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

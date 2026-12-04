@@ -1,5 +1,6 @@
 package com.openminis.app.ui.scheduled
 
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,10 +38,11 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimeInput
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.data.model.ThinkingLevel
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.chat.localizedName
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.Composable
@@ -59,12 +61,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.R
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.MinisButton
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.MinisOutlinedButton
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.MinisTextButton
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.scheduled.ScheduledRepeatMode
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.scheduled.ScheduledTargetMode
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.scheduled.ScheduledTask
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -239,7 +248,7 @@ fun ScheduledTaskEditScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            MinisTopBar(
                 title = {
                     Text(
                         stringResource(

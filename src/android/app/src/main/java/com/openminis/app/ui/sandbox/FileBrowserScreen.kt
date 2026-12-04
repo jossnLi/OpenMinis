@@ -1,6 +1,8 @@
 package com.openminis.app.ui.sandbox
 
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.theme.AppIcons
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.R
 import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
@@ -34,7 +36,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -62,6 +63,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.MinisTextButton
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -93,7 +95,7 @@ fun FileBrowserScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            MinisTopBar(
                 title = { Text(stringResource(R.string.filebrowser_title)) },
                 navigationIcon = {
                     IconButton(onClick = handleBack) {

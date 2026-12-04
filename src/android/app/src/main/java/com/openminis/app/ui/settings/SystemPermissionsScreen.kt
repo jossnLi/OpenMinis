@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.theme.AppIcons
 import android.widget.Toast
 import android.app.Activity
@@ -18,7 +19,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,12 +30,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.R
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.MinisTextButton
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.accessibility.AccessibilityRecoveryManager
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.accessibility.MinisAccessibilityService
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.accessibility.RestrictedSettingsManager
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.offload.ShizukuManager
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.power.PowerOptimizationManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -100,7 +107,7 @@ fun SystemPermissionsScreen(onBack: () -> Unit) {
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            MinisTopBar(
                 title = { Text(stringResource(R.string.system_permissions_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

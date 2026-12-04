@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,7 +33,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -52,18 +52,28 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.data.model.FallbackStrategy
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.data.model.RoutingStrategy
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.data.model.ThinkingLevel
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.provider.effectiveMaxThinkingLevel
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.data.repository.ProviderRepository
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.R
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.MinisButton
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.MinisOutlinedButton
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.MinisTextButton
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.SectionTextField
 import kotlin.math.roundToInt
 
@@ -137,7 +147,7 @@ fun ModelGroupDetailScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
+            MinisTopBar(
                 title = { Text(group.name, fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

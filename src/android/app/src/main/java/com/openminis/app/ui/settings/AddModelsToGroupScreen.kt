@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -10,7 +11,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -22,12 +22,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.R
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.data.model.SystemVoiceEntries
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.data.repository.ProviderRepository
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.PickerModalityFilter
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.modelEntryPickerItems
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.MinisButton
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.MinisTextButton
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -80,7 +87,7 @@ fun AddModelsToGroupScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            MinisTopBar(
                 title = { Text(stringResource(R.string.model_group_detail_add_models), fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

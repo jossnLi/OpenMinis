@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,7 +41,6 @@ import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -56,18 +56,31 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.data.model.ModelGroup
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.data.model.RoutingStrategy
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.data.repository.ProviderRepository
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.R
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.MinisOutlinedButton
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.MinisTextButton
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.SwipeRowAction
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.SwipeRowActions
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.SectionCard
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.SectionDesign
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.SectionDivider
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.SectionFooter
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.SectionHeader
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -145,7 +158,7 @@ fun ModelGroupsScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            MinisTopBar(
                 // [T-modelgroups-two-line-title] Two-line title: the label alone
                 // said "Model Groups" on a screen whose first question is "how
                 // many do I have and how many models do they hold?". Both

@@ -26,6 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -132,72 +133,85 @@ private fun SettingsTopBar(
     onBack: (() -> Unit)?,
     navigation: (@Composable () -> Unit)?,
     actions: (@Composable () -> Unit)?,
-    centerTitle: Boolean,
+    // Kept for source compatibility: every header is centred now, so this flag
+    // no longer changes the layout.
+    @Suppress("UNUSED_PARAMETER") centerTitle: Boolean,
     titleContent: (@Composable () -> Unit)?,
 ) {
     Surface(color = MaterialTheme.colorScheme.background) {
         Column(Modifier.statusBarsPadding()) {
-            Row(
+            // [T-topbar-unify] Same geometry as MinisTopBar: 56dp tall, symmetric
+            // side slots, title dead-centre. Settings used to left-align a 21sp
+            // title, which made every sub-page read as a different app from the
+            // chat page and the session list.
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .padding(start = 4.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .heightIn(min = 56.dp),
             ) {
-                when {
-                    navigation != null -> navigation()
-                    onBack != null -> Box(
-                        modifier = Modifier
-                            .size(width = 40.dp, height = 40.dp)
-                            .clip(CircleShape)
-                            .clickable(onClick = onBack),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.ArrowLeft,
-                            contentDescription = stringResource(R.string.settings_back),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(24.dp),
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .height(48.dp)
+                        .padding(start = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    when {
+                        navigation != null -> navigation()
+                        onBack != null -> Box(
+                            modifier = Modifier
+                                .size(width = 40.dp, height = 40.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onBack),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.ArrowLeft,
+                                contentDescription = stringResource(R.string.settings_back),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 76.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (titleContent != null) {
+                        titleContent()
+                    } else {
+                        Text(
+                            text = title,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.22).sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
 
-                when {
-                    titleContent != null -> Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(start = 2.dp, end = 8.dp),
-                    ) { titleContent() }
-
-                    centerTitle -> Text(
-                        text = title,
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-
-                    else -> Text(
-                        text = title,
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .offset(x = (-6).dp, y = (-1.4).dp),
-                    )
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .height(48.dp)
+                        .padding(end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    actions?.invoke()
                 }
-
-                if (!centerTitle && titleContent == null) {
-                    Spacer(Modifier.weight(1f))
-                }
-                actions?.invoke()
             }
+
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+            )
         }
     }
 }

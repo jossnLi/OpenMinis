@@ -202,32 +202,10 @@ fun ProviderDetailScreen(
     SettingsScaffold(
         title = instance.label,
         onBack = onBack,
-        // [T-android-scaffold-title-slot] Two-line title: the mark says which
-        // vendor, the label says which instance, the second line says where it
-        // points and how much it brings. The old single-line title repeated the
-        // label and left the endpoint to a card three scrolls down.
-        titleContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ProviderBrandMark(instance.providerType, size = 26.dp)
-                Spacer(Modifier.width(10.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text(
-                        text = instance.label,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                    )
-                    // 第二行只说「指向哪」：模型数量已经交给下面的 hero 大字，
-                    // 同一屏里说两遍会让两个都显得不重要。
-                    Text(
-                        text = detailSubtitle(instance),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                    )
-                }
-            }
-        },
+        // [T-topbar-unify] Header is the centred single-line label only. The
+        // brand mark and endpoint line moved entirely into the hero card below —
+        // the double-line title duplicated the hero's job and put a left-aligned
+        // block on a header that every other page centres.
         actions = {
             IconButton(onClick = {
                 AppLogger.info(TAG, "Export instance ${instance.id} (${instance.label})")

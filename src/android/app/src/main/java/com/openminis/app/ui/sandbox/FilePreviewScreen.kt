@@ -1,6 +1,8 @@
 package com.openminis.app.ui.sandbox
 
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.theme.AppIcons
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.R
 import androidx.compose.ui.res.stringResource
 import android.content.ContentValues
@@ -52,7 +54,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -75,18 +76,26 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
 import androidx.core.graphics.drawable.toBitmap
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.logging.AppLogger
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.rememberIosBounceOverscrollEffect
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.markdown.MarkdownText
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.chat.StreamingMarkdownText
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.media.InlineAudioPlayer
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.media.InlineVideoPlayer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.OutputStream
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.MinisTextButton
+import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.safeLaunchPicker
 
 private const val MAX_TEXT_PREVIEW_BYTES = 512_000 // 500 KB
@@ -253,7 +262,7 @@ private fun FilePreviewContent(
     }
     Scaffold(
         topBar = {
-            TopAppBar(
+            MinisTopBar(
                 title = {
                     Text(
                         text = if (showFullPath) item.file.absolutePath else item.name,
