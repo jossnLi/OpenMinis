@@ -6172,6 +6172,23 @@ fun ChatScreen(
                         isAntiAlias = true
                     }
                 }
+                // [T-composer-single-card] Hairline for the card edge. The card
+                // used to have no border of its own and relied on the *inner*
+                // text field's 22dp border to read as a container — two nested
+                // rounded rectangles, which is exactly the "box inside a box"
+                // the redesign removes. The edge now belongs to the outer card,
+                // painted in the same pass as the shadows so no layout or hit
+                // target moves.
+                val hairlinePaint = remember {
+                    android.graphics.Paint().apply {
+                        isAntiAlias = true
+                        style = android.graphics.Paint.Style.STROKE
+                    }
+                }
+                // Resolved here, not inside drawBehind: ChatColors is a
+                // composable read, and the draw scope is not a composable
+                // context.
+                val hairlineArgb = ChatColors.toolBorder.toArgb()
                 // T185: Move-to-session capsule mirrors iOS
                 // AIChatView.swift:1816 (.overlay(alignment: .topTrailing))
                 // on the input card. We render it as the first child of the
@@ -6304,7 +6321,7 @@ fun ChatScreen(
                             } else Modifier,
                         )
                         .drawBehind {
-                            val radiusPx = 24.dp.toPx()
+                            val radiusPx = 26.dp.toPx()
                             val canvas = drawContext.canvas.nativeCanvas
                             // Pass 1: symmetric ambient halo — small blur, low alpha.
                             shadowPaint.setShadowLayer(
@@ -6326,6 +6343,19 @@ fun ChatScreen(
                                 radiusPx, radiusPx,
                                 shadowPaint,
                             )
+                            // Pass 3: the 0.5dp edge. Drawn last so the hairline
+                            // sits on top of the fill instead of being covered
+                            // by it, and inset by half a stroke so the line
+                            // stays inside the rounded rect.
+                            hairlinePaint.color = hairlineArgb
+                            val strokePx = 0.5.dp.toPx().coerceAtLeast(1f)
+                            hairlinePaint.strokeWidth = strokePx
+                            val inset = strokePx / 2f
+                            canvas.drawRoundRect(
+                                inset, inset, size.width - inset, size.height - inset,
+                                radiusPx, radiusPx,
+                                hairlinePaint,
+                            )
                         }
                         // [T-android-context-usage-hint] Ambient inner glow
                         // along the card's inside edge once the context window
@@ -6343,7 +6373,7 @@ fun ChatScreen(
                         // crossfade honours it.
                         .contextUsageGlow(
                             tier = contextUsage?.tier ?: ContextUsage.Tier.NORMAL,
-                            cornerRadius = 24.dp,
+                            cornerRadius = 26.dp,
                             animate = !animationsDisabled(context),
                         )
                         .padding(top = if (attachments.isNotEmpty()) 8.dp else 4.dp),
@@ -6883,7 +6913,8 @@ fun ChatScreen(
                                 modifier = Modifier.padding(
                                     start = 14.dp,
                                     end = 14.dp,
-                                    bottom = 6.dp,
+                                    top = 5.dp,
+                                    bottom = 2.dp,
                                 ),
                                 fontSize = 12.sp,
                                 color = ChatColors.secondaryText.copy(alpha = 0.42f),
@@ -7190,23 +7221,17 @@ fun ChatScreen(
                             ),
                             interactionSource = interactionSource,
                             decorationBox = { innerTextField ->
-                                // [T-mainflow-p2] The composer is one rounded
-                                // card now. The field itself paints no edge
-                                // (borders/containers below are transparent),
-                                // so this Box supplies the 22dp surface and the
-                                // 0.5dp hairline the design shows — previously
-                                // the text sat on the bare background with an
-                                // invisible boundary.
+                                // [T-composer-single-card] No surface here on
+                                // purpose. This Box used to paint its own 22dp
+                                // rounded background + 0.5dp border, sitting
+                                // inside the composer card that already has a
+                                // 26dp surface, a hairline and its own shadow —
+                                // two nested rectangles with mismatched radii,
+                                // which read as "an input box inside a dialog".
+                                // The card owns the edge now; the field is just
+                                // text on it.
                                 Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(22.dp))
-                                        .background(ChatColors.inputBg)
-                                        .border(
-                                            0.5.dp,
-                                            ChatColors.toolBorder,
-                                            RoundedCornerShape(22.dp),
-                                        ),
+                                    modifier = Modifier.fillMaxWidth(),
                                 ) {
                                 OutlinedTextFieldDefaults.DecorationBox(
                                     value = inputText,
@@ -7324,15 +7349,30 @@ fun ChatScreen(
                             }
                     }
 
+                    // [T-composer-single-card] Hairline between the text area
+                    // and the tool row. This is the whole point of the
+                    // redesign: the card keeps ONE outline, and the footer is
+                    // separated by a 0.5dp rule instead of by a second
+                    // rounded rectangle around the field. Inset 14dp so the
+                    // line starts where the text and the icons start, rather
+                    // than running edge to edge.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp)
+                            .height(0.5.dp)
+                            .background(ChatColors.toolBorder),
+                    )
+
                     // Button row below text field (iOS layout: + / ... mic send)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            // [T-mainflow-p2] Aligned to the new card's inner
-                            // edge (14dp) and pulled up to 4dp so the row reads
-                            // as the card's bottom bar rather than a separate
-                            // strip floating under it.
-                            .padding(horizontal = 14.dp, vertical = 4.dp),
+                            // [T-mainflow-p2] Aligned to the card's inner edge
+                            // (14dp). Vertical padding raised from 4dp to 6dp
+                            // now that a hairline sits above the row: 4dp left
+                            // the icons crowding the rule.
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         // Left: + button (iOS: 34×34 circle, secondary bg)
