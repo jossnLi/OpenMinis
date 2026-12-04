@@ -1,9 +1,5 @@
 package com.openminis.app.ui.chat.share
 
-import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.drawable.AdaptiveIconDrawable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,8 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +34,7 @@ import com.openminis.app.agent.SoulIcon
 import com.openminis.app.agent.SoulStore
 import com.openminis.app.ui.chat.SparkleColor1
 import com.openminis.app.ui.chat.SparkleColor2
+import com.openminis.app.ui.components.appLauncherIconBitmap
 import com.openminis.app.ui.settings.SoulIconGlyph
 import com.openminis.app.ui.theme.LocalChatPalette
 import java.text.DateFormat
@@ -78,7 +73,7 @@ internal fun ChatExportHeaderView(title: String, subtitle: List<String>, widthDp
             Spacer(modifier = Modifier.width(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 val context = LocalContext.current
-                val icon = remember(context) { appIconBitmap(context) }
+                val icon = remember(context) { appLauncherIconBitmap(context) }
                 if (icon != null) {
                     // The icon is pale on white: a hairline keeps its edge visible
                     // on a light page.
@@ -160,30 +155,6 @@ private fun ExportAvatar() {
 }
 
 private val AVATAR = 28.dp
-
-/**
- * The launcher icon as a square picture (the adaptive icon's layers full-bleed, the
- * way the iOS app icon is square), or null when it cannot be loaded.
- */
-private fun appIconBitmap(context: Context): ImageBitmap? = runCatching {
-    val drawable = context.packageManager.getApplicationIcon(context.packageName)
-    val size = 96
-    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
-    if (drawable is AdaptiveIconDrawable) {
-        // Layers are 108dp with the visible 72dp in the middle: draw them at 1.5x,
-        // centred, so the square shows exactly the visible part.
-        val inset = size / 4
-        for (layer in listOfNotNull(drawable.background, drawable.foreground)) {
-            layer.setBounds(-inset, -inset, size + inset, size + inset)
-            layer.draw(canvas)
-        }
-    } else {
-        drawable.setBounds(0, 0, size, size)
-        drawable.draw(canvas)
-    }
-    bitmap.asImageBitmap()
-}.getOrNull()
 
 /** The header's line under the title: the model and the date, either dropped when unknown. */
 internal fun chatExportSubtitle(model: String?, dateMs: Long?, locale: Locale = Locale.getDefault()): List<String> {

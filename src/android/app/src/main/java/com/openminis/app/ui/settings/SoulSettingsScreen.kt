@@ -52,7 +52,6 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
@@ -66,6 +65,7 @@ import com.openminis.app.ui.components.SectionTextField
 import com.openminis.app.ui.components.MinisButton
 import com.openminis.app.ui.components.MinisOutlinedButton
 import com.openminis.app.ui.components.MinisTextButton
+import com.openminis.app.ui.components.appLauncherIconBitmap
 import com.openminis.app.ui.components.safeLaunchPicker
 import com.openminis.app.agent.SoulBodyLimitCheck
 import com.openminis.app.agent.SoulIcon
@@ -526,7 +526,13 @@ internal fun SoulIconGlyph(
     emojiSp: TextUnit,
     sparkleTint: Brush? = null,
 ) {
+    val context = LocalContext.current
     val bitmap = remember(icon) { SoulIcon.decode(icon) }
+    // [T-default-avatar-launcher] Rasterized once per context, not per composition:
+    // the chat header recomposes on every streaming tick and this is a
+    // PackageManager query plus a draw into a Bitmap. Null when the launcher mark
+    // cannot be read, in which case the sparkle emoji below still renders.
+    val launcherIcon = remember(context) { appLauncherIconBitmap(context) }
     when {
         // Rounded rectangle, NOT a circle: at 18dp in the chat header a circle
         // eats the corners of a small avatar. Clipping here is also what makes
@@ -541,14 +547,18 @@ internal fun SoulIconGlyph(
                 .clip(RoundedCornerShape(sizeDp * SoulIcon.CORNER_RADIUS_FRACTION)),
         )
         icon.isNotEmpty() -> Text(text = icon, fontSize = emojiSp)
-        // [T-default-avatar-launcher] Unset icon now renders the app's own
-        // launcher mark instead of the sparkle. The sparkle read as a
-        // generic "AI" badge and never matched the icon the user taps on the
-        // home screen; the launcher asset does, and it is the same asset name
-        // (R.mipmap.ic_launcher) so every density — including the adaptive
-        // variant — resolves without extra wiring.
-        sparkleTint != null -> Image(
-            painter = painterResource(R.mipmap.ic_launcher),
+        // [T-default-avatar-launcher] Unset icon renders the app's own launcher
+        // mark instead of the sparkle: the sparkle read as a generic "AI" badge
+        // and never matched the icon the user taps on the home screen.
+        //
+        // The bitmap comes from [appLauncherIconBitmap], not painterResource:
+        // on API 26+ that name resolves to an <adaptive-icon> XML and Compose's
+        // resource loader refuses it with "Only VectorDrawables and rasterized
+        // asset types are supported" — this branch is what crashed the app for
+        // every user who had never picked a soul icon. When the mark cannot be
+        // read at all, fall through to the sparkle rather than crash.
+        sparkleTint != null && launcherIcon != null -> Image(
+            bitmap = launcherIcon,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
