@@ -7470,19 +7470,57 @@ fun ChatScreen(
 
                         Spacer(modifier = Modifier.width(8.dp))
 
-                        // Left: "/" slash command button (iOS: italic /, bold)
+                        // [T-composer-at-button] The tool row's second button is
+                        // "@" now, not "/". Tapping it drops an "@" at the caret
+                        // and opens the mention picker, so the single visible
+                        // affordance is the one that attaches context. Slash
+                        // commands still work when typed by hand (the field's
+                        // updateSlashMenuState path is untouched) — they simply
+                        // no longer claim a permanent button slot.
+                        val focusAndShowKeyboard: () -> Unit = {
+                            inputFocusRequester.requestFocus()
+                            keyboardController?.show()
+                        }
                         InputCircleButton(onClick = {
-                            if (viewModel.showSlashMenu.value) {
-                                viewModel.setInputText(viewModel.dismissSlashMenu(inputText))
+                            if (viewModel.showMentionMenu.value) {
+                                // Second tap closes the picker and takes the
+                                // just-inserted "@" back out, mirroring how the
+                                // old "/" toggle removed its prefix.
+                                viewModel.dismissMentionMenu()
+                                val caret = inputFieldValue.selection.end
+                                val text = inputFieldValue.text
+                                if (caret in 1..text.length && text[caret - 1] == '@') {
+                                    val newText = text.removeRange(caret - 1, caret)
+                                    inputFieldValue = androidx.compose.ui.text.input.TextFieldValue(
+                                        text = newText,
+                                        selection = androidx.compose.ui.text.TextRange(caret - 1),
+                                    )
+                                    viewModel.setInputText(newText)
+                                }
                             } else {
-                                viewModel.setInputText(viewModel.showSlashMenuOverInput(inputText))
+                                val text = inputFieldValue.text
+                                val caret = inputFieldValue.selection.end.coerceIn(0, text.length)
+                                // Whitespace-guard the insert so "@" never glues
+                                // itself onto the previous word and the picker's
+                                // own anchor rule (start-of-text or after
+                                // whitespace) accepts it.
+                                val needsSpace = caret > 0 && !text[caret - 1].isWhitespace()
+                                val insert = if (needsSpace) " @" else "@"
+                                val newText = text.substring(0, caret) + insert + text.substring(caret)
+                                val newCaret = caret + insert.length
+                                inputFieldValue = androidx.compose.ui.text.input.TextFieldValue(
+                                    text = newText,
+                                    selection = androidx.compose.ui.text.TextRange(newCaret),
+                                )
+                                viewModel.setInputText(newText)
+                                viewModel.updateMentionMenuState(newText, newCaret)
+                                focusAndShowKeyboard()
                             }
                         }) {
                             Text(
-                                "/",
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontStyle = FontStyle.Italic,
+                                "@",
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
