@@ -1042,18 +1042,35 @@ fun SessionListScreen(
                             .padding(horizontal = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // [T-mainflow-p1] 56dp single-line title bar: the leading
-                        // spacer mirrors the two 40dp actions on the right so the
-                        // 15.5sp title lands dead centre, matching the settings
-                        // pages' title treatment.
-                        Spacer(Modifier.width(80.dp))
+                        // [T-sessionlist-settings-entry] The start slot used to be
+                        // an empty 80dp spacer mirroring the two actions on the
+                        // right. On a screen with one row of content that read as
+                        // a hole, and it pushed the whole header's weight to the
+                        // right. A 40dp gear now fills it and goes straight to
+                        // Settings (the overflow menu still carries the长尾
+                        // entries: scheduled tasks, select, terminal, browser).
+                        Box(
+                            modifier = Modifier.width(80.dp),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            IconButton(
+                                onClick = onSettingsClick,
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                Icon(
+                                    AppIcons.Settings,
+                                    contentDescription = stringResource(R.string.sessionlist_settings),
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        }
                         Text(
                             text = stringResource(R.string.sessionlist_title),
                             modifier = Modifier.weight(1f),
                             textAlign = TextAlign.Center,
-                            fontSize = 15.5.sp,
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.sp,
+                            letterSpacing = (-0.22).sp,
                             maxLines = 1,
                         )
                         val updateBadge by com.openminis.app.data.UpdateStateStore.hasUpdateBadge.collectAsState()
