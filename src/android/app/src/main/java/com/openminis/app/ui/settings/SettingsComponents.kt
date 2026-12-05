@@ -865,13 +865,19 @@ fun SettingsSegmented(
     // read as bleeding to the edge. 16dp puts it on the same gutter as every
     // [SettingsRow] on the page; 12dp of vertical air keeps it off the card top
     // when it is the first thing in a section.
+    //
+    // [sched-seg-inner] Inside the track the pill was 3dp from the frame and the
+    // label 7dp from the pill edge, which is why the row read as a flat strip
+    // rather than a control: 4dp of frame, a 32dp segment and a 8dp pill corner
+    // give the label 10dp of air above and below, and lift the tap target off
+    // the 28dp floor it used to sit on.
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(track)
-            .padding(3.dp),
+            .padding(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEachIndexed { index, label ->
@@ -879,8 +885,8 @@ fun SettingsSegmented(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(28.dp)
-                    .clip(RoundedCornerShape(7.dp))
+                    .height(32.dp)
+                    .clip(RoundedCornerShape(8.dp))
                     .then(
                         if (selected) {
                             Modifier
@@ -888,7 +894,7 @@ fun SettingsSegmented(
                                 .border(
                                     width = 0.5.dp,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
-                                    shape = RoundedCornerShape(7.dp),
+                                    shape = RoundedCornerShape(8.dp),
                                 )
                         } else {
                             Modifier
@@ -908,6 +914,10 @@ fun SettingsSegmented(
                     },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    // A long label ("Weekdays") used to end within a few dp of
+                    // the neighbouring pill; 6dp on each side keeps the words off
+                    // the frame even at 4-up.
+                    modifier = Modifier.padding(horizontal = 6.dp),
                 )
             }
         }
