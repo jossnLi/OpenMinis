@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -94,23 +95,34 @@ private fun NetworkAlertBanner(event: NetworkAlertEvent, onOpen: () -> Unit, onD
     }
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = Color(0xF2FF9500),
+        // [net-paper] The banner used to be an iOS amber plate (0xF2FF9500)
+        // with white text. On paper it is a floating card — paper surface,
+        // hairline rule, one ink warning glyph — so it reads as part of the
+        // app instead of a system toast, and its body text stays legible in
+        // both light and dark themes.
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
         shadowElevation = 6.dp,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).widthIn(max = 480.dp).fillMaxWidth(),
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Row(
                 verticalAlignment = Alignment.Top,
-                modifier = Modifier.weight(1f).clickable(onClick = onOpen).padding(start = 14.dp, top = 10.dp, bottom = 10.dp),
+                modifier = Modifier.weight(1f).clickable(onClick = onOpen).padding(start = 14.dp, top = 12.dp, bottom = 12.dp),
             ) {
-                Icon(AppIcons.Warning, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Icon(
+                    AppIcons.Warning,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                    modifier = Modifier.size(18.dp),
+                )
                 Spacer(Modifier.size(10.dp))
                 Column {
-                    Text(title, color = Color.White, fontWeight = FontWeight.SemiBold,
+                    Text(title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold,
                         style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         stringResource(R.string.network_alert_banner_body, event.failures, failureReason(event.failureClass)),
-                        color = Color.White.copy(alpha = 0.92f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 3,
                     )
@@ -118,7 +130,7 @@ private fun NetworkAlertBanner(event: NetworkAlertEvent, onOpen: () -> Unit, onD
             }
             IconButton(onClick = onDismiss) {
                 Icon(AppIcons.Close, contentDescription = stringResource(R.string.network_alert_dismiss),
-                    tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(16.dp))
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), modifier = Modifier.size(16.dp))
             }
         }
     }
@@ -144,12 +156,16 @@ internal fun failureReason(failureClass: String): String = stringResource(
 internal fun NetworkFailureNote(event: NetworkAlertEvent, modifier: Modifier = Modifier) {
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(AppIcons.Warning, contentDescription = null, tint = Color(0xFFFF9500), modifier = Modifier.size(16.dp))
+            Icon(AppIcons.Warning, contentDescription = null,
+                tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
             Spacer(Modifier.size(6.dp))
             Text(
                 stringResource(R.string.network_alert_note, event.failures, failureReason(event.failureClass)),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
+                // [net-paper] Orange -> the palette's error ink: still reads as
+                // "something is wrong", no fourth status colour on the page.
+                color = MaterialTheme.colorScheme.error,
             )
         }
         if (event.detail.isNotEmpty()) {

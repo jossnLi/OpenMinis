@@ -179,7 +179,7 @@ fun NetworkSettingsScreen(
                 SettingsRow(
                     title = stringResource(R.string.network_paused_title),
                     icon = AppIcons.Restore,
-                    iconColor = Color(0xFFFF9500),
+                    iconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                     trailing = {
                         MinisTextButton(onClick = { NetworkHub.resume() }) {
                             Text(stringResource(R.string.network_turn_back_on))
@@ -330,7 +330,7 @@ fun NetworkSettingsScreen(
                     trailing = if (keepsFailing) ({
                         Text(
                             stringResource(R.string.network_alert_keeps_failing),
-                            color = Color(0xFFFF9500),
+                            color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.labelSmall,
                         )
                     }) else null,
@@ -393,13 +393,18 @@ fun NetworkSettingsScreen(
             )
         }
 
+        // [net-paper] The action's failure message used to be a bare orange
+        // paragraph floating inside a card. It is now a warning row: one ink
+        // glyph in the palette's error colour, the message as the label.
         lastError?.let { err ->
             SettingsSection {
-                Text(
-                    err,
-                    color = Color(0xFFFF9500),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(16.dp),
+                SettingsRow(
+                    title = err,
+                    icon = AppIcons.Warning,
+                    iconColor = MaterialTheme.colorScheme.error,
+                    titleColor = MaterialTheme.colorScheme.error,
+                    showChevron = false,
+                    showDivider = false,
                 )
             }
         }
@@ -521,17 +526,25 @@ fun NetworkSettingsScreen(
             onDismissRequest = { showDevices = false },
             title = { Text(stringResource(R.string.network_devices)) },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for (p in ts.peers) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    for ((i, p) in ts.peers.withIndex()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp),
+                        ) {
                             Box(
-                                Modifier.size(8.dp).background(
-                                    if (p.online) Color(0xFF34C759) else MaterialTheme.colorScheme.outline,
+                                Modifier.size(7.dp).background(
+                                    // [net-paper] Online is ink, offline is
+                                    // ink faded — presence, not an iOS green
+                                    // dot that only this dialog spoke.
+                                    MaterialTheme.colorScheme.onSurface.copy(
+                                        alpha = if (p.online) 0.72f else 0.22f,
+                                    ),
                                     CircleShape,
                                 ),
                             )
                             Spacer(Modifier.size(10.dp))
-                            Column {
+                            Column(Modifier.weight(1f)) {
                                 Text(p.displayName, style = MaterialTheme.typography.bodyMedium)
                                 SelectionContainer {
                                     Text(
@@ -543,10 +556,14 @@ fun NetworkSettingsScreen(
                                 }
                             }
                             if (p.exitNode) {
-                                Spacer(Modifier.weight(1f))
-                                Text(stringResource(R.string.network_exit_node), style = MaterialTheme.typography.labelSmall)
+                                Text(
+                                    stringResource(R.string.network_exit_node),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                         }
+                        if (i < ts.peers.lastIndex) SettingsHairline(startInset = 17.dp)
                     }
                 }
             },
@@ -775,11 +792,15 @@ private fun AddProviderRoutesSheet(
 
 @Composable
 private fun StatusRow(ts: TailscaleStatus, applying: Boolean, paused: Boolean) {
+    // [net-paper] The value used to be iOS green / orange. Now the label tone
+    // is the page's: connected is ink at full strength, everything that is
+    // still in progress (or paused) is secondary, and "not logged in" is the
+    // one state that needs the user — the palette's error ink.
     val (label, color) = when {
         paused -> stringResource(R.string.network_status_off) to MaterialTheme.colorScheme.onSurfaceVariant
         applying && !ts.running -> stringResource(R.string.network_status_starting) to MaterialTheme.colorScheme.onSurfaceVariant
-        ts.isLoggedIn -> stringResource(R.string.network_status_connected) to Color(0xFF34C759)
-        ts.needsLogin -> stringResource(R.string.network_status_not_logged_in) to Color(0xFFFF9500)
+        ts.isLoggedIn -> stringResource(R.string.network_status_connected) to MaterialTheme.colorScheme.onSurface
+        ts.needsLogin -> stringResource(R.string.network_status_not_logged_in) to MaterialTheme.colorScheme.error
         ts.running -> stringResource(R.string.network_status_connecting) to MaterialTheme.colorScheme.onSurfaceVariant
         else -> stringResource(R.string.network_status_off) to MaterialTheme.colorScheme.onSurfaceVariant
     }
@@ -823,10 +844,13 @@ private fun DiagnosticsSection() {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                 for (c in r.checks) {
                     val color = when (c.result) {
-                        NetworkDiagnostics.Result.PASS -> Color(0xFF34C759)
+                        // [net-paper] Green/orange status colours are gone: a
+                        // pass is ink, a warning is the secondary tone, a skip
+                        // is ink faded further, and only a failure is red.
+                        NetworkDiagnostics.Result.PASS -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f)
                         NetworkDiagnostics.Result.FAIL -> MaterialTheme.colorScheme.error
-                        NetworkDiagnostics.Result.WARN -> Color(0xFFFF9500)
-                        NetworkDiagnostics.Result.SKIP -> MaterialTheme.colorScheme.onSurfaceVariant
+                        NetworkDiagnostics.Result.WARN -> MaterialTheme.colorScheme.onSurfaceVariant
+                        NetworkDiagnostics.Result.SKIP -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
                     }
                     Row(Modifier.padding(vertical = 3.dp)) {
                         Text(c.result.name, color = color, style = MaterialTheme.typography.labelSmall,
@@ -886,16 +910,15 @@ private fun ProxyEditorDialog(proxy: ProxyServer, isNew: Boolean, onDismiss: () 
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 DialogTextField(value = name, onValueChange = { name = it }, placeholder = stringResource(R.string.network_proxy_name))
                 Text(stringResource(R.string.network_proxy_type), style = MaterialTheme.typography.labelMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    for (k in ProxyServer.KINDS) {
-                        MinisTextButton(onClick = { kind = k }) {
-                            Text(
-                                ProxyServer.kindLabel(k),
-                                color = if (k == kind) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
+                // [net-paper] A segmented control, the component the settings
+                // pages already use for "pick one of a small set" — the row of
+                // blue text buttons made the choice look like a link bar.
+                SettingsSegmented(
+                    items = ProxyServer.KINDS.map { ProxyServer.kindLabel(it) },
+                    selectedIndex = ProxyServer.KINDS.indexOf(kind).coerceAtLeast(0),
+                    onSelect = { kind = ProxyServer.KINDS[it] },
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 DialogTextField(value = host, onValueChange = { host = it }, placeholder = stringResource(R.string.network_proxy_server),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
                 DialogTextField(value = portText, onValueChange = { portText = it.filter(Char::isDigit).take(5) },
@@ -931,7 +954,7 @@ private fun ProxyEditorDialog(proxy: ProxyServer, isNew: Boolean, onDismiss: () 
                 }
                 testResult?.let { (ok, msg) ->
                     Text(msg, style = MaterialTheme.typography.bodySmall,
-                        color = if (ok) Color(0xFF34C759) else MaterialTheme.colorScheme.error)
+                        color = if (ok) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
                 }
                 // [FEAT-261021-05] Opened from the "keeps failing" banner: say
                 // why, and let the user stop using it without deleting it.
