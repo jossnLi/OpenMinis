@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -129,28 +130,40 @@ fun ProviderListScreen(
                 Icon(
                     AppIcons.Add,
                     contentDescription = stringResource(R.string.provider_list_add_provider),
-                    tint = Color(0xFF0A84FF),
+                    // [T-provider-list-paper] Was iOS system blue (0A84FF) on a
+                    // page whose only accent is the warm ink. A single saturated
+                    // blue glyph in the top bar read as a different app's chrome.
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                 )
             }
         },
     ) {
         if (instances.isEmpty()) {
+            // [T-provider-list-paper] Same paper card as every other surface:
+            // page colour, one 0.5dp hairline, 16dp radius. It used to be a
+            // white 14dp card, which floated above the page and was the only
+            // white block in settings.
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 8.dp)
                     .padding(horizontal = 16.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(
+                        width = 0.5.dp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                        shape = RoundedCornerShape(16.dp),
+                    )
                     .padding(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 34.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // Same mark as the settings row that leads here. Knockouts are
-                // painted in the card colour, so it has to be the card's own.
+                // Knockouts are painted in the card colour, so it has to be the
+                // card's own — which is now the page colour, not white.
                 SettingsProviderGlyph(
-                    tint = Color(0xFF0A84FF),
-                    cardColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                    cardColor = MaterialTheme.colorScheme.surface,
                     modifier = Modifier.size(42.dp),
                 )
                 Text(
@@ -220,14 +233,7 @@ fun ProviderListScreen(
                         onClick = { onVoiceServiceClick(shadow.instanceId) },
                     )
                     if (index < shadows.size - 1) {
-                        val divider = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 50.dp, end = 8.dp)
-                                .height(0.5.dp)
-                                .background(divider),
-                        )
+                        SettingsHairline(startInset = 48.dp)
                     }
                 }
             }
@@ -249,7 +255,7 @@ fun ProviderListScreen(
                 text = stringResource(R.string.provider_list_summary, instances.size, totalModels),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                modifier = Modifier.padding(start = 22.dp, end = 16.dp, top = 10.dp),
+                modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 10.dp),
             )
         }
         Spacer(Modifier.height(80.dp))
@@ -275,7 +281,7 @@ fun ProviderListScreen(
                         AppIcons.Add,
                         contentDescription = null,
                         modifier = Modifier.size(22.dp),
-                        tint = Color(0xFF0A84FF),
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                     )
                     Spacer(Modifier.width(16.dp))
                     Text(stringResource(R.string.provider_list_add_provider), style = MaterialTheme.typography.bodyLarge)
@@ -303,7 +309,7 @@ fun ProviderListScreen(
                         AppIcons.FileDownload,
                         contentDescription = null,
                         modifier = Modifier.size(22.dp),
-                        tint = Color(0xFF2FB457),
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                     )
                     Spacer(Modifier.width(16.dp))
                     Text(stringResource(R.string.provider_list_import_provider), style = MaterialTheme.typography.bodyLarge)
@@ -397,15 +403,11 @@ private fun ProviderInstanceSection(
                 // none before the last row. The divider now sits above every
                 // row but the first, giving exactly N-1 lines between N rows.
                 Column {
+                    // [T-provider-list-paper] The shared hairline, inset to the
+                    // text column (12 + 24 mark + 12), so the line starts where
+                    // the label starts instead of 2dp off it.
                     if (providerRowHasDividerAbove(index)) {
-                        val divider = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 50.dp, end = 8.dp)
-                                .height(0.5.dp)
-                                .background(divider),
-                        )
+                        SettingsHairline(startInset = 48.dp)
                     }
                     Surface(
                         shadowElevation = elevation,
@@ -498,7 +500,10 @@ private fun ProviderInstanceRow(
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .height(58.dp)
-            .padding(start = 14.dp, end = 8.dp),
+            // [T-provider-list-paper] 12/10 instead of 14/8, so the 24dp mark
+            // lands on the same 12dp gutter as every SettingsRow and the text
+            // starts at 48dp — the same column as the hairline above.
+            .padding(start = 12.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ProviderIcon(instance.providerType, instance.customIcon)
@@ -533,28 +538,33 @@ private fun ProviderInstanceRow(
         // this is the provider the last message used) + chevron. Health is
         // silent otherwise — a healthy provider needs no badge telling the user
         // it is healthy.
+        // [T-provider-list-paper] Every chip is now an ink wash plus ink text.
+        // The three cases still read differently — red is still red — but none
+        // of them paints a pastel container with its own colour scheme, which
+        // is what made the right-hand cluster look like it came from a
+        // different design.
         when {
             needsReauth -> {
                 ProviderStatusChip(
                     text = stringResource(R.string.provider_list_sign_in_again),
-                    container = MaterialTheme.colorScheme.errorContainer,
-                    content = MaterialTheme.colorScheme.onErrorContainer,
+                    container = MaterialTheme.colorScheme.error.copy(alpha = 0.10f),
+                    content = MaterialTheme.colorScheme.error,
                 )
                 Spacer(Modifier.width(6.dp))
             }
             !instance.isEnabled -> {
                 ProviderStatusChip(
                     text = stringResource(R.string.provider_list_disabled),
-                    container = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    content = MaterialTheme.colorScheme.onSurfaceVariant,
+                    container = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                    content = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 )
                 Spacer(Modifier.width(6.dp))
             }
             isCurrent -> {
                 ProviderStatusChip(
                     text = stringResource(R.string.provider_list_currently_in_use),
-                    container = Color(0xFFE8F1FE),
-                    content = Color(0xFF2F6FED),
+                    container = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                    content = MaterialTheme.colorScheme.primary,
                 )
                 Spacer(Modifier.width(6.dp))
             }
@@ -563,8 +573,8 @@ private fun ProviderInstanceRow(
         Icon(
             imageVector = AppIcons.KeyboardArrowRight,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-            modifier = Modifier.size(17.dp),
+            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.32f),
+            modifier = Modifier.size(18.dp),
         )
     }
 }
@@ -656,7 +666,7 @@ private fun ShadowVoiceRow(
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .height(58.dp)
-            .padding(start = 14.dp, end = 8.dp),
+            .padding(start = 12.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (providerType != null) {
@@ -666,7 +676,7 @@ private fun ShadowVoiceRow(
                 imageVector = AppIcons.GraphicEq,
                 contentDescription = null,
                 modifier = Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.primary,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
             )
         }
         Spacer(Modifier.width(12.dp))
@@ -705,8 +715,8 @@ private fun ShadowVoiceRow(
         Icon(
             imageVector = AppIcons.KeyboardArrowRight,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-            modifier = Modifier.size(17.dp),
+            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.32f),
+            modifier = Modifier.size(18.dp),
         )
     }
 }
@@ -714,8 +724,13 @@ private fun ShadowVoiceRow(
 /** Dashed hairline row that appends "add provider" to the end of the list. */
 @Composable
 private fun AddProviderGhostRow(onClick: () -> Unit) {
-    val border = Color(0xFF0A84FF)
-    val accent = Color(0xFF0A84FF)
+    // [T-provider-list-paper] A 1dp dashed blue box with a 14dp radius — the
+    // one dashed stroke in the app, in the one colour the app does not use.
+    // Now a 0.5dp dashed hairline at 18% ink, radius 16, and the label sits at
+    // 55% ink: it reads as an empty slot in the ladder rather than a button
+    // that lost its fill.
+    val border = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)
+    val accent = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -724,9 +739,9 @@ private fun AddProviderGhostRow(onClick: () -> Unit) {
             .drawBehind {
                 drawRoundRect(
                     color = border,
-                    cornerRadius = CornerRadius(14.dp.toPx()),
+                    cornerRadius = CornerRadius(16.dp.toPx()),
                     style = Stroke(
-                        width = 1.dp.toPx(),
+                        width = 0.5.dp.toPx(),
                         pathEffect = PathEffect.dashPathEffect(
                             floatArrayOf(5.dp.toPx(), 4.dp.toPx()),
                         ),

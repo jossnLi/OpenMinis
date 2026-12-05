@@ -22,6 +22,7 @@
     <string name="usage_dim_provider">服务商</string>
     <string name="usage_dim_model">模型</string>
     <string name="usage_merge_models">合并同名</string>
+    <string name="usage_merge_models_subtitle">同一个模型在不同服务商下算作一行</string>
     <plurals name="usage_n_models">
         <item quantity="other">%1$d 个模型</item>
     </plurals>

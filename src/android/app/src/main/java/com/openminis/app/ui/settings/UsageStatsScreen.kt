@@ -1,6 +1,7 @@
 package com.openminis.app.ui.settings
 
 import com.openminis.app.ui.theme.AppIcons
+import com.openminis.app.ui.components.MinisTextButton
 import com.openminis.app.R
 
 import androidx.compose.animation.AnimatedVisibility
@@ -44,10 +45,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.pluralStringResource
@@ -287,16 +291,17 @@ private fun RangeTabs(selected: UsageRange, onSelect: (UsageRange) -> Unit) {
         UsageRange.LAST_30_DAYS to R.string.usage_range_30d,
         UsageRange.ALL to R.string.usage_range_all,
     )
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
-        ranges.forEachIndexed { i, (r, label) ->
-            SegmentedButton(
-                selected = r == selected,
-                onClick = { onSelect(r) },
-                shape = SegmentedButtonDefaults.itemShape(i, ranges.size),
-                icon = {},
-            ) { Text(stringResource(label), maxLines = 1) }
-        }
-    }
+    // [T-usage-paper] Was an M3 SingleChoiceSegmentedButtonRow: a 40dp outlined
+    // track with 1dp borders, the only control on any settings page that drew
+    // its own frame. SettingsSegmented is the same 5.5% ink track the rest of
+    // the app uses, and it insets itself 12dp, so 4dp of outer padding puts it
+    // on the same 16dp edge as the cards below.
+    SettingsSegmented(
+        items = ranges.map { stringResource(it.second) },
+        selectedIndex = ranges.indexOfFirst { it.first == selected }.coerceAtLeast(0),
+        onSelect = { onSelect(ranges[it].first) },
+        modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp),
+    )
 }
 
 @Composable
@@ -312,7 +317,9 @@ private fun RangeCaption(r: UsageReport) {
         stringResource(R.string.usage_range_caption_fmt, dates),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 32.dp, vertical = 4.dp),
+        // 20dp: the same left edge as every section header on the page. At 32dp
+        // the caption lined up with nothing.
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
     )
 }
 
@@ -360,7 +367,10 @@ private fun OverviewCard(r: UsageReport) {
                 }
             }
             Spacer(Modifier.height(12.dp))
-            Box(Modifier.fillMaxWidth().height(0.5.dp).background(MaterialTheme.colorScheme.outlineVariant))
+            // [T-usage-paper] onSurface@7.5%, not outlineVariant: outlineVariant
+            // is the *border* colour and at full strength it was the darkest
+            // line on a page whose cards are separated by 8% ink.
+            SettingsHairline(startInset = 0.dp)
             Spacer(Modifier.height(12.dp))
             // The hit rate is only as good as the share of input it is based on;
             // under 5% it says nothing and shows the em dash (design 2.3).
@@ -388,7 +398,9 @@ private fun SplitBar(t: Tokens, c: SegmentColors) {
     val total = t.total.toFloat()
     Canvas(
         Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            // surfaceVariant is a grey that reads as a hole on paper; 6% ink is
+            // the same "empty track" the share bars below use.
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)),
     ) {
         if (total <= 0f) return@Canvas
         var x = 0f
@@ -489,11 +501,31 @@ private fun TrendCard(r: UsageReport) {
                     }
                     var top = size.height
                     val scale = if (peak > 0) size.height / peak.toFloat() else 0f
-                    for ((value, color) in listOf(b.tokens.input to colors.input, b.tokens.cacheWrite to colors.cacheWrite, b.tokens.cacheRead to colors.cacheRead, b.tokens.output to colors.output)) {
-                        val h = value * scale
-                        if (h <= 0f) continue
-                        drawRect(color, Offset(left, top - h), Size(barW, h))
-                        top -= h
+                    // [T-usage-paper] Clip the stack to a 3dp rounded column.
+                    // Drawn as four raw rects the bar had square corners — on a
+                    // page whose every card edge is a 16dp radius, seven square
+                    // blocks were the only hard corners on screen. Rounding each
+                    // segment separately would draw a visible seam at every
+                    // boundary, so the clip goes around the whole stack.
+                    val column = Path().apply {
+                        addRoundRect(
+                            RoundRect(
+                                left = left,
+                                top = 0f,
+                                right = left + barW,
+                                bottom = size.height,
+                                radiusX = 3f,
+                                radiusY = 3f,
+                            ),
+                        )
+                    }
+                    clipPath(column) {
+                        for ((value, color) in listOf(b.tokens.input to colors.input, b.tokens.cacheWrite to colors.cacheWrite, b.tokens.cacheRead to colors.cacheRead, b.tokens.output to colors.output)) {
+                            val h = value * scale
+                            if (h <= 0f) continue
+                            drawRect(color, Offset(left, top - h), Size(barW, h))
+                            top -= h
+                        }
                     }
                 }
             }
@@ -523,26 +555,27 @@ private fun TrendCard(r: UsageReport) {
 
 @Composable
 private fun DimensionBar(groupBy: UsageGroupBy, merge: Boolean, onGroupBy: (UsageGroupBy) -> Unit, onMerge: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val dims = listOf(UsageGroupBy.PROVIDER to R.string.usage_dim_provider, UsageGroupBy.MODEL to R.string.usage_dim_model)
-        SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
-            dims.forEachIndexed { i, (d, label) ->
-                SegmentedButton(
-                    selected = d == groupBy,
-                    onClick = { onGroupBy(d) },
-                    shape = SegmentedButtonDefaults.itemShape(i, dims.size),
-                    icon = {},
-                ) { Text(stringResource(label), maxLines = 1) }
-            }
-        }
+    val dims = listOf(UsageGroupBy.PROVIDER to R.string.usage_dim_provider, UsageGroupBy.MODEL to R.string.usage_dim_model)
+    // [T-usage-paper] The dimension picker and the merge toggle used to be one
+    // crowded row: an outlined segmented control squeezed to weight(1f), then a
+    // 11.5sp label and a 52dp-wide M3 switch fighting for the same 358dp. As a
+    // card it reads like every other control on the page — the picker on top,
+    // the toggle as a full 52dp row underneath, only when it applies.
+    SettingsSection {
+        SettingsSegmented(
+            items = dims.map { stringResource(it.second) },
+            selectedIndex = dims.indexOfFirst { it.first == groupBy }.coerceAtLeast(0),
+            onSelect = { onGroupBy(dims[it].first) },
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp),
+        )
         if (groupBy == UsageGroupBy.MODEL) {
-            Spacer(Modifier.width(12.dp))
-            Text(stringResource(R.string.usage_merge_models), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.width(8.dp))
-            Switch(checked = merge, onCheckedChange = onMerge)
+            SettingsSwitchRow(
+                title = stringResource(R.string.usage_merge_models),
+                subtitle = stringResource(R.string.usage_merge_models_subtitle),
+                checked = merge,
+                onCheckedChange = onMerge,
+                showDivider = false,
+            )
         }
     }
 }
@@ -583,7 +616,11 @@ private fun GroupRow(g: UsageGroup, reportTotal: Long, byModel: Boolean, merged:
     }
     Column {
         Column(
-            Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(horizontal = 16.dp, vertical = 12.dp),
+            // [T-usage-paper] 12dp, not 16: a row with no leading glyph starts its
+            // text at 12dp everywhere else in settings, and these group rows are
+            // exactly that — no icon, so 16 was 4dp of extra indent relative to
+            // every neighbouring page.
+            Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(horizontal = 12.dp, vertical = 12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -602,7 +639,8 @@ private fun GroupRow(g: UsageGroup, reportTotal: Long, byModel: Boolean, merged:
                 Icon(
                     if (expanded) AppIcons.ExpandMore else AppIcons.KeyboardArrowRight,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                    modifier = Modifier.size(20.dp),
                 )
             }
             Spacer(Modifier.height(6.dp))
@@ -649,7 +687,7 @@ private fun childTitle(c: UsageGroup, byModel: Boolean): String = when {
 private fun OtherRow(count: Int, value: Long, reportTotal: Long, open: Boolean, onToggle: () -> Unit) {
     val share = UsageDisplay.share(value, reportTotal)
     Column {
-        Column(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Column(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 12.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.usage_other_fmt, count), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.weight(1f))
@@ -659,7 +697,8 @@ private fun OtherRow(count: Int, value: Long, reportTotal: Long, open: Boolean, 
                 Icon(
                     if (open) AppIcons.ExpandMore else AppIcons.KeyboardArrowRight,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                    modifier = Modifier.size(20.dp),
                 )
             }
             Spacer(Modifier.height(6.dp))
@@ -671,7 +710,9 @@ private fun OtherRow(count: Int, value: Long, reportTotal: Long, open: Boolean, 
 
 @Composable
 private fun ShareBar(share: Double) {
-    val track = MaterialTheme.colorScheme.surfaceVariant
+    // 6% ink track, matching the split bar in the KPI card. surfaceVariant was
+    // two shades darker than the card and read as a second divider.
+    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
     val fill = MaterialTheme.colorScheme.primary
     Canvas(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp))) {
         drawRect(track)
@@ -683,10 +724,7 @@ private fun ShareBar(share: Double) {
 
 @Composable
 private fun RowDivider() {
-    Box(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 14.dp).height(0.5.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-    )
+    SettingsHairline(startInset = 12.dp)
 }
 
 @Composable
@@ -706,7 +744,10 @@ private fun ColumnScope.EmptyState(message: String, onShowAll: (() -> Unit)?) {
             Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (onShowAll != null) {
                 Spacer(Modifier.height(12.dp))
-                OutlinedButton(onClick = onShowAll) { Text(stringResource(R.string.usage_show_all)) }
+                // MinisTextButton, not an M3 OutlinedButton: this page has no
+                // bordered controls left after the range tabs, and a 1dp
+                // outlined pill would reintroduce exactly the frame we removed.
+                MinisTextButton(onClick = onShowAll) { Text(stringResource(R.string.usage_show_all)) }
             }
         }
     }
@@ -718,14 +759,16 @@ private fun ErrorState(onRetry: () -> Unit) {
         Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(R.string.usage_error), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(12.dp))
-            OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.usage_retry)) }
+            MinisTextButton(onClick = onRetry) { Text(stringResource(R.string.usage_retry)) }
         }
     }
 }
 
 @Composable
 private fun Footer() {
-    Column(Modifier.padding(horizontal = 32.dp, vertical = 12.dp)) {
+    // 16dp, the same edge as section footers elsewhere; 32dp made these two
+    // notes look like a different kind of text than the footers above them.
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
         for (note in listOf(R.string.usage_note_retained, R.string.usage_note_background)) {
             Text(stringResource(note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

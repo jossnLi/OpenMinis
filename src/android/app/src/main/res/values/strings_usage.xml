@@ -24,6 +24,7 @@
     <string name="usage_dim_provider">Providers</string>
     <string name="usage_dim_model">Models</string>
     <string name="usage_merge_models">Merge same model</string>
+    <string name="usage_merge_models_subtitle">One row per model id, across providers</string>
     <plurals name="usage_n_models">
         <item quantity="one">%1$d model</item>
         <item quantity="other">%1$d models</item>
