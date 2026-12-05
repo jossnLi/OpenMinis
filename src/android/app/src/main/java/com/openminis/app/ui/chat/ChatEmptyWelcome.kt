@@ -1,6 +1,7 @@
 package com.openminis.app.ui.chat
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,8 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -47,18 +46,23 @@ internal fun ChatEmptyWelcome(
     modifier: Modifier = Modifier,
     onPick: (String) -> Unit,
 ) {
+    // [UI-1204-paper] Starters carry no per-tile accent. Four colour-coded
+    // glyphs (blue/teal/orange/purple) were the last saturated element on the
+    // first screen of a chat; the labels already say what each one does, so the
+    // tint only restated the category in a palette the rest of the app no
+    // longer uses. One warm-ink glyph at the same 72% as every settings row.
     data class Starter(
         val labelRes: Int,
         val icon: ImageVector,
-        val tint: Color,
     )
 
     val starters = listOf(
-        Starter(R.string.chat_empty_starter_1, AppIcons.EditNote, Color(0xFF3478F6)),
-        Starter(R.string.chat_empty_starter_2, AppIcons.Terminal, Color(0xFF12A594)),
-        Starter(R.string.chat_empty_starter_3, AppIcons.Scale, Color(0xFFF09A37)),
-        Starter(R.string.chat_empty_starter_4, AppIcons.Folder, Color(0xFF7B74E4)),
+        Starter(R.string.chat_empty_starter_1, AppIcons.EditNote),
+        Starter(R.string.chat_empty_starter_2, AppIcons.Terminal),
+        Starter(R.string.chat_empty_starter_3, AppIcons.Scale),
+        Starter(R.string.chat_empty_starter_4, AppIcons.Folder),
     )
+    val tileShape = RoundedCornerShape(16.dp)
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -97,8 +101,17 @@ internal fun ChatEmptyWelcome(
                         modifier = Modifier
                             .weight(1f)
                             .height(60.dp)
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(tileShape)
+                            // Wash + hairline, the same two-layer surface as the
+                            // settings search field: the 4% fill alone is almost
+                            // invisible on this paper background, so the 0.5dp
+                            // edge is what makes the tile read as a card.
                             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f))
+                            .border(
+                                width = 0.5.dp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                                shape = tileShape,
+                            )
                             .clickable { onPick(label) }
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -106,8 +119,8 @@ internal fun ChatEmptyWelcome(
                         Icon(
                             imageVector = starter.icon,
                             contentDescription = null,
-                            tint = starter.tint,
-                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                            modifier = Modifier.size(20.dp),
                         )
                         Spacer(Modifier.size(9.dp))
                         Text(
