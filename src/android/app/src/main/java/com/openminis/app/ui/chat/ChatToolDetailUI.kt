@@ -257,8 +257,16 @@ internal fun ToolDetailSheet(
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(horizontal = 10.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(ChatColors.secondaryBg),
+                // [UI-1211-paper-chat] Paper panel: page colour, 16dp corners —
+                // the same corner every card in the app uses — and one hairline
+                // instead of a raised card floating on an unknown backdrop.
+                .clip(RoundedCornerShape(16.dp))
+                .background(ChatColors.background)
+                .border(
+                    0.5.dp,
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                    RoundedCornerShape(16.dp),
+                ),
         ) {
             // [T-mainflow-p4-header] Document-style header: close at the start,
             // title beside it, action at the end. The old three-part iOS sheet
@@ -295,10 +303,13 @@ internal fun ToolDetailSheet(
                 // timing info.
                 Text(
                     text = "Minis Computer",
-                    fontSize = 16.sp,
-                    lineHeight = 20.sp,
+                    // 19sp, the sheet-header size: this panel is a page, not a
+                    // card nested in a page.
+                    fontSize = 19.sp,
+                    lineHeight = 24.sp,
+                    letterSpacing = (-0.2).sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = ChatColors.primaryText,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
@@ -422,7 +433,7 @@ internal fun ToolDetailSheet(
             // Divider
             // Hairline, not a 1dp rule: on a card the header is separated by
             // weight, not by a visible band.
-            HorizontalDivider(thickness = 0.5.dp, color = ChatColors.toolBorder)
+            com.openminis.app.ui.settings.SettingsHairline(startInset = 16.dp)
 
             // ── Content Area (iOS: tool-specific rendering) ──
             val outputScrollState = rememberScrollState()

@@ -254,8 +254,8 @@ private fun PillCard(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .shadow(6.dp, CircleShape, clip = false, ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.08f))
-                    .background(MaterialTheme.colorScheme.surface, CircleShape)
+                    // [UI-1211-paper-chat] No cast shadow: the 0.75dp accent
+                    // hairline below is what bounds this pill on the page.
                     .background(ScheduledAccent.copy(alpha = 0.06f), CircleShape)
                     .border(0.75.dp, ScheduledAccent.copy(alpha = 0.28f), CircleShape)
                     .combinedClickable(

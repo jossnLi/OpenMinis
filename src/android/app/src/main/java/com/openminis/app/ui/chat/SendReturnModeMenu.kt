@@ -396,15 +396,20 @@ private fun ComposerChoiceMenu(
                 .width(IntrinsicSize.Max)
                 .widthIn(min = 200.dp, max = 280.dp)
                 .shadow(
-                    elevation = 24.dp,
+                    // [UI-1211-paper-chat] 24dp of cast shadow put this menu in
+                    // another league from MinisMenu's 6–8dp. 8dp with the same
+                    // hairline border keeps it above the page without a haze.
+                    elevation = 8.dp,
                     shape = shape,
                     clip = false,
-                    ambientColor = Color.Black.copy(alpha = 0.35f),
-                    spotColor = Color.Black.copy(alpha = 0.35f),
+                    ambientColor = Color.Black.copy(alpha = 0.14f),
+                    spotColor = Color.Black.copy(alpha = 0.14f),
                 ),
             shape = shape,
             color = container.copy(alpha = 0.97f),
-            tonalElevation = 3.dp,
+            // Tonal elevation tints the paper grey; the border already does the
+            // separating.
+            tonalElevation = 0.dp,
             border = border,
         ) {
             Column(modifier = Modifier.padding(vertical = 6.dp).selectableGroup()) {

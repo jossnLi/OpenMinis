@@ -230,7 +230,7 @@ internal fun AttachmentChip(
     // (a 20dp circle offset by -6dp / -6dp). The outer Box is sized 72dp
     // so the badge isn't clipped; the chip itself stays exactly 64dp,
     // padded into the Box at TopStart.
-    val chipShape = RoundedCornerShape(8.dp)
+    val chipShape = RoundedCornerShape(12.dp)
     // Outer Box gives the badge room to "spill out" past the chip's
     // top-right corner without being clipped: chip is 64dp at TopStart,
     // badge is 20dp at TopEnd, so the outer needs 64 + half(badge) ≈ 72dp
@@ -256,7 +256,7 @@ internal fun AttachmentChip(
                     modifier = Modifier
                         .matchParentSize()
                         .clip(chipShape)
-                        .border(1.dp, ChatColors.thumbnailBorder, chipShape),
+                        .border(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), chipShape),
                     contentScale = ContentScale.Crop,
                 )
             } else {
@@ -265,7 +265,7 @@ internal fun AttachmentChip(
                     modifier = Modifier
                         .matchParentSize()
                         .background(MaterialTheme.colorScheme.surfaceVariant, chipShape)
-                        .border(1.dp, ChatColors.thumbnailBorder, chipShape),
+                        .border(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), chipShape),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
