@@ -169,24 +169,26 @@ object AppIcons {
     // [T-paper-thinking-icons] 思考档位：一个「表盘」家族，档位就是指针停的位置。
     // 同一个灯泡配四个标签等于四行都没有图标；四套比喻（羽毛/灯泡/大脑/钻石）
     // 又会读成四件不相干的事。表盘是这四行唯一的公有主语——它们本来就是一个
-    // 可调的强度旋钮，所以画成旋钮：轴心落在 (12,17)、半径 9 的半弧占满 24 格
-    // 的下半，指针长 8，从 165°（贴左）抬到 120°、90°（垂直）、60°（过顶）。
-    // 轴心不画点：22dp 下那个 2.4 的圆点只会糊成一个墨疙瘩。
+    // 可调的强度旋钮，所以画成旋钮：轴心落在 (12,17.5)、半径 9 的半弧铺满 24 格，
+    // 指针 6.4 长，从 165°（贴左）抬到 120°、90°（垂直）、60°（过顶）。
+    // 针尖离弧留 2.6 格：8 格长的针尖只离弧 1 格时，120° 那档会贴住弧的左肩，
+    // 读成「弧上多了个折角」而不是一根针。轴心也不画点——22dp 下 2.4 的点会糊
+    // 成墨疙瘩。
     // Off 不参与这个家族，用 Block（禁止符）单独表示「关掉」。
     private const val THINKING_DIAL_ARC = "M3 17a9 9 0 0 1 18 0"
     val ThinkingLow: ImageVector by lazy {
-        mono("ThinkingLow", THINKING_DIAL_ARC, "M12 17 4.3 14.9")
+        mono("ThinkingLow", THINKING_DIAL_ARC, "M12 17.5 5.8 15.8")
     }
     val ThinkingMedium: ImageVector by lazy {
-        mono("ThinkingMedium", THINKING_DIAL_ARC, "M12 17 8 10.1")
+        mono("ThinkingMedium", THINKING_DIAL_ARC, "M12 17.5 8.8 12")
     }
     val ThinkingHigh: ImageVector by lazy {
-        mono("ThinkingHigh", THINKING_DIAL_ARC, "M12 17V9")
+        mono("ThinkingHigh", THINKING_DIAL_ARC, "M12 17.5V11.1")
     }
     // MAX / ULTRA: the needle tips past vertical — the dial's one step beyond
     // "full", the same way a real knob can be turned past its detent.
     val ThinkingUltra: ImageVector by lazy {
-        mono("ThinkingUltra", THINKING_DIAL_ARC, "M12 17 16 10.1")
+        mono("ThinkingUltra", THINKING_DIAL_ARC, "M12 17.5 15.2 12")
     }
     val LightMode: ImageVector by lazy { mono("LightMode", "M12 2v2", "M12 20v2", "m4.93 4.93 1.41 1.41", "m17.66 17.66 1.41 1.41", "M2 12h2", "M20 12h2", "m6.34 17.66-1.41 1.41", "m19.07 4.93-1.41 1.41", "M8,12a4,4 0 1,0 8,0a4,4 0 1,0 -8,0") }
     val Link: ImageVector by lazy { mono("Link", "m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13", "m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11", "m9 15 6-6") }
