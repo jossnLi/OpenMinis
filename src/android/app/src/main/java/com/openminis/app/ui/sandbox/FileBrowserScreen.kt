@@ -4,6 +4,7 @@ import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.R
+import com.openminis.app.ui.settings.SettingsHairline
 import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -185,7 +186,7 @@ fun FileBrowserScreen(
                                 onAddToHome = { source -> webAppSheetSource = source },
                             )
                             // [T-file-row-polish] The separator starts under the name.
-                            HorizontalDivider(modifier = Modifier.padding(start = ROW_TEXT_START))
+                            SettingsHairline(startInset = 16.dp)
                         }
                     }
                 }
@@ -409,11 +410,15 @@ private fun BreadcrumbCapsule(
     }
 }
 
-/** [T-file-row-polish] Row geometry: padding + icon tile + gap = where the name starts. */
+/**
+ * Row geometry: padding + glyph + gap = where the name starts.
+ *
+ * [backup-paper] The glyph box was 36dp because it held a 15%-tinted tile; with
+ * the tile gone it only needs to be the glyph (22dp, same as the settings rows).
+ */
 private val ROW_PADDING_H = 16.dp
-private val ROW_TILE = 36.dp
+private val ROW_TILE = 22.dp
 private val ROW_TILE_GAP = 12.dp
-private val ROW_TEXT_START = ROW_PADDING_H + ROW_TILE + ROW_TILE_GAP
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
