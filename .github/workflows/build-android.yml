@@ -10,9 +10,13 @@ on:
 permissions:
   contents: read
 
+# Queue instead of cancelling: a push that lands while the previous build is
+# still running waits its turn, so an interrupted commit no longer kills the
+# APK the earlier one was producing. GitHub keeps only one PENDING run per
+# group, so a new push replaces the waiting one rather than stacking up.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   ANDROID_PLATFORM: 'android-36'
