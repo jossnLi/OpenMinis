@@ -1496,6 +1496,26 @@ fun SessionListScreen(
                                     },
                                     isFolderMember = inFolder,
                                 )
+                                // [chats-v2-hairline] Flat list, one hairline
+                                // between rows, inset to the text column (60dp:
+                                // 20 gutter + 28 glyph + 12 gap) so the rule
+                                // starts where the titles start instead of
+                                // floating under the glyph. Skipped on the last
+                                // row of a run — a trailing rule would double up
+                                // with the section header below it.
+                                if (session.id != rows.last().id) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomCenter)
+                                            .fillMaxWidth()
+                                            .padding(start = 60.dp)
+                                            .height(0.5.dp)
+                                            .background(
+                                                MaterialTheme.colorScheme.outlineVariant
+                                                    .copy(alpha = 0.55f),
+                                            ),
+                                    )
+                                }
                                 }
                             }
                         }
@@ -2579,6 +2599,17 @@ private fun folderEdgeColor(): Color =
 @Composable
 private fun folderFillColor(): Color = MaterialTheme.colorScheme.surfaceContainerLow
 
+/**
+ * [chats-v2-folder] The group header sits on warm beige while its members stay
+ * on the white card fill — the card reads as "a folder lid over its contents"
+ * instead of one flat white block. Same two-tone rule as the previews
+ * (header #F3E7CD, members white); dark uses a deep warm brown so the lid still
+ * separates from the #171510 card without glowing.
+ */
+@Composable
+private fun folderHeaderFillColor(): Color =
+    if (ChatColors.isDark) Color(0xFF211C12) else Color(0xFFF3E7CD)
+
 private fun Modifier.folderSurface(
     segment: FolderSegment,
     fill: Color,
@@ -2879,7 +2910,7 @@ private fun FolderCard(
             )
             .folderSurface(
                 segment = if (isExpandedWithRows) FolderSegment.TOP else FolderSegment.LONE,
-                fill = folderFillColor(),
+                fill = folderHeaderFillColor(),
                 edge = folderEdgeColor(),
             ),
     ) {
@@ -3954,42 +3985,43 @@ internal fun SessionEditSheet(
                 .navigationBarsPadding()
                 .padding(bottom = 28.dp),
         ) {
-            // Title bar — 48dp, Cancel / Edit Session / Save
+            // Title bar — v2 sheet header: 20sp/700 title flush left at the
+            // 20dp text column, 30dp circular close pinned right. The old
+            // "Cancel / title / Save" trio centred the name and split the
+            // sheet's only primary action into a small text button; both now
+            // read as one surface: close up top, 52dp ink Save at the bottom.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
-                    .height(48.dp),
+                    .padding(start = 20.dp, end = 14.dp, top = 8.dp, bottom = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                MinisTextButton(onClick = onDismiss) {
-                    Text(
-                        stringResource(R.string.sessionlist_edit_cancel),
-                        fontSize = 15.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Spacer(Modifier.weight(1f))
                 Text(
                     stringResource(R.string.sessionlist_edit_sheet_title),
-                    fontSize = 15.5.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.3).sp,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.weight(1f))
-                MinisTextButton(
-                    onClick = { onSave(title.ifBlank { "New Chat" }, selectedCategory) },
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        stringResource(R.string.sessionlist_edit_save),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
+                    Icon(
+                        AppIcons.Close,
+                        contentDescription = stringResource(R.string.sessionlist_edit_cancel),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
                     )
                 }
             }
 
-            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 20.dp)) {
                 Spacer(Modifier.height(6.dp))
 
                 Text(
@@ -4136,6 +4168,30 @@ internal fun SessionEditSheet(
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.sessionlist_regenerate_title))
                     }
+                }
+
+                Spacer(Modifier.height(20.dp))
+
+                // v2 primary action: 52dp ink slab, cream label. Same weight as
+                // the New-chat CTA so the sheet ends on the app's one strong
+                // button instead of a teal text link at the top.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(
+                            if (ChatColors.isDark) Color(0xFFF5F1E7) else Color(0xFF15140F),
+                        )
+                        .clickable { onSave(title.ifBlank { "New Chat" }, selectedCategory) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.sessionlist_edit_save),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (ChatColors.isDark) Color(0xFF15140F) else Color(0xFFF7F5F0),
+                    )
                 }
             }
         }
