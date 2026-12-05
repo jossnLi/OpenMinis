@@ -245,10 +245,16 @@ fun rememberQuotaLow(isAuthed: Boolean, instanceId: String?, modelId: String?): 
     return QuotaLowRules.isLow(st.modelView(instanceId, modelId), st.pools)
 }
 
+/**
+ * Paper palette. A healthy session gets no colour at all — the dot is a mark of
+ * state, so "nothing to report" is quiet ink rather than a green light. Only a
+ * real problem earns a hue: warm amber for low quota, the paper red for signed
+ * out. iOS' #FFCC00 was unreadable on paper anyway (it read as a highlighter).
+ */
 fun quotaDotColor(isAuthed: Boolean, quotaLow: Boolean): Color = when {
-    !isAuthed -> Color(0xFFFF9500)
-    quotaLow -> Color(0xFFFFCC00)
-    else -> Color(0xFF34C759)
+    !isAuthed -> Color(0xFFB3261E).copy(alpha = 0.85f)
+    quotaLow -> Color(0xFFB08A1E)
+    else -> Color(0xFF15140F).copy(alpha = 0.30f)
 }
 
 /**

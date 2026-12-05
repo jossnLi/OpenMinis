@@ -3014,8 +3014,14 @@ fun ChatScreen(
                                 // header above the 11sp subtitle; 16sp was the
                                 // size of an ordinary list row and sat too close
                                 // to the subtitle's weight to look like a title.
-                                fontSize = 17.sp,
-                                lineHeight = 20.sp,
+                                // [T-paper-chat-topbar] Same type as SettingsTopBar:
+                                // 18sp SemiBold at -0.22 tracking, so the chat header
+                                // and every settings header read as one family. 17sp
+                                // was iOS's nav-title size, one step under the rest of
+                                // the app.
+                                fontSize = 18.sp,
+                                lineHeight = 22.sp,
+                                letterSpacing = (-0.22).sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = ChatColors.primaryText,
                                 maxLines = 1,
@@ -3104,18 +3110,24 @@ fun ChatScreen(
                                         )
                                         Text(
                                             text = groupNameDisplay,
-                                            fontSize = 11.sp,
-                                            lineHeight = 13.sp,
+                                            // [T-paper-chat-topbar] 11sp iOS caption → 12sp,
+                                            // the app's secondary-line size (settings row
+                                            // subtitles are 11.5, this line has to survive a
+                                            // 45%-opacity dot beside it). Ink at 72% instead of
+                                            // the salmon-grey tertiary so the line reads as
+                                            // information, not as a disabled control.
+                                            fontSize = 12.sp,
+                                            lineHeight = 14.sp,
                                             fontWeight = FontWeight.Medium,
-                                            color = ChatColors.secondaryText,
+                                            color = ChatColors.primaryText.copy(alpha = 0.72f),
                                             maxLines = 1,
                                             style = noFontPad,
                                         )
                                         Text(
                                             text = "·",
-                                            fontSize = 11.sp,
-                                            lineHeight = 13.sp,
-                                            color = ChatColors.tertiaryText,
+                                            fontSize = 12.sp,
+                                            lineHeight = 14.sp,
+                                            color = ChatColors.primaryText.copy(alpha = 0.28f),
                                             style = noFontPad,
                                         )
                                     }
@@ -3131,9 +3143,9 @@ fun ChatScreen(
                                             } else {
                                                 modelName.ifEmpty { providerName }
                                             },
-                                            fontSize = 11.sp,
-                                            lineHeight = 13.sp,
-                                            color = ChatColors.tertiaryText,
+                                            fontSize = 12.sp,
+                                            lineHeight = 14.sp,
+                                            color = ChatColors.primaryText.copy(alpha = 0.72f),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             style = noFontPad,
@@ -3145,8 +3157,10 @@ fun ChatScreen(
                                     Icon(
                                         AppIcons.KeyboardArrowDown,
                                         contentDescription = null,
-                                        tint = ChatColors.tertiaryText,
-                                        modifier = Modifier.size(14.dp),
+                                        // 14dp read as a button of its own beside a 12sp
+                                        // line; the chevron only has to say "this opens".
+                                        tint = ChatColors.primaryText.copy(alpha = 0.45f),
+                                        modifier = Modifier.size(12.dp),
                                     )
                                     // Show the badge whenever thinking is on, and ALSO when it is
                                     // Off but the model supports deep thinking, so the Off pill
@@ -3172,7 +3186,12 @@ fun ChatScreen(
                     // [T-android-tablet-split] See `isTwoPane`.
                     if (!isTwoPane) {
                         IconButton(onClick = onBack) {
-                            Icon(AppIcons.ArrowLeft, contentDescription = "Back")
+                            Icon(
+                                AppIcons.ArrowLeft,
+                                contentDescription = "Back",
+                                tint = ChatColors.primaryText,
+                                modifier = Modifier.size(24.dp),
+                            )
                         }
                     } else if (onToggleSidebar != null) {
                         // [T-android-tablet-sidebar-collapse] The slot the back
@@ -3250,7 +3269,15 @@ fun ChatScreen(
                     // iOS: "..." circle button → dropdown menu
                     Box {
                         IconButton(onClick = { showChatMenu = true }) {
-                            Icon(AppIcons.MoreVert, contentDescription = "More")
+                            // [T-paper-chat-topbar] Same 24dp pure-ink glyph as the
+                            // settings headers, so the two ends of the bar and the
+                            // page beneath it share one weight.
+                            Icon(
+                                AppIcons.MoreVert,
+                                contentDescription = "More",
+                                tint = ChatColors.primaryText,
+                                modifier = Modifier.size(24.dp),
+                            )
                         }
                         MinisMenu(
                             expanded = showChatMenu,
@@ -8715,31 +8742,34 @@ private fun ThinkingLevelBadge(
     onClick: () -> Unit,
 ) {
     val context = LocalContext.current
-    // Secondary grey for icon + label (iOS secondaryText parity) — no accent.
-    val badgeColor = MaterialTheme.colorScheme.onSurfaceVariant
+    // [T-paper-chat-topbar] Ink, not grey-on-grey: a 9sp label inside an 8%
+    // capsule was a smudge next to the 12sp model line. 10.5sp on a 7.5% wash
+    // reads as a tag; the bulb keeps the same cap-height relationship it has to
+    // the text beside it.
+    val badgeColor = ChatColors.primaryText.copy(alpha = 0.72f)
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            // Faint translucent-grey capsule (iOS Color.secondary.opacity(0.10)).
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+            // Faint translucent wash (iOS Color.secondary.opacity(0.10)).
+            .background(ChatColors.primaryText.copy(alpha = 0.075f))
             // Own clickable → consumes the tap, opens the thinking sheet.
             .clickable(onClick = onClick)
-            .padding(horizontal = 5.dp, vertical = 1.dp),
+            .padding(horizontal = 6.dp, vertical = 1.5.dp),
     ) {
         Icon(
             imageVector = AppIcons.Lightbulb,
             contentDescription = null,
             // Dimmed in the Off state (sheet Off-row convention) so "Off" reads
             // as "thinking disabled" at a glance.
-            tint = if (level.isEnabled) badgeColor else badgeColor.copy(alpha = 0.4f),
-            modifier = Modifier.size(9.dp),
+            tint = if (level.isEnabled) badgeColor else badgeColor.copy(alpha = 0.45f),
+            modifier = Modifier.size(11.dp),
         )
         Text(
             text = level.localizedName(context),
-            fontSize = 9.sp,
-            lineHeight = 11.sp,
+            fontSize = 10.5.sp,
+            lineHeight = 13.sp,
             fontWeight = FontWeight.Medium,
             color = badgeColor,
             maxLines = 1,
@@ -8768,18 +8798,21 @@ private fun ThinkingLevelSheet(
         listOf(com.openminis.app.data.model.ThinkingLevel.OFF) +
             availableLevels.filter { it != com.openminis.app.data.model.ThinkingLevel.OFF }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-            Text(
-                text = stringResource(R.string.thinking_level_sheet_title),
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = ChatColors.primaryText,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            )
-            HorizontalDivider(color = ChatColors.toolBorder, thickness = 0.5.dp)
-            val context = LocalContext.current
-            rows.forEach { level ->
+    // [T-paper-chat-topbar] Same paper sheet the rest of the chat's "⋯" surfaces
+    // use: 19sp left title under a hand-drawn handle, 52dp rows on shared
+    // hairlines, 20dp ink glyphs. The old M3 sheet had a 16sp centred-ish title,
+    // a full-width divider and 14dp rows padded to 20 — a second, unrelated
+    // grammar sitting one tap away from the bar.
+    StandardChatSheet(
+        title = stringResource(R.string.thinking_level_sheet_title),
+        onDismiss = onDismiss,
+        // Four rows and a header; 0.9 would open a sheet that is two-thirds
+        // empty paper below the list.
+        heightFraction = 0.42f,
+    ) {
+        val context = LocalContext.current
+        androidx.compose.foundation.layout.Column(Modifier.padding(bottom = 12.dp)) {
+            rows.forEachIndexed { index, level ->
                 // "Off selected" = the current level is disabled; otherwise an
                 // exact match.
                 val isSelected = if (level == com.openminis.app.data.model.ThinkingLevel.OFF) {
@@ -8792,20 +8825,26 @@ private fun ThinkingLevelSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onSelect(level) }
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                        .heightIn(min = 52.dp)
+                        .padding(horizontal = 20.dp),
                 ) {
                     Icon(
                         imageVector = AppIcons.Lightbulb,
                         contentDescription = null,
-                        tint = ChatColors.thinking.copy(
-                            alpha = if (level == com.openminis.app.data.model.ThinkingLevel.OFF) 0.4f else 1f,
+                        tint = ChatColors.primaryText.copy(
+                            alpha = if (level == com.openminis.app.data.model.ThinkingLevel.OFF) {
+                                0.45f
+                            } else {
+                                0.72f
+                            },
                         ),
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(20.dp),
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
                         text = level.localizedName(context),
-                        fontSize = 15.sp,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Medium,
                         color = ChatColors.primaryText,
                         modifier = Modifier.weight(1f),
                     )
@@ -8813,10 +8852,17 @@ private fun ThinkingLevelSheet(
                         Icon(
                             imageVector = AppIcons.CheckBox,
                             contentDescription = null,
-                            tint = ChatColors.thinking,
+                            tint = ChatColors.primaryText.copy(alpha = 0.82f),
                             modifier = Modifier.size(18.dp),
                         )
                     }
+                }
+                if (index != rows.lastIndex) {
+                    HorizontalDivider(
+                        color = ChatColors.primaryText.copy(alpha = 0.075f),
+                        thickness = 0.5.dp,
+                        modifier = Modifier.padding(start = 52.dp),
+                    )
                 }
             }
         }
@@ -8873,7 +8919,11 @@ private fun SpeedTierNavBadge(tier: com.openminis.app.data.SpeedTier, textSize: 
     Icon(
         com.openminis.app.ui.components.SpeedTierIcons.forTier(tier),
         contentDescription = speedTierLabel(tier),
-        tint = Color(0xFFFF9500),
+        // [T-paper-chat-topbar] #FF9500 was the only saturated pixel in the bar
+        // and it sat in the middle of the model line, pulling the eye off the
+        // model name. The bolt is already a distinct glyph; ink at 72% keeps it
+        // legible without making speed the loudest thing on screen.
+        tint = ChatColors.primaryText.copy(alpha = 0.72f),
         modifier = Modifier.size(boxDp),
     )
 }
