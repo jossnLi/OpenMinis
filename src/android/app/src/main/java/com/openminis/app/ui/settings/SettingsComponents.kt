@@ -557,6 +557,10 @@ fun SettingsChoiceRow(
     onSelect: () -> Unit,
     leading: (@Composable () -> Unit)? = null,
     showDivider: Boolean = true,
+    // [paper-choice-subtitle] Modes that differ for a reason the title cannot
+    // carry ("follow the system" vs "only these servers") say it under the
+    // label, in the same secondary tone SettingsRow uses.
+    subtitle: String? = null,
 ) {
     Column {
         Row(
@@ -571,14 +575,26 @@ fun SettingsChoiceRow(
                 leading()
                 Spacer(Modifier.width(12.dp))
             }
-            Text(
-                title,
-                fontSize = 14.5.sp,
-                fontWeight = FontWeight.Medium,
-                lineHeight = 18.sp,
-                color = MaterialTheme.colorScheme.onSurface,
+            Column(
                 modifier = Modifier.weight(1f),
-            )
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    title,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    lineHeight = 18.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (subtitle != null) {
+                    Text(
+                        subtitle,
+                        fontSize = 11.5.sp,
+                        lineHeight = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                    )
+                }
+            }
             if (selected) {
                 Icon(
                     AppIcons.CheckBox,
