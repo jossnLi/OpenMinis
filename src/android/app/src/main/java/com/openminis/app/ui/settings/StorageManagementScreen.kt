@@ -653,6 +653,7 @@ fun SessionStorageDetailScreen(
                 SettingsValueRow(
                     title = stringResource(R.string.storage_browse_files),
                     value = Formatter.formatFileSize(context, minisSize),
+                    icon = AppIcons.Folder,
                     onClick = {
                         onBrowseFiles(File(sessionsDir, sessionId).absolutePath)
                     },
@@ -674,6 +675,7 @@ fun SessionStorageDetailScreen(
                 SettingsValueRow(
                     title = stringResource(R.string.storage_section_media),
                     value = Formatter.formatFileSize(context, mediaSize),
+                    icon = AppIcons.Image,
                     showDivider = false,
                 )
             } else {
