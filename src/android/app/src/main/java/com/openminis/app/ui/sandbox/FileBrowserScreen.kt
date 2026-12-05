@@ -532,36 +532,33 @@ private fun FileItemRow(
 }
 
 /**
- * [T-file-row-polish] The type's glyph on a rounded tile of its color at 15 %
- * (the sidebar's group-icon look, iOS `FileItemRow`). A symlink gets a small
- * orange badge on the tile's corner.
+ * [T-file-row-polish] The type's glyph in ink.
+ *
+ * [backup-paper] Was the glyph on a tile of its own type colour at 15%, so a
+ * directory listing read as a colour chart (purple code, green scripts, orange
+ * images, pink audio, red video, blue text, brown archives). The glyph already
+ * differs per kind — the tile was seconding it in a louder voice. A symlink
+ * keeps a marker, but as a small ink link glyph rather than an orange disc.
  */
 @Composable
 private fun FileIconTile(kind: FileIconKind, isSymlink: Boolean) {
-    val tint = kind.tint()
     Box(modifier = Modifier.size(ROW_TILE)) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .clip(RoundedCornerShape(8.dp))
-                .background(tint.copy(alpha = 0.15f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(kind.icon(), contentDescription = null, modifier = Modifier.size(20.dp), tint = tint)
-        }
+        Icon(
+            kind.icon(),
+            contentDescription = null,
+            modifier = Modifier.size(20.dp).align(Alignment.Center),
+            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+        )
         if (isSymlink) {
-            Box(
+            Icon(
+                AppIcons.Link,
+                contentDescription = null,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .offset(x = 3.dp, y = 3.dp)
-                    .size(14.dp)
-                    .clip(CircleShape)
-                    .background(SYMLINK_BADGE)
-                    .border(1.5.dp, MaterialTheme.colorScheme.surface, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(AppIcons.Link, contentDescription = null, modifier = Modifier.size(9.dp), tint = Color.White)
-            }
+                    .size(11.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -662,9 +659,6 @@ private fun FileRowMenu(
     }
 }
 
-/** iOS's symlink badge: a small orange circle on the tile. */
-private val SYMLINK_BADGE = Color(0xFFFF9800)
-
 /**
  * [T-file-row-polish] What a row's icon tile shows, by extension (any case);
  * folders win. The extension lists are iOS `FileIconKind` (0340fd920), plus
@@ -704,20 +698,6 @@ private fun FileIconKind.icon(): ImageVector = when (this) {
     FileIconKind.PDF -> AppIcons.PictureAsPdf
     FileIconKind.ARCHIVE -> AppIcons.FolderZip
     FileIconKind.OTHER -> AppIcons.InsertDriveFile
-}
-
-/** Folders take the app accent; files a fixed color per type (iOS tints). */
-@Composable
-private fun FileIconKind.tint(): Color = when (this) {
-    FileIconKind.FOLDER -> MaterialTheme.colorScheme.primary
-    FileIconKind.CODE -> Color(0xFF9C27B0)
-    FileIconKind.SHELL -> Color(0xFF4CAF50)
-    FileIconKind.IMAGE -> Color(0xFFFF9800)
-    FileIconKind.AUDIO -> Color(0xFFE91E63)
-    FileIconKind.VIDEO -> Color(0xFFF44336)
-    FileIconKind.TEXT, FileIconKind.PDF -> Color(0xFF2196F3)
-    FileIconKind.ARCHIVE -> Color(0xFF795548)
-    FileIconKind.OTHER -> Color(0xFF757575)
 }
 
 @Composable

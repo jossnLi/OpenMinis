@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -52,6 +51,7 @@ import com.openminis.app.ui.components.MinisTextButton
 import com.openminis.app.ui.components.SwipeRowAction
 import com.openminis.app.ui.components.SwipeRowActions
 import com.openminis.app.ui.settings.SettingsScaffold
+import com.openminis.app.ui.settings.SettingsHairline
 import com.openminis.app.ui.settings.SettingsSection
 
 /**
@@ -306,29 +306,23 @@ private fun EntryRow(
     onClick: () -> Unit,
 ) {
     Column {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .clickable(onClick = onClick)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                Modifier.size(30.dp).background(
-                    if (entry.isDirectory) Color(0xFF8E8E93) else Color(0xFF007AFF),
-                    CircleShape,
-                ),
-                contentAlignment = Alignment.Center,
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .clickable(onClick = onClick)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                // [backup-paper] Grey disc for folders, blue for files — two hues
+                // for the one distinction the glyph already draws.
                 Icon(
                     if (entry.isDirectory) AppIcons.Folder else AppIcons.Description,
                     contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(17.dp),
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                    modifier = Modifier.size(20.dp),
                 )
-            }
-            Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     entry.name,
@@ -357,10 +351,7 @@ private fun EntryRow(
             }
         }
         if (showDivider) {
-            Box(
-                Modifier.fillMaxWidth().padding(start = 56.dp).height(0.5.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant),
-            )
+            SettingsHairline(startInset = 16.dp)
         }
     }
 }
