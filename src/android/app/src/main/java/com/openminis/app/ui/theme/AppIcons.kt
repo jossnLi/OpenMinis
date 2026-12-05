@@ -166,18 +166,27 @@ object AppIcons {
     val Launch: ImageVector by lazy { mono("Launch", "M15 3h6v6", "M10 14 21 3", "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6") }
     val Layers: ImageVector by lazy { mono("Layers", "M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z", "M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12", "M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17") }
     val Lightbulb: ImageVector by lazy { mono("Lightbulb", "M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5", "M9 18h6", "M10 22h4") }
-    // [T-paper-thinking-icons] 思考档位：一个「信号条」家族，档位就是条数。
-    // 四行之间唯一的差别只有强弱，所以字形只该画强弱——同一个灯泡配四个标签，
-    // 等于四行都没有图标；换成四套比喻（羽毛/灯泡/大脑/钻石）又会读成四件
-    // 不相干的事。条基对齐 y=19、宽 2.4 与全站同笔，1/2/3 根一眼排序。
+    // [T-paper-thinking-icons] 思考档位：一个「表盘」家族，档位就是指针停的位置。
+    // 同一个灯泡配四个标签等于四行都没有图标；四套比喻（羽毛/灯泡/大脑/钻石）
+    // 又会读成四件不相干的事。表盘是这四行唯一的公有主语——它们本来就是一个
+    // 可调的强度旋钮，所以画成旋钮：轴心落在 (12,17)、半径 9 的半弧占满 24 格
+    // 的下半，指针长 8，从 165°（贴左）抬到 120°、90°（垂直）、60°（过顶）。
+    // 轴心不画点：22dp 下那个 2.4 的圆点只会糊成一个墨疙瘩。
     // Off 不参与这个家族，用 Block（禁止符）单独表示「关掉」。
-    val ThinkingLow: ImageVector by lazy { mono("ThinkingLow", "M7.5 19v-5") }
-    val ThinkingMedium: ImageVector by lazy { mono("ThinkingMedium", "M7.5 19v-5", "M12 19v-9") }
-    val ThinkingHigh: ImageVector by lazy { mono("ThinkingHigh", "M7.5 19v-5", "M12 19v-9", "M16.5 19v-13") }
-    // MAX / ULTRA: the family's fourth and last step. Four bars is as far as the
-    // 24-unit box can go at 4-unit pitch before the strokes fuse.
+    private const val THINKING_DIAL_ARC = "M3 17a9 9 0 0 1 18 0"
+    val ThinkingLow: ImageVector by lazy {
+        mono("ThinkingLow", THINKING_DIAL_ARC, "M12 17 4.3 14.9")
+    }
+    val ThinkingMedium: ImageVector by lazy {
+        mono("ThinkingMedium", THINKING_DIAL_ARC, "M12 17 8 10.1")
+    }
+    val ThinkingHigh: ImageVector by lazy {
+        mono("ThinkingHigh", THINKING_DIAL_ARC, "M12 17V9")
+    }
+    // MAX / ULTRA: the needle tips past vertical — the dial's one step beyond
+    // "full", the same way a real knob can be turned past its detent.
     val ThinkingUltra: ImageVector by lazy {
-        mono("ThinkingUltra", "M5.5 19v-5", "M9.5 19v-8", "M13.5 19v-11", "M17.5 19v-14")
+        mono("ThinkingUltra", THINKING_DIAL_ARC, "M12 17 16 10.1")
     }
     val LightMode: ImageVector by lazy { mono("LightMode", "M12 2v2", "M12 20v2", "m4.93 4.93 1.41 1.41", "m17.66 17.66 1.41 1.41", "M2 12h2", "M20 12h2", "m6.34 17.66-1.41 1.41", "m19.07 4.93-1.41 1.41", "M8,12a4,4 0 1,0 8,0a4,4 0 1,0 -8,0") }
     val Link: ImageVector by lazy { mono("Link", "m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13", "m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11", "m9 15 6-6") }
