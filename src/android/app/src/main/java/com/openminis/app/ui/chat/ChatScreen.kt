@@ -5847,9 +5847,14 @@ fun ChatScreen(
                                 // and a restrained shadow. The old 10dp radius + 3dp
                                 // diffuse halo + tinted fill made the panel look like
                                 // a detached dropdown from another app.
-                                .shadow(elevation = 6.dp, shape = RoundedCornerShape(18.dp))
-                                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(18.dp))
-                                .border(0.5.dp, ChatColors.toolBorder, RoundedCornerShape(18.dp))
+                                // [UI-1211-paper-chat] 16dp, the paper radius, and a
+                                // 4dp lift instead of 6dp: both popovers now share
+                                // one corner and one elevation. They stay white —
+                                // they float over the transcript, which is the one
+                                // case where the surface has to separate itself.
+                                .shadow(elevation = 4.dp, shape = RoundedCornerShape(16.dp))
+                                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
+                                .border(0.5.dp, ChatColors.toolBorder, RoundedCornerShape(16.dp))
                                 .padding(top = 6.dp, bottom = 6.dp),
                         ) {
                             // [T-slash-sheet-visual] Section header: what this panel
@@ -6073,9 +6078,9 @@ fun ChatScreen(
                                     },
                                 )
                                 .padding(horizontal = 12.dp)
-                                .shadow(elevation = 8.dp, shape = RoundedCornerShape(10.dp))
-                                .background(ChatColors.inputBg, RoundedCornerShape(10.dp))
-                                .border(0.5.dp, ChatColors.toolBorder, RoundedCornerShape(10.dp)),
+                                .shadow(elevation = 4.dp, shape = RoundedCornerShape(16.dp))
+                                .background(ChatColors.inputBg, RoundedCornerShape(16.dp))
+                                .border(0.5.dp, ChatColors.toolBorder, RoundedCornerShape(16.dp)),
                         ) {
                             if (mentionEntries.isEmpty()) {
                                 Row(

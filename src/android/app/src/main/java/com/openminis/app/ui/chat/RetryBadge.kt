@@ -106,11 +106,21 @@ internal fun RetryBadge(attempt: Int, maxAttempts: Int, onClick: () -> Unit) {
                 role = Role.Button
                 onClick { onClick(); true }
             }
-            .padding(horizontal = 7.dp, vertical = 2.dp),
+            // [UI-1211-paper-chat] Same 12/2.5 rhythm as the folded-tool chip's
+            // neighbours: the yellow stays (it is the retry signal, not decor),
+            // but the box grows a half point of vertical air and the label comes
+            // down to 11.5sp so it reads as a badge rather than a button.
+            .padding(horizontal = 7.dp, vertical = 2.5.dp),
     ) {
-        Icon(AppIcons.Refresh, contentDescription = null, tint = RetryBadgeText, modifier = Modifier.size(12.dp))
+        Icon(AppIcons.Refresh, contentDescription = null, tint = RetryBadgeText, modifier = Modifier.size(11.dp))
         Spacer(Modifier.width(3.dp))
-        Text(text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = RetryBadgeText)
+        Text(
+            text = text,
+            fontSize = 11.5.sp,
+            lineHeight = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = RetryBadgeText,
+        )
     }
 }
 

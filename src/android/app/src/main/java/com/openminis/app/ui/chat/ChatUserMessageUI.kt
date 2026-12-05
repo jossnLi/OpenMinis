@@ -327,12 +327,15 @@ internal fun UserMessageBubble(
                         val dashedStroke = if (isQueued) {
                             Modifier.drawBehind {
                                 val stroke = androidx.compose.ui.graphics.drawscope.Stroke(
-                                    width = 1.5.dp.toPx(),
+                                    width = 1.dp.toPx(),
                                     pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
-                                        floatArrayOf(6.dp.toPx(), 4.dp.toPx()), 0f
+                                        floatArrayOf(5.dp.toPx(), 4.dp.toPx()), 0f
                                     ),
                                 )
-                                val r = 18.dp.toPx()
+                                // 16dp, matching shape — the dashed box used to
+                                // trace an 18dp corner inside a 16dp clip, so the
+                                // line drifted off the fill at every corner.
+                                val r = 16.dp.toPx()
                                 drawRoundRect(
                                     color = secondaryTextColor.copy(alpha = 0.5f),
                                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),

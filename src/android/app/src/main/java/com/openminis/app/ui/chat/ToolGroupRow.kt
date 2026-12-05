@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -72,21 +73,22 @@ internal fun ToolGroupRow(item: FlatChatItem.AssistantToolGroup, onToggle: () ->
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .height(30.dp)
-                .clip(androidx.compose.foundation.shape.RoundedCornerShape(15.dp))
-                .background(ChatColors.toolCapsuleBg.copy(alpha = 0.6f))
+                .height(32.dp)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f))
                 .border(
                     0.5.dp,
-                    ChatColors.toolBorder,
-                    androidx.compose.foundation.shape.RoundedCornerShape(15.dp),
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                    androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
                 )
                 // [ISS-017] Expand/collapse row: no ripple (expandToggleClickable).
                 .expandToggleClickable(onClick = onToggle)
-                // [T-mainflow-p4] The folded run is a chip now, not a bare line
-                // of text: 30dp tall, 15dp corners, 4% capsule fill and the
-                // tool hairline, so it sits in the same family as the tool
-                // pills it summarises. Padding moved inside the chip.
-                .padding(start = 10.dp, end = 10.dp)
+                // [UI-1211-paper-chat] Same surface as the tool row it folds:
+                // 32dp tall, 16dp corners, 4% ink wash and the 0.5dp 8%
+                // hairline. It used to be a 30dp/15dp chip filled with the
+                // beige toolCapsuleBg, which read as a second, older pill
+                // family sitting directly above the open ones.
+                .padding(start = 12.dp, end = 12.dp)
                 .clearAndSetSemantics {
                     contentDescription = spoken
                     stateDescription = hint
@@ -95,10 +97,10 @@ internal fun ToolGroupRow(item: FlatChatItem.AssistantToolGroup, onToggle: () ->
                 },
         ) {
             FoldChevron(angle = chevronAngle.value, color = ChatColors.secondaryText)
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(7.dp))
             Text(
                 text = text,
-                fontSize = 12.5.sp,
+                fontSize = 13.sp,
                 color = ChatColors.secondaryText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

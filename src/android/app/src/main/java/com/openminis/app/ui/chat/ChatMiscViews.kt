@@ -635,7 +635,10 @@ private fun ModelSwitchNoticeCard(block: AssistantBlock) {
         lines.firstOrNull { !it.startsWith("⚠️") }?.removePrefix("🔄")?.trim()
     }
     val orange = Color(0xFFFF9500)
-    val shape = RoundedCornerShape(8.dp)
+    // [UI-1211-paper-chat] 16dp, the smallest radius the paper language uses.
+    // An 8dp card was the only one on the transcript that did not match the
+    // settings cards or the user bubble.
+    val shape = RoundedCornerShape(16.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -656,7 +659,7 @@ private fun ModelSwitchNoticeCard(block: AssistantBlock) {
                     ).show()
                 },
             )
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         for (line in reasons) {
@@ -966,9 +969,12 @@ internal fun ResumeBanner(onResume: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 2.dp)
-            .clip(RoundedCornerShape(10.dp))
+            // [UI-1211-paper-chat] Same 16dp + hairline as the model-switch
+            // notice, so both warning strips read as one family.
+            .clip(RoundedCornerShape(16.dp))
+            .border(0.5.dp, orange.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
             .background(orange.copy(alpha = 0.08f))
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(

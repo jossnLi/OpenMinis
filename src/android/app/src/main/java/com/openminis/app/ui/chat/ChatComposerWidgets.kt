@@ -516,7 +516,7 @@ private fun ToolPreviewThumbnail(
         block.toolStatus == ToolBlockStatus.PENDING
     val resourceMonitor = rememberSystemResourceMonitor(active = isShellTool && isLive)
 
-    val thumbnailShape = RoundedCornerShape(8.dp)
+    val thumbnailShape = RoundedCornerShape(12.dp)
     // [T-android-agent-thumbnail-accent] A sub agent's tile is marked while
     // the child is inside a tool — the tap goes to work happening one level
     // down, not to the parent's own tool. Same predicate iOS
@@ -539,7 +539,9 @@ private fun ToolPreviewThumbnail(
     Box(
         modifier = Modifier
             .size(width = 100.dp, height = 65.dp)
-            .shadow(elevation = 10.dp, shape = thumbnailShape, ambientColor = Color.Black.copy(alpha = 0.15f), spotColor = Color.Black.copy(alpha = 0.25f))
+            // [UI-1211-paper-chat] No 10dp drop shadow: the preview sits on the
+            // dock, not above it. 12dp corners + the existing hairline keep the
+            // tile bounded without painting a cast shadow under a 100×65 box.
             .clip(thumbnailShape)
             .background(
                 when (block.toolName) {
@@ -1072,9 +1074,20 @@ internal fun FloatingToolStatusBar(
                 .fillMaxWidth()
                 .height(barHeight)
                 .align(Alignment.BottomCenter)
-                .shadow(elevation = 8.dp, shape = RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = 0.06f), spotColor = Color.Black.copy(alpha = 0.12f))
-                .background(ChatColors.inputBg, RoundedCornerShape(16.dp))
-                .border(0.5.dp, ChatColors.toolBorder, RoundedCornerShape(16.dp))
+                // [UI-1211-paper-chat] Paper strip, not a floating white bar:
+                // the dock it rides on is already the page colour, so an 8dp
+                // shadow was the only thing holding this 38dp band up. A 4%
+                // ink wash plus the 0.5dp hairline separates it from the list
+                // without lifting it off the page.
+                .background(
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f),
+                    RoundedCornerShape(16.dp),
+                )
+                .border(
+                    0.5.dp,
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                    RoundedCornerShape(16.dp),
+                )
                 .padding(start = barStartPadding, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
