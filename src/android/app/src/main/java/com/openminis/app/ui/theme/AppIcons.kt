@@ -110,7 +110,12 @@ object AppIcons {
     val DragHandle: ImageVector by lazy { mono("DragHandle", "M11,9a1,1 0 1,0 2,0a1,1 0 1,0 -2,0", "M18,9a1,1 0 1,0 2,0a1,1 0 1,0 -2,0", "M4,9a1,1 0 1,0 2,0a1,1 0 1,0 -2,0", "M11,15a1,1 0 1,0 2,0a1,1 0 1,0 -2,0", "M18,15a1,1 0 1,0 2,0a1,1 0 1,0 -2,0", "M4,15a1,1 0 1,0 2,0a1,1 0 1,0 -2,0") }
     val DriveFileMove: ImageVector by lazy { mono("DriveFileMove", "M2 13h8", "M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1", "m7 16 3-3-3-3") }
     val Edit: ImageVector by lazy { mono("Edit", "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z", "m15 5 4 4") }
-    val EditNote: ImageVector by lazy { mono("EditNote", "M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4", "M2 6h4", "M2 10h4", "M2 14h4", "M2 18h4", "M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z") }
+    // [icon-dedupe] Was a byte-for-byte copy of Notes (same six paths, so two
+    // names drew one glyph). Now Lucide's file-pen — a sheet with a pen writing
+    // into it — which is what every caller means: file_edit in tool chips, the
+    // "write" starter, the launcher badge. Notes keeps notebook-pen (ticks down
+    // the spine) for the 写作 category.
+    val EditNote: ImageVector by lazy { mono("EditNote", "M12.659 22H18a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v9.34", "M14 2v5a1 1 0 0 0 1 1h5", "M10.378 12.622a1 1 0 0 1 3 3.003L8.36 20.637a2 2 0 0 1-.854.506l-2.867.837a.5.5 0 0 1-.62-.62l.836-2.869a2 2 0 0 1 .506-.853z") }
     val Eject: ImageVector by lazy { mono("Eject", "M4 13a1 1 0 0 1-.72-1.695l7.257-7.668a2 2 0 0 1 2.926 0l7.256 7.668A1 1 0 0 1 20 13z", "M4,17h16a1,1 0 0,1 1,1v2a1,1 0 0,1 -1,1h-16a1,1 0 0,1 -1,-1v-2a1,1 0 0,1 1,-1Z") }
     val Email: ImageVector by lazy { mono("Email", "m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7", "M4,4h16a2,2 0 0,1 2,2v12a2,2 0 0,1 -2,2h-16a2,2 0 0,1 -2,-2v-12a2,2 0 0,1 2,-2Z") }
     val Error: ImageVector by lazy { mono("Error", "M2,12a10,10 0 1,0 20,0a10,10 0 1,0 -20,0", "M12,8 L12,12", "M12,16 L12.01,16") }
