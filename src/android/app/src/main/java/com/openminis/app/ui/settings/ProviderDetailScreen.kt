@@ -611,13 +611,13 @@ fun ProviderDetailScreen(
         }
 
         // ─── Status ─────────────────────────────────────────────────
-        // [T-provider-detail-paper] No header: the card holds exactly one row,
-        // and "状态" above "已启用" made a section title out of a word the row
-        // already says. The glyph carries the state, not the category.
+        // [T-provider-detail-paper] No header and no glyph: the card holds one
+        // switch row, and a check mark beside a switch states the same thing
+        // twice — worse, a tick reads as "selected / completed", not "on". The
+        // switch alone is the state; the glyphs on this page are here to say
+        // WHAT a row is (cloud, timer, voice), never to repeat what it says.
         SettingsSection {
             SettingsSwitchRow(
-                icon = AppIcons.Check,
-                iconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                 title = stringResource(R.string.provider_detail_enabled),
                 checked = isEnabled,
                 onCheckedChange = {
