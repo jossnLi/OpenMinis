@@ -598,9 +598,10 @@ private fun ChoiceRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(10.dp))
-                // A wash, not a plate: the chosen row is marked, the paper still
-                // shows through, and the label carries the weight as well.
-                .then(if (selected) Modifier.background(tint.copy(alpha = 0.06f)) else Modifier)
+                // [UI-1211-paper-chat] No background on the chosen row: the
+                // filled radio plus the semibold label carry the state, and the
+                // paper stays unbroken across the list. A tinted block here
+                // read as a second, nested card.
                 .clickable(onClick = onClick)
                 .heightIn(min = UserAskTypography.MIN_TAP_HEIGHT)
                 .padding(vertical = 8.dp),
