@@ -2,6 +2,7 @@ package com.openminis.app.ui.settings
 
 import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -172,14 +173,18 @@ private fun ConfirmRow(
     localize: (String) -> String?,
     onToggle: (Boolean) -> Unit,
 ) {
+    // [perm-paper] Each pending change used to sit on a filled `surfaceVariant`
+    // block — a grey sticker inside an already-surface dialog. On paper the row
+    // is delimited by a hairline instead, the same way every settings card is.
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(
-                MaterialTheme.colorScheme.surfaceVariant,
-                RoundedCornerShape(8.dp),
+            .border(
+                width = 0.5.dp,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f),
+                shape = RoundedCornerShape(10.dp),
             )
-            .padding(8.dp)
+            .padding(10.dp)
             // A switched-off row fades, as on iOS (opacity 0.45).
             .alpha(if (item.isApproved) 1f else 0.45f),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -255,10 +260,12 @@ private fun ConfirmRow(
                 color = MaterialTheme.colorScheme.error,
                 icon = AppIcons.Warning,
             )
-            // iOS: exclamationmark.circle for a sensitive change.
+            // iOS: exclamationmark.circle for a sensitive change. On paper a
+            // sensitive change warns in ink, so the only hue left in the sheet
+            // means "this deletes something".
             ConfigRisk.SENSITIVE -> RiskHint(
                 text = stringResource(R.string.config_confirm_risk_sensitive),
-                color = Color(0xFFE65100),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                 icon = AppIcons.ErrorOutline,
             )
             else -> Unit
@@ -266,19 +273,24 @@ private fun ConfirmRow(
     }
 }
 
+/**
+ * [perm-paper] The verb chip used to be a filled iOS badge — green for add,
+ * blue for show, purple for revert, white text on saturated colour, five hues in
+ * a list whose only real distinction is "does this remove something or not".
+ * Now it is an ink chip: quiet mono uppercase, and red only for the verbs that
+ * take something away.
+ */
 @Composable
 private fun VerbBadge(verb: String) {
-    val color = when (verb.lowercase()) {
-        "remove", "delete" -> MaterialTheme.colorScheme.error
-        "add", "create" -> Color(0xFF388E3C)
-        "hide" -> MaterialTheme.colorScheme.outline
-        "show" -> Color(0xFF1976D2)
-        "revert" -> Color(0xFF8E5CD9)
-        else -> MaterialTheme.colorScheme.primary
+    val destructive = verb.lowercase() in setOf("remove", "delete")
+    val ink = if (destructive) {
+        MaterialTheme.colorScheme.error
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
     }
     Box(
         modifier = Modifier
-            .background(color, RoundedCornerShape(8.dp))
+            .background(ink.copy(alpha = 0.09f), RoundedCornerShape(5.dp))
             .padding(horizontal = 5.dp, vertical = 1.dp),
     ) {
         Text(
@@ -287,7 +299,7 @@ private fun VerbBadge(verb: String) {
                 fontSize = 10.sp,
                 fontFamily = FontFamily.Monospace,
             ),
-            color = Color.White,
+            color = ink,
         )
     }
 }
@@ -309,6 +321,6 @@ private fun RiskHint(text: String, color: Color, icon: ImageVector) {
 @Composable
 private fun riskColor(risk: ConfigRisk): Color = when (risk) {
     ConfigRisk.DESTRUCTIVE -> MaterialTheme.colorScheme.error
-    ConfigRisk.SENSITIVE -> Color(0xFFE65100)
+    ConfigRisk.SENSITIVE -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
     ConfigRisk.NORMAL -> MaterialTheme.colorScheme.onSurface
 }

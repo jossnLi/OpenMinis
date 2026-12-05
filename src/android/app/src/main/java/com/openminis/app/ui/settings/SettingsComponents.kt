@@ -398,6 +398,10 @@ fun SettingsRow(
     showChevron: Boolean = onClick != null,
     showDivider: Boolean = true,
     titleColor: Color = MaterialTheme.colorScheme.onSurface,
+    // [perm-paper] A subtitle can carry state ("still restricted" / "not
+    // supported on this device"); colour is opt-in so the default stays the
+    // quiet grey every other row uses.
+    subtitleColor: Color = Color.Unspecified,
     trailing: (@Composable () -> Unit)? = null,
     // Callers with two-line content (name + id) pass 72dp; the default is the
     // mock's 52dp row.
@@ -451,7 +455,11 @@ fun SettingsRow(
                         text = subtitle,
                         fontSize = 11.5.sp,
                         lineHeight = 14.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                        color = if (subtitleColor == Color.Unspecified) {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f)
+                        } else {
+                            subtitleColor
+                        },
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                     )

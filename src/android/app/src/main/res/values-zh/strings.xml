@@ -1404,6 +1404,7 @@
     <string name="markdown_table_image_copied_toast">已复制表格图片</string>
     <string name="markdown_table_image_copy_failed_toast">复制表格图片失败</string>
     <string name="settings_bg_overlay">后台任务悬浮窗</string>
+        <string name="bg_notifications_footer">任务通知、悬浮浮层与实时活动都在 Minis 后台工作时生效；倒计时决定等待中的任务提前多久提醒你。</string>
     <string name="settings_bg_overlay_footer">Minis 处于后台时，显示一个小型悬浮胶囊展示当前工具。需要"显示在其他应用上层"权限。点击悬浮窗回到 Minis；拖拽可移动位置。</string>
     <string name="settings_bg_overlay_permission_needed">需先授予"显示在其他应用上层"权限</string>
     <string name="settings_dynamic_island">灵动岛（实时更新）</string>

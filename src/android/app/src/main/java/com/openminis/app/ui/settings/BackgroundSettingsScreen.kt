@@ -1,65 +1,33 @@
 package com.openminis.app.ui.settings
 
-import com.openminis.app.ui.components.MinisTopBar
-import com.openminis.app.ui.theme.AppIcons
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.MinisApp
-import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.R
-import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.power.PowerOptimizationManager
-import com.openminis.app.ui.components.MinisTopBar
-import com.openminis.app.i18n.uppercaseForDisplay
+import com.openminis.app.ui.theme.AppIcons
 
 /**
  * T50 settings screen — surfaces the two pieces of background-keep-alive
@@ -73,12 +41,13 @@ import com.openminis.app.i18n.uppercaseForDisplay
  * polled on resume — when the user comes back from the system settings
  * dialog, the row updates to "already allowed".
  *
- * Renders without depending on the file-private SettingsSection /
- * SettingsItem helpers in [SettingsScreen]; those don't need to grow
- * a public surface for one consumer. Visual feel is intentionally
- * close to the existing settings rows but the components are local.
+ * [perm-paper] Rewritten onto the settings primitives. Every row here used to
+ * be its own white `surfaceContainerHigh` card holding a 28dp tinted icon
+ * square — blue, purple, green, orange — under a local 12sp section label and a
+ * local footer. That is four hues for four toggles that all answer the same
+ * question ("what does Minis show while it works in the background?"), and it
+ * was the last screen in Settings still not built from [SettingsSection].
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BackgroundSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -115,84 +84,66 @@ fun BackgroundSettingsScreen(onBack: () -> Unit) {
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                ignoringOptimizations =
-                    PowerOptimizationManager.isIgnoringBatteryOptimizations(context)
-                canDrawOverlays =
-                    Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
-                        Settings.canDrawOverlays(context)
-                // [T-android-island-capability-ttl] The user may have just
-                // flipped Live Updates in system settings: drop the cached
-                // answer so this re-probe really asks the platform.
-                com.openminis.app.service.DynamicIslandSupport.invalidateCapabilityCache()
-                dynamicIslandCapable =
-                    com.openminis.app.service.DynamicIslandSupport.isDynamicIslandCapable(context)
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
+    LaunchedEffectOnResume(lifecycleOwner) {
+        ignoringOptimizations =
+            PowerOptimizationManager.isIgnoringBatteryOptimizations(context)
+        canDrawOverlays =
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+                Settings.canDrawOverlays(context)
+        // [T-android-island-capability-ttl] The user may have just
+        // flipped Live Updates in system settings: drop the cached
+        // answer so this re-probe really asks the platform.
+        com.openminis.app.service.DynamicIslandSupport.invalidateCapabilityCache()
+        dynamicIslandCapable =
+            com.openminis.app.service.DynamicIslandSupport.isDynamicIslandCapable(context)
     }
 
     val vendor = remember { PowerOptimizationManager.Vendor.current() }
     val needsOemGuidance = remember { PowerOptimizationManager.needsOemAutostartGuidance() }
 
-    Scaffold(
-        topBar = {
-            MinisTopBar(
-                title = { Text(stringResource(R.string.bg_section_header)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(AppIcons.ArrowLeft, contentDescription = null)
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 16.dp)
-                .verticalScroll(rememberScrollState()),
+    SettingsScaffold(
+        title = stringResource(R.string.bg_section_header),
+        onBack = onBack,
+    ) {
+        // T180-bg-notif: Task Notifications toggle. Mirrors iOS
+        // EnhancedBackgroundSettingsView's first section (the toggle
+        // ships ON to match iOS default — see
+        // BackgroundSettingsRepository.DEFAULT_TASK_NOTIFICATIONS).
+        //
+        // T-bg-overlay phase 2: floating tool-status overlay. Tapping ON
+        // without SYSTEM_ALERT_WINDOW deep-links to "Display over other apps";
+        // canDrawOverlays is re-polled on ON_RESUME.
+        //
+        // [T-android-dynamic-island] Live Updates. Only interactive when the
+        // device is capable (Android 16+ with the per-app Live-Updates grant);
+        // when ON it REPLACES the floating overlay.
+        //
+        // [FIX-261025-03] Countdown lead for a waiting scheduled task.
+        SettingsSection(
+            header = stringResource(R.string.settings_section_notifications),
+            footer = stringResource(R.string.bg_notifications_footer),
         ) {
-            Spacer(Modifier.size(8.dp))
-            // T180-bg-notif: Task Notifications toggle. Mirrors iOS
-            // EnhancedBackgroundSettingsView's first section (the toggle
-            // ships ON to match iOS default — see
-            // BackgroundSettingsRepository.DEFAULT_TASK_NOTIFICATIONS).
-            BgSectionTitle(stringResource(R.string.settings_section_notifications))
-            BgToggleRow(
+            SettingsSwitchRow(
                 icon = AppIcons.NotificationsActive,
-                iconColor = Color(0xFF007AFF),
                 title = stringResource(R.string.settings_task_notifications),
                 checked = taskNotificationsEnabled,
                 onCheckedChange = { backgroundRepo.setTaskNotificationsEnabled(it) },
             )
-            BgFooter(stringResource(R.string.settings_task_notifications_footer))
 
-            // T-bg-overlay phase 2: floating tool-status overlay toggle.
-            // Tapping ON without SYSTEM_ALERT_WINDOW deep-links the user to
-            // the system "Display over other apps" screen; canDrawOverlays
-            // is re-polled on ON_RESUME so flipping the system grant
-            // immediately makes the UI reflect ready-to-use state.
-            Spacer(Modifier.size(8.dp))
-            BgToggleRow(
+            // [T-android-overlay-toggle-reflects-intent] The switch reflects the
+            // user's PERSISTED intent, not the derived ready-state: a user who
+            // tapped ON but never granted SYSTEM_ALERT_WINDOW came back to a
+            // switch that read OFF, concluded it "wouldn't stay on", and never
+            // connected that to the missing permission. With the intent kept ON,
+            // the subtitle below is the actionable signal instead.
+            SettingsSwitchRow(
                 icon = AppIcons.Layers,
-                iconColor = Color(0xFF5856D6),
                 title = stringResource(R.string.settings_bg_overlay),
-                // [T-android-overlay-toggle-reflects-intent] Reflect the user's
-                // PERSISTED intent, not the derived ready-state. Previously this
-                // was `backgroundOverlayEnabled && canDrawOverlays`, so a user
-                // who tapped ON but never granted SYSTEM_ALERT_WINDOW (or later
-                // had it revoked) came back to a switch that read OFF — they
-                // concluded the toggle "won't stay on" and never connected it to
-                // the missing permission, so the overlay silently never showed.
-                // Showing ON here surfaces the real state: the switch is on, and
-                // the footer below says a permission is still needed, which is
-                // the actionable signal. canDrawOverlays still gates whether the
-                // overlay actually renders (AgentForegroundService checks the
-                // grant independently and posts a permission nudge).
+                subtitle = if (!canDrawOverlays && backgroundOverlayEnabled) {
+                    stringResource(R.string.settings_bg_overlay_permission_needed)
+                } else {
+                    null
+                },
                 checked = backgroundOverlayEnabled,
                 onCheckedChange = { wanted ->
                     if (wanted && !canDrawOverlays) {
@@ -211,48 +162,30 @@ fun BackgroundSettingsScreen(onBack: () -> Unit) {
                         // Persist the user's intent so when they return
                         // with the grant in place, the overlay turns on
                         // immediately (canDrawOverlays re-polls on
-                        // ON_RESUME — see LaunchedEffect above).
+                        // ON_RESUME — see the effect above).
                         backgroundRepo.setBackgroundOverlayEnabled(true)
                     } else {
                         backgroundRepo.setBackgroundOverlayEnabled(wanted)
                     }
                 },
             )
-            BgFooter(
-                if (!canDrawOverlays && backgroundOverlayEnabled) {
-                    stringResource(R.string.settings_bg_overlay_permission_needed)
-                } else {
-                    stringResource(R.string.settings_bg_overlay_footer)
-                },
-            )
 
-            // [T-android-dynamic-island] Live Updates / "dynamic island" toggle.
-            // Only interactive when the device is capable (Android 16+ with the
-            // per-app Live-Updates grant). When ON it REPLACES the floating
-            // overlay — the mutual-exclusion guard lives in
-            // AgentForegroundService.applyOverlayState. Disabled + explained on
-            // devices/versions that don't support it.
-            Spacer(Modifier.size(8.dp))
-            BgToggleRow(
-                icon = AppIcons.Bolt,
-                iconColor = Color(0xFF34C759),
+            // The unsupported case used to be a footer paragraph under a row
+            // that could not move; as a subtitle it sits on the dead switch it
+            // is explaining.
+            SettingsSwitchRow(
+                icon = AppIcons.Fullscreen,
                 title = stringResource(R.string.settings_dynamic_island),
+                subtitle = if (!dynamicIslandCapable) {
+                    stringResource(R.string.settings_dynamic_island_unsupported)
+                } else {
+                    null
+                },
                 checked = dynamicIslandEnabled && dynamicIslandCapable,
                 enabled = dynamicIslandCapable,
                 onCheckedChange = { backgroundRepo.setDynamicIslandEnabled(it) },
             )
-            BgFooter(
-                if (!dynamicIslandCapable) {
-                    stringResource(R.string.settings_dynamic_island_unsupported)
-                } else {
-                    stringResource(R.string.settings_dynamic_island_footer)
-                },
-            )
 
-            // [FIX-261025-03] When a waiting scheduled task's chat becomes
-            // active again: the ongoing notification, the capsule / Live
-            // Updates countdown and the keep-alive (ScheduledSessionHold).
-            Spacer(Modifier.size(8.dp))
             val countdownLabels = listOf(
                 stringResource(R.string.settings_scheduled_countdown_off),
                 pluralStringResource(R.plurals.settings_scheduled_countdown_minutes, 1, 1),
@@ -262,19 +195,24 @@ fun BackgroundSettingsScreen(onBack: () -> Unit) {
             )
             var countdownMenu by remember { mutableStateOf(false) }
             Box {
-                BgRow(
+                SettingsValueRow(
                     icon = AppIcons.Timer,
-                    iconColor = Color(0xFFFF9500),
                     title = stringResource(R.string.settings_scheduled_countdown),
-                    subtitle = countdownLabels.getOrNull(scheduledCountdownLead),
+                    value = countdownLabels.getOrNull(scheduledCountdownLead).orEmpty(),
                     onClick = { countdownMenu = true },
+                    showDivider = false,
                 )
-                DropdownMenu(expanded = countdownMenu, onDismissRequest = { countdownMenu = false }) {
+                DropdownMenu(
+                    expanded = countdownMenu,
+                    onDismissRequest = { countdownMenu = false },
+                ) {
                     countdownLabels.forEachIndexed { i, label ->
                         DropdownMenuItem(
                             text = { Text(label) },
                             trailingIcon = {
-                                if (i == scheduledCountdownLead) Icon(AppIcons.CheckBox, contentDescription = null)
+                                if (i == scheduledCountdownLead) {
+                                    Icon(AppIcons.CheckBox, contentDescription = null)
+                                }
                             },
                             onClick = {
                                 countdownMenu = false
@@ -284,33 +222,43 @@ fun BackgroundSettingsScreen(onBack: () -> Unit) {
                     }
                 }
             }
-            BgFooter(stringResource(R.string.settings_scheduled_countdown_footer))
+        }
 
-            Spacer(Modifier.size(16.dp))
-            BgSectionTitle(stringResource(R.string.battery_opt_section_title))
-            BgRow(
+        SettingsSection(
+            header = stringResource(R.string.battery_opt_section_title),
+            footer = stringResource(R.string.battery_opt_section_footer),
+        ) {
+            SettingsRow(
                 icon = AppIcons.BatteryFull,
-                iconColor = if (ignoringOptimizations) Color(0xFF34C759) else Color(0xFFFF9500),
                 title = stringResource(R.string.battery_opt_row_title),
                 subtitle = if (ignoringOptimizations) {
                     stringResource(R.string.battery_opt_already_exempt)
                 } else {
                     stringResource(R.string.battery_opt_request_subtitle)
                 },
+                // Exempt is the healthy state and reads as plain ink; "still
+                // restricted" is the one thing on this page that needs acting on.
+                subtitleColor = if (ignoringOptimizations) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.error
+                },
                 onClick = {
                     if (!ignoringOptimizations && activity != null) {
                         PowerOptimizationManager.requestBatteryOptimizationExemption(activity)
                     }
                 },
+                showDivider = false,
             )
-            BgFooter(stringResource(R.string.battery_opt_section_footer))
+        }
 
-            if (needsOemGuidance) {
-                Spacer(Modifier.size(16.dp))
-                BgSectionTitle(stringResource(R.string.rom_autostart_section_title))
-                BgRow(
+        if (needsOemGuidance) {
+            SettingsSection(
+                header = stringResource(R.string.rom_autostart_section_title),
+                footer = stringResource(R.string.rom_autostart_section_footer, vendor.displayName),
+            ) {
+                SettingsRow(
                     icon = AppIcons.PhoneAndroid,
-                    iconColor = Color(0xFFFF9500),
                     title = stringResource(R.string.rom_autostart_row_title),
                     subtitle = stringResource(
                         R.string.rom_autostart_row_subtitle,
@@ -322,136 +270,23 @@ fun BackgroundSettingsScreen(onBack: () -> Unit) {
                             if (!ok) PowerOptimizationManager.openAppDetailsSettings(activity)
                         }
                     },
-                )
-                BgFooter(
-                    stringResource(R.string.rom_autostart_section_footer, vendor.displayName),
+                    showDivider = false,
                 )
             }
-
-            Spacer(Modifier.size(16.dp))
         }
     }
 }
 
+/**
+ * [perm-paper] The ON_RESUME re-poll, extracted so the screen body reads as
+ * sections instead of a lifecycle observer wrapped around them.
+ */
 @Composable
-private fun BgSectionTitle(text: String) {
-    Text(
-        text = text.uppercaseForDisplay(),
-        fontSize = 12.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 6.dp),
-    )
-}
-
-@Composable
-private fun BgFooter(text: String) {
-    Text(
-        text = text,
-        fontSize = 12.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp),
-    )
-}
-
-@Composable
-private fun BgToggleRow(
-    icon: ImageVector,
-    iconColor: Color,
-    title: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    // [T-android-dynamic-island] When false the row is greyed out and both the
-    // whole-row tap and the Switch are inert (used for the dynamic-island
-    // toggle on devices that don't support Live Updates).
-    enabled: Boolean = true,
-) {
-    val rowAlpha = if (enabled) 1f else 0.4f
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(12.dp))
-            .clickable(enabled = enabled) { onCheckedChange(!checked) }
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(iconColor.copy(alpha = 0.15f * rowAlpha)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconColor.copy(alpha = rowAlpha),
-                modifier = Modifier.size(18.dp),
-            )
+private fun LaunchedEffectOnResume(owner: androidx.lifecycle.LifecycleOwner, block: () -> Unit) {
+    androidx.compose.runtime.LaunchedEffect(owner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) block()
         }
-        Spacer(Modifier.width(12.dp))
-        Text(
-            text = title,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = rowAlpha),
-            modifier = Modifier.weight(1f),
-        )
-        SettingsSwitch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            enabled = enabled,
-            colors = SwitchDefaults.colors(),
-        )
-    }
-}
-
-@Composable
-private fun BgRow(
-    icon: ImageVector,
-    iconColor: Color,
-    title: String,
-    subtitle: String?,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(iconColor.copy(alpha = 0.15f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconColor,
-                modifier = Modifier.size(18.dp),
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.padding(end = 6.dp)) {
-            Text(
-                text = title,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            if (!subtitle.isNullOrEmpty()) {
-                Text(
-                    text = subtitle,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+        owner.lifecycle.addObserver(observer)
     }
 }
