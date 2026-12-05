@@ -5,6 +5,7 @@ import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.R
 import com.openminis.app.ui.components.MinisAlertDialog
 import com.openminis.app.ui.components.MinisButton
+import com.openminis.app.ui.components.MinisTextButton
 
 import android.net.Uri
 import android.widget.Toast
@@ -311,7 +312,10 @@ fun SkillsManagementScreen(
                                     badgeIcon,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                                    modifier = Modifier.size(14.dp),
+                                    // [T-paper-icons] 16dp: at 14dp the source
+                                    // glyph (terminal / link / archive / chat)
+                                    // was too small to read at a glance.
+                                    modifier = Modifier.size(16.dp),
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 SettingsSwitch(
