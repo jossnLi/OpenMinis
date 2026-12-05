@@ -261,18 +261,18 @@ fun RootfsManagementScreen(
                         style = MaterialTheme.typography.titleSmall,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
+                    // These two paragraphs were hard-coded English while the
+                    // matching strings sat unused in strings.xml (translated in
+                    // all 23 locales), so this section was the one place the page
+                    // stayed English after a language switch.
                     Text(
-                        text = "The rootfs contains the Alpine Linux filesystem used by " +
-                            "the sandbox. Resetting will delete all data and restore to " +
-                            "factory state.",
+                        text = stringResource(R.string.rootfs_about_description),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Reset: Delete everything\n" +
-                            "Backup: Save /root directory\n" +
-                            "Restore: Recover saved data",
+                        text = stringResource(R.string.rootfs_about_operations),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -294,7 +294,13 @@ fun RootfsManagementScreen(
                     showResetDialog = false
                     viewModel.resetRootfs(context, keepUserData = false)
                 }) {
-                    Text("Reset", color = MaterialTheme.colorScheme.error)
+                    // Was a bare English "Reset" in an otherwise localized
+                    // dialog. The action's own label already exists in all 23
+                    // locales, so it needs no new key.
+                    Text(
+                        stringResource(R.string.rootfs_reset_label),
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
             },
             dismissButton = {
