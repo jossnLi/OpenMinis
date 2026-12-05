@@ -1375,6 +1375,17 @@
     <string name="model_groups_default_sub">Sub model</string>
     <string name="model_groups_unset">Not set</string>
     <string name="model_groups_inherits_primary">Inherits primary</string>
+    <!-- T-modelgroups-rebuild: single-line title, section counts, shortened notes -->
+    <string name="model_groups_title_short">Models</string>
+    <string name="model_groups_group_count">%1$d</string>
+    <string name="model_groups_defaults_count">%1$d / %2$d</string>
+    <string name="model_groups_empty_title_short">No groups yet</string>
+    <string name="model_groups_empty_desc_short">Combine models for ordered fallback or weighted load balancing.</string>
+    <string name="model_groups_footer_short">Sub inherits Primary when empty; Voice and Vision stay unavailable until set.</string>
+    <string name="model_groups_pick_title">Choose %1$s</string>
+    <string name="agent_loop_section_title_short">Models the Agent can call</string>
+    <string name="agent_loop_section_desc">Visible to the Agent only, for sub-tasks such as image generation or summaries.</string>
+    <string name="agent_loop_footer_short">Also callable from the terminal via minis-model-use.</string>
     <string name="model_groups_agent_callable">Models the Agent can call</string>
     <string name="model_groups_empty_description">Combine a few models in one group; Minis falls back through them in order, or spreads load by weight.</string>
     <string name="model_groups_pick_group_title">Choose a group for %1$s</string>

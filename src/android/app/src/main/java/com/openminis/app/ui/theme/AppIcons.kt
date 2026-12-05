@@ -179,6 +179,8 @@ object AppIcons {
     val LockOpen: ImageVector by lazy { mono("LockOpen", "M7 11V7a5 5 0 0 1 9.9-1", "M5,11h14a2,2 0 0,1 2,2v7a2,2 0 0,1 -2,2h-14a2,2 0 0,1 -2,-2v-7a2,2 0 0,1 2,-2Z") }
     val Loop: ImageVector by lazy { mono("Loop", "m17 2 4 4-4 4", "M3 11v-1a4 4 0 0 1 4-4h14", "m7 22-4-4 4-4", "M21 13v1a4 4 0 0 1-4 4H3") }
     val Map: ImageVector by lazy { mono("Map", "M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z", "M15 5.764v15", "M9 3.236v15") }
+    val HexagonCore: ImageVector by lazy { mono("HexagonCore", "M12 3.6 19.1 7.7v8.6L12 20.4 4.9 16.3V7.7L12 3.6Z", "M12,15.2a3.2,3.2 0 1,0 0,-6.4a3.2,3.2 0 1,0 0,6.4") }
+    val Feather: ImageVector by lazy { mono("Feather", "M12.67 19a2 2 0 0 0 1.416-.588l6.154-6.172a6 6 0 0 0-8.49-8.49L5.586 9.914A2 2 0 0 0 5 11.328V18a1 1 0 0 0 1 1z", "M16 8 2 22", "M17.5 15H9") }
     val Memory: ImageVector by lazy { mono("Memory", "M12 12v-2", "M12 18v-2", "M16 12v-2", "M16 18v-2", "M2 11h1.5", "M20 18v-2", "M20.5 11H22", "M4 18v-2", "M8 12v-2", "M8 18v-2", "M4,6h16a2,2 0 0,1 2,2v6a2,2 0 0,1 -2,2h-16a2,2 0 0,1 -2,-2v-6a2,2 0 0,1 2,-2Z") }
     val Menu: ImageVector by lazy { mono("Menu", "M4 5h16", "M4 12h16", "M4 19h16") }
     val Mic: ImageVector by lazy { mono("Mic", "M12 19v3", "M19 10v2a7 7 0 0 1-14 0v-2", "M12,2h0a3,3 0 0,1 3,3v7a3,3 0 0,1 -3,3h0a3,3 0 0,1 -3,-3v-7a3,3 0 0,1 3,-3Z") }
