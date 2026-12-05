@@ -1,23 +1,20 @@
 package com.openminis.app.ui.chat
 
-import com.openminis.app.ui.theme.AppIcons
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Text
@@ -26,25 +23,35 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openminis.app.R
-import com.openminis.app.ui.theme.ChatColors
+import com.openminis.app.ui.settings.SettingsHairline
+import com.openminis.app.ui.theme.AppIcons
 import kotlinx.coroutines.launch
 
 /**
  * Standardized half-screen modal sheet used by every popup launched from the
- * chat input "⋯" menu. Mirrors [CompactSummarySheet]: 90% screen height by
- * default, the same header row (optional leading action / centered title /
- * close button), 0.5dp separator, and a body slot that fills the rest. The
- * body stays independent — each call site supplies its own [content].
+ * chat input "⋯" menu.
  *
- * Uses a compact custom drag handle: the Material3 default reserves ~22dp of
- * padding above and below the indicator, which produced too much whitespace
- * between the indicator and the title — this version tightens it to 6dp / 4dp.
+ * [T-chat-paper-sheet] Rebuilt on the settings "paper" sheet so a popup opened
+ * from a conversation and a popup opened from Settings read as the same
+ * surface: paper container (not a white M3 sheet), the 34×4 drag handle, a
+ * 19sp/SemiBold title on the sheet's 20dp text edge, and one 7.5% ink hairline
+ * under the header instead of a full-bleed `outlineVariant` rule — which drew
+ * the darkest line on screen between two lightest surfaces. The Material
+ * default handle also reserved ~22dp above and below the pill, pushing the
+ * title away from the grip.
+ *
+ * The title is left-aligned (settings grammar) and the header actions moved to
+ * the right edge beside the close glyph, so [leadingAction] keeps working for
+ * the sheets that pass a copy/back affordance without reserving a 48dp blank
+ * on the text edge.
  *
  * [heightFraction] lets a caller request a smaller detent — for example
  * [TokenUsageSheet] passes 0.5f to match iOS's `.medium` detent
@@ -75,8 +82,8 @@ fun StandardChatSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = ChatColors.background,
-        dragHandle = { CompactDragHandle() },
+        containerColor = MaterialTheme.colorScheme.surface,
+        dragHandle = null,
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = onBack == null),
     ) {
         if (onBack != null) {
@@ -91,12 +98,13 @@ fun StandardChatSheet(
                 .fillMaxWidth()
                 .height(sheetHeight),
         ) {
+            PaperDragHandle()
             StandardChatSheetHeader(
                 title = title,
                 onDismiss = onDismiss,
                 leadingAction = leadingAction,
             )
-            HorizontalDivider(thickness = 0.5.dp, color = ChatColors.separator)
+            SettingsHairline(startInset = 16.dp)
             Box(modifier = Modifier.fillMaxSize()) {
                 content()
             }
@@ -105,34 +113,31 @@ fun StandardChatSheet(
 }
 
 /**
- * Slim replacement for [androidx.compose.material3.BottomSheetDefaults.DragHandle].
- * Same 32×4 indicator pill, but with 6dp top + 4dp bottom padding so the title
- * sits closer to the indicator than the Material default (22dp / 22dp).
+ * 34×4 ink grip at 18% — the same handle every settings sheet uses, drawn
+ * inside the sheet because the Material default spends 22dp of padding above
+ * and below the pill.
  */
 @Composable
-private fun CompactDragHandle() {
+private fun PaperDragHandle() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 4.dp),
-        contentAlignment = Alignment.TopCenter,
+            .padding(top = 8.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
-                .width(32.dp)
-                .height(4.dp)
-                .background(
-                    color = ChatColors.secondaryText.copy(alpha = 0.4f),
-                    shape = RoundedCornerShape(2.dp),
-                ),
+                .size(width = 34.dp, height = 4.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)),
         )
     }
 }
 
 /**
- * Shared header row used by all chat sheets — close button on the right,
- * centered title, and an optional leading slot. Reserving a 48.dp slot on the
- * left when [leadingAction] is null keeps the title optically centered.
+ * Shared header row used by all chat sheets: 19sp title on the text edge, then
+ * the optional [leadingAction] and the close glyph at the right. The close mark
+ * is 20dp at 55% ink — an affordance, not a second title.
  */
 @Composable
 fun StandardChatSheetHeader(
@@ -143,27 +148,30 @@ fun StandardChatSheetHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(start = 20.dp, end = 6.dp, top = 12.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (leadingAction != null) {
-            leadingAction()
-        } else {
-            Spacer(modifier = Modifier.size(48.dp))
-        }
-        Spacer(modifier = Modifier.weight(1f))
         Text(
             text = title,
-            fontSize = 16.sp,
+            fontSize = 19.sp,
             fontWeight = FontWeight.SemiBold,
-            color = ChatColors.primaryText,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
-        Spacer(modifier = Modifier.weight(1f))
-        IconButton(onClick = onDismiss) {
+        if (leadingAction != null) {
+            leadingAction()
+        }
+        IconButton(
+            onClick = onDismiss,
+            modifier = Modifier.size(40.dp),
+        ) {
             Icon(
                 imageVector = AppIcons.Close,
                 contentDescription = stringResource(R.string.standard_sheet_close),
-                tint = ChatColors.secondaryText,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                modifier = Modifier.size(20.dp),
             )
         }
     }
