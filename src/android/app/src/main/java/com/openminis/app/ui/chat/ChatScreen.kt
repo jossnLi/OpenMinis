@@ -5587,7 +5587,7 @@ fun ChatScreen(
                 // middle-region gate: both floating buttons now appear together
                 // on the same signal, which is what the iOS refactor converged
                 // on. Sits ABOVE the scroll-to-bottom button (same BottomEnd
-                // anchor, extra bottom padding = down-button height 36dp + 10dp
+                // anchor, extra bottom padding = down-button height 32dp + 10dp
                 // spacing). Tapping walks BACK one user turn at a time rather
                 // than jumping to the oldest message.
                 if (messages.isNotEmpty() && !isNearBottom.value) {
@@ -5612,12 +5612,19 @@ fun ChatScreen(
                         },
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .padding(end = 12.dp + fabEndInset, bottom = upBaseBottom + 46.dp)
-                            .shadow(4.dp, CircleShape)
-                            .size(36.dp),
+                            .padding(end = 12.dp + fabEndInset, bottom = upBaseBottom + 42.dp)
+                            // [UI-1211-paper-chat] Flat paper chip: no drop shadow, 32dp, and
+                            // the boundary is a 0.5dp hairline on the page colour instead of a
+                            // white disc floating above it — the last "elevated card" in chat.
+                            .border(
+                                0.5.dp,
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+                                CircleShape,
+                            )
+                            .size(32.dp),
                         colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
-                            containerColor = ChatColors.inputBg,
-                            contentColor = ChatColors.primaryText,
+                            containerColor = ChatColors.background,
+                            contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                         ),
                     ) {
                         Icon(
@@ -5627,7 +5634,7 @@ fun ChatScreen(
                             // distinct from the down button's plain chevron.
                             imageVector = AppIcons.VerticalAlignTop,
                             contentDescription = "Scroll to previous message",
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(16.dp),
                         )
                     }
                 }
@@ -5665,17 +5672,24 @@ fun ChatScreen(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(end = 12.dp + fabEndInset, bottom = fabBottomPadding)
-                            .shadow(4.dp, CircleShape)
-                            .size(36.dp),
+                            // [UI-1211-paper-chat] Flat paper chip: no drop shadow, 32dp, and
+                            // the boundary is a 0.5dp hairline on the page colour instead of a
+                            // white disc floating above it — the last "elevated card" in chat.
+                            .border(
+                                0.5.dp,
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+                                CircleShape,
+                            )
+                            .size(32.dp),
                         colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
-                            containerColor = ChatColors.inputBg,
-                            contentColor = ChatColors.primaryText,
+                            containerColor = ChatColors.background,
+                            contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                         ),
                     ) {
                         Icon(
                             imageVector = AppIcons.KeyboardArrowDown,
                             contentDescription = "Scroll to bottom",
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(16.dp),
                         )
                     }
                 }

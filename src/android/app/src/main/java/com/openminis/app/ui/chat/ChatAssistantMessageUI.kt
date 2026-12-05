@@ -209,7 +209,6 @@ import com.openminis.app.data.repository.ChatRepository
 import com.openminis.app.data.repository.MemoryRepository
 import com.openminis.app.data.repository.ProviderRepository
 import com.openminis.app.ui.browser.BrowserSheet
-import com.openminis.app.ui.theme.ChatColors
 import com.openminis.app.ui.components.DecorativeSpinner
 import com.openminis.app.ui.components.rememberDecorativeTick
 import com.openminis.app.ui.components.decorativePhase
@@ -251,10 +250,16 @@ internal fun AssistantHeader() {
             emojiSp = 15.sp,
             sparkleTint = sparkleGradient,
         )
-        Spacer(modifier = Modifier.width(7.dp))
+        Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = displayName,
-            fontSize = 16.sp,
+            // [UI-1211-paper-chat] 15.5sp / -0.1 tracking: one step under the
+            // 16sp iOS size so the header sits below the 18sp title bar instead
+            // of competing with it, and the negative tracking matches the
+            // top bar's, so both read as the same type family.
+            fontSize = 15.5.sp,
+            lineHeight = 20.sp,
+            letterSpacing = (-0.1).sp,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
         )
@@ -317,33 +322,16 @@ internal fun UsageCapsule(usage: ChatTokenUsage?, completedAt: Long?) {
     val clock = remember(completedAt, today) {
         completedAt?.let { formatReplyClock(it, System.currentTimeMillis(), java.util.Locale.getDefault()) }
     }
-    val ink = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+    // [UI-1211-paper-chat] No capsule. The counts are a footnote, not a chip:
+    // the 10% wash still drew a pill around them, which is a container the
+    // paper language does not use for incidental metadata. Text at 55% ink on
+    // the page reads quieter and stops the line competing with the tool pill
+    // directly above it.
+    val ink = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier
-            .padding(top = 2.dp, bottom = 2.dp)
-            // Capsule: pill shape, 8dp / 3dp padding.
-            //
-            // [T-android-usage-capsule-tint] The fill is derived from the
-            // user-bubble colour but NOT `userBubble.copy(alpha = 0.6f)`, which
-            // is what a literal reading of the iOS line produces and what this
-            // used to do. iOS's `userBubble` is `tertiarySystemFill`, already a
-            // translucent grey in both appearances, so 60% of it lands soft.
-            // Android's dark value is `0xFF2F3A5C` — fully OPAQUE — so the same
-            // arithmetic produced a solid blue-grey slab that read as a filled
-            // component rather than an incidental footnote, and clashed with
-            // the surrounding chat.
-            //
-            // Taking the colour at a low alpha over the surface keeps it a
-            // tint in both themes: it settles onto whatever is behind it
-            // instead of asserting its own block of colour. 0.22 was still
-            // reading as a distinct chip against the light chat background;
-            // 0.10 leaves the shape legible without the capsule announcing
-            // itself, which is what a hidden-by-default easter egg wants.
-            .clip(RoundedCornerShape(50))
-            .background(ChatColors.userBubble.copy(alpha = 0.10f))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.padding(top = 3.dp, bottom = 3.dp),
     ) {
         // iOS uses the `speedometer` SF Symbol; Speed is the same idea in
         // Material's set.
@@ -351,12 +339,12 @@ internal fun UsageCapsule(usage: ChatTokenUsage?, completedAt: Long?) {
             AppIcons.Speed,
             contentDescription = null,
             tint = ink,
-            modifier = Modifier.size(11.dp),
+            modifier = Modifier.size(12.dp),
         )
         Text(
             text = summary,
-            fontSize = 10.sp,
-            lineHeight = 11.sp,
+            fontSize = 10.5.sp,
+            lineHeight = 13.sp,
             fontFamily = FontFamily.Monospace,
             color = ink,
             maxLines = 1,
@@ -367,8 +355,8 @@ internal fun UsageCapsule(usage: ChatTokenUsage?, completedAt: Long?) {
             Spacer(Modifier.width(8.dp))
             Text(
                 text = it,
-                fontSize = 10.sp,
-                lineHeight = 11.sp,
+                fontSize = 10.5.sp,
+                lineHeight = 13.sp,
                 fontFamily = FontFamily.Monospace,
                 color = ink,
                 maxLines = 1,
@@ -804,11 +792,20 @@ internal fun ToolCallPill(
       Box(modifier = Modifier.weight(1f, fill = false)) {
         Row(
             modifier = Modifier
+                // [UI-1211-paper-chat] Paper row instead of a filled pill:
+                // 4% ink wash + 0.5dp hairline is the same two-layer surface
+                // the settings cards use, so a tool call reads as a row on the
+                // page rather than a coloured chip floating in the trans
+                // cript.
                 .background(
-                    ChatColors.toolCapsuleBg,
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f),
                     CircleShape,
                 )
-                .border(0.5.dp, ChatColors.toolBorder, CircleShape)
+                .border(
+                    0.5.dp,
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                    CircleShape,
+                )
                 .clip(CircleShape)
                 .combinedClickable(
                     onClick = { onOpenDetail(block.id) },
@@ -817,7 +814,7 @@ internal fun ToolCallPill(
                     } else null,
                 )
                 .padding(horizontal = 12.dp)
-                .height(36.dp),
+                .height(32.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Status icon — always the typed tool icon. Color shifts to

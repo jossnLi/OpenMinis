@@ -323,7 +323,7 @@ internal fun UserMessageBubble(
                     ) {
                         val textColor = if (isQueued) secondaryTextColor else MaterialTheme.colorScheme.onSurface
                         val bubbleBg = if (isQueued) Color.Transparent else userBubbleColor
-                        val shape = RoundedCornerShape(18.dp)
+                        val shape = RoundedCornerShape(16.dp)
                         val dashedStroke = if (isQueued) {
                             Modifier.drawBehind {
                                 val stroke = androidx.compose.ui.graphics.drawscope.Stroke(
@@ -380,12 +380,12 @@ internal fun UserMessageBubble(
                                     // 14/9 keeps two-line bubbles optically
                                     // square.
                                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp),
-                                    lineHeight = 22.sp,
+                                    lineHeight = 23.sp,
                                     modifier = bubbleModifier
                                         .background(bubbleBg, shape)
                                         .clip(shape)
                                         .then(dashedStroke)
-                                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
                                 )
                             }
                         }
