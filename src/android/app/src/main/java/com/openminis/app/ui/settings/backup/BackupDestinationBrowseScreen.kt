@@ -35,6 +35,7 @@ import com.openminis.app.backup.remote.RcloneChunkedUpload
 import com.openminis.app.backup.remote.RcloneRemoteStore
 import com.openminis.app.ui.components.MinisTextButton
 import com.openminis.app.ui.settings.SettingsScaffold
+import com.openminis.app.ui.settings.SettingsHairline
 import com.openminis.app.ui.settings.SettingsSection
 
 /**
@@ -77,7 +78,7 @@ fun BackupDestinationBrowseScreen(
             when {
                 running -> {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -94,7 +95,7 @@ fun BackupDestinationBrowseScreen(
                         stringResource(R.string.backup_dest_no_packages),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
                     )
                 }
                 else -> packages.forEachIndexed { i, pkg ->
@@ -156,8 +157,8 @@ private fun PackageRow(
 ) {
     Column {
         Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
@@ -186,10 +187,7 @@ private fun PackageRow(
             }
         }
         if (showDivider) {
-            Box(
-                Modifier.fillMaxWidth().padding(start = 14.dp)
-                    .height(0.5.dp).background(MaterialTheme.colorScheme.outlineVariant),
-            )
+            SettingsHairline(startInset = 16.dp)
         }
     }
 }
