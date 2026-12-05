@@ -3,6 +3,7 @@ package com.openminis.app.ui.sandbox
 import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.ui.components.MinisTopBar
+import com.openminis.app.ui.settings.SettingsHairline
 import com.openminis.app.ui.settings.SettingsSwitch
 import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.R
@@ -24,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -89,12 +89,6 @@ enum class MirrorCategory(
             NPM -> AppIcons.Javascript
         }
 
-    val iconColor: Color
-        get() = when (this) {
-            ALPINE -> Color(0xFF007AFF)
-            PIP -> Color(0xFF34C759)
-            NPM -> Color(0xFFFF3B30)
-        }
 }
 
 data class MirrorEntry(
@@ -498,7 +492,12 @@ fun MirrorsSectionView(onNavigate: (MirrorCategory) -> Unit) {
     ListItem(
         headlineContent = { Text(if (vm.isTesting) stringResource(R.string.mirror_test_speed_testing) else stringResource(R.string.mirror_detect_fast_label)) },
         leadingContent = {
-            CircleIconBadge(icon = AppIcons.Bolt, tint = Color(0xFFFF9500))
+            Icon(
+                AppIcons.Speed,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                modifier = Modifier.size(20.dp),
+            )
         },
         modifier = Modifier
             .fillMaxWidth()
@@ -515,7 +514,7 @@ fun MirrorsSectionView(onNavigate: (MirrorCategory) -> Unit) {
     }
 
     for (category in MirrorCategory.entries) {
-        HorizontalDivider(modifier = Modifier.padding(start = 56.dp))
+        SettingsHairline(startInset = 16.dp)
         MirrorCategoryRow(category = category, onClick = { onNavigate(category) })
     }
 }
@@ -530,7 +529,12 @@ private fun MirrorCategoryRow(category: MirrorCategory, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text(category.displayName) },
         leadingContent = {
-            CircleIconBadge(icon = category.icon, tint = category.iconColor)
+            Icon(
+                category.icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                modifier = Modifier.size(20.dp),
+            )
         },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -563,35 +567,22 @@ private fun MirrorCategoryRow(category: MirrorCategory, onClick: () -> Unit) {
 private fun Modifier.widthIfShort(): Modifier = this
 
 @Composable
-private fun CircleIconBadge(icon: ImageVector, tint: Color) {
-    Box(
-        modifier = Modifier
-            .size(26.dp)
-            .clip(CircleShape)
-            .background(tint),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(14.dp),
-        )
-    }
-}
-
-@Composable
 private fun LatencyBadge(ms: Int) {
+    // [backup-paper] Was a green/amber/red traffic light. Three hues for one
+    // number that is printed right there — a reader can compare 180ms with
+    // 620ms without being told which is good. Ink opacity keeps the scan-ability
+    // (fast reads brighter than slow) and the worst tier spends the app's single
+    // signal colour instead of inventing two more.
     val color = when {
-        ms < 200 -> Color(0xFF34C759)
-        ms < 500 -> Color(0xFFFF9500)
-        else -> Color(0xFFFF3B30)
+        ms < 200 -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f)
+        ms < 500 -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+        else -> MaterialTheme.colorScheme.error
     }
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(color.copy(alpha = 0.12f))
-            .padding(horizontal = 8.dp, vertical = 2.dp),
+            .clip(RoundedCornerShape(6.dp))
+            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.10f))
+            .padding(horizontal = 6.dp, vertical = 1.dp),
     ) {
         Text(
             text = "${ms}ms",
@@ -637,7 +628,7 @@ fun MirrorCategoryDetailScreen(
             Text(
                 text = stringResource(R.string.mirror_current_section),
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
 
@@ -656,7 +647,7 @@ fun MirrorCategoryDetailScreen(
                 },
             )
 
-            HorizontalDivider(modifier = Modifier.padding(start = 16.dp))
+            SettingsHairline(startInset = 16.dp)
             if (vm.isActive(category) && selected != null) {
                 ListItem(
                     headlineContent = {
@@ -685,11 +676,11 @@ fun MirrorCategoryDetailScreen(
             }
 
             // --- Mirrors / Results section ---
-            HorizontalDivider()
+            SettingsHairline(startInset = 0.dp)
             Text(
                 text = if (sortedResults.isEmpty()) stringResource(R.string.mirror_mirrors_section) else stringResource(R.string.mirror_speed_test_results_section),
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
 
@@ -703,7 +694,7 @@ fun MirrorCategoryDetailScreen(
                         onClick = { vm.selectMirror(context, mirror) },
                     )
                     if (index < allForCategory.size - 1) {
-                        HorizontalDivider(modifier = Modifier.padding(start = 48.dp))
+                        SettingsHairline(startInset = 16.dp)
                     }
                 }
             } else {
@@ -716,17 +707,22 @@ fun MirrorCategoryDetailScreen(
                         onClick = { vm.selectMirror(context, result.mirror) },
                     )
                     if (index < sortedResults.size - 1) {
-                        HorizontalDivider(modifier = Modifier.padding(start = 48.dp))
+                        SettingsHairline(startInset = 16.dp)
                     }
                 }
             }
 
             // --- Test button ---
-            HorizontalDivider()
+            SettingsHairline(startInset = 0.dp)
             ListItem(
                 headlineContent = { Text(if (vm.isTesting) stringResource(R.string.mirror_test_speed_testing) else stringResource(R.string.mirror_test_speed_label)) },
                 leadingContent = {
-                    CircleIconBadge(icon = AppIcons.Bolt, tint = Color(0xFFFF9500))
+                    Icon(
+                AppIcons.Speed,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                modifier = Modifier.size(20.dp),
+            )
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -766,7 +762,7 @@ private fun MirrorRow(
         Icon(
             if (isSelected) AppIcons.CheckBox else AppIcons.RadioButtonUnchecked,
             contentDescription = null,
-            tint = if (isSelected) MaterialTheme.colorScheme.primary
+            tint = if (isSelected) MaterialTheme.colorScheme.onSurface
                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
             modifier = Modifier.size(22.dp),
         )
