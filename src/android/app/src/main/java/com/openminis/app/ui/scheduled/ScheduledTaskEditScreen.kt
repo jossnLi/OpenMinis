@@ -1,12 +1,11 @@
 package com.openminis.app.ui.scheduled
 
-import com.openminis.app.ui.components.MinisTopBar
-import com.openminis.app.ui.theme.AppIcons
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,30 +18,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimeInput
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import com.openminis.app.data.model.ThinkingLevel
 import com.openminis.app.ui.chat.localizedName
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -53,6 +44,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -61,12 +53,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openminis.app.R
 import com.openminis.app.ui.components.MinisButton
-import com.openminis.app.ui.components.SectionTextField
 import com.openminis.app.ui.components.MinisOutlinedButton
 import com.openminis.app.ui.components.MinisTextButton
+import com.openminis.app.ui.settings.SettingsChoiceRow
+import com.openminis.app.ui.settings.SettingsDestructiveRow
+import com.openminis.app.ui.settings.SettingsRow
+import com.openminis.app.ui.settings.SettingsScaffold
+import com.openminis.app.ui.settings.SettingsSection
+import com.openminis.app.ui.settings.SettingsSegmented
+import com.openminis.app.ui.settings.SettingsTextArea
+import com.openminis.app.ui.settings.SettingsValueRow
 import com.openminis.app.scheduled.ScheduledRepeatMode
 import com.openminis.app.scheduled.ScheduledTargetMode
 import com.openminis.app.scheduled.ScheduledTask
+import com.openminis.app.ui.theme.AppIcons
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -238,37 +238,22 @@ fun ScheduledTaskEditScreen(
     val canSave = targetOk && (!needsPrompt || prompt.isNotBlank())
     val canRunNow = canSave && runNowState?.status != ScheduledTasksViewModel.RunStatus.RUNNING
 
-    Scaffold(
-        topBar = {
-            MinisTopBar(
-                title = {
-                    Text(
-                        stringResource(
-                            if (isNew) R.string.scheduled_task_new
-                            else R.string.scheduled_task_edit,
-                        ),
-                        fontWeight = FontWeight.Bold,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            AppIcons.ArrowLeft,
-                            contentDescription = stringResource(R.string.back),
-                        )
-                    }
-                },
-            )
-        },
-    ) { padding ->
+    // [sched-paper] Same frame as every other settings page: 56dp bar, back
+    // arrow, grouped paper cards. The M3 Scaffold + MinisTopBar made this the
+    // only editor that did not look like the page it was reached from.
+    SettingsScaffold(
+        title = stringResource(
+            if (isNew) R.string.scheduled_task_new else R.string.scheduled_task_edit,
+        ),
+        onBack = onBack,
+    ) {
         if (!loaded) {
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().height(240.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            return@Scaffold
+            return@SettingsScaffold
         }
         EditFormBody(
-            padding = padding,
             label = label, onLabelChange = { label = it },
             prompt = prompt, onPromptChange = { prompt = it },
             needsPrompt = needsPrompt,
@@ -379,7 +364,6 @@ fun ScheduledTaskEditScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditFormBody(
-    padding: PaddingValues,
     label: String, onLabelChange: (String) -> Unit,
     prompt: String, onPromptChange: (String) -> Unit,
     needsPrompt: Boolean,
@@ -416,57 +400,55 @@ private fun EditFormBody(
     var showThinkingPicker by remember { mutableStateOf(false) }
     var showStartPicker by remember { mutableStateOf(false) }
     var showEndPicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(padding)
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        SectionTextField(
-            rowLabel = stringResource(R.string.scheduled_task_field_label),
-            value = label,
-            onValueChange = onLabelChange,
-            singleLine = true,
-        )
+    Column {
+        SettingsSection {
+            SettingsTextArea(
+                label = stringResource(R.string.scheduled_task_field_label),
+                value = label,
+                onValueChange = onLabelChange,
+                singleLine = true,
+            )
+        }
 
         // ── Target mode ──
-        Column {
-            SectionLabel(stringResource(R.string.scheduled_task_field_target))
-            Spacer(Modifier.height(8.dp))
+        SettingsSection(
+            header = stringResource(R.string.scheduled_task_field_target),
+            footer = when (targetKind) {
+                TargetKind.NEW -> stringResource(R.string.scheduled_task_target_new_session_note)
+                TargetKind.RERUN -> stringResource(R.string.scheduled_task_rerun_note)
+                else -> null
+            },
+        ) {
             val targetOpts = listOf(
                 TargetKind.NEW to R.string.scheduled_task_target_new,
                 TargetKind.FOLLOW_UP to R.string.scheduled_task_target_followup,
                 TargetKind.RERUN to R.string.scheduled_task_target_rerun,
                 TargetKind.AGENT to R.string.scheduled_task_target_agent,
             )
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                targetOpts.forEachIndexed { idx, (kind, resId) ->
-                    SegmentedButton(
-                        selected = targetKind == kind,
-                        onClick = { onTargetKindChange(kind) },
-                        shape = SegmentedButtonDefaults.itemShape(idx, targetOpts.size),
-                    ) { Text(stringResource(resId), fontSize = 13.sp) }
-                }
+            targetOpts.forEachIndexed { i, (kind, resId) ->
+                SettingsChoiceRow(
+                    title = stringResource(resId),
+                    selected = targetKind == kind,
+                    onSelect = { onTargetKindChange(kind) },
+                    showDivider = i < targetOpts.lastIndex || targetKind != TargetKind.NEW,
+                )
             }
             if (targetKind != TargetKind.NEW) {
-                Spacer(Modifier.height(8.dp))
-                PickerRow(
+                SettingsValueRow(
                     title = stringResource(R.string.scheduled_task_field_session),
                     value = targetSessionTitle ?: stringResource(R.string.scheduled_task_pick_session),
                     onClick = { showSessionPicker = true },
+                    showDivider = targetKind == TargetKind.RERUN,
                 )
             }
             if (targetKind == TargetKind.RERUN) {
-                Spacer(Modifier.height(8.dp))
-                PickerRow(
+                SettingsValueRow(
                     title = stringResource(R.string.scheduled_task_field_message),
-                    value = targetMessagePreview
-                        ?: stringResource(R.string.scheduled_task_pick_message),
-                    enabled = targetSessionId != null,
-                    onClick = { if (targetSessionId != null) showMessagePicker = true },
+                    value = targetMessagePreview ?: stringResource(R.string.scheduled_task_pick_message),
+                    onClick = if (targetSessionId != null) ({ showMessagePicker = true }) else null,
+                    showDivider = false,
                 )
             }
         }
@@ -474,68 +456,62 @@ private fun EditFormBody(
         // [T-android-scheduled-triggers] A trigger this editor cannot express
         // replaces the time / repeat / window pickers with a read-only line.
         if (fixedTriggerText != null) {
-            Column {
-                SectionLabel(stringResource(R.string.scheduled_task_field_trigger))
-                Spacer(Modifier.height(8.dp))
-                Text(fixedTriggerText, style = MaterialTheme.typography.bodyLarge)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    stringResource(R.string.scheduled_task_trigger_readonly_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            SettingsSection(
+                header = stringResource(R.string.scheduled_task_field_trigger),
+                footer = stringResource(R.string.scheduled_task_trigger_readonly_note),
+            ) {
+                SettingsRow(title = fixedTriggerText, showDivider = false)
             }
         }
 
-        // ── Time (compact) ──
-        if (fixedTriggerText == null) Column {
-            SectionLabel(stringResource(R.string.scheduled_task_field_time))
-            Spacer(Modifier.height(8.dp))
-            TimeInput(state = timeState)
+        // ── Time ──
+        if (fixedTriggerText == null) SettingsSection {
+            SettingsValueRow(
+                title = stringResource(R.string.scheduled_task_field_time),
+                value = "%02d:%02d".format(timeState.hour, timeState.minute),
+                onClick = { showTimePicker = true },
+                showDivider = false,
+            )
         }
 
         // ── Repeat ──
-        if (fixedTriggerText == null) Column {
-            SectionLabel(stringResource(R.string.scheduled_task_field_repeat))
-            Spacer(Modifier.height(8.dp))
+        if (fixedTriggerText == null) SettingsSection(
+            header = stringResource(R.string.scheduled_task_field_repeat),
+        ) {
             val options = listOf(
                 ScheduledRepeatMode.ONCE to R.string.scheduled_task_repeat_once,
                 ScheduledRepeatMode.DAILY to R.string.scheduled_task_repeat_daily,
                 ScheduledRepeatMode.WEEKDAYS to R.string.scheduled_task_repeat_weekdays,
                 ScheduledRepeatMode.CUSTOM to R.string.scheduled_task_repeat_custom,
             )
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                options.forEachIndexed { idx, (mode, resId) ->
-                    SegmentedButton(
-                        selected = repeatMode == mode,
-                        onClick = { onRepeatModeChange(mode) },
-                        shape = SegmentedButtonDefaults.itemShape(idx, options.size),
-                    ) { Text(stringResource(resId), fontSize = 13.sp) }
-                }
-            }
+            SettingsSegmented(
+                items = options.map { stringResource(it.second) },
+                selectedIndex = options.indexOfFirst { it.first == repeatMode }.coerceAtLeast(0),
+                onSelect = { onRepeatModeChange(options[it].first) },
+                modifier = Modifier.fillMaxWidth(),
+            )
             if (repeatMode == ScheduledRepeatMode.CUSTOM) {
-                Spacer(Modifier.height(12.dp))
+                val days = listOf(
+                    Calendar.MONDAY to "Mon", Calendar.TUESDAY to "Tue",
+                    Calendar.WEDNESDAY to "Wed", Calendar.THURSDAY to "Thu",
+                    Calendar.FRIDAY to "Fri", Calendar.SATURDAY to "Sat",
+                    Calendar.SUNDAY to "Sun",
+                )
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp),
                 ) {
-                    val days = listOf(
-                        Calendar.MONDAY to "Mon", Calendar.TUESDAY to "Tue",
-                        Calendar.WEDNESDAY to "Wed", Calendar.THURSDAY to "Thu",
-                        Calendar.FRIDAY to "Fri", Calendar.SATURDAY to "Sat",
-                        Calendar.SUNDAY to "Sun",
-                    )
                     days.forEach { (dow, name) ->
-                        FilterChip(
+                        DayToggle(
+                            label = name,
                             selected = dow in customDays,
+                            modifier = Modifier.weight(1f),
                             onClick = {
                                 val next = customDays.toMutableSet().apply {
                                     if (dow in this) remove(dow) else add(dow)
                                 }
                                 onCustomDaysChange(next)
                             },
-                            label = { Text(name, fontSize = 12.sp) },
-                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
@@ -543,86 +519,97 @@ private fun EditFormBody(
         }
 
         // ── Active window (start / end date) ──
-        if (fixedTriggerText == null) Column {
-            SectionLabel(stringResource(R.string.scheduled_task_field_active_window))
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.weight(1f)) {
-                    PickerRow(
-                        title = stringResource(R.string.scheduled_task_field_start_date),
-                        value = startDateMs?.let { dateLabel(it) }
-                            ?: stringResource(R.string.scheduled_task_date_any),
-                        onClick = { showStartPicker = true },
-                        onClear = if (startDateMs != null) ({ onStartDateChange(null) }) else null,
-                    )
-                }
-                Box(Modifier.weight(1f)) {
-                    PickerRow(
-                        title = stringResource(R.string.scheduled_task_field_end_date),
-                        value = endDateMs?.let { dateLabel(it) }
-                            ?: stringResource(R.string.scheduled_task_date_any),
-                        onClick = { showEndPicker = true },
-                        onClear = if (endDateMs != null) ({ onEndDateChange(null) }) else null,
-                    )
-                }
-            }
+        if (fixedTriggerText == null) SettingsSection(
+            header = stringResource(R.string.scheduled_task_field_active_window),
+        ) {
+            SettingsValueRow(
+                title = stringResource(R.string.scheduled_task_field_start_date),
+                value = startDateMs?.let { dateLabel(it) } ?: stringResource(R.string.scheduled_task_date_any),
+                onClick = { showStartPicker = true },
+                onClear = if (startDateMs != null) ({ onStartDateChange(null) }) else null,
+            )
+            SettingsValueRow(
+                title = stringResource(R.string.scheduled_task_field_end_date),
+                value = endDateMs?.let { dateLabel(it) } ?: stringResource(R.string.scheduled_task_date_any),
+                onClick = { showEndPicker = true },
+                onClear = if (endDateMs != null) ({ onEndDateChange(null) }) else null,
+                showDivider = false,
+            )
         }
 
         // ── Prompt ──
         if (needsPrompt) {
-            OutlinedTextField(
-                value = prompt,
-                onValueChange = onPromptChange,
-                label = { Text(stringResource(R.string.scheduled_task_field_prompt)) },
-                placeholder = { Text(stringResource(R.string.scheduled_task_field_prompt_hint)) },
-                minLines = 4,
-                modifier = Modifier.fillMaxWidth(),
+            SettingsSection {
+                SettingsTextArea(
+                    label = stringResource(R.string.scheduled_task_field_prompt),
+                    value = prompt,
+                    onValueChange = onPromptChange,
+                    minLines = 4,
+                    placeholder = stringResource(R.string.scheduled_task_field_prompt_hint),
+                )
+            }
+        }
+
+        // ── Model and thinking (both optional) ──
+        SettingsSection {
+            SettingsValueRow(
+                title = stringResource(R.string.scheduled_task_field_model),
+                value = modelDisplay ?: stringResource(R.string.scheduled_task_model_default),
+                onClick = { showModelPicker = true },
+                onClear = if (modelDisplay != null) ({ onPickModel(null, null) }) else null,
             )
-        } else {
-            Text(
-                stringResource(R.string.scheduled_task_rerun_note),
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // [T-android-scheduled-task-thinking] Reported: "定时任务不能添加思考强度".
+            // The runner already accepted a level (HeadlessChatRunner.prompt) — it
+            // was hardcoded null because the task had nowhere to carry one.
+            SettingsValueRow(
+                title = stringResource(R.string.scheduled_task_field_thinking),
+                value = thinkingLevel?.localizedName(LocalContext.current)
+                    ?: stringResource(R.string.scheduled_task_model_default),
+                onClick = { showThinkingPicker = true },
+                onClear = if (thinkingLevel != null) ({ onPickThinking(null) }) else null,
+                showDivider = false,
             )
         }
 
-        // ── Model (optional) ──
-        PickerRow(
-            title = stringResource(R.string.scheduled_task_field_model),
-            value = modelDisplay ?: stringResource(R.string.scheduled_task_model_default),
-            onClick = { showModelPicker = true },
-            onClear = if (modelDisplay != null) ({ onPickModel(null, null) }) else null,
-        )
-
-        // ── Thinking (optional) ──
-        // [T-android-scheduled-task-thinking] Reported: "定时任务不能添加思考强度".
-        // The runner already accepted a level (HeadlessChatRunner.prompt) — it
-        // was hardcoded null because the task had nowhere to carry one.
-        PickerRow(
-            title = stringResource(R.string.scheduled_task_field_thinking),
-            value = thinkingLevel?.localizedName(LocalContext.current)
-                ?: stringResource(R.string.scheduled_task_model_default),
-            onClick = { showThinkingPicker = true },
-            onClear = if (thinkingLevel != null) ({ onPickThinking(null) }) else null,
-        )
-
-        HorizontalDivider()
-
-        MinisOutlinedButton(onClick = onRunNow, enabled = canRunNow, modifier = Modifier.fillMaxWidth()) {
-            Icon(AppIcons.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.scheduled_task_run_now))
-        }
-        MinisButton(onClick = onSave, enabled = canSave, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.scheduled_task_save))
+        // ── Actions ──
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            MinisOutlinedButton(onClick = onRunNow, enabled = canRunNow, modifier = Modifier.fillMaxWidth()) {
+                Icon(AppIcons.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.scheduled_task_run_now))
+            }
+            Spacer(Modifier.height(8.dp))
+            MinisButton(onClick = onSave, enabled = canSave, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.scheduled_task_save))
+            }
         }
         if (!isNew) {
-            MinisOutlinedButton(
-                onClick = onDelete,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(stringResource(R.string.scheduled_task_delete)) }
+            SettingsSection {
+                SettingsDestructiveRow(
+                    title = stringResource(R.string.scheduled_task_delete),
+                    onClick = onDelete,
+                )
+            }
         }
+        Spacer(Modifier.height(24.dp))
+    }
+
+    if (showTimePicker) {
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = { Text(stringResource(R.string.scheduled_task_field_time)) },
+            text = { TimeInput(state = timeState) },
+            confirmButton = {
+                MinisTextButton(onClick = { showTimePicker = false }) {
+                    Text(stringResource(R.string.ok))
+                }
+            },
+            dismissButton = {
+                MinisTextButton(onClick = { showTimePicker = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
     }
 
     if (showSessionPicker) {
@@ -657,16 +644,17 @@ private fun EditFormBody(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                 )
                 // "App default" == inherit == null.
-                ThinkingChoiceRow(
-                    label = stringResource(R.string.scheduled_task_model_default),
+                SettingsChoiceRow(
+                    title = stringResource(R.string.scheduled_task_model_default),
                     selected = thinkingLevel == null,
-                    onClick = { onPickThinking(null); showThinkingPicker = false },
+                    onSelect = { onPickThinking(null); showThinkingPicker = false },
                 )
                 for (level in ThinkingLevel.entries) {
-                    ThinkingChoiceRow(
-                        label = level.localizedName(LocalContext.current),
+                    SettingsChoiceRow(
+                        title = level.localizedName(LocalContext.current),
                         selected = thinkingLevel == level,
-                        onClick = { onPickThinking(level); showThinkingPicker = false },
+                        onSelect = { onPickThinking(level); showThinkingPicker = false },
+                        showDivider = level != ThinkingLevel.entries.last(),
                     )
                 }
             }
@@ -753,37 +741,36 @@ private fun EditFormBody(
     }
 }
 
+/**
+ * [sched-paper] One weekday in a custom repeat. Ink fill when chosen, hairline
+ * outline when not — the paper version of the M3 FilterChip row that used to
+ * sit under the segmented control (two different chip families on one page).
+ */
 @Composable
-private fun SectionLabel(text: String) {
-    Text(text, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-}
-
-@Composable
-private fun PickerRow(
-    title: String,
-    value: String,
-    enabled: Boolean = true,
+private fun DayToggle(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
-    onClear: (() -> Unit)? = null,
 ) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = {},
-        readOnly = true,
-        enabled = false,
-        label = { Text(title) },
-        trailingIcon = if (onClear != null) {
-            {
-                IconButton(onClick = onClear) {
-                    Icon(AppIcons.PlayArrow, contentDescription = null, modifier = Modifier.size(0.dp))
-                    Text("✕", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        } else null,
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
-    )
+    val ink = MaterialTheme.colorScheme.onSurface
+    Box(
+        modifier = modifier
+            .height(34.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .background(if (selected) ink else androidx.compose.ui.graphics.Color.Transparent)
+            .border(0.5.dp, ink.copy(alpha = if (selected) 0f else 0.16f), RoundedCornerShape(9.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            fontSize = 11.5.sp,
+            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            color = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -809,12 +796,11 @@ private fun SessionPickerDialog(
             } else {
                 LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
                     items(list, key = { it.id }) { s ->
-                        Column(
-                            Modifier.fillMaxWidth().clickable { onPick(s.id, s.title) }
-                                .padding(vertical = 10.dp),
-                        ) {
-                            Text(s.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+                        SettingsChoiceRow(
+                            title = s.title,
+                            selected = false,
+                            onSelect = { onPick(s.id, s.title) },
+                        )
                     }
                 }
             }
@@ -848,12 +834,11 @@ private fun MessagePickerDialog(
             } else {
                 LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
                     items(list, key = { it.id }) { m ->
-                        Column(
-                            Modifier.fillMaxWidth().clickable { onPick(m.id, m.preview) }
-                                .padding(vertical = 10.dp),
-                        ) {
-                            Text(m.preview, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
-                        }
+                        SettingsRow(
+                            title = m.preview,
+                            onClick = { onPick(m.id, m.preview) },
+                            minHeight = 44.dp,
+                        )
                     }
                 }
             }
@@ -978,29 +963,4 @@ private fun buildTask(
         anchorMs = fixedTrigger?.anchorMs,
         triggeredCount = fixedTrigger?.triggeredCount,
     )
-}
-
-/**
- * [T-android-scheduled-task-thinking] One selectable row in the thinking-level
- * sheet. Deliberately local to this screen: it is a plain label + check, and
- * the chat-side picker it visually echoes is coupled to a live ChatViewModel.
- */
-@Composable
-private fun ThinkingChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, modifier = Modifier.weight(1f))
-        if (selected) {
-            Icon(
-                AppIcons.CheckBox,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-            )
-        }
-    }
 }
