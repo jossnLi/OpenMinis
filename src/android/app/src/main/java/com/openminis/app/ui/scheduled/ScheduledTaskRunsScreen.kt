@@ -1,27 +1,15 @@
 package com.openminis.app.ui.scheduled
 
-import com.openminis.app.ui.components.MinisTopBar
-import com.openminis.app.ui.theme.AppIcons
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -30,14 +18,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.R
-import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.scheduled.ScheduledRun
+import com.openminis.app.ui.settings.SettingsRow
+import com.openminis.app.ui.settings.SettingsScaffold
+import com.openminis.app.ui.settings.SettingsSection
+import com.openminis.app.ui.theme.AppIcons
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -47,8 +36,12 @@ import java.util.Locale
  * task. Lists each recorded run newest-first; a run that produced a chat
  * (non-null sessionId) is tappable → opens that chat. Backed by the live
  * tasks flow so new runs appear without re-entering the screen.
+ *
+ * [sched-paper] The task's name was a 12sp second line inside the top bar;
+ * it is the section header now, which is where the rest of Settings names the
+ * thing a list belongs to. The row's leading glyph is a result mark, so pass
+ * is ink and a failure is the palette's error, not blue/green.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScheduledTaskRunsScreen(
     taskId: String,
@@ -63,117 +56,59 @@ fun ScheduledTaskRunsScreen(
     val task = tasks.firstOrNull { it.id == taskId }
     val runs = task?.runHistory ?: emptyList()
 
-    Scaffold(
-        topBar = {
-            MinisTopBar(
-                title = {
-                    Column {
-                        Text(
-                            stringResource(R.string.scheduled_task_runs_title),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp,
-                        )
-                        if (task != null && task.label.isNotBlank()) {
-                            Text(
-                                task.label,
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            AppIcons.ArrowLeft,
-                            contentDescription = stringResource(R.string.back),
-                        )
-                    }
-                },
-            )
-        },
-    ) { padding ->
+    SettingsScaffold(
+        title = stringResource(R.string.scheduled_task_runs_title),
+        onBack = onBack,
+        scrollable = runs.isNotEmpty(),
+    ) {
         if (runs.isEmpty()) {
-            EmptyRuns(padding)
-            return@Scaffold
+            EmptyRuns()
+            return@SettingsScaffold
         }
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(vertical = 8.dp),
-        ) {
-            items(runs, key = { it.firedAt }) { run ->
-                RunRow(run = run, onOpenSession = onOpenSession)
-            }
-        }
-    }
-}
-
-@Composable
-private fun EmptyRuns(padding: PaddingValues) {
-    Box(
-        modifier = Modifier.fillMaxSize().padding(padding).padding(32.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(
-                AppIcons.History,
-                contentDescription = null,
-                modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(16.dp))
-            Text(
-                stringResource(R.string.scheduled_task_runs_empty),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
-        }
-    }
-}
-
-@Composable
-private fun RunRow(run: ScheduledRun, onOpenSession: (String) -> Unit) {
-    val tappable = run.sessionId != null
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (tappable) Modifier.clickable { onOpenSession(run.sessionId!!) } else Modifier)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = if (run.ok) AppIcons.CheckBox else AppIcons.Error,
-            contentDescription = null,
-            tint = if (run.ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-            modifier = Modifier.size(20.dp),
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = formatRunTime(run.firedAt),
-                fontWeight = FontWeight.Medium,
-                fontSize = 14.sp,
-            )
-            val preview = run.preview
-            if (!preview.isNullOrBlank()) {
-                Text(
-                    text = preview,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 12.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+        SettingsSection(header = task?.label?.takeIf { it.isNotBlank() }) {
+            runs.forEachIndexed { i, run ->
+                val tappable = run.sessionId != null
+                SettingsRow(
+                    title = formatRunTime(run.firedAt),
+                    subtitle = run.preview?.takeIf { it.isNotBlank() },
+                    icon = if (run.ok) AppIcons.CheckBox else AppIcons.Error,
+                    iconColor = if (run.ok) {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    },
+                    onClick = if (tappable) ({ onOpenSession(run.sessionId!!) }) else null,
+                    showDivider = i < runs.lastIndex,
                 )
             }
         }
-        if (tappable) {
-            Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun EmptyRuns() {
+    Box(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 40.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
             Icon(
-                AppIcons.KeyboardArrowRight,
-                contentDescription = stringResource(R.string.scheduled_task_runs_open_session),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
+                AppIcons.History,
+                contentDescription = null,
+                modifier = Modifier.size(40.dp),
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.32f),
+            )
+            Spacer(Modifier.height(14.dp))
+            Text(
+                stringResource(R.string.scheduled_task_runs_empty),
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
             )
         }
     }

@@ -155,6 +155,7 @@
     <string name="rom_autostart_row_subtitle">在 %1$s 上启用 Minis</string>
     <string name="browser_settings_ua_not_set">未设置</string>
     <string name="settings_back">返回</string>
+    <string name="settings_clear">清除</string>
     <string name="settings_title">设置</string>
     <string name="settings_search_hint">搜索设置</string>
     <string name="settings_search_empty">没有匹配的设置</string>
@@ -2036,6 +2037,7 @@
     <string name="scheduled_tasks_title">定时任务</string>
     <string name="scheduled_tasks_show_home_badge">首页图标显示数量角标</string>
     <string name="scheduled_tasks_empty">还没有定时任务。点击 + 安排一个会在指定时间自动运行的提示词。</string>
+    <string name="scheduled_tasks_footer">点击任务可以编辑；长按可以查看运行记录或删除。</string>
     <string name="scheduled_task_new">新建定时任务</string>
     <string name="scheduled_task_edit">编辑定时任务</string>
     <string name="scheduled_task_field_label">名称</string>
@@ -2387,6 +2389,7 @@
     <string name="scheduled_unit_hour">%1$d 小时</string>
     <string name="scheduled_unit_day">%1$d 天</string>
     <string name="scheduled_detail_params">参数</string>
+    <string name="scheduled_detail_progress">进度</string>
     <string name="scheduled_detail_name">名称</string>
     <string name="scheduled_detail_trigger">触发方式</string>
     <string name="scheduled_detail_delivery">送达方式</string>

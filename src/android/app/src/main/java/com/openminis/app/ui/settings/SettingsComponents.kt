@@ -498,15 +498,25 @@ fun SettingsSwitchRow(
     iconColor: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
     enabled: Boolean = true,
     showDivider: Boolean = true,
+    // [sched-paper] A row can carry a switch AND open something (a scheduled
+    // task: the switch enables it, the row edits it). Without this the only
+    // way in was a long-press menu nobody discovers.
+    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
     SettingsRow(
         title = title,
         subtitle = subtitle,
         icon = icon,
         iconColor = iconColor,
-        onClick = if (enabled) ({ onCheckedChange(!checked) }) else null,
+        onClick = when {
+            onClick != null -> onClick
+            enabled -> ({ onCheckedChange(!checked) })
+            else -> null
+        },
         showChevron = false,
         showDivider = showDivider,
+        onLongClick = onLongClick,
         trailing = {
             SettingsSwitch(
                 checked = checked,
@@ -528,6 +538,10 @@ fun SettingsValueRow(
     valueColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     onClick: (() -> Unit)? = null,
     showDivider: Boolean = true,
+    // [sched-paper] A picked value can be un-picked ("App default"). The
+    // editor used to hide a ✕ inside a disabled OutlinedTextField's trailing
+    // icon; on paper it is a quiet glyph before the value.
+    onClear: (() -> Unit)? = null,
 ) {
     SettingsRow(
         title = title,
@@ -538,13 +552,32 @@ fun SettingsValueRow(
         showChevron = onClick != null,
         showDivider = showDivider,
         trailing = {
-            Text(
-                value,
-                fontSize = 13.sp,
-                color = valueColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onClear != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .clickable(onClick = onClear),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            AppIcons.Close,
+                            contentDescription = stringResource(R.string.settings_clear),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(4.dp))
+                }
+                Text(
+                    value,
+                    fontSize = 13.sp,
+                    color = valueColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         },
     )
 }

@@ -1,36 +1,22 @@
 package com.openminis.app.ui.scheduled
 
-import com.openminis.app.ui.components.MinisTopBar
-import com.openminis.app.ui.theme.AppIcons
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -39,35 +25,35 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.openminis.app.ui.components.MinisTopBar
-import com.openminis.app.ui.settings.SettingsSwitch
-import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.R
-import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.scheduled.ScheduledRepeatMode
-import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.scheduled.ScheduledTask
+import com.openminis.app.ui.components.MinisMenu
+import com.openminis.app.ui.settings.SettingsScaffold
+import com.openminis.app.ui.settings.SettingsSection
+import com.openminis.app.ui.settings.SettingsSwitch
+import com.openminis.app.ui.settings.SettingsSwitchRow
+import com.openminis.app.ui.theme.AppIcons
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 /**
  * [T-android-scheduled-tasks-design / T-android-scheduled-tasks-run-records]
- * List + manage scheduled tasks. Entry point from SessionListScreen's
- * TopAppBar; tap a row to edit, FAB to create, switch to enable/disable.
- * Long-press opens a menu: Edit / Run records / Delete (with confirm).
- * The row no longer shows a result preview — execution history lives in
- * the Run records screen.
+ * List + manage scheduled tasks. Tap a row to edit, FAB to create, the switch
+ * enables or disables. Long-press opens Edit / Run records / Delete.
+ *
+ * [sched-paper] The page drew its own top bar, a bare LazyColumn of rows and a
+ * 40dp tinted circle per row (primary at 12% while enabled). It is a settings
+ * page like its neighbours now: the shared scaffold, one card of switch rows
+ * with hairlines, the schedule as each row's second line, and an ink FAB. The
+ * circle duplicated what the switch beside it already said, so it is gone.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScheduledTasksScreen(
     onBack: () -> Unit,
@@ -83,101 +69,91 @@ fun ScheduledTasksScreen(
     var pendingDelete by remember { mutableStateOf<ScheduledTask?>(null) }
     val showHomeBadge by vm.showHomeBadge.collectAsState()
     var showMenu by remember { mutableStateOf(false) }
+    // Which row's long-press menu is open, if any.
+    var menuTaskId by remember { mutableStateOf<String?>(null) }
 
-    Scaffold(
-        topBar = {
-            MinisTopBar(
-                title = {
-                    Text(
-                        stringResource(R.string.scheduled_tasks_title),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp,
+    SettingsScaffold(
+        title = stringResource(R.string.scheduled_tasks_title),
+        onBack = onBack,
+        actions = {
+            Box {
+                IconButton(onClick = { showMenu = true }) {
+                    Icon(
+                        AppIcons.MoreVert,
+                        contentDescription = stringResource(R.string.model_group_detail_more_options),
+                        tint = MaterialTheme.colorScheme.onSurface,
                     )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            AppIcons.ArrowLeft,
-                            contentDescription = stringResource(R.string.back),
-                        )
-                    }
-                },
-                // [T-android-sched-badge-toggle] A menu rather than a row in the
-                // list: the list holds task cards and is replaced by the empty
-                // state when there are none, so a row would vanish exactly when
-                // the count is zero.
-                actions = {
-                    Box {
-                        IconButton(onClick = { showMenu = true }) {
-                            Icon(
-                                AppIcons.MoreVert,
-                                contentDescription = stringResource(R.string.model_group_detail_more_options),
+                }
+                MinisMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.scheduled_tasks_show_home_badge)) },
+                        onClick = { vm.setShowHomeBadge(!showHomeBadge) },
+                        trailingIcon = {
+                            SettingsSwitch(
+                                checked = showHomeBadge,
+                                onCheckedChange = { vm.setShowHomeBadge(it) },
                             )
-                        }
-                        com.openminis.app.ui.components.MinisMenu(
-                            expanded = showMenu,
-                            onDismissRequest = { showMenu = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.scheduled_tasks_show_home_badge)) },
-                                onClick = { vm.setShowHomeBadge(!showHomeBadge) },
-                                trailingIcon = {
-                                    SettingsSwitch(
-                                        checked = showHomeBadge,
-                                        onCheckedChange = { vm.setShowHomeBadge(it) },
-                                    )
-                                },
-                            )
-                        }
-                    }
-                },
-            )
+                        },
+                    )
+                }
+            }
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { onEditTask(null) }, shape = CircleShape) {
+            FloatingActionButton(
+                onClick = { onEditTask(null) },
+                shape = CircleShape,
+                // Ink, like every other primary action on paper.
+                containerColor = MaterialTheme.colorScheme.onSurface,
+                contentColor = MaterialTheme.colorScheme.background,
+            ) {
                 Icon(AppIcons.Add, contentDescription = stringResource(R.string.scheduled_task_new))
             }
         },
-    ) { padding ->
+        // The empty state centres itself, so it must not scroll.
+        scrollable = tasks.isNotEmpty(),
+    ) {
         if (tasks.isEmpty()) {
-            EmptyState(padding)
-            return@Scaffold
+            EmptyTasks()
+            return@SettingsScaffold
         }
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(vertical = 8.dp),
-        ) {
-            items(tasks, key = { it.id }) { task ->
-                ScheduledTaskRow(
-                    task = task,
-                    onClick = { onEditTask(task.id) },
-                    onToggle = { vm.setEnabled(task.id, it) },
-                    onEdit = { onEditTask(task.id) },
-                    onViewRuns = { onViewRuns(task.id) },
-                    onDelete = { pendingDelete = task },
-                )
+        SettingsSection(footer = stringResource(R.string.scheduled_tasks_footer)) {
+            tasks.forEachIndexed { i, task ->
+                Box {
+                    SettingsSwitchRow(
+                        title = task.label.ifBlank { task.prompt.take(40) },
+                        subtitle = formatScheduleSummary(task),
+                        checked = task.enabled,
+                        onCheckedChange = { vm.setEnabled(task.id, it) },
+                        onClick = { onEditTask(task.id) },
+                        onLongClick = { menuTaskId = task.id },
+                        showDivider = i < tasks.lastIndex,
+                    )
+                    TaskMenu(
+                        expanded = menuTaskId == task.id,
+                        onDismiss = { menuTaskId = null },
+                        onEdit = { menuTaskId = null; onEditTask(task.id) },
+                        onRuns = { menuTaskId = null; onViewRuns(task.id) },
+                        onDelete = { menuTaskId = null; pendingDelete = task },
+                    )
+                }
             }
         }
+        Spacer(Modifier.height(80.dp))
     }
 
     val toDelete = pendingDelete
     if (toDelete != null) {
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { pendingDelete = null },
             title = { Text(stringResource(R.string.scheduled_task_delete_title)) },
             text = { Text(stringResource(R.string.scheduled_task_delete_body, toDelete.label)) },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    vm.delete(toDelete.id)
-                    pendingDelete = null
-                }) {
+                TextButton(onClick = { vm.delete(toDelete.id); pendingDelete = null }) {
                     Text(stringResource(R.string.scheduled_task_delete_confirm))
                 }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { pendingDelete = null }) {
+                TextButton(onClick = { pendingDelete = null }) {
                     Text(stringResource(R.string.cancel))
                 }
             },
@@ -185,123 +161,64 @@ fun ScheduledTasksScreen(
     }
 }
 
+/** Long-press menu: Edit / Run records / Delete (delete is confirmed above). */
 @Composable
-private fun EmptyState(padding: PaddingValues) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(padding)
-            .padding(32.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(
-                AppIcons.Schedule,
-                contentDescription = null,
-                modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(16.dp))
-            Text(
-                stringResource(R.string.scheduled_tasks_empty),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
-        }
+private fun TaskMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    onEdit: () -> Unit,
+    onRuns: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    MinisMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.scheduled_task_menu_edit)) },
+            leadingIcon = { Icon(AppIcons.Edit, contentDescription = null) },
+            onClick = onEdit,
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.scheduled_task_menu_runs)) },
+            leadingIcon = { Icon(AppIcons.History, contentDescription = null) },
+            onClick = onRuns,
+        )
+        DropdownMenuItem(
+            text = {
+                Text(
+                    stringResource(R.string.scheduled_task_menu_delete),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            },
+            leadingIcon = {
+                Icon(AppIcons.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+            },
+            onClick = onDelete,
+        )
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ScheduledTaskRow(
-    task: ScheduledTask,
-    onClick: () -> Unit,
-    onToggle: (Boolean) -> Unit,
-    onEdit: () -> Unit,
-    onViewRuns: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    var menuExpanded by remember(task.id) { mutableStateOf(false) }
-    Box {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .combinedClickable(onClick = onClick, onLongClick = { menuExpanded = true })
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+private fun EmptyTasks() {
+    Box(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 40.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (task.enabled)
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                        else
-                            MaterialTheme.colorScheme.surfaceVariant,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    AppIcons.Schedule,
-                    contentDescription = null,
-                    tint = if (task.enabled)
-                        MaterialTheme.colorScheme.primary
-                    else
-                        MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = task.label.ifBlank { task.prompt.take(40) },
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 15.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = formatScheduleSummary(task),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            SettingsSwitch(checked = task.enabled, onCheckedChange = onToggle)
-        }
-
-        // [T-android-scheduled-tasks-run-records] Long-press menu: Edit / Run
-        // records / Delete (delete is confirmed by the caller's dialog).
-        com.openminis.app.ui.components.MinisMenu(
-            expanded = menuExpanded,
-            onDismissRequest = { menuExpanded = false },
-        ) {
-            androidx.compose.material3.DropdownMenuItem(
-                text = { Text(stringResource(R.string.scheduled_task_menu_edit)) },
-                leadingIcon = { Icon(AppIcons.Edit, contentDescription = null) },
-                onClick = { menuExpanded = false; onEdit() },
+            Icon(
+                AppIcons.Schedule,
+                contentDescription = null,
+                modifier = Modifier.size(40.dp),
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.32f),
             )
-            androidx.compose.material3.DropdownMenuItem(
-                text = { Text(stringResource(R.string.scheduled_task_menu_runs)) },
-                leadingIcon = { Icon(AppIcons.History, contentDescription = null) },
-                onClick = { menuExpanded = false; onViewRuns() },
-            )
-            androidx.compose.material3.DropdownMenuItem(
-                text = {
-                    Text(
-                        stringResource(R.string.scheduled_task_menu_delete),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                },
-                leadingIcon = {
-                    Icon(AppIcons.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                },
-                onClick = { menuExpanded = false; onDelete() },
+            Spacer(Modifier.height(14.dp))
+            Text(
+                stringResource(R.string.scheduled_tasks_empty),
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
             )
         }
     }
