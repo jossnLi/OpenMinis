@@ -2,6 +2,7 @@ package com.openminis.app.ui.settings
 
 import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,13 +13,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,9 +31,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,13 +92,15 @@ fun ConfigAuditScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 20.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // [audit-paper] Same inset and weight as a section header, so the
+            // counter reads as the list's caption rather than a stray label.
             Text(
                 text = stringResource(R.string.logs_config_used_count, usage.count, usage.capacity),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
             )
             // T292: "Clear All" button removed per product decision — config
             // change history is meant to be a permanent audit trail. The
@@ -116,13 +120,14 @@ fun ConfigAuditScreen(
                     Icon(
                         imageVector = AppIcons.History,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 8.dp),
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f),
+                        modifier = Modifier.size(30.dp).padding(bottom = 0.dp),
                     )
+                    Spacer(Modifier.height(10.dp))
                     Text(
                         text = stringResource(R.string.logs_config_empty),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                     )
                 }
             }
@@ -150,6 +155,8 @@ fun ConfigAuditScreen(
     revertCandidate?.let { entry ->
         AlertDialog(
             onDismissRequest = { revertCandidate = null },
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(18.dp),
             title = { Text(stringResource(R.string.logs_config_revert_dialog_title)) },
             // [T-config-readable] Says what will be undone, in words when the
             // row has them; older rows keep the raw key + new → old.
@@ -193,6 +200,8 @@ fun ConfigAuditScreen(
     revertResult?.let { msg ->
         AlertDialog(
             onDismissRequest = { revertResult = null },
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(18.dp),
             title = { Text(msg.title) },
             text = { Text(msg.body) },
             confirmButton = {
@@ -213,30 +222,40 @@ private fun AuditRow(
     onOpen: () -> Unit,
     onRevert: () -> Unit,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val shape = RoundedCornerShape(12.dp)
+    // [audit-paper] Every entry used to be a filled `surfaceVariant` block: a
+    // grey sticker on paper, sixteen of them down the page. On paper the row is
+    // delimited by a hairline, the way every settings card is, and a reverted
+    // entry fades because it is history rather than a pending decision.
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
-            // [T-config-readable] Tap a record for its details: the readable
-            // description plus the full raw change.
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(
+                width = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                shape = shape,
+            )
             .clickable(onClick = onOpen)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .alpha(if (entry.status == ConfigAuditStatus.REVERTED) 0.62f else 1f)
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ConfigAuditStatusBadge(entry.status)
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(7.dp))
             Text(
                 text = actorLabel(entry.actor),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.86f),
             )
             Spacer(Modifier.weight(1f))
-            val ctx = androidx.compose.ui.platform.LocalContext.current
             Text(
-                text = coarseRelativeTime(ctx, entry.at),
+                text = coarseRelativeTime(context, entry.at),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
             )
         }
         Text(
@@ -244,6 +263,7 @@ private fun AuditRow(
             style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
             maxLines = 1,
             overflow = TextOverflow.MiddleEllipsis,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
         )
         // [T-config-readable] The readable description when the row has one;
         // older rows keep the raw one-line diff.
@@ -265,7 +285,7 @@ private fun AuditRow(
             Text(
                 text = displayJSON(entry.oldValueJSON),
                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -274,8 +294,8 @@ private fun AuditRow(
             Icon(
                 imageVector = AppIcons.ArrowForward,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.outline,
-                modifier = Modifier.padding(top = 2.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                modifier = Modifier.padding(top = 2.dp).size(14.dp),
             )
             Spacer(Modifier.width(6.dp))
             Text(
@@ -291,31 +311,33 @@ private fun AuditRow(
                 modifier = Modifier.weight(1f),
             )
         }
+        // [audit-paper] The note line used to open with a 📝 emoji — the only
+        // emoji anywhere in Settings. It is a quiet footnote in ink now.
         if (!entry.caption.isNullOrEmpty()) {
             Text(
-                text = "📝 ${entry.caption}",
+                text = entry.caption,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
             )
         }
-        when (entry.status) {
-            ConfigAuditStatus.APPLIED -> {
-                AssistChip(
-                    onClick = onRevert,
-                    label = { Text(stringResource(R.string.logs_config_revert_chip)) },
-                    colors = AssistChipDefaults.assistChipColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                    ),
-                )
-            }
-            ConfigAuditStatus.REVERTED -> {
+        // Reverted entries carry their state on the badge above, so this row
+        // only offers the action that still exists: undoing an applied write.
+        if (entry.status == ConfigAuditStatus.APPLIED) {
+            Box(
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+                    .clickable(onClick = onRevert)
+                    .padding(horizontal = 11.dp, vertical = 5.dp),
+            ) {
                 Text(
-                    text = stringResource(R.string.logs_config_reverted_label),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF8E5CD9),
+                    text = stringResource(R.string.logs_config_revert_chip),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.84f),
                 )
             }
-            else -> Unit
         }
     }
 }

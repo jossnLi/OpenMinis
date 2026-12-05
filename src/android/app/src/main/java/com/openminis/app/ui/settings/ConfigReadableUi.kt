@@ -119,14 +119,23 @@ private fun pretty(v: Any?, depth: Int): String {
     }
 }
 
-/** Status capsule shared by the audit list and the detail page. */
+/**
+ * Status chip shared by the audit list and the detail page.
+ *
+ * [audit-paper] Was a saturated iOS capsule — green, grey, orange, purple,
+ * white text — four hues for one axis (did the write land?) sitting on every
+ * row of a list that is read in bulk. It is an ink chip now: applied is full
+ * ink because it is the normal outcome, rejected and reverted are the quiet
+ * grey of "nothing to do here", and the one state that needs a second look,
+ * the timeout, is the only red.
+ */
 @Composable
 internal fun ConfigAuditStatusBadge(status: ConfigAuditStatus) {
-    val color = when (status) {
-        ConfigAuditStatus.APPLIED -> Color(0xFF388E3C)
-        ConfigAuditStatus.REJECTED -> Color(0xFF757575)
-        ConfigAuditStatus.TIMEOUT -> Color(0xFFE65100)
-        ConfigAuditStatus.REVERTED -> Color(0xFF8E5CD9)
+    val ink = when (status) {
+        ConfigAuditStatus.APPLIED -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f)
+        ConfigAuditStatus.REJECTED -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.52f)
+        ConfigAuditStatus.REVERTED -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.52f)
+        ConfigAuditStatus.TIMEOUT -> MaterialTheme.colorScheme.error
     }
     val label = when (status) {
         ConfigAuditStatus.APPLIED -> stringResource(R.string.logs_config_status_applied)
@@ -136,13 +145,13 @@ internal fun ConfigAuditStatusBadge(status: ConfigAuditStatus) {
     }
     Box(
         modifier = Modifier
-            .background(color, RoundedCornerShape(8.dp))
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .background(ink.copy(alpha = 0.09f), RoundedCornerShape(5.dp))
+            .padding(horizontal = 5.dp, vertical = 1.5.dp),
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, fontFamily = FontFamily.Monospace),
-            color = Color.White,
+            color = ink,
         )
     }
 }

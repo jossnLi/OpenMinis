@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -23,10 +24,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.openminis.app.R
 import com.openminis.app.config.ConfigBridge
 import com.openminis.app.config.audit.ConfigAuditActor
@@ -114,8 +115,8 @@ fun ConfigAuditDetailScreen(entryId: String, onBack: () -> Unit) {
                         Icon(
                             imageVector = AppIcons.History,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                            modifier = Modifier.size(16.dp),
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
@@ -138,28 +139,18 @@ fun ConfigAuditDetailScreen(entryId: String, onBack: () -> Unit) {
             }
         }
 
-        when (e.status) {
-            ConfigAuditStatus.APPLIED -> SettingsSection {
-                SettingsRow(
+        // [audit-paper] Was an inline red row with its own undo glyph; a page
+        // action that discards a change now looks like the other page actions
+        // on paper — a single carded line, centred, in the error ink.
+        // A reverted record needs no row here: the status chip at the top of
+        // the page already says so (the purple "Reverted" line is gone).
+        if (e.status == ConfigAuditStatus.APPLIED) {
+            SettingsSection {
+                SettingsDestructiveRow(
                     title = stringResource(R.string.config_audit_detail_revert),
-                    icon = AppIcons.Undo,
-                    iconColor = MaterialTheme.colorScheme.error,
-                    titleColor = MaterialTheme.colorScheme.error,
                     onClick = { if (!reverting) confirmRevert = true },
-                    showChevron = false,
-                    showDivider = false,
                 )
             }
-            ConfigAuditStatus.REVERTED -> SettingsSection {
-                SettingsRow(
-                    title = stringResource(R.string.config_audit_detail_reverted),
-                    icon = AppIcons.Undo,
-                    iconColor = Color(0xFF8E5CD9),
-                    titleColor = Color(0xFF8E5CD9),
-                    showDivider = false,
-                )
-            }
-            else -> Unit
         }
         Spacer(Modifier.padding(bottom = 24.dp))
     }
@@ -172,6 +163,8 @@ fun ConfigAuditDetailScreen(entryId: String, onBack: () -> Unit) {
         val unknownErr = stringResource(R.string.logs_config_revert_unknown_error)
         AlertDialog(
             onDismissRequest = { confirmRevert = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(18.dp),
             title = { Text(stringResource(R.string.logs_config_revert_dialog_title)) },
             text = { Text(configRevertMessage(e, localize)) },
             confirmButton = {
@@ -211,6 +204,8 @@ fun ConfigAuditDetailScreen(entryId: String, onBack: () -> Unit) {
     result?.let { (title, body) ->
         AlertDialog(
             onDismissRequest = { result = null },
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(18.dp),
             title = { Text(title) },
             text = { Text(body) },
             confirmButton = {
@@ -225,9 +220,19 @@ fun ConfigAuditDetailScreen(entryId: String, onBack: () -> Unit) {
 @Composable
 private fun RawBlock(title: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // [audit-paper] Label reads as a caption on the page rather than a
+        // second-line title: small, wide-tracked, 66% ink.
+        Text(
+            title,
+            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.5.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.66f),
+        )
         SelectionContainer {
-            Text(value, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
+            Text(
+                value,
+                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
+            )
         }
     }
 }
