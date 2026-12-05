@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -204,6 +205,7 @@ internal fun StorageManagementScreen(
                     StorageOverviewRow(
                         label = stringResource(R.string.storage_overview_shell),
                         value = Formatter.formatFileSize(context, state.shellSize),
+                        icon = AppIcons.Terminal,
                         onClick = {
                             vm.onRootfsOpened()
                             onRootfsClick()
@@ -213,22 +215,26 @@ internal fun StorageManagementScreen(
                     StorageOverviewRow(
                         label = stringResource(R.string.storage_overview_database),
                         value = Formatter.formatFileSize(context, state.dbSize),
+                        icon = AppIcons.Storage,
                         showDivider = true,
                     )
                     StorageOverviewRow(
                         label = stringResource(R.string.storage_overview_sessions),
                         value = Formatter.formatFileSize(context, state.totalSessionSize),
+                        icon = AppIcons.Folder,
                         showDivider = true,
                     )
                     StorageOverviewRow(
                         label = stringResource(R.string.storage_overview_logs_caches),
                         value = Formatter.formatFileSize(context, state.logsCachesSize),
+                        icon = AppIcons.Article,
                         showDivider = state.orphanBytes > 0,
                     )
                     if (state.orphanBytes > 0) {
                         StorageOverviewRow(
                             label = stringResource(R.string.storage_overview_orphaned),
                             value = Formatter.formatFileSize(context, state.orphanBytes),
+                            icon = AppIcons.Warning,
                             showDivider = false,
                         )
                     }
@@ -790,6 +796,7 @@ fun SessionStorageDetailScreen(
 private fun StorageOverviewRow(
     label: String,
     value: String,
+    icon: ImageVector,
     onClick: (() -> Unit)? = null,
     showDivider: Boolean,
 ) {
@@ -802,6 +809,16 @@ private fun StorageOverviewRow(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // [storage-paper] One ink glyph per row, exactly as SettingsRow draws
+            // it: 22dp on the 24 grid, no tint chip, no background. The icon
+            // says what the number is before the label is read.
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(Modifier.width(12.dp))
             Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Text(
                 value,

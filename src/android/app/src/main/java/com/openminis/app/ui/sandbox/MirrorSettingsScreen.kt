@@ -85,7 +85,7 @@ enum class MirrorCategory(
     val icon: ImageVector
         get() = when (this) {
             ALPINE -> AppIcons.Terrain
-            PIP -> AppIcons.Archive
+            PIP -> AppIcons.Terminal
             NPM -> AppIcons.Javascript
         }
 
