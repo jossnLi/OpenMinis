@@ -3,6 +3,7 @@ package com.openminis.app.ui.settings
 import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.R
 import com.openminis.app.ui.components.MinisTextButton
+import com.openminis.app.ui.components.cardRow
 
 import android.content.Context
 import androidx.compose.foundation.lazy.LazyColumn
@@ -193,8 +194,14 @@ internal fun StorageManagementScreen(
         LazyColumn(modifier = Modifier.fillMaxSize()) {
             item(key = "overview") {
                 SettingsSection(header = stringResource(R.string.storage_section_overview)) {
+                    // [storage-paper] No colour dots. The five sizes used to be
+                    // marked with 21dp chips (grey / blue / purple / orange /
+                    // red), which made this the only page in Settings where hue
+                    // carried meaning — every other list here is one ink, and
+                    // the value on the right already says which number belongs
+                    // to which label. The row that navigates keeps a chevron;
+                    // nothing else needs a mark.
                     StorageOverviewRow(
-                        color = Color(0xFF8E8E93),
                         label = stringResource(R.string.storage_overview_shell),
                         value = Formatter.formatFileSize(context, state.shellSize),
                         onClick = {
@@ -204,26 +211,22 @@ internal fun StorageManagementScreen(
                         showDivider = true,
                     )
                     StorageOverviewRow(
-                        color = Color(0xFF007AFF),
                         label = stringResource(R.string.storage_overview_database),
                         value = Formatter.formatFileSize(context, state.dbSize),
                         showDivider = true,
                     )
                     StorageOverviewRow(
-                        color = Color(0xFF5856D6),
                         label = stringResource(R.string.storage_overview_sessions),
                         value = Formatter.formatFileSize(context, state.totalSessionSize),
                         showDivider = true,
                     )
                     StorageOverviewRow(
-                        color = Color(0xFFFF9500),
                         label = stringResource(R.string.storage_overview_logs_caches),
                         value = Formatter.formatFileSize(context, state.logsCachesSize),
                         showDivider = state.orphanBytes > 0,
                     )
                     if (state.orphanBytes > 0) {
                         StorageOverviewRow(
-                            color = Color(0xFFFF3B30),
                             label = stringResource(R.string.storage_overview_orphaned),
                             value = Formatter.formatFileSize(context, state.orphanBytes),
                             showDivider = false,
@@ -320,18 +323,16 @@ internal fun StorageManagementScreen(
             if (!state.isLoading) {
                 itemsIndexed(state.rows, key = { _, row -> row.id }) { index, session ->
                     val last = state.rows.size - 1
-                    val shape = RoundedCornerShape(
-                        topStart = if (index == 0) 14.dp else 0.dp,
-                        topEnd = if (index == 0) 14.dp else 0.dp,
-                        bottomStart = if (index == last) 14.dp else 0.dp,
-                        bottomEnd = if (index == last) 14.dp else 0.dp,
-                    )
+                    // [storage-paper] The run of session rows IS the card: each
+                    // row paints its slice of the same surface + hairline, and
+                    // only the first/last row are rounded. This replaced a
+                    // 14dp/`surfaceContainerLow` block per row, i.e. white
+                    // stickers on the warm ground at a radius no other card in
+                    // Settings uses.
                     Box(
                         modifier = Modifier
                             .animateItem()
-                            .padding(horizontal = 16.dp)
-                            .clip(shape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerLow),
+                            .cardRow(isFirst = index == 0, isLast = index == last),
                     ) {
                         StorageSessionRow(
                             title = session.title ?: "Untitled",
@@ -482,17 +483,21 @@ private fun StorageSessionRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
+                .heightIn(min = 52.dp)
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (selecting) {
+                // [storage-paper] Selection is ink, not accent: the box fills
+                // with the same onSurface the labels use, and the empty state is
+                // the same ink at 35%. A blue check on a warm page was the last
+                // coloured control here.
                 Icon(
-                    if (selected) AppIcons.CheckBox else AppIcons.RadioButtonUnchecked,
+                    if (selected) AppIcons.CheckBox else AppIcons.CheckBoxOutlineBlank,
                     contentDescription = null,
-                    tint = if (selected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    tint = if (selected) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
                     modifier = Modifier.size(22.dp),
                 )
                 Spacer(Modifier.width(12.dp))
@@ -516,19 +521,13 @@ private fun StorageSessionRow(
                 Icon(
                     AppIcons.KeyboardArrowRight,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
                     modifier = Modifier.size(20.dp),
                 )
             }
         }
         if (showDivider) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = if (selecting) 50.dp else 16.dp)
-                    .height(0.5.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-            )
+            SettingsHairline(startInset = if (selecting) 50.dp else 16.dp)
         }
     }
 }
@@ -542,7 +541,15 @@ private fun StorageSelectionBar(
     onClear: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 3.dp) {
+    // [storage-paper] Paper, not a raised M3 container: surface + a single
+    // hairline on top. tonalElevation 3dp painted a grey slab that read as a
+    // different material from the card directly above it.
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface),
+    ) {
+        SettingsHairline(startInset = 0.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -659,7 +666,7 @@ fun SessionStorageDetailScreen(
         SettingsSection(header = stringResource(R.string.storage_section_media)) {
             if (mediaSize > 0) {
                 SettingsValueRow(
-                    title = "Media",
+                    title = stringResource(R.string.storage_section_media),
                     value = Formatter.formatFileSize(context, mediaSize),
                     showDivider = false,
                 )
@@ -718,7 +725,15 @@ fun SessionStorageDetailScreen(
             onDismissRequest = { showClearDialog = false },
             title = { Text(stringResource(R.string.storage_clear_confirm_title)) },
             text = {
-                Text("This will delete ${Formatter.formatFileSize(context, totalSize)} of files. This action cannot be undone.")
+                // These three strings shipped as literals in English while the
+                // Chinese resources for them were already in strings.xml, so the
+                // only Chinese dialog in Storage was this one.
+                Text(
+                    stringResource(
+                        R.string.storage_clear_confirm_text,
+                        Formatter.formatFileSize(context, totalSize),
+                    ),
+                )
             },
             confirmButton = {
                 MinisTextButton(onClick = {
@@ -756,7 +771,10 @@ fun SessionStorageDetailScreen(
                     }
                 }) {
                     Text(
-                        "Clear ${Formatter.formatFileSize(context, totalSize)}",
+                        stringResource(
+                            R.string.storage_clear_confirm_button,
+                            Formatter.formatFileSize(context, totalSize),
+                        ),
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
@@ -770,7 +788,6 @@ fun SessionStorageDetailScreen(
 
 @Composable
 private fun StorageOverviewRow(
-    color: Color,
     label: String,
     value: String,
     onClick: (() -> Unit)? = null,
@@ -781,37 +798,29 @@ private fun StorageOverviewRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                .heightIn(min = 52.dp)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(21.dp)
-                    .clip(CircleShape)
-                    .background(color),
-            )
-            Spacer(Modifier.width(12.dp))
             Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
             if (onClick != null) {
                 Spacer(Modifier.width(4.dp))
                 Icon(
                     AppIcons.KeyboardArrowRight,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
                     modifier = Modifier.size(20.dp),
                 )
             }
         }
         if (showDivider) {
-            val divider = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp)
-                    .height(0.5.dp)
-                    .background(divider),
-            )
+            SettingsHairline(startInset = 16.dp)
         }
     }
 }
