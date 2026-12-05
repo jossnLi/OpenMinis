@@ -2443,6 +2443,7 @@ private fun SessionItemContent(
                         Icon(
                             if (isPinned) AppIcons.Close else AppIcons.PushPin,
                             contentDescription = null,
+                            modifier = Modifier.size(20.dp),
                         )
                     },
                 )
@@ -2458,7 +2459,7 @@ private fun SessionItemContent(
                         onExportRequest(session, "json")
                     },
                     leadingIcon = {
-                        Icon(AppIcons.Code, contentDescription = null)
+                        Icon(AppIcons.Code, contentDescription = null, modifier = Modifier.size(20.dp))
                     },
                 )
                 DropdownMenuItem(
@@ -2468,7 +2469,7 @@ private fun SessionItemContent(
                         onExportRequest(session, "text")
                     },
                     leadingIcon = {
-                        Icon(AppIcons.Description, contentDescription = null)
+                        Icon(AppIcons.Description, contentDescription = null, modifier = Modifier.size(20.dp))
                     },
                 )
                 // Edit Title & Category
@@ -2479,7 +2480,7 @@ private fun SessionItemContent(
                         onEditRequest(session)
                     },
                     leadingIcon = {
-                        Icon(AppIcons.Edit, contentDescription = null)
+                        Icon(AppIcons.Edit, contentDescription = null, modifier = Modifier.size(20.dp))
                     },
                 )
                 // Regenerate Title
@@ -2490,7 +2491,7 @@ private fun SessionItemContent(
                         onRegenerateTitle(session.id)
                     },
                     leadingIcon = {
-                        Icon(AppIcons.Refresh, contentDescription = null)
+                        Icon(AppIcons.Refresh, contentDescription = null, modifier = Modifier.size(20.dp))
                     },
                 )
                 // Duplicate
@@ -2501,7 +2502,7 @@ private fun SessionItemContent(
                         onDuplicate(session.id)
                     },
                     leadingIcon = {
-                        Icon(AppIcons.ContentCopy, contentDescription = null)
+                        Icon(AppIcons.ContentCopy, contentDescription = null, modifier = Modifier.size(20.dp))
                     },
                 )
                 // Move to / Change Group
@@ -2531,6 +2532,7 @@ private fun SessionItemContent(
                             if (isFiled) AppIcons.DriveFileMove
                             else AppIcons.Folder,
                             contentDescription = null,
+                            modifier = Modifier.size(20.dp),
                         )
                     },
                 )
@@ -2546,7 +2548,7 @@ private fun SessionItemContent(
                         onEnterSelect(session.id)
                     },
                     leadingIcon = {
-                        Icon(AppIcons.CheckBox, contentDescription = null)
+                        Icon(AppIcons.CheckBox, contentDescription = null, modifier = Modifier.size(20.dp))
                     },
                 )
                 MinisMenuDivider()
@@ -2561,6 +2563,7 @@ private fun SessionItemContent(
                         Icon(
                             AppIcons.Delete,
                             contentDescription = null,
+                            modifier = Modifier.size(20.dp),
                             tint = MaterialTheme.colorScheme.error,
                         )
                     },
