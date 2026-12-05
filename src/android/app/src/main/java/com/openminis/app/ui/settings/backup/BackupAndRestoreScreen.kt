@@ -29,9 +29,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -71,6 +68,7 @@ import com.openminis.app.ui.components.safeLaunchPicker
 import com.openminis.app.ui.settings.SettingsScaffold
 import com.openminis.app.ui.settings.SettingsSection
 import com.openminis.app.ui.settings.SettingsHairline
+import com.openminis.app.ui.settings.SettingsSegmented
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.draw.clip
@@ -212,22 +210,20 @@ fun BackupAndRestoreScreen(
     var restorePassphrase by remember { mutableStateOf("") }
 
     SettingsScaffold(title = stringResource(R.string.backup_title), onBack = onBack) {
-        SingleChoiceSegmentedButtonRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            SegmentedButton(
-                selected = tab == 0,
-                onClick = { tab = 0 },
-                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-            ) { Text(stringResource(R.string.backup_tab_backup)) }
-            SegmentedButton(
-                selected = tab == 1,
-                onClick = { tab = 1 },
-                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-            ) { Text(stringResource(R.string.backup_tab_restore)) }
-        }
+        // [backup-paper] Was an M3 SingleChoiceSegmentedButtonRow — a 40dp
+        // outlined track with 1dp borders, the only framed control on the page.
+        // SettingsSegmented is the same 5.5% ink track the rest of Settings uses,
+        // and it insets itself 12dp, so 4dp of outer padding lands it on the same
+        // 16dp edge as the cards below.
+        SettingsSegmented(
+            items = listOf(
+                stringResource(R.string.backup_tab_backup),
+                stringResource(R.string.backup_tab_restore),
+            ),
+            selectedIndex = tab,
+            onSelect = { tab = it },
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp),
+        )
 
         // [T-restore-keep-tab-state] Only ONE tab is composed at a time, so the
         // other leaves the tree and plain `remember` state dies with it. The
