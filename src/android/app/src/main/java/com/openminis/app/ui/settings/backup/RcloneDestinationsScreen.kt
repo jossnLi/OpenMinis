@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,9 +41,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.openminis.app.R
 import com.openminis.app.ui.components.SectionTextField
 import com.openminis.app.ui.components.MinisButton
@@ -56,6 +60,8 @@ import com.openminis.app.ui.settings.SettingsScaffold
 import com.openminis.app.ui.settings.SettingsSection
 import com.openminis.app.ui.settings.SettingsRow
 import com.openminis.app.ui.settings.SettingsSwitch
+import com.openminis.app.ui.settings.SettingsHairline
+import com.openminis.app.i18n.uppercaseForDisplay
 import com.openminis.app.ui.settings.SettingsSwitchRow
 
 /**
@@ -138,7 +144,7 @@ fun RcloneDestinationsScreen(onBack: () -> Unit) {
         justSaved?.let { name ->
             Text(
                 stringResource(R.string.backup_dest_saved_confirm, name),
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
@@ -468,7 +474,6 @@ internal fun TrustCertificateRow(checked: Boolean, onCheckedChange: (Boolean) ->
 private fun FolderPickerRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
-    tint: androidx.compose.ui.graphics.Color,
     enabled: Boolean,
     showDivider: Boolean,
     onClick: () -> Unit,
@@ -479,36 +484,43 @@ private fun FolderPickerRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(enabled = enabled, onClick = onClick)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .heightIn(min = 52.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+            // [backup-paper] One ink, like every other row in the app. The rows
+            // were tinted with colorScheme.primary, so a folder list read as a
+            // column of links rather than as the contents of one directory.
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = if (enabled) {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+                } else {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
+                },
+                modifier = Modifier.size(22.dp),
+            )
             Text(
                 label,
-                color = tint,
+                color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
                 overflow = TextOverflow.MiddleEllipsis,
-                modifier = Modifier.padding(start = 10.dp).weight(1f),
+                modifier = Modifier.padding(start = 12.dp).weight(1f),
             )
             trailing?.let {
                 Text(
                     it,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
                     maxLines = 1,
                     modifier = Modifier.padding(start = 8.dp),
                 )
             }
         }
         if (showDivider) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = 14.dp)
-                    .height(0.5.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant),
-            )
+            SettingsHairline(startInset = 16.dp)
         }
     }
 }
@@ -524,7 +536,15 @@ internal fun FolderBrowser(vm: RcloneDestinationsViewModel, onSaved: (String) ->
     var newFolderName by remember { mutableStateOf("") }
 
     Column(Modifier.padding(16.dp)) {
-        Text(stringResource(R.string.backup_dest_choose_folder), style = MaterialTheme.typography.titleMedium)
+        // Section head, not a page title: the folder picker is one step of the
+        // add flow, and it already sits under the flow's title bar.
+        Text(
+            text = stringResource(R.string.backup_dest_choose_folder).uppercaseForDisplay(),
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 0.6.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.76f),
+        )
 
         // [T-android-folder-picker-ios-parity] Path + New Folder on one line,
         // matching iOS: the path reads as a pill and the only action that
@@ -545,15 +565,15 @@ internal fun FolderBrowser(vm: RcloneDestinationsViewModel, onSaved: (String) ->
                 overflow = TextOverflow.StartEllipsis,
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(50))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
                     .padding(horizontal = 12.dp, vertical = 6.dp),
             )
             IconButton(onClick = { showNewFolder = true }, enabled = !busy) {
                 Icon(
                     AppIcons.CreateNewFolder,
                     contentDescription = stringResource(R.string.backup_dest_new_folder),
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                 )
             }
         }
@@ -561,12 +581,20 @@ internal fun FolderBrowser(vm: RcloneDestinationsViewModel, onSaved: (String) ->
         // One card holding "up one level" and the folders, as on iOS — rather
         // than a stack of full-width outlined buttons, which gave every row
         // the visual weight of an action and left folder names centred.
+        // [backup-paper] Paper card + hairline edge, the same container as
+        // SettingsSection, instead of a translucent surfaceVariant slab that
+        // read as a third material between the card and the page.
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(top = 4.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
+                .padding(top = 10.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .border(
+                    0.5.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    RoundedCornerShape(13.dp),
+                ),
         ) {
             // First row in the list, not a separate button above it: going up
             // is navigation of the same kind as going down.
@@ -574,7 +602,6 @@ internal fun FolderBrowser(vm: RcloneDestinationsViewModel, onSaved: (String) ->
                 FolderPickerRow(
                     icon = AppIcons.NorthWest,
                     label = stringResource(R.string.backup_dest_up),
-                    tint = MaterialTheme.colorScheme.primary,
                     enabled = !busy,
                     showDivider = true,
                     onClick = { vm.navigateTo(b.path.substringBeforeLast('/', "")) },
@@ -585,7 +612,6 @@ internal fun FolderBrowser(vm: RcloneDestinationsViewModel, onSaved: (String) ->
                 FolderPickerRow(
                     icon = AppIcons.Folder,
                     label = entry.name,
-                    tint = MaterialTheme.colorScheme.primary,
                     enabled = !busy,
                     showDivider = i < b.entries.lastIndex,
                     // Right-hand column: when the backend reports one. Several
@@ -600,7 +626,7 @@ internal fun FolderBrowser(vm: RcloneDestinationsViewModel, onSaved: (String) ->
                     stringResource(R.string.backup_dest_no_subfolders),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                 )
             }
         }

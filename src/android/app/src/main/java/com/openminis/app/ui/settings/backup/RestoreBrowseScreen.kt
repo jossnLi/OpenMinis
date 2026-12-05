@@ -290,8 +290,15 @@ private fun Crumb(text: String, enabled: Boolean, onClick: () -> Unit) {
     Text(
         text,
         style = MaterialTheme.typography.bodyMedium,
-        color = if (enabled) MaterialTheme.colorScheme.primary
-        else MaterialTheme.colorScheme.onSurface,
+        // [backup-paper] The crumb you can walk back to is the quieter one and
+        // where you are is the ink one — the reverse of the old blue-link
+        // treatment, where the current folder was the only black word in a row
+        // of highlights.
+        color = if (enabled) {
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
         maxLines = 1,
         modifier = Modifier
             .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)

@@ -188,7 +188,6 @@ internal fun DestinationDetailContent(vm: RcloneDestinationsViewModel, nav: Dest
             // re-tested — the editor does that before saving.
             SettingsRow(
                 title = stringResource(R.string.backup_dest_edit_connection),
-                titleColor = MaterialTheme.colorScheme.primary,
                 onClick = if (busy) null else ({
                     vm.clearError(); vm.clearCertificateRejection()
                     nav.editingConnection = true
@@ -213,7 +212,6 @@ internal fun DestinationDetailContent(vm: RcloneDestinationsViewModel, nav: Dest
         if (!local) {
             SettingsRow(
                 title = stringResource(R.string.backup_dest_test_connection),
-                titleColor = MaterialTheme.colorScheme.primary,
                 onClick = if (testing) null else ({
                     testing = true
                     testResult = null

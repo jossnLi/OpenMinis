@@ -218,7 +218,9 @@ fun BackupHistoryDetailScreen(
                     Text(
                         stringResource(R.string.backup_history_log_show_all, entries.size),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                        // [backup-paper] An expand action, not a link: one ink
+                        // at secondary weight, like every other tappable line.
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { showAllLog = true }

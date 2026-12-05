@@ -1602,10 +1602,6 @@ private fun backupResultFooter(r: com.openminis.app.backup.BackupRunController.R
 // its rows with the same shape as the restore sources they follow from.
 internal fun RestoreSourceRow(
     icon: ImageVector,
-    // [backup-paper] Kept for call-site compatibility (RestoreServersScreen
-    // passes a per-backend colour); the row itself now draws one ink glyph, so
-    // the value is deliberately unused.
-    @Suppress("UNUSED_PARAMETER") iconColor: Color = Color.Transparent,
     label: String,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -1626,14 +1622,19 @@ internal fun RestoreSourceRow(
             Icon(
                 icon, contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(22.dp),
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
+                // [backup-paper] These labels were still painted with
+                // colorScheme.primary — the one blue left on a page that is
+                // otherwise one ink, and it made "Upload File", "Choose from
+                // Server…" and "Add Server" read as links rather than as the
+                // rows they are.
                 Text(
                     label,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 // Where this destination points, so two servers on the same
                 // backend are told apart before the user taps into one.
@@ -1641,7 +1642,7 @@ internal fun RestoreSourceRow(
                     Text(
                         it,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
                         maxLines = 1,
                         overflow = TextOverflow.MiddleEllipsis,
                     )
@@ -1650,10 +1651,7 @@ internal fun RestoreSourceRow(
             trailing?.invoke()
         }
         if (showDivider) {
-            Box(
-                modifier = Modifier.fillMaxWidth().padding(start = 58.dp, end = 14.dp)
-                    .height(0.5.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-            )
+            SettingsHairline(startInset = 16.dp)
         }
     }
 }

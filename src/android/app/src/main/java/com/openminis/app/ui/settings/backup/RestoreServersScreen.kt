@@ -106,7 +106,6 @@ fun RestoreServersScreen(
             remotes.forEach { r ->
                 RestoreSourceRow(
                     icon = AppIcons.Cloud,
-                    iconColor = MaterialTheme.colorScheme.primary,
                     label = r.name,
                     subtitle = stringResource(
                         R.string.backup_server_row,
@@ -124,7 +123,7 @@ fun RestoreServersScreen(
                             Icon(
                                 AppIcons.Info,
                                 contentDescription = stringResource(R.string.backup_dest_details),
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
                             )
                         }
                     },
@@ -135,7 +134,6 @@ fun RestoreServersScreen(
             // withheld.
             RestoreSourceRow(
                 icon = AppIcons.Add,
-                iconColor = MaterialTheme.colorScheme.primary,
                 label = stringResource(R.string.backup_dest_add_server),
                 enabled = true,
                 onClick = { adding = true },
