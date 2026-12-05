@@ -2,6 +2,7 @@ package com.openminis.app.ui.settings
 
 import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -41,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -609,6 +611,147 @@ fun SettingsCardBlock(
             .fillMaxWidth(),
         content = content,
     )
+}
+
+// ─── Text area & destructive action ───────────────────────────────────────────
+
+// ─── Search field ─────────────────────────────────────────────────────────────
+
+/**
+ * [T-paper-search] The list-search field: a 4% ink wash, one hairline, the
+ * search glyph and 13.5sp text — the same anatomy as a card row rather than an
+ * M3 outlined pill floating above the cards.
+ */
+@Composable
+fun SettingsSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f))
+            .border(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), shape)
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            AppIcons.Search,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Box(modifier = Modifier.weight(1f)) {
+            if (value.isEmpty()) {
+                Text(
+                    text = placeholder,
+                    fontSize = 13.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                )
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(
+                    fontSize = 13.5.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                ),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+/**
+ * [T-paper-textarea] A multi-line field on paper.
+ *
+ * `OutlinedTextField` draws an M3 outline: a 1dp 32%-ink rounded border with a
+ * floating label that bites a notch out of it. Inside a paper card it reads as
+ * a different control family from [SectionTextField]'s label-above-field rows,
+ * and its border is five times the weight of the card's own hairline. This is
+ * the same anatomy as the rest of the page: an 11.5sp label, then a 0.5dp
+ * hairline box on a 4% ink wash.
+ */
+@Composable
+fun SettingsTextArea(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    minLines: Int = 2,
+    maxLength: Int? = null,
+    isError: Boolean = false,
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Column(modifier = modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Text(
+            text = label,
+            fontSize = 11.5.sp,
+            lineHeight = 14.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+        )
+        Spacer(Modifier.height(6.dp))
+        BasicTextField(
+            value = value,
+            onValueChange = { next -> onValueChange(if (maxLength != null) next.take(maxLength) else next) },
+            minLines = minLines,
+            textStyle = androidx.compose.ui.text.TextStyle(
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+            ),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f))
+                .border(
+                    width = 0.5.dp,
+                    color = if (isError) {
+                        MaterialTheme.colorScheme.error.copy(alpha = 0.55f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+                    },
+                    shape = shape,
+                )
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+        )
+    }
+}
+
+/**
+ * [T-paper-destructive-row] A destructive action as one centred line on its own
+ * card: the delete affordance is the only thing in the block, so a mis-tap
+ * cannot land on a neighbouring setting.
+ */
+@Composable
+fun SettingsDestructiveRow(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = title,
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
 }
 
 // ─── Segmented control ─────────────────────────────────────────────────────────

@@ -2,12 +2,9 @@ package com.openminis.app.ui.settings
 
 import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.theme.AppIcons
-import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.R
-import com.openminis.app.ui.components.MinisTopBar
+import com.openminis.app.ui.components.MinisAlertDialog
 import com.openminis.app.ui.components.MinisButton
-import com.openminis.app.ui.components.MinisTopBar
-import com.openminis.app.ui.components.MinisTextButton
 
 import android.net.Uri
 import android.widget.Toast
@@ -24,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,20 +33,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import com.openminis.app.ui.components.MinisTopBar
-import com.openminis.app.ui.components.DialogTextField
-import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.safeLaunchPicker
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -73,12 +66,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
-import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.data.repository.SkillRepository
-import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.markdown.MarkdownText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -86,7 +78,6 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.i18n.uppercaseForDisplay
 
 /**
@@ -219,16 +210,15 @@ fun SkillsManagementScreen(
     ) {
         // Search bar — filters by skill name + description. Sits above the
         // section so it's discoverable without scrolling on a long list.
+        //
+        // [T-paper-skills] DialogTextField drew an M3 outlined pill; the paper
+        // field is a wash row with the same hairline as the cards below it.
         if (skills.isNotEmpty()) {
-            DialogTextField(
+            SettingsSearchField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 placeholder = stringResource(R.string.skills_search_placeholder),
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 12.dp),
+                modifier = Modifier.padding(top = 8.dp),
             )
         }
 
@@ -242,39 +232,50 @@ fun SkillsManagementScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 24.dp),
+                        .padding(horizontal = 16.dp, vertical = 28.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    // [T-paper-skills] Ink at 24%, not `onSurfaceVariant` at 30%:
+                    // the empty state is a mark on the paper, and a second grey
+                    // token here read as a disabled control.
                     Icon(
                         AppIcons.Description,
                         contentDescription = null,
-                        modifier = Modifier.size(36.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                        modifier = Modifier.size(30.dp),
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
                     )
                     Text(
                         stringResource(R.string.skill_empty_title),
-                        style = MaterialTheme.typography.titleSmall,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         stringResource(R.string.skill_empty_action),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
                     )
                 }
             } else if (filteredSkills.isEmpty()) {
                 Text(
                     text = stringResource(R.string.skills_search_no_match, searchQuery),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 24.dp),
                 )
             } else {
                 filteredSkills.forEachIndexed { index, skill ->
-                    val (badgeIcon, badgeColor) = sourceIconAndColor(skill.importSource)
+                    // [T-paper-skills] The source badge keeps its glyph but loses
+                    // its colour: which store a skill came from is answered by
+                    // the shape, and a blue/green mark beside every switch made
+                    // the list the only place with hue.
+                    val (badgeIcon, _) = sourceIconAndColor(skill.importSource)
                     // [T-android-skill-copy-source-url] Long-press offers "Copy
                     // Source URL" for a skill installed from one; the others
                     // keep a plain tappable row.
@@ -301,7 +302,7 @@ fun SkillsManagementScreen(
                                 Icon(
                                     badgeIcon,
                                     contentDescription = null,
-                                    tint = badgeColor,
+                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                                     modifier = Modifier.size(14.dp),
                                 )
                                 Spacer(Modifier.width(8.dp))
@@ -336,39 +337,45 @@ fun SkillsManagementScreen(
     }
 
     if (showAddMenu) {
+        // [T-paper-skills] The add menu is the same sheet as every other picker
+        // in settings: paper container, drag handle, 52dp rows on the hairline.
+        // It used to be an M3 sheet (white, 32dp bottom pad) with 20dp rows and
+        // a full-bleed divider.
         ModalBottomSheet(
             onDismissRequest = { showAddMenu = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            dragHandle = null,
         ) {
-            Column(modifier = Modifier.padding(bottom = 32.dp)) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            showAddMenu = false
-                            showImportSheet = true
-                        }
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Icon(AppIcons.Description, contentDescription = null, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(16.dp))
-                    Text(stringResource(R.string.skill_import_modal_title), style = MaterialTheme.typography.bodyLarge)
+                    Box(
+                        modifier = Modifier
+                            .size(width = 34.dp, height = 4.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)),
+                    )
                 }
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            showAddMenu = false
-                            onMinisSkillsClick()
-                        }
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(AppIcons.Language, contentDescription = null, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(16.dp))
-                    Text(stringResource(R.string.skill_minis_skills_modal), style = MaterialTheme.typography.bodyLarge)
-                }
+                Spacer(Modifier.height(8.dp))
+                SheetAction(
+                    icon = AppIcons.Description,
+                    label = stringResource(R.string.skill_import_modal_title),
+                    onClick = {
+                        showAddMenu = false
+                        showImportSheet = true
+                    },
+                )
+                SettingsHairline(startInset = 16.dp)
+                SheetAction(
+                    icon = AppIcons.Language,
+                    label = stringResource(R.string.skill_minis_skills_modal),
+                    onClick = {
+                        showAddMenu = false
+                        onMinisSkillsClick()
+                    },
+                )
             }
         }
     }
@@ -382,19 +389,53 @@ fun SkillsManagementScreen(
 
     if (deleteSkillId != null) {
         val skill = skills.find { it.id == deleteSkillId }
-        AlertDialog(
+        // [T-paper-skills] MinisAlertDialog owns the paper dialog: red
+        // destructive confirm, 13.5sp explanation, ink title.
+        MinisAlertDialog(
             onDismissRequest = { deleteSkillId = null },
-            title = { Text("Delete ${skill?.name ?: "skill"}?") },
-            text = { Text(stringResource(R.string.skill_delete_confirm_text)) },
-            confirmButton = {
-                MinisTextButton(onClick = {
-                    deleteSkillId?.let { skillRepository.delete(it) }
-                    deleteSkillId = null
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            title = stringResource(R.string.skill_delete_confirm_title, skill?.name ?: ""),
+            text = stringResource(R.string.skill_delete_confirm_text),
+            confirmText = stringResource(R.string.common_delete),
+            onConfirm = {
+                deleteSkillId?.let { skillRepository.delete(it) }
+                deleteSkillId = null
             },
-            dismissButton = {
-                MinisTextButton(onClick = { deleteSkillId = null }) { Text(stringResource(R.string.common_cancel)) }
-            },
+            isDestructive = true,
+        )
+    }
+}
+
+/**
+ * [T-paper-skills] One action inside a paper sheet: 52dp tall, 22dp ink glyph,
+ * 12dp gap, 14.5sp label — the same row the cards use, so a sheet and a card
+ * are recognisably the same page.
+ */
+@Composable
+private fun SheetAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+            modifier = Modifier.size(22.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            label,
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }

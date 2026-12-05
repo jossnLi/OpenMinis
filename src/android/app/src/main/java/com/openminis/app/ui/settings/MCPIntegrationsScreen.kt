@@ -24,10 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -43,7 +40,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.openminis.app.R
 import com.openminis.app.data.repository.MCPRepository
 import com.openminis.app.mcp.oauth.MCPOAuthConfig
@@ -51,6 +50,7 @@ import com.openminis.app.mcp.oauth.MCPOAuthController
 import com.openminis.app.mcp.oauth.MCPOAuthSignInLogic
 import com.openminis.app.mcp.oauth.McpDiscoveryException
 import com.openminis.app.ui.components.DialogTextField
+import com.openminis.app.ui.components.MinisAlertDialog
 import com.openminis.app.ui.components.MinisTextButton
 
 /**
@@ -108,21 +108,26 @@ fun MCPIntegrationsScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    // [T-paper-mcp] Same empty state as the skills list: ink
+                    // glyph at 24%, 14.5sp title, 11.5sp caption.
                     Icon(
                         AppIcons.Dashboard,
                         contentDescription = null,
-                        modifier = Modifier.size(36.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                        modifier = Modifier.size(30.dp),
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
                     )
                     Text(
                         stringResource(R.string.mcp_empty_title),
-                        style = MaterialTheme.typography.titleSmall,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         stringResource(R.string.mcp_empty_action),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
                     )
                 }
             } else {
@@ -141,7 +146,7 @@ fun MCPIntegrationsScreen(
                                 Icon(
                                     transportIcon,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
                                     modifier = Modifier.size(14.dp),
                                 )
                                 Spacer(Modifier.width(8.dp))
@@ -184,22 +189,21 @@ fun MCPIntegrationsScreen(
 
     if (deleteId != null) {
         val id = deleteId!!
-        AlertDialog(
+        // [T-paper-mcp] Paper dialog with a red destructive confirm.
+        MinisAlertDialog(
             onDismissRequest = { deleteId = null },
-            title = { Text(stringResource(R.string.mcp_delete_title, id)) },
-            text = { Text(stringResource(R.string.mcp_delete_message)) },
-            confirmButton = {
-                MinisTextButton(onClick = {
-                    mcpRepository.delete(id)
-                    // [T-mcp-oauth-signin-android] Full cleanup, as iOS purge:
-                    // secret, tokens and the guest's token bridge.
-                    com.openminis.app.mcp.oauth.MCPOAuthController(screenContext, http = mcpOAuthHttp).purge(id)
-                    deleteId = null
-                }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
+            title = stringResource(R.string.mcp_delete_title, id),
+            text = stringResource(R.string.mcp_delete_message),
+            confirmText = stringResource(R.string.delete),
+            onConfirm = {
+                mcpRepository.delete(id)
+                // [T-mcp-oauth-signin-android] Full cleanup, as iOS purge:
+                // secret, tokens and the guest's token bridge.
+                com.openminis.app.mcp.oauth.MCPOAuthController(screenContext, http = mcpOAuthHttp).purge(id)
+                deleteId = null
             },
-            dismissButton = {
-                MinisTextButton(onClick = { deleteId = null }) { Text(stringResource(R.string.cancel)) }
-            },
+            dismissText = stringResource(R.string.cancel),
+            isDestructive = true,
         )
     }
 }
@@ -227,7 +231,12 @@ private fun MCPAddSheet(
     var selectedTab by remember { mutableIntStateOf(0) }
     val isEdit = editServer != null
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    // [T-paper-mcp] Paper container, not the M3 surfaceContainerLow white.
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
         // [T-android-mcp-sheet-ime-occlusion] GH#44: verticalScroll + imePadding
         // keep every field reachable while the keyboard is up — imePadding sits
         // after verticalScroll so the inset becomes scrollable bottom space the
@@ -244,18 +253,30 @@ private fun MCPAddSheet(
         ) {
             Text(
                 stringResource(if (isEdit) R.string.mcp_edit else R.string.mcp_add),
-                style = MaterialTheme.typography.titleMedium,
+                // [T-paper-mcp] 19sp semibold, the same sheet title every other
+                // settings sheet uses (titleMedium was 22sp with its own
+                // tracking and read as a page heading inside a sheet).
+                fontSize = 19.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
             )
 
             if (!isEdit) {
-                TabRow(selectedTabIndex = selectedTab) {
-                    Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }) {
-                        Text(stringResource(R.string.mcp_tab_form), modifier = Modifier.padding(12.dp))
-                    }
-                    Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }) {
-                        Text(stringResource(R.string.mcp_tab_import), modifier = Modifier.padding(12.dp))
-                    }
-                }
+                // [T-paper-mcp] TabRow's primary underline is the one control
+                // on this page with no counterpart in the paper language; the
+                // Form/Import choice is a two-way mode switch, so it is the
+                // same segmented track as API Format and 主题.
+                SettingsSegmented(
+                    items = listOf(
+                        stringResource(R.string.mcp_tab_form),
+                        stringResource(R.string.mcp_tab_import),
+                    ),
+                    selectedIndex = selectedTab,
+                    onSelect = { selectedTab = it },
+                    // The sheet column is already inset 16dp; the control insets
+                    // itself 12, so pull it back by 12 to land on the same edge.
+                    modifier = Modifier.padding(horizontal = (-12).dp),
+                )
             }
 
             if (isEdit || selectedTab == 0) {
@@ -483,23 +504,19 @@ private fun MCPFormTab(
     val isUrlTransport = transport != 2
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            SegmentedButton(
-                selected = transport == 0,
-                onClick = { transport = 0; errorText = null },
-                shape = SegmentedButtonDefaults.itemShape(0, 3),
-            ) { Text(stringResource(R.string.mcp_transport_http)) }
-            SegmentedButton(
-                selected = transport == 1,
-                onClick = { transport = 1; errorText = null },
-                shape = SegmentedButtonDefaults.itemShape(1, 3),
-            ) { Text(stringResource(R.string.mcp_transport_sse)) }
-            SegmentedButton(
-                selected = transport == 2,
-                onClick = { transport = 2; errorText = null },
-                shape = SegmentedButtonDefaults.itemShape(2, 3),
-            ) { Text(stringResource(R.string.mcp_transport_stdio)) }
-        }
+        // [T-paper-mcp] Transport is the same three-way mode choice the rest of
+        // settings renders as a segmented track; the M3 row's outlined pills
+        // were the only steel-coloured control in the sheet.
+        SettingsSegmented(
+            items = listOf(
+                stringResource(R.string.mcp_transport_http),
+                stringResource(R.string.mcp_transport_sse),
+                stringResource(R.string.mcp_transport_stdio),
+            ),
+            selectedIndex = transport,
+            onSelect = { transport = it; errorText = null },
+            modifier = Modifier.padding(horizontal = (-12).dp),
+        )
 
         FieldLabel(stringResource(R.string.mcp_form_name))
         DialogTextField(

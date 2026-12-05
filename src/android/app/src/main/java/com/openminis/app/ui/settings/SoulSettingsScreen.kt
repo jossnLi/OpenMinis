@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openminis.app.R
 import com.openminis.app.ui.components.SectionTextField
+import com.openminis.app.ui.components.MinisAlertDialog
 import com.openminis.app.ui.components.MinisButton
 import com.openminis.app.ui.components.MinisOutlinedButton
 import com.openminis.app.ui.components.MinisTextButton
@@ -264,10 +264,16 @@ fun SoulSettingsScreen(onBack: () -> Unit) {
                         modifier = Modifier
                             .size(44.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            // [T-paper-soul] Paper, not `surfaceVariant` + a 1dp
+                            // `outlineVariant` ring: on this page those resolve
+                            // to the card's own two nearest tones, so the circle
+                            // either vanished or floated as a white sticker. A
+                            // 4% ink wash and the page's 0.5dp hairline read as
+                            // an engraved disc on the paper.
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f))
                             .border(
-                                width = 1.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant,
+                                width = 0.5.dp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                                 shape = CircleShape,
                             )
                             .clickable { showIconMenu = true },
@@ -276,18 +282,19 @@ fun SoulSettingsScreen(onBack: () -> Unit) {
                         SoulIconGlyph(icon = icon, sizeDp = 30.dp, emojiSp = 24.sp)
                         // Badge kept INSIDE the circle's bounds: on iOS an
                         // overhanging badge was clipped to a sliver by the
-                        // enclosing button label.
+                        // enclosing button label. Ink, not primary blue — the
+                        // only accent on this page is the Save action.
                         Icon(
                             imageVector = AppIcons.Edit,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
+                            tint = MaterialTheme.colorScheme.surface,
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
-                                .padding(2.dp)
-                                .size(14.dp)
+                                .padding(1.dp)
+                                .size(15.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary)
-                                .padding(2.5.dp),
+                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f))
+                                .padding(3.dp),
                         )
                     }
                     SoulIconMenu(
@@ -363,24 +370,45 @@ fun SoulSettingsScreen(onBack: () -> Unit) {
                 // [T-android-editor-keyboard-overlap] The page scrolls and
                 // pads for the keyboard (SettingsScaffold); this field asks
                 // it to keep the caret's line in view, not just the field.
-                com.openminis.app.ui.components.DocumentEditorField(
-                    value = body,
-                    onValueChange = { body = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(
-                        fontFamily = FontFamily.Monospace,
-                    ),
-                    placeholder = stringResource(R.string.soul_body_placeholder),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-                    outlined = true,
-                    ownScroll = false,
-                    minHeight = 240.dp,
-                )
+                //
+                // [T-paper-soul] The editor used to draw DocumentEditorField's
+                // `outlined` frame — 1dp of `outline`, 2dp of primary once
+                // focused — which was the heaviest stroke on a page whose
+                // hairline is 0.5dp at 8%. The frame is now paper: 4% ink wash,
+                // one hairline, 12dp radius; the field itself is borderless.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f))
+                        .border(
+                            width = 0.5.dp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+                            shape = RoundedCornerShape(12.dp),
+                        ),
+                ) {
+                    com.openminis.app.ui.components.DocumentEditorField(
+                        value = body,
+                        onValueChange = { body = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = FontFamily.Monospace,
+                        ),
+                        placeholder = stringResource(R.string.soul_body_placeholder),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                            horizontal = 12.dp,
+                            vertical = 10.dp,
+                        ),
+                        outlined = false,
+                        ownScroll = false,
+                        minHeight = 240.dp,
+                    )
+                }
                 Spacer(Modifier.height(6.dp))
                 val isOverLimit = bodyLimitCheck.isOverLimit
                 val warnColor: Color =
-                    if (isOverLimit) Color(0xFFFF3B30)
-                    else MaterialTheme.colorScheme.onSurfaceVariant
+                    if (isOverLimit) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
                 val indicatorText: String = when (val c = bodyLimitCheck) {
                     is SoulBodyLimitCheck.Ok -> {
                         // Show the unit that matches whichever rule the
@@ -397,27 +425,21 @@ fun SoulSettingsScreen(onBack: () -> Unit) {
                 }
                 Text(
                     text = indicatorText,
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     color = warnColor,
                 )
             }
         }
 
+        // [T-paper-soul] Restore-default was an outlined M3 button — a bordered
+        // box that matched nothing else on the page. It resets every field, so
+        // it is the page's one destructive action and gets the same centred
+        // red line the delete actions use, on its own card.
         SettingsSection {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                MinisOutlinedButton(
-                    onClick = { showRestoreDialog = true },
-                    // [T-android-soul-save-in-appbar] Full width now that Save
-                    // has moved to the app bar and this is the only button left
-                    // in the row.
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(stringResource(R.string.soul_restore_default)) }
-            }
+            SettingsDestructiveRow(
+                title = stringResource(R.string.soul_restore_default),
+                onClick = { showRestoreDialog = true },
+            )
         }
     }
 
@@ -432,57 +454,47 @@ fun SoulSettingsScreen(onBack: () -> Unit) {
     // Dismissing the dialog by tapping outside keeps the edits — the
     // conservative reading of an ambiguous gesture.
     if (showDiscardDialog) {
-        AlertDialog(
+        MinisAlertDialog(
             onDismissRequest = { showDiscardDialog = false },
-            title = { Text(stringResource(R.string.soul_discard_confirm_title)) },
-            text = { Text(stringResource(R.string.soul_discard_confirm_body)) },
-            confirmButton = {
-                MinisTextButton(onClick = {
-                    showDiscardDialog = false
-                    onBack()
-                }) { Text(stringResource(R.string.soul_discard_confirm)) }
+            title = stringResource(R.string.soul_discard_confirm_title),
+            text = stringResource(R.string.soul_discard_confirm_body),
+            confirmText = stringResource(R.string.soul_discard_confirm),
+            onConfirm = {
+                showDiscardDialog = false
+                onBack()
             },
-            dismissButton = {
-                MinisTextButton(onClick = { showDiscardDialog = false }) {
-                    Text(stringResource(R.string.soul_discard_cancel))
-                }
-            },
+            dismissText = stringResource(R.string.soul_discard_cancel),
         )
     }
 
     if (showRestoreDialog) {
-        AlertDialog(
+        MinisAlertDialog(
             onDismissRequest = { showRestoreDialog = false },
-            title = { Text(stringResource(R.string.soul_restore_confirm_title)) },
-            text = { Text(stringResource(R.string.soul_restore_confirm_body)) },
-            confirmButton = {
-                MinisButton(onClick = {
-                    val parsed = SoulMDParser.parse(SoulStore.DEFAULT_CONTENT)
-                    name = parsed.metadata.name
-                    preservedEmoji = parsed.metadata.emoji
-                    icon = parsed.metadata.icon
-                    style = parsed.metadata.style
-                    lang = parsed.metadata.lang
-                    body = parsed.body
-                    showRestoreDialog = false
-                }) { Text(stringResource(R.string.soul_restore_default)) }
+            title = stringResource(R.string.soul_restore_confirm_title),
+            text = stringResource(R.string.soul_restore_confirm_body),
+            confirmText = stringResource(R.string.soul_restore_default),
+            onConfirm = {
+                val parsed = SoulMDParser.parse(SoulStore.DEFAULT_CONTENT)
+                name = parsed.metadata.name
+                preservedEmoji = parsed.metadata.emoji
+                icon = parsed.metadata.icon
+                style = parsed.metadata.style
+                lang = parsed.metadata.lang
+                body = parsed.body
+                showRestoreDialog = false
             },
-            dismissButton = {
-                MinisOutlinedButton(onClick = { showRestoreDialog = false }) {
-                    Text(stringResource(R.string.soul_cancel))
-                }
-            },
+            dismissText = stringResource(R.string.soul_cancel),
+            isDestructive = true,
         )
     }
 
     saveError?.let { err ->
-        AlertDialog(
+        MinisAlertDialog(
             onDismissRequest = { saveError = null },
-            title = { Text(stringResource(R.string.soul_save_error_title)) },
-            text = { Text(err) },
-            confirmButton = {
-                MinisButton(onClick = { saveError = null }) { Text(stringResource(R.string.soul_ok)) }
-            },
+            title = stringResource(R.string.soul_save_error_title),
+            text = err,
+            confirmText = stringResource(R.string.soul_ok),
+            onConfirm = { saveError = null },
         )
     }
 
@@ -492,13 +504,12 @@ fun SoulSettingsScreen(onBack: () -> Unit) {
     // remaining rejections are "couldn't be read" and "too large", neither of
     // which can be predicted before the user picks a file.
     iconError?.let { err ->
-        AlertDialog(
+        MinisAlertDialog(
             onDismissRequest = { iconError = null },
-            title = { Text(stringResource(R.string.soul_icon_error_title)) },
-            text = { Text(err) },
-            confirmButton = {
-                MinisButton(onClick = { iconError = null }) { Text(stringResource(R.string.soul_ok)) }
-            },
+            title = stringResource(R.string.soul_icon_error_title),
+            text = err,
+            confirmText = stringResource(R.string.soul_ok),
+            onConfirm = { iconError = null },
         )
     }
 

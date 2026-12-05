@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
@@ -16,12 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,10 +26,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,54 +72,20 @@ fun SubAgentsScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
 
     SettingsScaffold(title = stringResource(R.string.sub_agents_title), onBack = onBack) {
         SettingsSection(footer = stringResource(R.string.agent_settings_allow_footer)) {
-            // Local title row rather than SettingsSwitchRow, because this row
-            // carries a SECOND line — the tool's wire name — under the title,
-            // and that component's `title` is a plain String with no slot for
-            // it. Everything else (metrics, colours, the switch) matches what
-            // SettingsRow/SettingsSwitchRow produce, so the card still reads as
-            // one of the standard rows.
-            //
-            // [T-android-subagent-exp-badge] It was originally local to seat an
-            // "Exp" badge inline with the title; that badge is gone, but the
-            // second line still keeps it local.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        agentsEnabled = !agentsEnabled
-                        AgentToolSwitch.AGENTS.setEnabled(context, agentsEnabled)
-                    }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    // [T-android-subagent-exp-badge] The title stands alone now.
-                    // The Row and its Spacer existed only to seat an "Exp" chip
-                    // beside it; sub agents ship on by default, so the chip and
-                    // its wrapper are gone rather than left as an empty layer.
-                    Text(
-                        stringResource(R.string.sub_agents_title),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    // The tool's wire name, as iOS shows it: the reader can
-                    // match what they see here against a transcript.
-                    Text(
-                        SubAgentDefinition.TOOL_NAME,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                SettingsSwitch(
-                    checked = agentsEnabled,
-                    onCheckedChange = {
-                        agentsEnabled = it
-                        AgentToolSwitch.AGENTS.setEnabled(context, it)
-                    },
-                )
-            }
+            // [T-paper-subagents] SettingsSwitchRow carries the second line too:
+            // its `subtitle` slot exists for exactly this, so the row no longer
+            // needs a local copy of the component that drifted to 16dp padding
+            // and bodyLarge type while the shared row used 12dp and 14.5.
+            SettingsSwitchRow(
+                title = stringResource(R.string.sub_agents_title),
+                subtitle = SubAgentDefinition.TOOL_NAME,
+                checked = agentsEnabled,
+                onCheckedChange = {
+                    agentsEnabled = it
+                    AgentToolSwitch.AGENTS.setEnabled(context, it)
+                },
+                showDivider = false,
+            )
         }
         // Dimmed but still editable when the switch is off: off means "not
         // offered to the model", not "cannot be configured" — the same rule the
@@ -159,24 +119,25 @@ fun SubAgentsScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
                     // The built-in is pinned to index 0 by normalize(), so it
                     // can neither move nor be displaced by the row below it.
                     if (roster.size > 1 && !def.isBuiltIn) {
-                        IconButton(
-                            onClick = { move(repo, roster, i, i - 1); generation++ },
+                        // [T-paper-subagents] 48dp M3 icon buttons put two grey
+                        // discs at the card edge and read as buttons on a page
+                        // that has none. These are 30dp targets with an 18dp
+                        // ink chevron — the same "glyph, no container" rule the
+                        // rest of settings follows — dimmed to 22% when the
+                        // move is not possible.
+                        RosterArrow(
+                            up = true,
                             enabled = i > 1,
-                        ) {
-                            Icon(
-                                AppIcons.KeyboardArrowUp,
-                                contentDescription = stringResource(R.string.sub_agents_move_up),
-                            )
-                        }
-                        IconButton(
-                            onClick = { move(repo, roster, i, i + 1); generation++ },
+                            label = stringResource(R.string.sub_agents_move_up),
+                            onClick = { move(repo, roster, i, i - 1); generation++ },
+                        )
+                        RosterArrow(
+                            up = false,
                             enabled = i < roster.lastIndex,
-                        ) {
-                            Icon(
-                                AppIcons.KeyboardArrowDown,
-                                contentDescription = stringResource(R.string.sub_agents_move_down),
-                            )
-                        }
+                            label = stringResource(R.string.sub_agents_move_down),
+                            onClick = { move(repo, roster, i, i + 1); generation++ },
+                        )
+                        Spacer(Modifier.width(4.dp))
                     }
                 }
             }
@@ -309,15 +270,15 @@ fun SubAgentDetailScreen(agentId: String, onBack: () -> Unit) {
                 }
             }
             SettingsSection(footer = stringResource(R.string.sub_agent_description_footer)) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    OutlinedTextField(
+                Column(Modifier.padding(bottom = 8.dp)) {
+                    SettingsTextArea(
+                        label = stringResource(R.string.sub_agent_description),
                         value = description,
-                        onValueChange = { description = it.take(SubAgentLimits.DESCRIPTION_MAX_LENGTH) },
-                        label = { Text(stringResource(R.string.sub_agent_description)) },
+                        onValueChange = { description = it },
                         minLines = 2,
-                        modifier = Modifier.fillMaxWidth(),
+                        maxLength = SubAgentLimits.DESCRIPTION_MAX_LENGTH,
                     )
-                    FieldCounter(description.length, SubAgentLimits.DESCRIPTION_MAX_LENGTH)
+                    FieldCounter(description.length, SubAgentLimits.DESCRIPTION_MAX_LENGTH, Modifier.padding(end = 12.dp))
                 }
             }
         }
@@ -333,15 +294,15 @@ fun SubAgentDetailScreen(agentId: String, onBack: () -> Unit) {
                 else R.string.sub_agent_instructions_footer,
             ),
         ) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                OutlinedTextField(
+            Column(Modifier.padding(bottom = 8.dp)) {
+                SettingsTextArea(
+                    label = stringResource(R.string.sub_agent_instructions),
                     value = instructions,
-                    onValueChange = { instructions = it.take(SubAgentLimits.INSTRUCTIONS_MAX_LENGTH) },
-                    label = { Text(stringResource(R.string.sub_agent_instructions)) },
+                    onValueChange = { instructions = it },
                     minLines = 3,
-                    modifier = Modifier.fillMaxWidth(),
+                    maxLength = SubAgentLimits.INSTRUCTIONS_MAX_LENGTH,
                 )
-                FieldCounter(instructions.length, SubAgentLimits.INSTRUCTIONS_MAX_LENGTH)
+                FieldCounter(instructions.length, SubAgentLimits.INSTRUCTIONS_MAX_LENGTH, Modifier.padding(end = 12.dp))
             }
         }
 
@@ -382,7 +343,6 @@ fun SubAgentDetailScreen(agentId: String, onBack: () -> Unit) {
                     persist()
                 },
                 icon = AppIcons.Memory,
-                iconColor = Color(0xFFAF52DE),
                 showDivider = on,
             )
             if (on) {
@@ -417,70 +377,39 @@ fun SubAgentDetailScreen(agentId: String, onBack: () -> Unit) {
                 val cases = ThinkingLevel.entries
                     .filter { it != ThinkingLevel.OFF && it.rank <= ceiling.rank }
                     .map { it to labelFor(it) }
-                SettingsCardBlock {
-                    Text(
-                        text = stringResource(R.string.model_group_detail_intensity),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 6.dp),
-                    )
-                    // [T-android-thinking-segment-overflow] Six segments do not
-                    // fit a phone's width with Material3's defaults: each
-                    // SegmentedButton reserves an icon slot for the selected
-                    // check plus its own horizontal padding, leaving so little
-                    // room for the label that "Medium" wrapped to "Medi/um" and
-                    // "XHigh" to "XHig/h" — the labels visibly broke mid-word
-                    // and spilled past their segments.
-                    //
-                    // Two changes, both about giving the text the width:
-                    //   - drop the icon slot (`icon = {}`) — the selected
-                    //     segment is already filled, so the check was spending
-                    //     ~24dp per segment to repeat what the fill says;
-                    //   - a 10sp label with maxLines=1 and softWrap=false, so
-                    //     the text can never break mid-word again. Six segments
-                    //     leave ~55dp each, and labelSmall's 11sp still made
-                    //     "Medium" the widest thing in the row.
-                    //
-                    // SegmentedButton takes no contentPadding in this Material3
-                    // version, so the width has to come from the label itself.
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        cases.forEachIndexed { idx, (level, label) ->
-                            SegmentedButton(
-                                selected = thinking == level,
-                                onClick = { thinking = level; persist() },
-                                shape = SegmentedButtonDefaults.itemShape(
-                                    index = idx,
-                                    count = cases.size,
-                                ),
-                                icon = {},
-                            ) {
-                                Text(
-                                    label,
-                                    // One size below labelSmall: six segments on a phone leave
-                                    // ~55dp each, and labelSmall's 11sp still made
-                                    // "Medium" the widest thing in the row.
-                                    fontSize = 10.sp,
-                                    lineHeight = 12.sp,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                            }
-                        }
-                    }
-                }
+                // [T-paper-subagents] M3's SingleChoiceSegmentedButtonRow is
+                // gone: it draws its own filled track, its own 32% outline and
+                // a per-segment check icon slot, none of which is on this page.
+                // SettingsSegmented is the same control the Appearance page
+                // uses, and its 13sp label fits six segments on a phone — the
+                // old 10sp downgrade existed only to pay for M3's icon slot.
+                Text(
+                    text = stringResource(R.string.model_group_detail_intensity),
+                    fontSize = 11.5.sp,
+                    lineHeight = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp),
+                )
+                SettingsSegmented(
+                    items = cases.map { it.second },
+                    // A saved level above the current ceiling is not in the
+                    // list; land on the top rather than pass -1 and have no
+                    // pill highlighted.
+                    selectedIndex = cases.indexOfFirst { it.first == thinking }
+                        .let { if (it >= 0) it else cases.lastIndex },
+                    onSelect = { index ->
+                        thinking = cases[index].first
+                        persist()
+                    },
+                )
             }
         }
 
         if (!original.isBuiltIn && !isDraft) {
-            SettingsSection {
-                SettingsValueRow(
-                    title = stringResource(R.string.sub_agent_delete),
-                    value = "",
-                    valueColor = MaterialTheme.colorScheme.error,
-                    onClick = { repo.deleteSubAgent(agentId); onBack() },
-                    showDivider = false,
-                )
-            }
+            // [T-paper-destructive-row] Same as the provider page: the delete
+            // action gets a card of its own so it can never be hit on the way
+            // to a setting, and it is red text rather than a red-tinted row.
+            SettingsSection { SettingsDestructiveRow(title = stringResource(R.string.sub_agent_delete), onClick = { repo.deleteSubAgent(agentId); onBack() }) }
         }
     }
 }
@@ -496,12 +425,12 @@ fun SubAgentDetailScreen(agentId: String, onBack: () -> Unit) {
  * makes the ceiling legible before they hit it.
  */
 @Composable
-private fun FieldCounter(count: Int, limit: Int) {
+private fun FieldCounter(count: Int, limit: Int, modifier: Modifier = Modifier) {
     Text(
         "$count/$limit",
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+        fontSize = 11.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+        modifier = modifier.fillMaxWidth().padding(top = 4.dp),
         textAlign = androidx.compose.ui.text.style.TextAlign.End,
     )
 }
@@ -551,19 +480,24 @@ private fun SubAgentRosterRow(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 AppIcons.Groups,
                 contentDescription = null,
-                tint = com.openminis.app.ui.chat.HelperAccentStatic,
-                modifier = Modifier.size(20.dp),
+                // [T-appearance-ink-icons] One ink for every glyph: the helper
+                // accent colour this used to take made one row blue-adjacent
+                // while every other icon on the page was ink.
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                modifier = Modifier.size(22.dp),
             )
             Spacer(Modifier.width(12.dp))
             Text(
                 name,
-                style = MaterialTheme.typography.bodyLarge,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Medium,
+                lineHeight = 18.sp,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -574,20 +508,17 @@ private fun SubAgentRosterRow(
                 Text(
                     stringResource(R.string.sub_agent_builtin_badge),
                     fontSize = 10.sp,
-                    // [T-android-settings-chip-height] A chip should hug its
-                    // text. `vertical = 1.dp` already said so, but a Compose
-                    // Text carries includeFontPadding plus the font's own line
-                    // spacing, so a 10sp label occupied noticeably more than
-                    // 10sp and the pill read as a button. lineHeight pins the
-                    // box to the glyph; the padding is what remains visible.
                     lineHeight = 11.sp,
                     style = LocalTextStyle.current.copy(
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    // [T-paper-subagents] Ink wash, not a pastel role: the badge
+                    // is a label, so it is the smallest possible mark at the
+                    // page's own colour, not a second accent.
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
                     modifier = Modifier
                         .background(
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f),
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
                             RoundedCornerShape(50),
                         )
                         .padding(horizontal = 6.dp, vertical = 1.dp),
@@ -597,25 +528,55 @@ private fun SubAgentRosterRow(
         if (description.isNotEmpty()) {
             Text(
                 description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 11.5.sp,
+                lineHeight = 14.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 32.dp, top = 2.dp),
+                modifier = Modifier.padding(start = 34.dp, top = 2.dp),
             )
         }
         Text(
             modelLabel,
-            fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+            fontSize = 11.5.sp,
+            lineHeight = 14.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
             maxLines = 1,
-            modifier = Modifier.padding(start = 32.dp, top = 2.dp),
+            modifier = Modifier.padding(start = 34.dp, top = 2.dp),
         )
     }
     if (showDivider) {
-        androidx.compose.material3.HorizontalDivider(
-            modifier = Modifier.padding(start = 48.dp),
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+        SettingsHairline(startInset = 46.dp)
+    }
+}
+
+/**
+ * [T-paper-subagents] One reorder target.
+ *
+ * A 30dp box around an 18dp chevron: the touch floor is the box, the ink is the
+ * glyph, and nothing is drawn at rest. `enabled = false` drops the ink to 22%
+ * rather than colouring it, so a row at the top of the roster looks like a row
+ * at the top of the roster instead of like a disabled control.
+ */
+@Composable
+private fun RosterArrow(
+    up: Boolean,
+    enabled: Boolean,
+    label: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(30.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            if (up) AppIcons.KeyboardArrowUp else AppIcons.KeyboardArrowDown,
+            contentDescription = label,
+            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 0.5f else 0.2f),
+            modifier = Modifier.size(18.dp),
         )
     }
 }

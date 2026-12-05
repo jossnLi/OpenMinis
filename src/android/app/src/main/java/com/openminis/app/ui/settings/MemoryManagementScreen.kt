@@ -2,9 +2,8 @@ package com.openminis.app.ui.settings
 
 import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.theme.AppIcons
-import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.R
-import com.openminis.app.ui.components.MinisTopBar
+import com.openminis.app.ui.components.MinisAlertDialog
 import com.openminis.app.ui.components.MinisTextButton
 
 import androidx.compose.foundation.background
@@ -23,9 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,13 +37,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.data.repository.MemoryRepository
-import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.DialogTextField
 
 /**
@@ -101,19 +98,29 @@ fun MemoryManagementScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         if (files.isEmpty()) {
+            // [T-paper-memory] Empty state on the paper, not a centred M3
+            // headline: same 15sp/11.5sp pair the provider list's empty block
+            // uses, so "nothing here yet" reads the same everywhere.
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(32.dp),
+                    .padding(horizontal = 32.dp, vertical = 40.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(stringResource(R.string.memory_empty_title), style = MaterialTheme.typography.titleMedium)
-                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    stringResource(R.string.memory_empty_title),
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     stringResource(R.string.memory_empty_description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
                 )
             }
         } else {
@@ -128,10 +135,10 @@ fun MemoryManagementScreen(
                         onDelete = if (!file.isGlobal) { { deleteFileName = file.name } } else null,
                     )
                     if (index < files.size - 1) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(start = 16.dp),
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                        )
+                        // [T-paper-memory] The page's one hairline, inset to the
+                        // text edge. outlineVariant at 50% drew the darkest line
+                        // on the screen between the lightest surfaces.
+                        SettingsHairline()
                     }
                 }
             }
@@ -140,27 +147,21 @@ fun MemoryManagementScreen(
     }
 
     // Delete confirmation
-    if (deleteFileName != null) {
-        AlertDialog(
+    deleteFileName?.let { name ->
+        // [T-paper-memory] MinisAlertDialog, not a bare M3 AlertDialog: the
+        // paper dialog already owns the radius, the ink text and the red
+        // destructive confirm this page needs.
+        MinisAlertDialog(
             onDismissRequest = { deleteFileName = null },
-            title = { Text(stringResource(R.string.memory_delete_confirm_title, deleteFileName ?: "")) },
-            text = { Text(stringResource(R.string.memory_delete_confirm_text)) },
-            confirmButton = {
-                MinisTextButton(onClick = {
-                    deleteFileName?.let {
-                        memoryRepository.deleteFile(it)
-                        files = memoryRepository.listAllFiles()
-                    }
-                    deleteFileName = null
-                }) {
-                    Text(stringResource(R.string.common_delete), color = MaterialTheme.colorScheme.error)
-                }
+            title = stringResource(R.string.memory_delete_confirm_title, name),
+            text = stringResource(R.string.memory_delete_confirm_text),
+            confirmText = stringResource(R.string.common_delete),
+            onConfirm = {
+                memoryRepository.deleteFile(name)
+                files = memoryRepository.listAllFiles()
+                deleteFileName = null
             },
-            dismissButton = {
-                MinisTextButton(onClick = { deleteFileName = null }) {
-                    Text(stringResource(R.string.common_cancel))
-                }
-            },
+            isDestructive = true,
         )
     }
 }
@@ -175,7 +176,7 @@ private fun MemoryFileRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -209,7 +210,9 @@ private fun MemoryFileRow(
                 ) {
                     Text(
                         file.name,
-                        style = MaterialTheme.typography.bodyLarge,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        lineHeight = 18.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
@@ -217,8 +220,8 @@ private fun MemoryFileRow(
                     if (file.fileSize.isNotBlank()) {
                         Text(
                             file.fileSize,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
                             maxLines = 1,
                             softWrap = false,
                         )
@@ -227,8 +230,8 @@ private fun MemoryFileRow(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     file.modifiedDate,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
                     maxLines = 1,
                     softWrap = false,
                 )
@@ -238,8 +241,9 @@ private fun MemoryFileRow(
                     file.preview,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
+                    fontSize = 11.5.sp,
+                    lineHeight = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
@@ -251,21 +255,31 @@ private fun MemoryFileRow(
         // List .onDelete swipe). An always-visible trash button is the
         // Android-convention equivalent; GLOBAL.md passes onDelete = null
         // and keeps its chevron-only layout.
+        //
+        // [T-paper-memory] Ink, not error red: a delete glyph on every row is
+        // still just "this deletes something". Red is reserved for the dialog
+        // that actually does it.
         if (onDelete != null) {
-            IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onDelete),
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(
                     AppIcons.Delete,
                     contentDescription = stringResource(R.string.common_delete),
-                    tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
-                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
         Icon(
             AppIcons.KeyboardArrowRight,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-            modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.32f),
+            modifier = Modifier.size(14.dp),
         )
     }
 }
