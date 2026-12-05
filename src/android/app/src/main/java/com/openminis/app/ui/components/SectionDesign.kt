@@ -1,6 +1,7 @@
 package com.openminis.app.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -18,9 +19,12 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -38,17 +42,23 @@ object SectionDesign {
     /** Outer column padding from screen edge. iOS UIKit insets.left/.right = 16. */
     val ScreenHorizontalPadding = 16.dp
 
-    /** Card corner radius. iOS UITableViewCell rounded section uses ~10pt. */
-    val CardShape = RoundedCornerShape(12.dp)
+    /** Card corner radius. Matches [SettingsSection]'s 13dp so a settings list
+     *  page and the group pages read as the same material. */
+    val CardShape = RoundedCornerShape(13.dp)
+
+    /** Hairline around a card. Same 0.5dp @ α.4 outline [SettingsSection] paints:
+     *  without it a white card on the warm paper background has no edge and the
+     *  page reads flatter than the rest of Settings. */
+    val CardBorderWidth = 0.5.dp
 
     /** Distance from screen top → first section header. */
     val FirstSectionTopGap = 16.dp
 
     /** Distance from previous section's footer → next section header. */
-    val SectionTopGap = 24.dp
+    val SectionTopGap = 16.dp
 
     /** Distance from a section header → its card. */
-    val HeaderToCardGap = 8.dp
+    val HeaderToCardGap = 6.dp
 
     /** Distance from card → its footer caption. */
     val CardToFooterGap = 8.dp
@@ -107,7 +117,12 @@ object SectionDesign {
     /** Inner-card divider color — match iOS systemFill α 0.3. */
     @Composable
     @ReadOnlyComposable
-    fun dividerColor(): Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+    fun dividerColor(): Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+
+    /** Hairline stroke around a card — same tone as [SettingsSection]. */
+    @Composable
+    @ReadOnlyComposable
+    fun cardBorderColor(): Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
 
     /** Footer caption color (gray text below cards). */
     @Composable
@@ -175,7 +190,12 @@ fun SectionCard(
         shape = SectionDesign.CardShape,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = SectionDesign.ScreenHorizontalPadding),
+            .padding(horizontal = SectionDesign.ScreenHorizontalPadding)
+            .border(
+                width = SectionDesign.CardBorderWidth,
+                color = SectionDesign.cardBorderColor(),
+                shape = SectionDesign.CardShape,
+            ),
     ) {
         Column(
             modifier = Modifier.padding(vertical = SectionDesign.CardInnerVerticalPadding),
@@ -186,9 +206,9 @@ fun SectionCard(
 
 /** Divider between rows inside a [SectionCard]. */
 @Composable
-fun SectionDivider() {
+fun SectionDivider(startInset: Dp = SectionDesign.DividerStartInset) {
     HorizontalDivider(
-        modifier = Modifier.padding(start = SectionDesign.DividerStartInset),
+        modifier = Modifier.padding(start = startInset),
         thickness = SectionDesign.DividerThickness,
         color = SectionDesign.dividerColor(),
     )
@@ -227,16 +247,44 @@ fun SectionDivider() {
 fun Modifier.cardRow(isFirst: Boolean, isLast: Boolean): Modifier {
     val shape = when {
         isFirst && isLast -> SectionDesign.CardShape
-        isFirst -> RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
-        isLast -> RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)
+        isFirst -> RoundedCornerShape(topStart = 13.dp, topEnd = 13.dp)
+        isLast -> RoundedCornerShape(bottomStart = 13.dp, bottomEnd = 13.dp)
         else -> RectangleShape
     }
+    val borderColor = SectionDesign.cardBorderColor()
     // Match SectionCard's inner Column vertical padding so first/last rows get
     // the same breathing room from the card edge as Column-scoped sections.
     return this
         .padding(horizontal = SectionDesign.ScreenHorizontalPadding)
         .clip(shape)
         .background(SectionDesign.cardColor())
+        // The lazy-row card never exists as one composable, so each row paints
+        // its slice of the card outline: side edges on every row, top edge on the
+        // first, bottom edge on the last. The surrounding `clip` rounds the ends,
+        // which is why the stroke reads as one continuous hairline card.
+        .drawWithContent {
+            drawContent()
+            val stroke = SectionDesign.CardBorderWidth.toPx()
+            val half = stroke / 2f
+            drawLine(borderColor, Offset(half, 0f), Offset(half, size.height), stroke)
+            drawLine(
+                borderColor,
+                Offset(size.width - half, 0f),
+                Offset(size.width - half, size.height),
+                stroke,
+            )
+            if (isFirst) {
+                drawLine(borderColor, Offset(0f, half), Offset(size.width, half), stroke)
+            }
+            if (isLast) {
+                drawLine(
+                    borderColor,
+                    Offset(0f, size.height - half),
+                    Offset(size.width, size.height - half),
+                    stroke,
+                )
+            }
+        }
         .padding(
             top = if (isFirst) SectionDesign.CardInnerVerticalPadding else 0.dp,
             bottom = if (isLast) SectionDesign.CardInnerVerticalPadding else 0.dp,
@@ -246,7 +294,7 @@ fun Modifier.cardRow(isFirst: Boolean, isLast: Boolean): Modifier {
 /** Divider between two [cardRow] rows, painted on the same surface fill so it
  *  reads as a divider inside the card panel, not a line on the page. */
 @Composable
-fun SectionDividerInsetCard() {
+fun SectionDividerInsetCard(startInset: Dp = SectionDesign.DividerStartInset) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -254,7 +302,7 @@ fun SectionDividerInsetCard() {
             .background(SectionDesign.cardColor()),
     ) {
         HorizontalDivider(
-            modifier = Modifier.padding(start = SectionDesign.DividerStartInset),
+            modifier = Modifier.padding(start = startInset),
             thickness = SectionDesign.DividerThickness,
             color = SectionDesign.dividerColor(),
         )
@@ -280,16 +328,17 @@ fun SectionLabel(
             .padding(
                 start = SectionDesign.ScreenHorizontalPadding,
                 end = SectionDesign.ScreenHorizontalPadding,
+                top = 3.dp,
                 bottom = SectionDesign.HeaderToCardGap,
             ),
         verticalAlignment = Alignment.Bottom,
     ) {
         Text(
             text = text,
-            fontSize = 12.5.sp,
+            fontSize = 11.5.sp,
             fontWeight = FontWeight.Medium,
-            letterSpacing = 0.7.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            letterSpacing = 0.6.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.76f),
         )
         if (trailing != null) {
             Spacer(Modifier.weight(1f))
@@ -312,13 +361,13 @@ fun SectionNote(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         fontSize = 11.5.sp,
-        lineHeight = 17.sp,
+        lineHeight = 16.sp,
         letterSpacing = 0.2.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
         modifier = modifier.padding(
             start = SectionDesign.ScreenHorizontalPadding + 4.dp,
             end = SectionDesign.ScreenHorizontalPadding + 4.dp,
-            top = SectionDesign.CardToFooterGap + 2.dp,
+            top = SectionDesign.CardToFooterGap,
         ),
     )
 }

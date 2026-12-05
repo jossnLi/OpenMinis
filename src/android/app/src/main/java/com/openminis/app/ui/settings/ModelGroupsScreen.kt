@@ -249,7 +249,7 @@ fun ModelGroupsScreen(
                         key = "group:${group.id}",
                     ) { _ ->
                         Column {
-                            if (index != 0) SectionDividerInsetCard()
+                            if (index != 0) SectionDividerInsetCard(46.dp)
                             Box(
                                 modifier = Modifier.cardRow(
                                     isFirst = index == 0,
@@ -297,7 +297,7 @@ fun ModelGroupsScreen(
             if (groups.isNotEmpty()) {
                 item("new_group_row") {
                     Column {
-                        SectionDividerInsetCard()
+                        SectionDividerInsetCard(46.dp)
                         Box(
                             modifier = Modifier.cardRow(isFirst = false, isLast = true),
                         ) {
@@ -629,7 +629,8 @@ private fun ModelGroupsEmptyState(onNewGroup: () -> Unit) {
     }
 }
 
-/** "＋ Label" row that closes a card (New group / Add models / Add groups). */
+/** "＋ Label" row that closes a card (New group / Add models / Add groups).
+ *  Geometry matches [SettingsRow]: 12dp inset, 22dp leading slot, 14.5sp title. */
 @Composable
 private fun ModelGroupsActionRow(label: String, onClick: () -> Unit) {
     Row(
@@ -637,10 +638,10 @@ private fun ModelGroupsActionRow(label: String, onClick: () -> Unit) {
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .heightIn(min = 52.dp)
-            .padding(horizontal = SectionDesign.RowHorizontalPadding),
+            .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(modifier = Modifier.size(23.dp), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.size(22.dp), contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = AppIcons.Add,
                 contentDescription = null,
@@ -651,22 +652,22 @@ private fun ModelGroupsActionRow(label: String, onClick: () -> Unit) {
         Spacer(Modifier.width(12.dp))
         Text(
             text = label,
-            fontSize = 15.sp,
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
         Icon(
             imageVector = AppIcons.KeyboardArrowRight,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-            modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.32f),
+            modifier = Modifier.size(14.dp),
         )
     }
 }
 
-/** label / current value / chevron — one line, 56dp, no role subtitle.
- *  The value is 12.5sp so it recedes behind the label: the label is what the
- *  user is choosing, the value is only the current state. */
+/** label / current value / chevron — one line, 52dp, no role subtitle.
+ *  Same metrics as [SettingsValueRow] (14.5sp medium label, 13sp value). */
 @Composable
 private fun DefaultModelRow(
     icon: ImageVector,
@@ -678,18 +679,22 @@ private fun DefaultModelRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .heightIn(min = 56.dp)
-            .padding(start = SectionDesign.RowHorizontalPadding, end = 12.dp),
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ModelGroupGlyph(icon)
         Spacer(Modifier.width(12.dp))
-        Text(text = label, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+        Text(
+            text = label,
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
         Spacer(Modifier.weight(1f))
         Text(
             text = value,
-            fontSize = 12.5.sp,
-            letterSpacing = 0.2.sp,
+            fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
@@ -697,8 +702,8 @@ private fun DefaultModelRow(
         Icon(
             imageVector = AppIcons.KeyboardArrowRight,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-            modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.32f),
+            modifier = Modifier.size(14.dp),
         )
     }
 }
@@ -710,7 +715,7 @@ private fun DefaultSlotPickerRow(label: String, selected: Boolean, onClick: () -
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .heightIn(min = 56.dp)
+            .heightIn(min = 52.dp)
             .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -840,7 +845,7 @@ private fun LazyListScope.agentLoopModelsSectionItems(
                     stringResource(R.string.agent_loop_models_model_count_plural, resolvedCount)
                 }
                 Column {
-                    if (index != 0) SectionDividerInsetCard()
+                    if (index != 0) SectionDividerInsetCard(46.dp)
                     Box(
                         modifier = Modifier.cardRow(
                             isFirst = index == 0,
@@ -873,7 +878,7 @@ private fun LazyListScope.agentLoopModelsSectionItems(
                     ?.label
                 val absIndex = pinnedGroups.size + index
                 Column {
-                    if (absIndex != 0) SectionDividerInsetCard()
+                    if (absIndex != 0) SectionDividerInsetCard(46.dp)
                     Box(
                         modifier = Modifier.cardRow(
                             isFirst = absIndex == 0,
@@ -901,7 +906,7 @@ private fun LazyListScope.agentLoopModelsSectionItems(
     // same card, so the section reads as one list with two ways to extend it.
     item("agent_loop_add_models") {
         Column {
-            SectionDividerInsetCard()
+            SectionDividerInsetCard(46.dp)
             Box(modifier = Modifier.cardRow(isFirst = false, isLast = false)) {
                 ModelGroupsActionRow(
                     label = stringResource(R.string.agent_loop_section_add_models),
@@ -912,7 +917,7 @@ private fun LazyListScope.agentLoopModelsSectionItems(
     }
     item("agent_loop_add_groups") {
         Column {
-            SectionDividerInsetCard()
+            SectionDividerInsetCard(46.dp)
             Box(modifier = Modifier.cardRow(isFirst = false, isLast = true)) {
                 ModelGroupsActionRow(
                     label = stringResource(R.string.agent_loop_section_add_groups),
@@ -946,7 +951,7 @@ private fun AgentLoopRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 4.dp)
+            .padding(start = 6.dp, end = 12.dp, top = 9.dp, bottom = 9.dp)
             .heightIn(min = 52.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -965,17 +970,18 @@ private fun AgentLoopRow(
         }
         ModelGroupGlyph(icon)
         Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = title,
-                fontSize = 15.sp,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             if (!subtitle.isNullOrEmpty()) {
                 Text(
                     text = subtitle,
                     fontSize = 11.5.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
                 )
             }
         }
@@ -1128,8 +1134,8 @@ private fun GroupRow(
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .padding(
-                horizontal = SectionDesign.RowHorizontalPadding,
-                vertical = SectionDesign.RowVerticalPadding,
+                horizontal = 12.dp,
+                vertical = 9.dp,
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1144,7 +1150,7 @@ private fun GroupRow(
                 Icon(
                     imageVector = AppIcons.DragHandle,
                     contentDescription = stringResource(R.string.model_group_detail_drag_to_reorder),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -1159,7 +1165,7 @@ private fun GroupRow(
             ) {
                 Text(
                     text = group.name,
-                    style = MaterialTheme.typography.bodyLarge,
+                    fontSize = 14.5.sp,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -1238,9 +1244,9 @@ private fun GroupRow(
             }
             Text(
                 text = subtitleText,
-                style = MaterialTheme.typography.bodySmall,
+                fontSize = 11.5.sp,
                 color = if (allDisabled) MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
             )
         }
         if (memberProviderTypes.isNotEmpty()) {
@@ -1250,8 +1256,8 @@ private fun GroupRow(
         Icon(
             AppIcons.KeyboardArrowRight,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-            modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.32f),
+            modifier = Modifier.size(14.dp),
         )
     }
 }

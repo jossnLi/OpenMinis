@@ -183,7 +183,10 @@ fun ModelGroupDetailScreen(
             item("top_gap") { Spacer(Modifier.height(SectionDesign.FirstSectionTopGap)) }
 
             // ── Name ────────────────────────────────────────────────────
-            item("name_label") { SectionLabel(stringResource(R.string.model_group_detail_name)) }
+            // No SectionLabel here: the card's only row is already labelled
+            // "Name", and stacking a header with the same word over it made the
+            // page open with "名称 / 名称 · 日常". Settings starts a card without
+            // a header the same way.
             item("name_card") {
                 SectionCard {
                     DetailValueRow(
@@ -216,7 +219,7 @@ fun ModelGroupDetailScreen(
                             )
                         },
                     )
-                    SectionDivider()
+                    SectionDivider(12.dp)
                     DetailChoiceRow(
                         label = stringResource(R.string.model_group_detail_load_balance),
                         selected = strategy == RoutingStrategy.loadBalance,
@@ -258,7 +261,7 @@ fun ModelGroupDetailScreen(
                                 )
                             },
                         )
-                        SectionDivider()
+                        SectionDivider(12.dp)
                         DetailChoiceRow(
                             label = stringResource(R.string.model_group_detail_always),
                             selected = fallbackStrategy == FallbackStrategy.always,
@@ -310,7 +313,7 @@ fun ModelGroupDetailScreen(
 
                     ReorderableItem(reorderState, key = entryId) { _ ->
                         Column {
-                            if (index != 0) SectionDividerInsetCard()
+                            if (index != 0) SectionDividerInsetCard(46.dp)
                             Box(
                                 modifier = Modifier.cardRow(
                                     isFirst = index == 0,
@@ -396,7 +399,7 @@ fun ModelGroupDetailScreen(
 
                 item("members_add") {
                     Column {
-                        SectionDividerInsetCard()
+                        SectionDividerInsetCard(46.dp)
                         Box(modifier = Modifier.cardRow(isFirst = false, isLast = true)) {
                             DetailActionRow(
                                 label = stringResource(R.string.model_group_detail_add_models),
@@ -428,14 +431,14 @@ fun ModelGroupDetailScreen(
                         },
                     )
                     if (reasoningEnabled) {
-                        SectionDivider()
+                        SectionDivider(12.dp)
                         DetailValueRow(
                             label = stringResource(R.string.model_group_detail_intensity),
                             value = thinkingLevelLabel(defaultThinkingLevel ?: ThinkingLevel.MEDIUM),
                             onClick = { showThinkingPicker = true },
                         )
                     }
-                    SectionDivider()
+                    SectionDivider(12.dp)
                     val contextEnabled = contextLimitTokens != null
                     DetailSwitchRow(
                         label = stringResource(R.string.model_group_detail_limit_context_window),
@@ -468,7 +471,7 @@ fun ModelGroupDetailScreen(
                         },
                     )
                     if (contextEnabled) {
-                        SectionDivider()
+                        SectionDivider(12.dp)
                         DetailValueRow(
                             label = stringResource(R.string.model_group_detail_max_context),
                             value = contextLimitLabel(contextLimitTokens),
@@ -691,23 +694,28 @@ fun ModelGroupDetailScreen(
 
 // ── Row primitives ────────────────────────────────────────────────────────
 
-/** Label left, current value right, chevron. 56dp, one line, no role subtitle. */
+/** Label left, current value right, chevron. 52dp, one line — same row rhythm
+ *  as [SettingsValueRow] so this page reads as part of Settings. */
 @Composable
 private fun DetailValueRow(label: String, value: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .heightIn(min = 56.dp)
-            .padding(start = SectionDesign.RowHorizontalPadding, end = 12.dp),
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text = label, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+        Text(
+            text = label,
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
         Spacer(Modifier.weight(1f))
         Text(
             text = value,
-            fontSize = 12.5.sp,
-            letterSpacing = 0.2.sp,
+            fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -716,14 +724,15 @@ private fun DetailValueRow(label: String, value: String, onClick: () -> Unit) {
         Icon(
             imageVector = AppIcons.KeyboardArrowRight,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-            modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.32f),
+            modifier = Modifier.size(14.dp),
         )
     }
 }
 
 /** One option of a mutually exclusive pair. The tick replaces a radio control:
- *  two rows need a state, not a second visual language. */
+ *  two rows need a state, not a second visual language. 20dp boxed tick in the
+ *  accent colour, identical to [SettingsChoiceRow]. */
 @Composable
 private fun DetailChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
@@ -731,27 +740,30 @@ private fun DetailChoiceRow(label: String, selected: Boolean, onClick: () -> Uni
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .heightIn(min = 52.dp)
-            .padding(start = SectionDesign.RowHorizontalPadding, end = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
-            fontSize = 15.sp,
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
         if (selected) {
             Icon(
-                imageVector = AppIcons.Check,
+                imageVector = AppIcons.CheckBox,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
             )
         }
     }
 }
 
-/** Switch row: the whole row is the hit target, not just the thumb. */
+/** Switch row: the whole row is the hit target, not just the thumb.
+ *  [SettingsSwitch] keeps Material's 48dp interaction floor from inflating
+ *  the row, so it stays level with the 52dp rows around it. */
 @Composable
 private fun DetailSwitchRow(
     label: String,
@@ -762,21 +774,24 @@ private fun DetailSwitchRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onCheckedChange(!checked) }
-            .heightIn(min = 56.dp)
-            .padding(start = SectionDesign.RowHorizontalPadding, end = 12.dp),
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
-            fontSize = 15.sp,
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        SettingsSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
-/** A model inside the group: drag handle, glyph, name, provider, quota. */
+/** A model inside the group: drag handle, glyph, name, provider, quota.
+ *  Text metrics follow [SettingsRow] (14.5sp medium title, 11.5sp caption at
+ *  α.62) so the member list has the same weight as every other settings card. */
 @Composable
 private fun MemberRow(
     title: String,
@@ -790,8 +805,8 @@ private fun MemberRow(
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (dimmed) 0.45f else 1f)
-            .heightIn(min = 56.dp)
-            .padding(start = 6.dp, end = 12.dp),
+            .heightIn(min = 52.dp)
+            .padding(start = 6.dp, end = 12.dp, top = 9.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // T198: the handle must be an IconButton — a bare Icon has no pointer
@@ -800,7 +815,7 @@ private fun MemberRow(
             Icon(
                 imageVector = AppIcons.DragHandle,
                 contentDescription = stringResource(R.string.model_group_detail_drag_to_reorder),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                 modifier = Modifier.size(18.dp),
             )
         }
@@ -812,10 +827,11 @@ private fun MemberRow(
             modifier = Modifier.size(20.dp),
         )
         Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = title,
-                fontSize = 15.sp,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -824,7 +840,8 @@ private fun MemberRow(
                 Text(
                     text = subtitle,
                     fontSize = 11.5.sp,
-                    color = subtitleTint ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = subtitleTint
+                        ?: MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -893,7 +910,8 @@ private fun DetailMembersEmpty(onAddModels: () -> Unit) {
     }
 }
 
-/** "＋ Label ›" row that closes the members card. */
+/** "＋ Label ›" row that closes the members card. The plus sits in a 22dp box so
+ *  its label lands on the same x as a [SettingsRow] title with a leading icon. */
 @Composable
 private fun DetailActionRow(label: String, onClick: () -> Unit) {
     Row(
@@ -901,10 +919,10 @@ private fun DetailActionRow(label: String, onClick: () -> Unit) {
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .heightIn(min = 52.dp)
-            .padding(horizontal = SectionDesign.RowHorizontalPadding),
+            .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(modifier = Modifier.size(23.dp), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.size(22.dp), contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = AppIcons.Add,
                 contentDescription = null,
@@ -915,15 +933,16 @@ private fun DetailActionRow(label: String, onClick: () -> Unit) {
         Spacer(Modifier.width(12.dp))
         Text(
             text = label,
-            fontSize = 15.sp,
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
         Icon(
             imageVector = AppIcons.KeyboardArrowRight,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-            modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.32f),
+            modifier = Modifier.size(14.dp),
         )
     }
 }
@@ -938,12 +957,13 @@ private fun DetailDestructiveRow(label: String, onClick: () -> Unit) {
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .heightIn(min = 52.dp)
-            .padding(horizontal = SectionDesign.RowHorizontalPadding),
+            .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
-            fontSize = 15.sp,
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.error,
             modifier = Modifier.weight(1f),
         )
