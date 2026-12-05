@@ -397,6 +397,10 @@ private fun PermissionRow(
         SettingsRow(
             title = toolTitle(tool),
             subtitle = tool.toolName,
+            // [perm-icons] Each privacy tool used to be a bare label, so the
+            // list read as a table of CLI tokens. The glyph is what the tool
+            // touches, not what it does to it.
+            icon = toolIcon(tool.toolName),
             onClick = { expanded = true },
             // [T-android-perm-row-affordance] Same dropdown affordance as
             // AgentPolicyRow — this row opens the same tri-state menu, so it gets
@@ -462,6 +466,22 @@ private fun toolTitleRes(toolName: String): Int = when (toolName) {
     "a11y_cli" -> R.string.perm_tool_a11y_cli
     "shizuku_cli" -> R.string.perm_tool_shizuku_cli
     else -> 0
+}
+
+/**
+ * [perm-icons] What the tool reaches for. Before this the privacy list was
+ * label + CLI token + value, which made the most-read section of the page the
+ * only one in Settings without a leading glyph.
+ */
+private fun toolIcon(toolName: String): ImageVector = when (toolName) {
+    "calendar" -> AppIcons.CalendarMonth
+    "location" -> AppIcons.LocationOn
+    "clipboard" -> AppIcons.Clipboard
+    "contacts" -> AppIcons.Contacts
+    "photos" -> AppIcons.PhotoLibrary
+    "a11y_cli" -> AppIcons.Accessibility
+    "shizuku_cli" -> AppIcons.Fingerprint
+    else -> AppIcons.Extension
 }
 
 @Composable

@@ -237,7 +237,10 @@ private val ShizukuCapabilities: List<ShizukuCapability> = listOf(
     ShizukuCapability("package", R.string.shizuku_cap_package_desc, AppIcons.Apps),
     ShizukuCapability("permission", R.string.shizuku_cap_permission_desc, AppIcons.Lock),
     ShizukuCapability("activity", R.string.shizuku_cap_activity_desc, AppIcons.Launch),
-    ShizukuCapability("display", R.string.shizuku_cap_display_desc, AppIcons.Fullscreen),
+    // [perm-icons] display was the fullscreen glyph (four arrows pointing out),
+    // which reads "go fullscreen"; this capability is resolution, density and
+    // refresh rate, i.e. the size of the thing.
+    ShizukuCapability("display", R.string.shizuku_cap_display_desc, AppIcons.FormatSize),
     ShizukuCapability("settings", R.string.shizuku_cap_settings_desc, AppIcons.Tune),
     ShizukuCapability("user", R.string.shizuku_cap_user_desc, AppIcons.Person),
     ShizukuCapability("network", R.string.shizuku_cap_network_desc, AppIcons.Wifi),

@@ -97,6 +97,14 @@ object AppIcons {
     val Code: ImageVector by lazy { mono("Code", "m16 18 6-6-6-6", "m8 6-6 6 6 6") }
     val Compress: ImageVector by lazy { mono("Compress", "m15 15 6 6m-6-6v4.8m0-4.8h4.8", "M9 19.8V15m0 0H4.2M9 15l-6 6", "M15 4.2V9m0 0h4.8M15 9l6-6", "M9 4.2V9m0 0H4.2M9 9 3 3") }
     val Computer: ImageVector by lazy { mono("Computer", "M4,3h16a2,2 0 0,1 2,2v10a2,2 0 0,1 -2,2h-16a2,2 0 0,1 -2,-2v-10a2,2 0 0,1 2,-2Z", "M8,21 L16,21", "M12,17 L12,21") }
+    // [perm-icons] Four glyphs the permission / background pages were missing.
+    // Same 24 grid, 2.4 stroke and round caps as the rest of the set — they were
+    // standing in for these with copy / group / map / expand arrows, which read
+    // as verbs the rows do not perform.
+    val Clipboard: ImageVector by lazy { mono("Clipboard", "M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2", "M9,2h6a1,1 0 0,1 1,1v2a1,1 0 0,1 -1,1h-6a1,1 0 0,1 -1,-1v-2a1,1 0 0,1 1,-1Z") }
+    val Contacts: ImageVector by lazy { mono("Contacts", "M5,3h14a2,2 0 0,1 2,2v14a2,2 0 0,1 -2,2h-14a2,2 0 0,1 -2,-2v-14a2,2 0 0,1 2,-2Z", "M9.5,10.5a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0", "M7.5 16.5c.9-1.9 2.5-2.9 4.5-2.9s3.6 1 4.5 2.9") }
+    val LocationOn: ImageVector by lazy { mono("LocationOn", "M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0", "M9,10a3,3 0 1,0 6,0a3,3 0 1,0 -6,0") }
+    val DynamicIsland: ImageVector by lazy { mono("DynamicIsland", "M6,2h12a2,2 0 0,1 2,2v16a2,2 0 0,1 -2,2h-12a2,2 0 0,1 -2,-2v-16a2,2 0 0,1 2,-2Z", "M9.5,5.6h5a1.6,1.6 0 0,1 1.6,1.6v0a1.6,1.6 0 0,1 -1.6,1.6h-5a1.6,1.6 0 0,1 -1.6,-1.6v0a1.6,1.6 0 0,1 1.6,-1.6Z") }
     val ContentCopy: ImageVector by lazy { mono("ContentCopy", "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2", "M10,8h10a2,2 0 0,1 2,2v10a2,2 0 0,1 -2,2h-10a2,2 0 0,1 -2,-2v-10a2,2 0 0,1 2,-2Z") }
     val CreateNewFolder: ImageVector by lazy { mono("CreateNewFolder", "M12 10v6", "M9 13h6", "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z") }
     val DarkMode: ImageVector by lazy { mono("DarkMode", "M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401") }

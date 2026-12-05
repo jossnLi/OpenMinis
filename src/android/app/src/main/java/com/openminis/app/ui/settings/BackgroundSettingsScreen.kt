@@ -173,8 +173,11 @@ fun BackgroundSettingsScreen(onBack: () -> Unit) {
             // The unsupported case used to be a footer paragraph under a row
             // that could not move; as a subtitle it sits on the dead switch it
             // is explaining.
+            // [perm-icons] Was Fullscreen (four expand arrows), which reads as
+            // "make it bigger"; the feature is the pill at the top of the
+            // screen, so the glyph is now a phone with that pill.
             SettingsSwitchRow(
-                icon = AppIcons.Fullscreen,
+                icon = AppIcons.DynamicIsland,
                 title = stringResource(R.string.settings_dynamic_island),
                 subtitle = if (!dynamicIslandCapable) {
                     stringResource(R.string.settings_dynamic_island_unsupported)
@@ -258,7 +261,10 @@ fun BackgroundSettingsScreen(onBack: () -> Unit) {
                 footer = stringResource(R.string.rom_autostart_section_footer, vendor.displayName),
             ) {
                 SettingsRow(
-                    icon = AppIcons.PhoneAndroid,
+                    // [perm-icons] PhoneAndroid said "a phone", which is also
+                    // what the Shizuku device row says; autostart is about
+                    // coming back after a reboot.
+                    icon = AppIcons.RestartAlt,
                     title = stringResource(R.string.rom_autostart_row_title),
                     subtitle = stringResource(
                         R.string.rom_autostart_row_subtitle,
