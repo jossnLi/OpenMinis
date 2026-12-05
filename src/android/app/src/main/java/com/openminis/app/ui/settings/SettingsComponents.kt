@@ -282,16 +282,21 @@ fun SettingsSection(
             )
         }
 
-        val shape = RoundedCornerShape(13.dp)
+        // [T-appearance-paper-card] The card is a REGION OF THE PAPER, not a
+        // brighter panel on top of it: it fills with `surface` (the same tone as
+        // the page) and is separated only by a 0.5dp ink hairline. Filling it
+        // with `surfaceContainerLow` (#FFFFFF) is what made the old page read as
+        // white stickers floating on a warm ground.
+        val shape = RoundedCornerShape(16.dp)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .clip(shape)
-                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .background(MaterialTheme.colorScheme.surface)
                 .border(
                     width = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                     shape = shape,
                 ),
             content = content,
@@ -302,7 +307,7 @@ fun SettingsSection(
                 text = footer,
                 fontSize = 11.5.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
                 lineHeight = 16.sp,
             )
         }
@@ -321,7 +326,9 @@ fun SettingsRow(
     title: String,
     subtitle: String? = null,
     icon: ImageVector? = null,
-    iconColor: Color = MaterialTheme.colorScheme.primary,
+    // [T-appearance-ink-icons] One ink for every glyph; state is carried by
+    // opacity, not hue. Callers that own a brand colour pass it explicitly.
+    iconColor: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
     onClick: (() -> Unit)? = null,
     showChevron: Boolean = onClick != null,
     showDivider: Boolean = true,
@@ -345,7 +352,7 @@ fun SettingsRow(
                         else -> Modifier
                     },
                 )
-                .padding(horizontal = 12.dp, vertical = 9.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
@@ -369,6 +376,7 @@ fun SettingsRow(
                     text = title,
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.Medium,
+                    lineHeight = 18.sp,
                     color = titleColor,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -377,6 +385,7 @@ fun SettingsRow(
                     Text(
                         text = subtitle,
                         fontSize = 11.5.sp,
+                        lineHeight = 14.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
@@ -407,7 +416,7 @@ fun SettingsRow(
                     .fillMaxWidth()
                     .padding(start = insetStart)
                     .height(0.5.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.075f)),
             )
         }
     }
@@ -421,7 +430,7 @@ fun SettingsSwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     icon: ImageVector? = null,
-    iconColor: Color = MaterialTheme.colorScheme.primary,
+    iconColor: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
     enabled: Boolean = true,
     showDivider: Boolean = true,
 ) {
@@ -451,7 +460,7 @@ fun SettingsValueRow(
     value: String,
     subtitle: String? = null,
     icon: ImageVector? = null,
-    iconColor: Color = MaterialTheme.colorScheme.primary,
+    iconColor: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
     valueColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     onClick: (() -> Unit)? = null,
     showDivider: Boolean = true,
@@ -491,7 +500,7 @@ fun SettingsChoiceRow(
                 .fillMaxWidth()
                 .heightIn(min = 52.dp)
                 .clickable(onClick = onSelect)
-                .padding(horizontal = 12.dp, vertical = 9.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (leading != null) {
@@ -502,6 +511,7 @@ fun SettingsChoiceRow(
                 title,
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.Medium,
+                lineHeight = 18.sp,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
@@ -509,7 +519,9 @@ fun SettingsChoiceRow(
                 Icon(
                     AppIcons.CheckBox,
                     contentDescription = "Selected",
-                    tint = MaterialTheme.colorScheme.primary,
+                    // [T-appearance-ink-icons] Selection is ink at a higher
+                    // opacity, not a blue tick — one colour for the whole page.
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -520,7 +532,7 @@ fun SettingsChoiceRow(
                     .fillMaxWidth()
                     .padding(start = if (leading != null) 46.dp else 12.dp)
                     .height(0.5.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.075f)),
             )
         }
     }
@@ -537,8 +549,79 @@ fun SettingsCardBlock(
 ) {
     Column(
         modifier = modifier
-            .padding(horizontal = 12.dp, vertical = 9.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
             .fillMaxWidth(),
         content = content,
     )
+}
+
+// ─── Segmented control ─────────────────────────────────────────────────────────
+
+/**
+ * [T-appearance-segmented] Three-up (or N-up) segmented picker used by the
+ * Appearance page for 主题 and 回车键 — the two settings that are a *choice of
+ * mode* rather than a list of destinations.
+ *
+ * iOS uses the same control (`Picker(.segmented)`), and rendering them as rows
+ * with check marks made those two groups read like navigation while the rest of
+ * the page was switches. The pill sits on a 4% ink track so it still separates
+ * from the card, which — after [SettingsSection] became paper-on-paper — no
+ * longer has a fill of its own to sit on.
+ */
+@Composable
+fun SettingsSegmented(
+    items: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.055f)
+    val pill = MaterialTheme.colorScheme.surfaceContainerHigh
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(track)
+            .padding(3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items.forEachIndexed { index, label ->
+            val selected = index == selectedIndex
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(28.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .then(
+                        if (selected) {
+                            Modifier
+                                .background(pill)
+                                .border(
+                                    width = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+                                    shape = RoundedCornerShape(7.dp),
+                                )
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .clickable { onSelect(index) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.95f)
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
 }

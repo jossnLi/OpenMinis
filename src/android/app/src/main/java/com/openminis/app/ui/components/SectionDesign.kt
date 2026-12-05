@@ -42,9 +42,9 @@ object SectionDesign {
     /** Outer column padding from screen edge. iOS UIKit insets.left/.right = 16. */
     val ScreenHorizontalPadding = 16.dp
 
-    /** Card corner radius. Matches [SettingsSection]'s 13dp so a settings list
+    /** Card corner radius. Matches [SettingsSection]'s 16dp so a settings list
      *  page and the group pages read as the same material. */
-    val CardShape = RoundedCornerShape(13.dp)
+    val CardShape = RoundedCornerShape(16.dp)
 
     /** Hairline around a card. Same 0.5dp @ α.4 outline [SettingsSection] paints:
      *  without it a white card on the warm paper background has no edge and the
@@ -251,8 +251,8 @@ fun SectionDivider(startInset: Dp = SectionDesign.DividerStartInset) {
 fun Modifier.cardRow(isFirst: Boolean, isLast: Boolean): Modifier {
     val shape = when {
         isFirst && isLast -> SectionDesign.CardShape
-        isFirst -> RoundedCornerShape(topStart = 13.dp, topEnd = 13.dp)
-        isLast -> RoundedCornerShape(bottomStart = 13.dp, bottomEnd = 13.dp)
+        isFirst -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+        isLast -> RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
         else -> RectangleShape
     }
     val borderColor = SectionDesign.cardBorderColor()

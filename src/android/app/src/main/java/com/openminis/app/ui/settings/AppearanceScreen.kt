@@ -10,6 +10,24 @@ import android.content.SharedPreferences
 import android.app.LocaleManager
 import android.os.Build
 import android.os.LocaleList
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -257,6 +275,14 @@ fun fontScaleForLevel(level: Int): Float {
     return fontScaleMultipliers[idx]
 }
 
+private data class LaunchRow(val label: String, val icon: ImageVector)
+
+private data class IconOption(
+    val variant: AppIconRepository.Variant,
+    val titleRes: Int,
+    val mipmapRes: Int,
+)
+
 @Composable
 fun AppearanceScreen(
     onBack: () -> Unit,
@@ -286,65 +312,70 @@ fun AppearanceScreen(
 
     val fontsModified = chatInputLevel != 0 || messageLevel != 0 || appBaseLevel != 0
 
-    val tilePurple = Color(0xFF5856D6)
-    val tileBlue = Color(0xFF007AFF)
-    val tileOrange = Color(0xFFFF9500)
-    val tileGreen = Color(0xFF34C759)
-    val tileTeal = Color(0xFF5AC8FA)
+    // [T-appearance-ink-icons] One ink for every glyph on the page; state is
+    // carried by opacity (0.72 idle / 0.82 selected) instead of hue.
+    val inkIcon = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+
+    var showLanguageSheet by remember { mutableStateOf(false) }
+    val currentLanguage = languageOptions.firstOrNull { it.code == selectedLanguage }
+    val currentLanguageLabel = if (currentLanguage == null || currentLanguage.code.isEmpty()) {
+        stringResource(R.string.appearance_theme_system)
+    } else {
+        currentLanguage.label
+    }
 
     SettingsScaffold(title = stringResource(R.string.appearance_title), onBack = onBack) {
 
-        // -- Theme --
-        // Each row carries its own leading icon + tile colour, mirroring the
-        // Provider / Permissions screens. Earlier only the first row had an
-        // icon and rows 2–3 fell through to a 24dp Spacer, which read as a
-        // visual hiccup at the section boundary.
+        // -- Theme + Language --
+        // [T-appearance-segmented] Theme is a three-way MODE, not three
+        // destinations, so it renders as a segmented control. Language stays a
+        // row because it opens a picker sheet.
         SettingsSection(
             header = stringResource(R.string.appearance_section_theme),
             footer = stringResource(R.string.appearance_theme_footer),
         ) {
-            data class ThemeRow(val label: String, val icon: ImageVector, val tint: Color)
-            val themeRows = listOf(
-                ThemeRow(stringResource(R.string.appearance_theme_system), AppIcons.BrightnessAuto, tilePurple),
-                ThemeRow(stringResource(R.string.appearance_theme_light), AppIcons.LightMode, tileOrange),
-                ThemeRow(stringResource(R.string.appearance_theme_dark), AppIcons.DarkMode, tilePurple),
+            SettingsSegmented(
+                items = listOf(
+                    stringResource(R.string.appearance_theme_system),
+                    stringResource(R.string.appearance_theme_light),
+                    stringResource(R.string.appearance_theme_dark),
+                ),
+                selectedIndex = themeMode,
+                onSelect = {
+                    themeMode = it
+                    prefs.edit().putInt(KEY_THEME_MODE, it).apply()
+                    onThemeChanged(it)
+                },
             )
-            themeRows.forEachIndexed { idx, row ->
-                SettingsChoiceRow(
-                    title = row.label,
-                    selected = themeMode == idx,
-                    onSelect = {
-                        themeMode = idx
-                        prefs.edit().putInt(KEY_THEME_MODE, idx).apply()
-                        onThemeChanged(idx)
-                    },
-                    leading = {
-                        androidx.compose.material3.Icon(
-                            row.icon,
-                            contentDescription = null,
-                            tint = row.tint,
-                        )
-                    },
-                    showDivider = idx < themeRows.size - 1,
-                )
-            }
+            SettingsRow(
+                title = stringResource(R.string.appearance_language_row),
+                icon = AppIcons.Public,
+                iconColor = inkIcon,
+                onClick = { showLanguageSheet = true },
+                showDivider = false,
+                trailing = {
+                    Text(
+                        text = currentLanguageLabel,
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.9f),
+                        maxLines = 1,
+                    )
+                },
+            )
         }
 
         // -- Launch Session --
-        // Same per-row icon treatment as the Theme section. Bolt = Auto
-        // (system picks), History = Last Session (revisit), ChatBubble =
-        // New Chat (compose), Home = Home screen.
+        // Auto = Psychology (the app decides), Last = History, New = AddComment,
+        // Home = Home. Icons are ink; the check mark carries the selection.
         SettingsSection(
             header = stringResource(R.string.appearance_section_launch),
             footer = stringResource(R.string.appearance_launch_footer),
         ) {
-            data class LaunchRow(val label: String, val icon: ImageVector, val tint: Color)
             val launchRows = listOf(
-                LaunchRow(stringResource(R.string.appearance_launch_auto), AppIcons.Bolt, tileBlue),
-                LaunchRow(stringResource(R.string.appearance_launch_last), AppIcons.History, tileTeal),
-                LaunchRow(stringResource(R.string.appearance_launch_new), AppIcons.Chat, tileGreen),
-                // Use Chat for consistency
-                LaunchRow(stringResource(R.string.appearance_launch_home), AppIcons.Home, tileBlue),
+                LaunchRow(stringResource(R.string.appearance_launch_auto), AppIcons.Psychology),
+                LaunchRow(stringResource(R.string.appearance_launch_last), AppIcons.History),
+                LaunchRow(stringResource(R.string.appearance_launch_new), AppIcons.AddComment),
+                LaunchRow(stringResource(R.string.appearance_launch_home), AppIcons.Home),
             )
             launchRows.forEachIndexed { idx, row ->
                 SettingsChoiceRow(
@@ -355,171 +386,53 @@ fun AppearanceScreen(
                         prefs.edit().putInt(KEY_LAUNCH_SESSION, idx).apply()
                     },
                     leading = {
-                        androidx.compose.material3.Icon(
+                        Icon(
                             row.icon,
                             contentDescription = null,
-                            tint = row.tint,
+                            tint = inkIcon,
+                            modifier = Modifier.size(22.dp),
                         )
                     },
-                    showDivider = idx < launchRows.size - 1,
+                    showDivider = idx < launchRows.lastIndex,
                 )
             }
         }
 
-        // -- Return Key (mirrors iOS AppearanceSettingsView stringResource(R.string.appearance_section_return_key) section) --
-        // 0=Newline (default), 1=Send. Hardware Shift+Enter always inserts a
-        // newline regardless of this setting — matches iOS behavior and
-        // overrides the read in ChatScreen's onKeyEvent handler.
+        // -- Input --
+        // Return key is a two-way mode (segmented); auto-focus and stop-confirm
+        // are behaviours, so they stay switches in the same card.
         SettingsSection(
-            header = stringResource(R.string.appearance_section_return_key),
+            header = stringResource(R.string.appearance_section_input),
             footer = stringResource(R.string.appearance_return_key_footer),
         ) {
-            data class ReturnRow(val label: String, val value: Int)
-            val returnRows = listOf(
-                ReturnRow(stringResource(R.string.appearance_return_key_newline), 0),
-                ReturnRow(stringResource(R.string.appearance_return_key_send), 1),
-            )
-            returnRows.forEachIndexed { idx, row ->
-                SettingsChoiceRow(
-                    title = row.label,
-                    selected = returnKeyBehavior == row.value,
-                    onSelect = {
-                        returnKeyBehavior = row.value
-                        prefs.edit().putInt(KEY_RETURN_KEY_BEHAVIOR, row.value).apply()
-                    },
-                    leading = {
-                        if (idx == 0) {
-                            androidx.compose.material3.Icon(
-                                AppIcons.KeyboardReturn,
-                                contentDescription = null,
-                                tint = tilePurple,
-                            )
-                        } else {
-                            androidx.compose.material3.Icon(
-                                AppIcons.Send,
-                                contentDescription = null,
-                                tint = tileGreen,
-                            )
-                        }
-                    },
-                    showDivider = idx < returnRows.size - 1,
-                )
-            }
-        }
-
-        // -- Keep Screen Awake --
-        // Holds FLAG_KEEP_SCREEN_ON on the activity window while any session
-        // has an active task (mirrors iOS UIApplication.isIdleTimerDisabled
-        // pattern in KeepScreenAwakeController). Default off — battery cost
-        // is real and most users don't need it.
-        SettingsSection(
-            header = stringResource(R.string.appearance_section_keep_awake),
-            footer = stringResource(R.string.appearance_keep_awake_footer),
-        ) {
-            SettingsSwitchRow(
-                icon = AppIcons.ScreenLockPortrait,
-                iconColor = tileGreen,
-                title = stringResource(R.string.appearance_keep_awake_title),
-                checked = keepScreenAwake,
-                onCheckedChange = {
-                    keepScreenAwake = it
-                    prefs.edit().putBoolean(KEY_KEEP_SCREEN_AWAKE, it).apply()
+            SettingsSegmented(
+                items = listOf(
+                    stringResource(R.string.appearance_return_key_newline),
+                    stringResource(R.string.appearance_return_key_send),
+                ),
+                selectedIndex = returnKeyBehavior,
+                onSelect = {
+                    returnKeyBehavior = it
+                    prefs.edit().putInt(KEY_RETURN_KEY_BEHAVIOR, it).apply()
                 },
-                showDivider = false,
             )
-        }
-
-        // -- Tool Status Bar --
-        SettingsSection(
-            header = stringResource(R.string.appearance_section_tool_preview),
-            footer = stringResource(R.string.appearance_tool_preview_footer),
-        ) {
             SettingsSwitchRow(
-                icon = AppIcons.Visibility,
-                iconColor = tileTeal,
-                title = stringResource(R.string.appearance_tool_preview_title),
-                checked = toolPreview,
-                onCheckedChange = {
-                    toolPreview = it
-                    prefs.edit().putBoolean(KEY_TOOL_PREVIEW, it).apply()
-                },
-                showDivider = false,
-            )
-        }
-
-        // [T-port-fold-tools] -- Tool Calls --
-        // Fold a run of consecutive tool calls into one "Ran N tools" line.
-        // An open chat re-folds at once through its prefs listener.
-        SettingsSection(
-            header = stringResource(R.string.tool_fold_section),
-            footer = stringResource(R.string.tool_fold_setting_footer),
-        ) {
-            SettingsSwitchRow(
-                icon = AppIcons.UnfoldLess,
-                iconColor = tileTeal,
-                title = stringResource(R.string.tool_fold_setting_title),
-                checked = foldTools,
-                onCheckedChange = {
-                    foldTools = it
-                    prefs.edit().putBoolean(KEY_FOLD_TOOLS, it).apply()
-                },
-                showDivider = false,
-            )
-        }
-
-        // [T-thinking-auto-expand-toggle] -- Deep Thinking --
-        // Whether a NEW streaming thinking block opens expanded (historical
-        // behavior, default ON) or stays collapsed. Only affects the streaming
-        // auto-expand; manual taps always work either way. Mirrors iOS
-        // AppearanceSettingsView "Deep Thinking" section.
-        SettingsSection(
-            header = stringResource(R.string.appearance_section_deep_thinking),
-            footer = stringResource(R.string.appearance_auto_expand_thinking_footer),
-        ) {
-            SettingsSwitchRow(
-                icon = AppIcons.Memory,
-                iconColor = tilePurple,
-                title = stringResource(R.string.appearance_auto_expand_thinking_title),
-                checked = autoExpandThinking,
-                onCheckedChange = {
-                    autoExpandThinking = it
-                    prefs.edit().putBoolean(KEY_AUTO_EXPAND_THINKING, it).apply()
-                },
-                showDivider = false,
-            )
-        }
-
-        // [T-keyboard-auto-pop default flip] -- Auto-Focus After Reply --
-        // Default ON — most users want the composer ready for a follow-up
-        // immediately after the model finishes.
-        SettingsSection(
-            header = stringResource(R.string.appearance_section_auto_focus_after_reply),
-            footer = stringResource(R.string.appearance_auto_focus_after_reply_footer),
-        ) {
-            SettingsSwitchRow(
-                icon = AppIcons.Keyboard,
-                iconColor = tileBlue,
+                icon = AppIcons.TextFields,
+                iconColor = inkIcon,
                 title = stringResource(R.string.appearance_auto_focus_after_reply_title),
+                subtitle = stringResource(R.string.appearance_auto_focus_after_reply_subtitle_short),
                 checked = autoFocusAfterReply,
                 onCheckedChange = {
                     autoFocusAfterReply = it
                     prefs.edit().putBoolean(KEY_AUTO_FOCUS_AFTER_REPLY, it).apply()
                 },
-                showDivider = false,
+                showDivider = true,
             )
-        }
-
-        // -- Confirm Before Stopping (T-stop-confirm) --
-        // The composer's stop button asks "Stop this task?" first. Default OFF
-        // since [T-stop-mode-longpress]; same key and default as iOS Settings >
-        // Appearance, also switched from the stop button's long-press.
-        SettingsSection(
-            footer = stringResource(R.string.appearance_confirm_before_stopping_footer),
-        ) {
             SettingsSwitchRow(
                 icon = AppIcons.StopCircle,
-                iconColor = Color(0xFFFF3B30),
+                iconColor = inkIcon,
                 title = stringResource(R.string.appearance_confirm_before_stopping_title),
+                subtitle = stringResource(R.string.appearance_confirm_before_stopping_subtitle_short),
                 checked = confirmBeforeStopping,
                 onCheckedChange = {
                     confirmBeforeStopping = it
@@ -529,17 +442,71 @@ fun AppearanceScreen(
             )
         }
 
-        // -- Chat Title (T-chat-title-pill) --
-        // Sticky session-title pill that appears at the top of the chat
-        // when the user scrolls back through history. Default ON; toggle
-        // also reachable via `minis-config set appearance.show_chat_title`.
+        // -- Tools --
         SettingsSection(
-            header = stringResource(R.string.appearance_section_chat_title),
-            footer = stringResource(R.string.appearance_show_chat_title_footer),
+            header = stringResource(R.string.appearance_section_tools),
+            footer = stringResource(R.string.appearance_tool_group_footer),
         ) {
             SettingsSwitchRow(
-                icon = AppIcons.Chat,
-                iconColor = tileBlue,
+                icon = AppIcons.Visibility,
+                iconColor = inkIcon,
+                title = stringResource(R.string.appearance_tool_preview_title),
+                subtitle = stringResource(R.string.appearance_tool_preview_subtitle_short),
+                checked = toolPreview,
+                onCheckedChange = {
+                    toolPreview = it
+                    prefs.edit().putBoolean(KEY_TOOL_PREVIEW, it).apply()
+                },
+                showDivider = true,
+            )
+            SettingsSwitchRow(
+                icon = AppIcons.UnfoldLess,
+                iconColor = inkIcon,
+                title = stringResource(R.string.tool_fold_setting_title),
+                subtitle = stringResource(R.string.tool_fold_setting_subtitle_short),
+                checked = foldTools,
+                onCheckedChange = {
+                    foldTools = it
+                    prefs.edit().putBoolean(KEY_FOLD_TOOLS, it).apply()
+                },
+                showDivider = true,
+            )
+            SettingsSwitchRow(
+                icon = AppIcons.Lightbulb,
+                iconColor = inkIcon,
+                title = stringResource(R.string.appearance_auto_expand_thinking_title),
+                subtitle = stringResource(R.string.appearance_auto_expand_thinking_subtitle_short),
+                checked = autoExpandThinking,
+                onCheckedChange = {
+                    autoExpandThinking = it
+                    prefs.edit().putBoolean(KEY_AUTO_EXPAND_THINKING, it).apply()
+                },
+                showDivider = true,
+            )
+            // Kept from the old page: it governs tasks, so it belongs with the
+            // tool switches rather than as a section of its own.
+            SettingsSwitchRow(
+                icon = AppIcons.ScreenLockPortrait,
+                iconColor = inkIcon,
+                title = stringResource(R.string.appearance_keep_awake_title),
+                subtitle = stringResource(R.string.appearance_keep_awake_subtitle_short),
+                checked = keepScreenAwake,
+                onCheckedChange = {
+                    keepScreenAwake = it
+                    prefs.edit().putBoolean(KEY_KEEP_SCREEN_AWAKE, it).apply()
+                },
+                showDivider = false,
+            )
+        }
+
+        // -- Session --
+        SettingsSection(
+            header = stringResource(R.string.appearance_section_session),
+            footer = stringResource(R.string.appearance_session_group_footer),
+        ) {
+            SettingsSwitchRow(
+                icon = AppIcons.PushPin,
+                iconColor = inkIcon,
                 title = stringResource(R.string.appearance_show_chat_title),
                 subtitle = stringResource(R.string.appearance_show_chat_title_subtitle),
                 checked = showChatTitle,
@@ -547,20 +514,11 @@ fun AppearanceScreen(
                     showChatTitle = it
                     prefs.edit().putBoolean(KEY_SHOW_CHAT_TITLE, it).apply()
                 },
-                showDivider = false,
+                showDivider = true,
             )
-        }
-
-        // -- Auto-Grouping (T-android-auto-grouping) --
-        // Rides the title-generation call, so enabling it costs no extra
-        // request. Port of iOS ContentView's "Grouping" section.
-        SettingsSection(
-            header = stringResource(R.string.appearance_section_grouping),
-            footer = stringResource(R.string.appearance_auto_grouping_footer),
-        ) {
             SettingsSwitchRow(
                 icon = AppIcons.Folder,
-                iconColor = tileBlue,
+                iconColor = inkIcon,
                 title = stringResource(R.string.appearance_auto_grouping),
                 subtitle = stringResource(R.string.appearance_auto_grouping_subtitle),
                 checked = autoGrouping,
@@ -573,47 +531,43 @@ fun AppearanceScreen(
         }
 
         // -- Font Size --
+        // [T-appearance-font-preview] A live sample sits above the three rails
+        // so the sliders stop being abstract numbers: the bubble re-renders at
+        // the message scale on every change.
         SettingsSection(
             header = stringResource(R.string.appearance_section_font_size),
             footer = stringResource(R.string.appearance_font_size_footer),
         ) {
-            SettingsRow(
-                icon = AppIcons.FormatSize,
-                iconColor = tileOrange,
-                title = stringResource(R.string.appearance_font_scale_title),
-                subtitle = stringResource(R.string.appearance_font_scale_subtitle),
-                onClick = null,
-                showChevron = false,
-                showDivider = true,
-            )
-            FontScaleSliderRow(
+            FontSizePreview(messageLevel = messageLevel)
+            SectionHairline(inset = 0.dp)
+            FontScaleControl(
                 label = stringResource(R.string.appearance_font_chat_input),
                 level = chatInputLevel,
                 onLevelChange = {
                     chatInputLevel = it
                     prefs.edit().putInt(KEY_FONT_CHAT_INPUT, it).apply()
                 },
-                showDivider = true,
             )
-            FontScaleSliderRow(
+            SectionHairline(inset = 12.dp)
+            FontScaleControl(
                 label = stringResource(R.string.appearance_font_message),
                 level = messageLevel,
                 onLevelChange = {
                     messageLevel = it
                     prefs.edit().putInt(KEY_FONT_MESSAGE, it).apply()
                 },
-                showDivider = true,
             )
-            FontScaleSliderRow(
+            SectionHairline(inset = 12.dp)
+            FontScaleControl(
                 label = stringResource(R.string.appearance_font_app_base),
                 level = appBaseLevel,
                 onLevelChange = {
                     appBaseLevel = it
                     prefs.edit().putInt(KEY_FONT_APP_BASE, it).apply()
                 },
-                showDivider = fontsModified,
             )
             if (fontsModified) {
+                SectionHairline(inset = 12.dp)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -635,23 +589,12 @@ fun AppearanceScreen(
         }
 
         // -- App Icon (T-android-dynamic-app-icon) --
-        // Grid picker mirrors the iOS Settings → Appearance → App Icon
-        // section but uses a 3-column grid layout per spec. Each tile is
-        // an adaptive-icon preview (loaded as Bitmap via ResourcesCompat
-        // since painterResource can't decode mipmap-anydpi-v26 XMLs);
-        // the currently-selected tile gets a checkmark badge in the
-        // top-right corner. Tapping a tile flips the corresponding
-        // activity-alias enabled state via PackageManager — the launcher
-        // refreshes its icon cache within a few seconds.
+        // Grid picker; the selected ring is drawn INSIDE the tile so it does not
+        // double up with the artwork's own light edge.
         SettingsSection(
             header = stringResource(R.string.appearance_section_app_icon),
             footer = stringResource(R.string.appearance_app_icon_footer),
         ) {
-            data class IconOption(
-                val variant: AppIconRepository.Variant,
-                val titleRes: Int,
-                val mipmapRes: Int,
-            )
             val iconOptions = listOf(
                 IconOption(
                     AppIconRepository.Variant.Auto,
@@ -669,20 +612,6 @@ fun AppearanceScreen(
                     R.mipmap.ic_launcher_classic_dark,
                 ),
             )
-            // [T-android-app-icon-tile-max-width] Cap each tile and centre the
-            // row.
-            //
-            // The tiles are weight(1f) + aspectRatio(1f), so on a tablet they
-            // grew to ~380dp each. The preview bitmap is rasterized at 192px
-            // (a launcher icon's native size — there is no larger source), so
-            // at that size it is being upscaled roughly 4.6x on this display
-            // and visibly blurs. The cap keeps the artwork at or under its own
-            // resolution; the row centres so the three stay together as a group
-            // instead of drifting apart across a wide settings pane.
-            //
-            // Phones are unaffected: a third of a phone-width row is already
-            // well under the cap, so widthIn is inert there and the layout is
-            // byte-identical.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -695,9 +624,6 @@ fun AppearanceScreen(
                 for (option in iconOptions) {
                     val isSelected = selectedAppIcon == option.variant
                     val iconPainter: Painter = remember(option.mipmapRes) {
-                        // painterResource() can't decode adaptive-icon
-                        // XML drawables (mipmap-anydpi-v26), so rasterize
-                        // the drawable into a Bitmap first.
                         val drawable = ResourcesCompat.getDrawable(
                             context.resources,
                             option.mipmapRes,
@@ -715,14 +641,10 @@ fun AppearanceScreen(
                             )
                         }
                     }
+                    val tileShape = RoundedCornerShape(18.dp)
                     Column(
                         modifier = Modifier
                             .weight(1f, fill = false)
-                            // 192dp = the preview bitmap's own 192px, so the
-                            // artwork is never scaled past 1:1 at mdpi and only
-                            // mildly at higher densities. `fill = false` on the
-                            // weight is what lets the tile stop growing at the
-                            // cap instead of being forced to its full share.
                             .widthIn(max = APP_ICON_TILE_MAX_WIDTH)
                             .clickable {
                                 if (selectedAppIcon != option.variant) {
@@ -737,23 +659,27 @@ fun AppearanceScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .aspectRatio(1f)
-                                .clip(RoundedCornerShape(18.dp))
-                                .border(
-                                    width = if (isSelected) 2.dp else 0.5.dp,
-                                    color = if (isSelected) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.outlineVariant
-                                    },
-                                    shape = RoundedCornerShape(18.dp),
-                                ),
+                                .clip(tileShape),
                         ) {
                             Image(
                                 painter = iconPainter,
                                 contentDescription = null,
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .clip(RoundedCornerShape(18.dp)),
+                                    .clip(tileShape),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .border(
+                                        width = if (isSelected) 2.dp else 0.5.dp,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f)
+                                        } else {
+                                            MaterialTheme.colorScheme.outlineVariant
+                                        },
+                                        shape = tileShape,
+                                    ),
                             )
                             if (isSelected) {
                                 Box(
@@ -761,16 +687,13 @@ fun AppearanceScreen(
                                         .align(Alignment.TopEnd)
                                         .padding(4.dp)
                                         .size(22.dp)
-                                        .background(
-                                            color = Color.White,
-                                            shape = CircleShape,
-                                        ),
+                                        .background(color = Color.White, shape = CircleShape),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
                                         AppIcons.CheckBox,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
+                                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
                                         modifier = Modifier.size(22.dp),
                                     )
                                 }
@@ -781,9 +704,9 @@ fun AppearanceScreen(
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (isSelected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
                                 MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.9f)
                             },
                         )
                     }
@@ -791,100 +714,390 @@ fun AppearanceScreen(
             }
         }
 
-        // -- Language --
-        SettingsSection(
-            header = stringResource(R.string.appearance_section_language),
-            footer = stringResource(R.string.appearance_language_footer),
-        ) {
-            languageOptions.forEachIndexed { idx, lang ->
-                SettingsChoiceRow(
-                    title = if (lang.code.isEmpty()) stringResource(R.string.appearance_theme_system) else lang.label,
-                    selected = selectedLanguage == lang.code,
-                    onSelect = {
-                        selectedLanguage = lang.code
-                        prefs.edit().putString(KEY_LANGUAGE, lang.code).apply()
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            val lm = context.getSystemService(LocaleManager::class.java)
-                            lm?.applicationLocales = if (lang.code.isEmpty()) {
-                                LocaleList.getEmptyLocaleList()
-                            } else {
-                                LocaleList.forLanguageTags(lang.code)
-                            }
-                        } else {
-                            // T-n01-andmenu-l10n: pre-Tiramisu has no
-                            // LocaleManager. The new language is read
-                            // from SharedPreferences by
-                            // [LocaleWrap.wrap] on the next
-                            // attachBaseContext call, so recreate the
-                            // Activity so its base Configuration picks
-                            // up the change immediately.
-                            (context as? android.app.Activity)?.recreate()
-                        }
-                    },
-                    leading = {
-                        Text(lang.flag, fontSize = 22.sp, modifier = Modifier.width(30.dp))
-                    },
-                    showDivider = idx < languageOptions.size - 1,
-                )
-            }
-        }
-
         Spacer(Modifier.height(24.dp))
+    }
+
+    if (showLanguageSheet) {
+        LanguagePickerSheet(
+            selectedCode = selectedLanguage,
+            onDismiss = { showLanguageSheet = false },
+            onPick = { lang ->
+                selectedLanguage = lang.code
+                prefs.edit().putString(KEY_LANGUAGE, lang.code).apply()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val lm = context.getSystemService(LocaleManager::class.java)
+                    lm?.applicationLocales = if (lang.code.isEmpty()) {
+                        LocaleList.getEmptyLocaleList()
+                    } else {
+                        LocaleList.forLanguageTags(lang.code)
+                    }
+                } else {
+                    (context as? android.app.Activity)?.recreate()
+                }
+                showLanguageSheet = false
+            },
+        )
     }
 }
 
+// ─── Font-size block ───────────────────────────────────────────────────────────
+
+/** Hairline used inside a SettingsSection card; [inset] matches the row rhythm
+ *  (0 for full-bleed blocks, 12 for rows without a leading icon). */
 @Composable
-private fun FontScaleSliderRow(
+private fun SectionHairline(inset: Dp) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = inset)
+            .height(0.5.dp)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.075f)),
+    )
+}
+
+/**
+ * [T-appearance-font-preview] Live sample bubble above the three rails.
+ * It renders at the CURRENT message scale, so dragging a slider shows the
+ * result instead of asking the user to imagine it.
+ */
+@Composable
+private fun FontSizePreview(messageLevel: Int) {
+    val scale = fontScaleForLevel(messageLevel)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 12.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.03f))
+            .padding(horizontal = 9.dp, vertical = 9.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Text(
+                text = stringResource(R.string.appearance_font_preview),
+                fontSize = 10.5.sp,
+                letterSpacing = 0.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+            )
+            Text(
+                text = stringResource(R.string.appearance_font_hint),
+                fontSize = 10.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+            )
+        }
+        Spacer(Modifier.height(7.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(13.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .border(
+                    width = 0.5.dp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f),
+                    shape = RoundedCornerShape(13.dp),
+                )
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.appearance_font_preview_sample),
+                fontSize = (14.5f * scale).sp,
+                lineHeight = (20f * scale).sp,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+}
+
+/**
+ * One font-scale rail: label + percentage chip on top, then a six-stop track
+ * with tick dots. Tapping a tick jumps to that stop (the old Material slider
+ * gave no idea how many stops existed); dragging still works and snaps.
+ */
+@Composable
+private fun FontScaleControl(
     label: String,
     level: Int,
     onLevelChange: (Int) -> Unit,
-    showDivider: Boolean,
 ) {
     val idx = fontScaleValues.indexOf(level).coerceIn(0, fontScaleValues.lastIndex)
-    var sliderPos by remember(level) { mutableFloatStateOf(idx.toFloat()) }
-    val labelIdx = sliderPos.roundToInt().coerceIn(0, fontScaleCodes.lastIndex)
-    val currentLabel = fontScaleLabelRes[labelIdx]?.let { stringResource(it) } ?: fontScaleCodes[labelIdx]
+    val percent = (fontScaleForLevel(fontScaleValues[idx]) * 100).roundToInt()
 
-    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(label, style = MaterialTheme.typography.bodyMedium)
             Text(
-                currentLabel,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary,
+                text = label,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
             )
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+                    .padding(horizontal = 6.dp, vertical = 2.5.dp),
+            ) {
+                Text(
+                    text = "$percent%",
+                    fontSize = 10.5.sp,
+                    letterSpacing = 0.4.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.66f),
+                )
+            }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text("A", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Slider(
-                value = sliderPos,
-                onValueChange = { sliderPos = it },
-                onValueChangeFinished = {
-                    val newIdx = sliderPos.roundToInt().coerceIn(0, fontScaleValues.lastIndex)
-                    sliderPos = newIdx.toFloat()
-                    onLevelChange(fontScaleValues[newIdx])
-                },
-                valueRange = 0f..5f,
-                steps = 4,
+        Spacer(Modifier.height(5.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "A",
+                fontSize = 10.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                modifier = Modifier.width(18.dp),
+            )
+            FontScaleRail(
+                index = idx,
+                onIndexChange = { onLevelChange(fontScaleValues[it]) },
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 8.dp),
+                    .padding(horizontal = 9.dp),
             )
-            Text("A", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                text = "A",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                modifier = Modifier.width(22.dp),
+                textAlign = TextAlign.End,
+            )
         }
     }
-    if (showDivider) {
-        val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-        androidx.compose.foundation.layout.Box(
+}
+
+@Composable
+private fun FontScaleRail(
+    index: Int,
+    onIndexChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val stops = fontScaleValues.size
+    val last = (stops - 1).coerceAtLeast(1)
+    val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.085f)
+    val fillColor = MaterialTheme.colorScheme.onSurface
+    val tickColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.26f)
+    val thumbFill = MaterialTheme.colorScheme.surfaceContainerHigh
+    val thumbStroke = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
+    val animated by animateFloatAsState(targetValue = index.toFloat(), label = "fontScaleRail")
+
+    Box(modifier = modifier.height(28.dp)) {
+        Canvas(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 14.dp)
-                .height(0.5.dp)
-                .background(dividerColor),
-        )
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    detectTapGestures { offset ->
+                        val pad = 10.dp.toPx()
+                        val usable = (size.width - pad * 2).coerceAtLeast(1f)
+                        val t = ((offset.x - pad) / usable).coerceIn(0f, 1f)
+                        onIndexChange((t * last).roundToInt().coerceIn(0, last))
+                    }
+                }
+                .pointerInput(Unit) {
+                    var emitted = index
+                    detectHorizontalDragGestures { change, _ ->
+                        val pad = 10.dp.toPx()
+                        val usable = (size.width - pad * 2).coerceAtLeast(1f)
+                        val t = ((change.position.x - pad) / usable).coerceIn(0f, 1f)
+                        val target = (t * last).roundToInt().coerceIn(0, last)
+                        if (target != emitted) {
+                            emitted = target
+                            onIndexChange(target)
+                        }
+                    }
+                },
+        ) {
+            val pad = 10.dp.toPx()
+            val usable = (size.width - pad * 2).coerceAtLeast(1f)
+            val cy = size.height / 2f
+            val barH = 5.dp.toPx()
+            val top = cy - barH / 2f
+            drawRoundRect(
+                color = trackColor,
+                topLeft = Offset(pad, top),
+                size = Size(usable, barH),
+                cornerRadius = CornerRadius(barH / 2f, barH / 2f),
+            )
+            val fraction = (animated / last).coerceIn(0f, 1f)
+            if (fraction > 0f) {
+                drawRoundRect(
+                    color = fillColor,
+                    topLeft = Offset(pad, top),
+                    size = Size(usable * fraction, barH),
+                    cornerRadius = CornerRadius(barH / 2f, barH / 2f),
+                )
+            }
+            val dot = 1.5.dp.toPx()
+            for (i in 1 until last) {
+                drawCircle(
+                    color = tickColor,
+                    radius = dot,
+                    center = Offset(pad + usable * i / last, cy),
+                )
+            }
+            val cx = pad + usable * fraction
+            drawCircle(color = thumbFill, radius = 10.dp.toPx(), center = Offset(cx, cy))
+            drawCircle(
+                color = thumbStroke,
+                radius = 10.dp.toPx(),
+                center = Offset(cx, cy),
+                style = Stroke(width = 0.5.dp.toPx()),
+            )
+        }
+    }
+}
+
+// ─── Language picker ──────────────────────────────────────────────────────────
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LanguagePickerSheet(
+    selectedCode: String,
+    onDismiss: () -> Unit,
+    onPick: (LanguageOption) -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    val systemLabel = stringResource(R.string.appearance_theme_system)
+    val filtered = languageOptions.filter { option ->
+        if (query.isBlank()) return@filter true
+        val name = if (option.code.isEmpty()) systemLabel else option.label
+        name.contains(query, ignoreCase = true) || option.code.contains(query, ignoreCase = true)
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        dragHandle = null,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 34.dp, height = 4.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)),
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.appearance_section_language),
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = stringResource(R.string.appearance_language_done),
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onDismiss)
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f))
+                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    AppIcons.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Box(modifier = Modifier.weight(1f)) {
+                    if (query.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.appearance_language_search),
+                            fontSize = 13.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                        )
+                    }
+                    BasicTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        textStyle = TextStyle(
+                            fontSize = 13.5.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 460.dp),
+            ) {
+                items(filtered) { option ->
+                    val name = if (option.code.isEmpty()) systemLabel else option.label
+                    val isSelected = option.code == selectedCode
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onPick(option) }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = option.flag,
+                            fontSize = 20.sp,
+                            modifier = Modifier.width(30.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = name,
+                            fontSize = 15.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (isSelected) {
+                            Icon(
+                                AppIcons.CheckBox,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                    SectionHairline(inset = 52.dp)
+                }
+            }
+        }
     }
 }

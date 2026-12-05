@@ -1392,6 +1392,8 @@
     <string name="model_groups_new_group_hint">Enter a name for the new model group.</string>
     <string name="add_models_to_group_search_models">Search models</string>
     <string name="add_models_to_group_clear">Clear</string>
+    <string name="add_models_to_group_section_count">%1$d</string>
+    <string name="add_models_to_group_selected_note">Selected models join the end of this group; order can be changed on the group page.</string>
     <string name="settings_agent_loop_models">Agent Loop Models</string>    <string name="agent_loop_models_groups">Groups</string>
     <string name="agent_loop_models_picking_a_group_pins_every_model_in_it_a">Picking a group pins every model in it. Add or remove models inside Model Groups.</string>
     <string name="agent_loop_models_add_a_provider_and_refresh_its_model_lis">Add a provider and refresh its model list to populate this picker.</string>
@@ -1410,7 +1412,7 @@
     <string name="add_provider_subtitle_xai">Works with the Grok series of models</string>
     <string name="add_provider_configure_provider">Configure %1$s</string>
     <string name="add_provider_auto_append_v1_quoted">Auto Append \"/v1\"</string>
-    <string name="add_models_to_group_add_count">Add (%1$d)</string>
+    <string name="add_models_to_group_add_count">Add %1$d models</string>
     <string name="provider_detail_https_api_example_placeholder">https://api.example.com</string>
     <string name="provider_detail_models_count_header">Models (%1$d)</string>
     <string name="provider_detail_delete_provider_confirm">Are you sure you want to delete \"%1$s\"? This cannot be undone.</string>
@@ -2866,4 +2868,21 @@
     <string name="add_provider_continue">Continue</string>
     <string name="add_provider_recommended">Recommended</string>
     <string name="add_provider_results_count">%1$d result(s)</string>    <string name="add_provider_paste">Paste</string>
+    <string name="appearance_section_input">Input</string>
+    <string name="appearance_section_tools">Tools</string>
+    <string name="appearance_section_session">Session</string>
+    <string name="appearance_language_row">Display language</string>
+    <string name="appearance_language_done">Done</string>
+    <string name="appearance_language_search">Search languages</string>
+    <string name="appearance_font_preview">Preview</string>
+    <string name="appearance_font_preview_sample">Sync moved to 3pm. Room changed to 3F.</string>
+    <string name="appearance_font_hint">Drag or tap a tick</string>
+    <string name="appearance_auto_focus_after_reply_subtitle_short">Pop the keyboard when the model finishes</string>
+    <string name="appearance_confirm_before_stopping_subtitle_short">Ask before ending a running task</string>
+    <string name="appearance_tool_preview_subtitle_short">Show a condensed preview in the status bar</string>
+    <string name="tool_fold_setting_subtitle_short">Collapse a run into “Ran N tools”</string>
+    <string name="appearance_auto_expand_thinking_subtitle_short">Collapse again when reasoning ends</string>
+    <string name="appearance_keep_awake_subtitle_short">Keep the screen on while a task runs</string>
+    <string name="appearance_tool_group_footer">Folding only affects consecutive calls; tap a row to expand each one.</string>
+    <string name="appearance_session_group_footer">Grouping only files into groups you already created.</string>
 </resources>

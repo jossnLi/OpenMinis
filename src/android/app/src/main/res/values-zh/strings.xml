@@ -1299,6 +1299,8 @@
     <string name="model_groups_new_group_hint">输入新分组的名称。</string>
     <string name="add_models_to_group_search_models">搜索模型</string>
     <string name="add_models_to_group_clear">清除</string>
+    <string name="add_models_to_group_section_count">%1$d 个</string>
+    <string name="add_models_to_group_selected_note">选中的模型会加到分组末尾，顺序可在分组页调整。</string>
     <string name="settings_agent_loop_models">Agent 循环模型</string>
     <string name="agent_loop_models_groups">分组</string>
     <string name="agent_loop_models_picking_a_group_pins_every_model_in_it_a">选中一个分组会固定其中的所有模型。在模型分组里添加或移除成员。</string>
@@ -1316,7 +1318,7 @@
     <string name="add_provider_subtitle_xai">支持 Grok 系列模型</string>
     <string name="add_provider_configure_provider">配置 %1$s</string>
     <string name="add_provider_auto_append_v1_quoted">自动追加 \"/v1\"</string>
-    <string name="add_models_to_group_add_count">添加 (%1$d)</string>
+    <string name="add_models_to_group_add_count">添加 %1$d 个模型</string>
     <string name="provider_detail_https_api_example_placeholder">https://api.example.com</string>
     <string name="provider_detail_models_count_header">模型 (%1$d)</string>
     <string name="provider_detail_delete_provider_confirm">确定要删除 \"%1$s\" 吗？此操作无法撤销。</string>
@@ -2665,4 +2667,21 @@
     <string name="add_provider_continue">继续</string>
     <string name="add_provider_recommended">推荐</string>
     <string name="add_provider_results_count">%1$d 个结果</string>    <string name="add_provider_paste">粘贴</string>
+    <string name="appearance_section_input">输入</string>
+    <string name="appearance_section_tools">工具</string>
+    <string name="appearance_section_session">会话</string>
+    <string name="appearance_language_row">显示语言</string>
+    <string name="appearance_language_done">完成</string>
+    <string name="appearance_language_search">搜索语言</string>
+    <string name="appearance_font_preview">预览</string>
+    <string name="appearance_font_preview_sample">今晚的评审改到三点，会议室换到 3F。</string>
+    <string name="appearance_font_hint">拖动或点按刻度</string>
+    <string name="appearance_auto_focus_after_reply_subtitle_short">模型说完话自动弹起键盘</string>
+    <string name="appearance_confirm_before_stopping_subtitle_short">结束运行中的任务前先询问</string>
+    <string name="appearance_tool_preview_subtitle_short">执行期间在状态栏旁显示缩略预览</string>
+    <string name="tool_fold_setting_subtitle_short">合成一行「运行了 N 个工具」</string>
+    <string name="appearance_auto_expand_thinking_subtitle_short">思考结束自动折叠</string>
+    <string name="appearance_keep_awake_subtitle_short">任务运行期间保持屏幕常亮</string>
+    <string name="appearance_tool_group_footer">折叠只影响连续调用；轻点整行仍可展开每一次调用。</string>
+    <string name="appearance_session_group_footer">归类只使用你已创建的分组；没有匹配时保持未分组。</string>
 </resources>
