@@ -1,10 +1,10 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.components.MinisTopBarIconButton
 import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.R
 import com.openminis.app.ui.components.MinisAlertDialog
-import com.openminis.app.ui.components.MinisButton
 import com.openminis.app.ui.components.MinisTextButton
 import com.openminis.app.ui.components.DialogTextField
 
@@ -14,7 +14,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,17 +26,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenuItem
@@ -82,7 +79,6 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import com.openminis.app.i18n.uppercaseForDisplay
 
 /**
  * Inline state for the three update actions on [SkillDetailScreen]
@@ -728,118 +724,135 @@ fun SkillDetailScreen(
         SkillRepository.ImportSource.SESSION -> stringResource(R.string.skill_detail_source_session)
     }
 
-    Scaffold(
-        topBar = {
-            MinisTopBar(
-                title = { Text(skill.name) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(AppIcons.ArrowLeft, contentDescription = stringResource(R.string.common_back))
+    SettingsScaffold(
+        title = skill.name,
+        onBack = onBack,
+        actions = {
+            // [T-android-skill-export] Export the skill as a .zip and hand it to
+            // the system share sheet — the round-trip partner of the existing
+            // zip import, and the Android equivalent of iOS's top-bar share
+            // button.
+            MinisTopBarIconButton(
+                onClick = {
+                    isExporting = true
+                    scope.launch {
+                        val zip = withContext(Dispatchers.IO) {
+                            skillRepository.exportSkillToZip(skill.id)
+                        }
+                        isExporting = false
+                        if (zip == null) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.skill_export_failed),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        } else {
+                            shareSkillZip(context, zip)
+                        }
                     }
                 },
-                actions = {
-                    // [T-android-skill-export] Export the skill as a .zip and
-                    // hand it to the system share sheet — the round-trip
-                    // partner of the existing zip import, and the Android
-                    // equivalent of iOS's top-bar share button.
-                    IconButton(
-                        enabled = !isExporting,
-                        onClick = {
-                            isExporting = true
-                            scope.launch {
-                                val zip = withContext(Dispatchers.IO) {
-                                    skillRepository.exportSkillToZip(skill.id)
-                                }
-                                isExporting = false
-                                if (zip == null) {
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.skill_export_failed),
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
-                                } else {
-                                    shareSkillZip(context, zip)
-                                }
-                            }
-                        },
-                    ) {
+                icon = AppIcons.IosShare,
+                contentDescription = stringResource(R.string.skill_export_share),
+                enabled = !isExporting,
+            )
+        },
+    ) {
+        // ── Identity card ──
+        // [skill-detail-paper] Label + value rows, not a two-column table: the
+        // old rows pinned the label to a hard 120dp box and then pushed the
+        // value to the trailing edge, which left a dead gutter on every line
+        // and read nothing like the rest of Settings. `SettingsValueRow` puts
+        // the value where every other paper page puts it.
+        SettingsSection {
+            SettingsRow(
+                title = stringResource(R.string.skill_detail_label_name),
+                showChevron = false,
+                onClick = {
+                    editName = skill.name
+                    showEditNameDialog = true
+                },
+                trailing = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = skill.name,
+                            fontSize = 13.5.sp,
+                            lineHeight = 18.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 168.dp),
+                        )
+                        Spacer(Modifier.width(7.dp))
+                        // [skill-detail-paper] The pencil used to be the only
+                        // tappable thing on the row (a 14dp glyph with its own
+                        // clickable). Quiet ink pencil now, whole row taps.
                         Icon(
-                            AppIcons.IosShare,
-                            contentDescription = stringResource(R.string.skill_export_share),
+                            imageVector = AppIcons.Edit,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.40f),
+                            modifier = Modifier.size(14.dp),
                         )
                     }
                 },
             )
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            // ── Meta Section ──
-            DetailSection {
-                // Name (tap pencil → edit dialog, T155)
-                DetailRow {
-                    Text(stringResource(R.string.skill_detail_label_name), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(120.dp))
-                    Spacer(Modifier.weight(1f))
-                    Text(skill.name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.width(4.dp))
-                    Icon(
-                        AppIcons.Edit, contentDescription = "Edit name",
-                        modifier = Modifier.size(14.dp).clickable {
-                            editName = skill.name
-                            showEditNameDialog = true
-                        },
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+
+            SettingsValueRow(
+                title = stringResource(R.string.skill_detail_label_version),
+                value = skill.version,
+            )
+            SettingsValueRow(
+                title = stringResource(R.string.skill_detail_label_modified),
+                value = relativeTime(skill.updatedAt),
+            )
+
+            // [T-android-skill-copy-source-url] Long-press copies the URL the
+            // skill was installed from, when it has one. A long-press-only row
+            // still has to hand a click handler to combinedClickable, so the tap
+            // is a deliberate no-op rather than a navigation affordance.
+            val sourceUrl = SkillSourceUrl.copyable(skill)
+            val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+            SettingsRow(
+                title = stringResource(R.string.skill_detail_label_source),
+                showChevron = false,
+                showDivider = false,
+                onClick = if (sourceUrl != null) ({}) else null,
+                onLongClick = sourceUrl?.let { url ->
+                    {
+                        haptic.performHapticFeedback(
+                            androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress,
+                        )
+                        SkillSourceUrl.copy(context, url)
+                    }
+                },
+                trailing = {
+                    Text(
+                        text = sourceLabel,
+                        fontSize = 13.5.sp,
+                        lineHeight = 18.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f),
                     )
-                }
-                DetailDivider()
+                },
+            )
+        }
 
-                // Version
-                DetailRow {
-                    Text(stringResource(R.string.skill_detail_label_version), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(120.dp))
-                    Spacer(Modifier.weight(1f))
-                    Text(skill.version, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                DetailDivider()
-
-                // Last Modified
-                DetailRow {
-                    Text(stringResource(R.string.skill_detail_label_modified), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(120.dp))
-                    Spacer(Modifier.weight(1f))
-                    Text(relativeTime(skill.updatedAt), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                DetailDivider()
-
-                // Source. [T-android-skill-copy-source-url] Long-press copies
-                // the URL the skill was installed from, when it has one.
-                val sourceUrl = SkillSourceUrl.copyable(skill)
-                val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-                DetailRow(
-                    onLongClick = sourceUrl?.let {
-                        {
-                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                            SkillSourceUrl.copy(context, it)
-                        }
-                    },
-                ) {
-                    Text(stringResource(R.string.skill_detail_label_source), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(120.dp))
-                    Spacer(Modifier.weight(1f))
-                    Text(sourceLabel, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-
-            // ── Update Actions Section ──
-            // T154: every row now drives `updateStatus`. The repository APIs
-            // already exist (updateFromURL / update / rescanFromDisk); the
-            // previous TODOs and the "always show Done" flag were stubs.
-            val isBusy = updateStatus is UpdateStatus.InProgress
-            DetailSection {
-                if (skill.importSource == SkillRepository.ImportSource.URL) {
-                    DetailRow(clickable = !isBusy, onClick = {
-                        if (isBusy) return@DetailRow
+        // ── Update actions ──
+        // T154: every row drives `updateStatus`. The repository APIs already
+        // exist (updateFromURL / update / rescanFromDisk).
+        //
+        // [skill-detail-paper] The three rows used to carry 30dp iOS-blue /
+        // iOS-green discs with white glyphs and coloured their labels with
+        // `colorScheme.primary`. Both are gone: the glyph sits on the paper in
+        // ink like every other Settings row, and only the trailing status line
+        // speaks in colour (error) when something actually went wrong.
+        val isBusy = updateStatus is UpdateStatus.InProgress
+        SettingsSection(header = stringResource(R.string.skill_detail_section_update)) {
+            if (skill.importSource == SkillRepository.ImportSource.URL) {
+                SettingsRow(
+                    icon = AppIcons.Refresh,
+                    title = stringResource(R.string.skill_detail_update_url),
+                    showChevron = false,
+                    onClick = {
+                        if (isBusy) return@SettingsRow
                         updateStatus = UpdateStatus.InProgress(context.getString(R.string.skill_detail_status_downloading))
                         scope.launch {
                             updateStatus = when (val r = skillRepository.updateFromURL(skill.id)) {
@@ -852,137 +865,124 @@ fun SkillDetailScreen(
                                 is SkillRepository.UpdateResult.Failure -> UpdateStatus.Failed(r.reason)
                             }
                         }
-                    }) {
-                        SettingsActionIcon(AppIcons.Refresh, SettingsIconBlue)
-                        Spacer(Modifier.width(14.dp))
-                        Text(stringResource(R.string.skill_detail_update_url), color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-                        Text(relativeTime(skill.updatedAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    DetailDivider()
-                }
+                    },
+                    trailing = {
+                        Text(
+                            text = relativeTime(skill.updatedAt),
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                        )
+                    },
+                )
+            }
 
-                DetailRow(clickable = !isBusy, onClick = {
-                    if (isBusy) return@DetailRow
+            SettingsRow(
+                icon = AppIcons.Description,
+                title = stringResource(R.string.skill_detail_update_file),
+                showChevron = false,
+                onClick = {
+                    if (isBusy) return@SettingsRow
                     fileUpdateLauncher.safeLaunchPicker("*/*", context, "SkillsManagement")
-                }) {
-                    SettingsActionIcon(AppIcons.Description, SettingsIconBlue)
-                    Spacer(Modifier.width(14.dp))
-                    Text(stringResource(R.string.skill_detail_update_file), color = MaterialTheme.colorScheme.primary)
-                }
-                DetailDivider()
+                },
+            )
 
-                DetailRow(clickable = !isBusy, onClick = {
-                    if (isBusy) return@DetailRow
+            SettingsRow(
+                icon = AppIcons.Refresh,
+                title = stringResource(R.string.skill_detail_rescan),
+                showChevron = false,
+                showDivider = updateStatus !is UpdateStatus.Idle,
+                onClick = {
+                    if (isBusy) return@SettingsRow
                     updateStatus = UpdateStatus.InProgress(context.getString(R.string.skill_detail_status_rescanning))
                     val refreshed = skillRepository.rescanFromDisk(skill.id)
                     updateStatus = if (refreshed != null) UpdateStatus.Done
                         else UpdateStatus.Failed(context.getString(R.string.skill_detail_error_missing))
-                }) {
-                    SettingsActionIcon(AppIcons.Refresh, SettingsIconGreen)
-                    Spacer(Modifier.width(14.dp))
-                    Text(stringResource(R.string.skill_detail_rescan), color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-                }
+                },
+            )
 
-                // Inline status row — only rendered while there's something to
-                // say. Holds for ~3 s on Done/Failed before LaunchedEffect
-                // clears it back to Idle.
-                when (val s = updateStatus) {
-                    is UpdateStatus.InProgress -> {
-                        DetailDivider()
-                        DetailRow {
-                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-                            Spacer(Modifier.width(10.dp))
-                            Text(s.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    is UpdateStatus.Done -> {
-                        DetailDivider()
-                        DetailRow {
-                            Icon(AppIcons.CheckBox, contentDescription = null, tint = Color(0xFF34C759), modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(10.dp))
-                            Text(stringResource(R.string.skill_detail_updated), style = MaterialTheme.typography.bodySmall, color = Color(0xFF34C759))
-                        }
-                    }
-                    is UpdateStatus.Failed -> {
-                        DetailDivider()
-                        DetailRow {
-                            Icon(AppIcons.Error, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(10.dp))
-                            Text(s.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                        }
-                    }
-                    UpdateStatus.Idle -> Unit
-                }
+            // Inline status line — only while there is something to say. Holds
+            // ~3 s on Done/Failed before LaunchedEffect clears it back to Idle.
+            when (val s = updateStatus) {
+                is UpdateStatus.InProgress -> SkillStatusLine(
+                    text = s.label,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                    spinner = true,
+                )
+                is UpdateStatus.Done -> SkillStatusLine(
+                    text = stringResource(R.string.skill_detail_updated),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                    glyph = AppIcons.CheckBox,
+                )
+                is UpdateStatus.Failed -> SkillStatusLine(
+                    text = s.reason,
+                    color = MaterialTheme.colorScheme.error,
+                    glyph = AppIcons.Error,
+                )
+                UpdateStatus.Idle -> Unit
             }
-
-            // ── Description Section ──
-            val previewLines = skill.body.lineSequence().filter { it.isNotBlank() }.take(5).toList()
-            val hasMore = skill.body.lines().count { it.isNotBlank() } > 5
-            val preview = previewLines.joinToString("\n") + if (hasMore) "\n…" else ""
-
-            if (preview.isNotEmpty()) {
-                DetailSection(header = "Description") {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        MarkdownText(
-                            markdown = preview,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }
-            }
-
-            // ── Files Section ──
-            // Re-list whenever the skill record changes (rescan/update bumps
-            // updatedAt, so newly-extracted scripts appear without leaving the
-            // screen).
-            val skillFiles = remember(skill.id, skill.updatedAt) {
-                skillRepository.listSkillFiles(skill.id)
-                    .ifEmpty { listOf("SKILL.md") }
-            }
-            DetailSection(header = "Files") {
-                skillFiles.forEachIndexed { index, relativePath ->
-                    if (index > 0) DetailDivider()
-                    DetailRow(clickable = true, onClick = { onFileClick(skill.id, relativePath) }) {
-                        Icon(AppIcons.Description, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            relativePath,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                            modifier = Modifier.weight(1f),
-                        )
-                        Icon(
-                            AppIcons.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-            }
-
-            // ── Delete ──
-            Spacer(Modifier.height(16.dp))
-            MinisButton(
-                onClick = { showDeleteDialog = true },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                ),
-            ) {
-                Text(stringResource(R.string.skill_detail_delete))
-            }
-
-            Spacer(Modifier.height(32.dp))
         }
+
+        // ── Description ──
+        val previewLines = skill.body.lineSequence().filter { it.isNotBlank() }.take(5).toList()
+        val hasMore = skill.body.lines().count { it.isNotBlank() } > 5
+        val preview = previewLines.joinToString("\n") + if (hasMore) "\n…" else ""
+
+        if (preview.isNotEmpty()) {
+            SettingsSection(header = stringResource(R.string.skill_detail_section_description)) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                ) {
+                    MarkdownText(
+                        markdown = preview,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
+
+        // ── Files ──
+        // Re-list whenever the skill record changes (rescan/update bumps
+        // updatedAt, so newly-extracted scripts appear without leaving the
+        // screen).
+        val skillFiles = remember(skill.id, skill.updatedAt) {
+            skillRepository.listSkillFiles(skill.id)
+                .ifEmpty { listOf("SKILL.md") }
+        }
+        SettingsSection(header = stringResource(R.string.skill_detail_section_files)) {
+            skillFiles.forEachIndexed { index, relativePath ->
+                SkillFileRow(
+                    relativePath = relativePath,
+                    onClick = { onFileClick(skill.id, relativePath) },
+                    showDivider = index != skillFiles.lastIndex,
+                )
+            }
+        }
+
+        // ── Delete ──
+        // [skill-detail-paper] Was a filled red `MinisButton` — the loudest
+        // element on the page, and the one thing here you almost never want to
+        // tap. Destructive actions in this language live as a quiet red text row
+        // at the foot of the last section.
+        SettingsSection {
+            SettingsDestructiveRow(
+                title = stringResource(R.string.skill_detail_delete),
+                onClick = { showDeleteDialog = true },
+            )
+        }
+
+        Spacer(Modifier.height(24.dp))
     }
 
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Delete ${skill.name}?") },
+            // [skill-detail-paper] Same shell as the other paper dialogs: the
+            // warm page tone plus an 18dp radius, instead of M3's default
+            // container and the leftover hard-coded English title/action.
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(18.dp),
+            title = { Text(stringResource(R.string.skill_delete_confirm_title, skill.name)) },
             text = { Text(stringResource(R.string.skill_delete_confirm_text)) },
             confirmButton = {
                 MinisTextButton(onClick = {
@@ -990,7 +990,7 @@ fun SkillDetailScreen(
                     skillRepository.delete(skill.id)
                     showDeleteDialog = false
                     onBack()
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(R.string.common_delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
                 MinisTextButton(onClick = { showDeleteDialog = false }) { Text(stringResource(R.string.common_cancel)) }
@@ -1004,7 +1004,8 @@ fun SkillDetailScreen(
     if (showEditNameDialog) {
         AlertDialog(
             onDismissRequest = { showEditNameDialog = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(18.dp),
             title = { Text(stringResource(R.string.skill_detail_edit_name_title)) },
             text = {
                 DialogTextField(
@@ -1031,77 +1032,94 @@ fun SkillDetailScreen(
     }
 }
 
-/** A grouped card section matching iOS List section style. */
+/**
+ * [skill-detail-paper] The one trailing line an update action talks through.
+ * Ink carries success (72% grey = "done, nothing to look at"), the muted
+ * secondary grey carries "still working", and only a real failure spends the
+ * error colour — the old row painted a green iOS check for Done.
+ */
 @Composable
-private fun DetailSection(
-    header: String? = null,
-    content: @Composable () -> Unit,
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
-    ) {
-        if (header != null) {
-            Text(
-                text = header.uppercaseForDisplay(),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-                letterSpacing = 0.5.sp,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-            )
-        }
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerLow),
-        ) {
-            content()
-        }
-    }
-}
-
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-@Composable
-private fun DetailRow(
-    clickable: Boolean = false,
-    onClick: () -> Unit = {},
-    onLongClick: (() -> Unit)? = null,
-    content: @Composable () -> Unit,
+private fun SkillStatusLine(
+    text: String,
+    color: Color,
+    glyph: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    spinner: Boolean = false,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                when {
-                    // Usually a long-press-only row: a tap then does nothing.
-                    onLongClick != null -> Modifier.combinedClickable(
-                        enabled = true,
-                        onClick = { if (clickable) onClick() },
-                        onLongClick = onLongClick,
-                    )
-                    clickable -> Modifier.clickable(onClick = onClick)
-                    else -> Modifier
-                },
-            )
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(start = 46.dp, end = 12.dp, top = 2.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        content()
+        if (spinner) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(13.dp),
+                strokeWidth = 1.5.dp,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f),
+            )
+        } else if (glyph != null) {
+            Icon(
+                imageVector = glyph,
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(15.dp),
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(text = text, fontSize = 11.5.sp, lineHeight = 15.sp, color = color)
     }
 }
 
+/**
+ * [skill-detail-paper] A file row keeps its monospaced path — `scripts/x.py`
+ * and `scripts/X.py` must not look alike — but borrows `SettingsRow`'s metrics
+ * (52dp, 12dp inset, 0.5dp ink hairline) so it sits in the same card rhythm as
+ * every other row on the page.
+ */
 @Composable
-private fun DetailDivider() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 14.dp, end = 14.dp)
-            .height(0.5.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-    )
+private fun SkillFileRow(
+    relativePath: String,
+    onClick: () -> Unit,
+    showDivider: Boolean,
+) {
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = AppIcons.Description,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = relativePath,
+                fontSize = 12.5.sp,
+                lineHeight = 17.sp,
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                imageVector = AppIcons.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.32f),
+                modifier = Modifier.size(14.dp),
+            )
+        }
+        if (showDivider) SettingsHairline(startInset = 44.dp)
+    }
 }
+
 
 /**
  * [T-android-skill-export] Hand an exported skill zip to the system share
@@ -1138,45 +1156,6 @@ private fun shareSkillZip(context: android.content.Context, zip: java.io.File) {
     }
 }
 
-/** [T-android-skill-icon-circular] The same iOS-system-palette values the main
- *  Settings rows use (SettingsScreen): blue for navigational/remote actions,
- *  green for local filesystem operations. */
-private val SettingsIconBlue = Color(0xFF007AFF)
-private val SettingsIconGreen = Color(0xFF34C759)
-
-/**
- * [T-android-skill-icon-circular] A colored circular badge with a white glyph
- * centered inside, for the skill detail ACTION rows (Update from URL / Update
- * from file / Rescan).
- *
- * Spec is copied VERBATIM from the main Settings page rows
- * (SettingsScreen's row icon: a 30dp circle filled with `iconColor`, holding a
- * 16dp white glyph, followed by a 14dp gap) — keep the two surfaces identical;
- * don't retune one without the other. Mirrors iOS `SettingsActionIcon`
- * (d431cfc7), which copied its own Settings spec the same way.
- *
- * Before this, the action rows used a bare 18dp tinted glyph with no container,
- * so they read as a different visual language from every other settings surface.
- */
-@Composable
-private fun SettingsActionIcon(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    iconColor: Color,
-) {
-    Box(
-        modifier = Modifier
-            .size(30.dp)
-            .background(color = iconColor, shape = CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(16.dp),
-        )
-    }
-}
 
 /**
  * Strip Markdown syntax for display in compact UI surfaces (subtitle rows
@@ -1264,9 +1243,11 @@ fun SkillFileViewerScreen(
             MinisTopBar(
                 title = { Text(fileName) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(AppIcons.ArrowLeft, contentDescription = stringResource(R.string.common_back))
-                    }
+                    MinisTopBarIconButton(
+                        onClick = onBack,
+                        icon = AppIcons.ArrowLeft,
+                        contentDescription = stringResource(R.string.common_back),
+                    )
                 },
                 actions = {
                     if (isEditing) {
