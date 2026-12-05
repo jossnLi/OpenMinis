@@ -860,10 +860,15 @@ fun SettingsSegmented(
 ) {
     val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.055f)
     val pill = MaterialTheme.colorScheme.surfaceContainerHigh
+    // [sched-repeat-gutter] The track used to be inset 12dp, so on a 13dp-radius
+    // card its own 10dp corner sat almost on the card's corner and the control
+    // read as bleeding to the edge. 16dp puts it on the same gutter as every
+    // [SettingsRow] on the page; 12dp of vertical air keeps it off the card top
+    // when it is the first thing in a section.
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(track)
             .padding(3.dp),

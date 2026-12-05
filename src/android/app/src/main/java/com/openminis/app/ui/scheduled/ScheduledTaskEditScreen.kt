@@ -499,7 +499,12 @@ private fun EditFormBody(
                 )
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp),
+                    // Same 16dp gutter as the segmented track above it, with a
+                    // gap of its own so the two rows do not read as one block.
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 2.dp, bottom = 14.dp),
                 ) {
                     days.forEach { (dow, name) ->
                         DayToggle(
