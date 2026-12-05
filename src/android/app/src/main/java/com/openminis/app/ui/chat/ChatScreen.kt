@@ -8828,17 +8828,25 @@ private fun ThinkingLevelSheet(
                         .heightIn(min = 52.dp)
                         .padding(horizontal = 20.dp),
                 ) {
+                    // [T-paper-thinking-icons] One glyph per level, in the settings
+                    // row's own texture: 22dp, 2.4 stroke, ink 72%, no container.
+                    // Off is the only non-bar mark (Block = "thinking is off");
+                    // Low/Medium/High climb one bar each, which is the only thing
+                    // those three rows actually differ by.
                     Icon(
-                        imageVector = AppIcons.Lightbulb,
+                        imageVector = when (level) {
+                            com.openminis.app.data.model.ThinkingLevel.OFF -> AppIcons.Block
+                            com.openminis.app.data.model.ThinkingLevel.LOW -> AppIcons.ThinkingLow
+                            com.openminis.app.data.model.ThinkingLevel.MEDIUM -> AppIcons.ThinkingMedium
+                            com.openminis.app.data.model.ThinkingLevel.HIGH,
+                            com.openminis.app.data.model.ThinkingLevel.XHIGH -> AppIcons.ThinkingHigh
+                            // MAX and ULTRA are the same idea one step further; a
+                            // fourth bar is the end of this family's range.
+                            else -> AppIcons.ThinkingUltra
+                        },
                         contentDescription = null,
-                        tint = ChatColors.primaryText.copy(
-                            alpha = if (level == com.openminis.app.data.model.ThinkingLevel.OFF) {
-                                0.45f
-                            } else {
-                                0.72f
-                            },
-                        ),
-                        modifier = Modifier.size(20.dp),
+                        tint = ChatColors.primaryText.copy(alpha = 0.72f),
+                        modifier = Modifier.size(22.dp),
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
@@ -8861,7 +8869,8 @@ private fun ThinkingLevelSheet(
                     HorizontalDivider(
                         color = ChatColors.primaryText.copy(alpha = 0.075f),
                         thickness = 0.5.dp,
-                        modifier = Modifier.padding(start = 52.dp),
+                        // Starts where the labels start: 20 edge + 22 glyph + 12 gap.
+                        modifier = Modifier.padding(start = 54.dp),
                     )
                 }
             }
