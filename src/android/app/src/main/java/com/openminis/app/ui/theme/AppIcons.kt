@@ -105,6 +105,12 @@ object AppIcons {
     val Contacts: ImageVector by lazy { mono("Contacts", "M5,3h14a2,2 0 0,1 2,2v14a2,2 0 0,1 -2,2h-14a2,2 0 0,1 -2,-2v-14a2,2 0 0,1 2,-2Z", "M9.5,10.5a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0", "M7.5 16.5c.9-1.9 2.5-2.9 4.5-2.9s3.6 1 4.5 2.9") }
     val LocationOn: ImageVector by lazy { mono("LocationOn", "M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0", "M9,10a3,3 0 1,0 6,0a3,3 0 1,0 -6,0") }
     val DynamicIsland: ImageVector by lazy { mono("DynamicIsland", "M6,2h12a2,2 0 0,1 2,2v16a2,2 0 0,1 -2,2h-12a2,2 0 0,1 -2,-2v-16a2,2 0 0,1 2,-2Z", "M9.5,5.6h5a1.6,1.6 0 0,1 1.6,1.6v0a1.6,1.6 0 0,1 -1.6,1.6h-5a1.6,1.6 0 0,1 -1.6,-1.6v0a1.6,1.6 0 0,1 1.6,-1.6Z") }
+    // [perm-icons] "package" and "permission" were standing on the app grid and
+    // a padlock — a launcher and a padlock say "apps" and "locked", not "list a
+    // package's data" and "grant or revoke a runtime grant". A box and a key are
+    // the objects those two capabilities actually move.
+    val Package: ImageVector by lazy { mono("Package", "M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z", "M12 22V12", "m7.5 4.27 9 5.15", "m3.3 7 8.7 5 8.7-5") }
+    val Key: ImageVector by lazy { mono("Key", "M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z", "M16.5,7.5a0.5,0.5 0 1,0 1,0a0.5,0.5 0 1,0 -1,0") }
     val ContentCopy: ImageVector by lazy { mono("ContentCopy", "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2", "M10,8h10a2,2 0 0,1 2,2v10a2,2 0 0,1 -2,2h-10a2,2 0 0,1 -2,-2v-10a2,2 0 0,1 2,-2Z") }
     val CreateNewFolder: ImageVector by lazy { mono("CreateNewFolder", "M12 10v6", "M9 13h6", "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z") }
     val DarkMode: ImageVector by lazy { mono("DarkMode", "M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401") }

@@ -234,8 +234,8 @@ private data class ShizukuCapability(
 )
 
 private val ShizukuCapabilities: List<ShizukuCapability> = listOf(
-    ShizukuCapability("package", R.string.shizuku_cap_package_desc, AppIcons.Apps),
-    ShizukuCapability("permission", R.string.shizuku_cap_permission_desc, AppIcons.Lock),
+    ShizukuCapability("package", R.string.shizuku_cap_package_desc, AppIcons.Package),
+    ShizukuCapability("permission", R.string.shizuku_cap_permission_desc, AppIcons.Key),
     ShizukuCapability("activity", R.string.shizuku_cap_activity_desc, AppIcons.Launch),
     // [perm-icons] display was the fullscreen glyph (four arrows pointing out),
     // which reads "go fullscreen"; this capability is resolution, density and
