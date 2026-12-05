@@ -4260,22 +4260,61 @@ private fun SessionExportSummaryDialog(
             ),
         )
     }
+    // [chats-v2-dialog] Same card language as MinisAlertDialog: 24dp warm card,
+    // 17sp/600 title, 13.5sp rows, ink confirm. It stays a stock AlertDialog
+    // only because the body is a key/value table, which MinisAlertDialog's
+    // single-text slot cannot express.
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.export_progress_done)) },
+        shape = RoundedCornerShape(24.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        title = {
+            Text(
+                text = stringResource(R.string.export_progress_done),
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 for ((label, value) in rows) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                        Text(
+                            label,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 13.5.sp,
+                        )
                         Spacer(Modifier.width(12.dp))
-                        Text(value, fontSize = 14.sp)
+                        Text(
+                            value,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onShare) { Text(stringResource(R.string.common_share)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
+        confirmButton = {
+            TextButton(onClick = onShare) {
+                Text(
+                    stringResource(R.string.common_share),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (ChatColors.isDark) Color(0xFFF5F1E7) else Color(0xFF15140F),
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    stringResource(R.string.common_cancel),
+                    fontSize = 15.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
     )
 }
 
