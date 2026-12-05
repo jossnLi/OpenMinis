@@ -42,6 +42,7 @@ import com.openminis.app.backup.BackupHistory
 import com.openminis.app.ui.components.MinisTextButton
 import com.openminis.app.ui.settings.SettingsScaffold
 import com.openminis.app.ui.settings.SettingsSection
+import com.openminis.app.ui.settings.SettingsHairline
 
 /**
  * [T-android-backup-history-detail] One backup run, on its own screen.
@@ -221,7 +222,7 @@ fun BackupHistoryDetailScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { showAllLog = true }
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                     )
                 }
             }
@@ -392,9 +393,9 @@ private fun DetailRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
+                .heightIn(min = 52.dp)
                 .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(label, style = MaterialTheme.typography.bodyLarge)
@@ -427,18 +428,27 @@ private fun DetailRow(
     }
 }
 
-/** Status glyph + word, tinted by outcome. */
+/**
+ * Status glyph + word.
+ *
+ * [backup-paper] Success used to be green and "completed with issues" amber,
+ * which spent two hues on states the word next to them already spells out.
+ * Ink for success, `error` for anything that did not fully land — the app's one
+ * signal colour in this language.
+ */
 @Composable
 private fun StatusValue(status: BackupHistory.Status) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    val signal = MaterialTheme.colorScheme.error
     val (icon, tint, textRes) = when (status) {
         BackupHistory.Status.RUNNING ->
             Triple(null, MaterialTheme.colorScheme.onSurfaceVariant, R.string.backup_history_running)
         BackupHistory.Status.SUCCEEDED ->
-            Triple(AppIcons.CheckBox, Color(0xFF34C759), R.string.backup_status_succeeded)
+            Triple(AppIcons.CheckBox, ink.copy(alpha = 0.72f), R.string.backup_status_succeeded)
         BackupHistory.Status.COMPLETED_WITH_ISSUES ->
-            Triple(AppIcons.Warning, Color(0xFFFF9500), R.string.backup_status_issues)
+            Triple(AppIcons.Warning, signal, R.string.backup_status_issues)
         BackupHistory.Status.FAILED ->
-            Triple(AppIcons.ErrorOutline, Color(0xFFFF3B30), R.string.backup_status_failed)
+            Triple(AppIcons.ErrorOutline, signal, R.string.backup_status_failed)
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
@@ -462,16 +472,20 @@ private fun DestinationOutcomeRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
+                .heightIn(min = 52.dp)
                 .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 if (outcome.succeeded) AppIcons.CheckBox else AppIcons.ErrorOutline,
                 contentDescription = null,
-                tint = if (outcome.succeeded) Color(0xFF34C759) else Color(0xFFFF3B30),
-                modifier = Modifier.size(22.dp),
+                tint = if (outcome.succeeded) {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+                } else {
+                    MaterialTheme.colorScheme.error
+                },
+                modifier = Modifier.size(20.dp),
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -518,7 +532,7 @@ internal const val LOG_COLLAPSED_COUNT = 100
 private fun LogRow(entry: BackupHistory.LogEntry, showDivider: Boolean) {
     Column {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
@@ -544,10 +558,7 @@ private fun LogRow(entry: BackupHistory.LogEntry, showDivider: Boolean) {
 
 @Composable
 private fun RowDivider(inset: androidx.compose.ui.unit.Dp) {
-    Box(
-        Modifier.fillMaxWidth().padding(start = inset)
-            .height(0.5.dp).background(MaterialTheme.colorScheme.outlineVariant),
-    )
+    SettingsHairline(startInset = inset)
 }
 
 /**

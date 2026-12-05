@@ -229,7 +229,9 @@ internal fun DestinationDetailContent(vm: RcloneDestinationsViewModel, nav: Dest
                         testResult?.first == true -> Text(
                             stringResource(R.string.backup_dest_connected),
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF34A853),
+                            // [backup-paper] Ink, not green: "已连接" is the
+                            // state, and the word already says it.
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 },
