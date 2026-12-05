@@ -1418,6 +1418,31 @@
     <string name="add_provider_subtitle_xai">Works with the Grok series of models</string>
     <string name="add_provider_configure_provider">Configure %1$s</string>
     <string name="add_provider_auto_append_v1_quoted">Auto Append \"/v1\"</string>
+
+<!-- [T-provider-custom-icon] provider icon override -->
+<string name="provider_custom_icon_section">Icon</string>
+<string name="provider_custom_icon_section_footer">Shown in the provider list and on this page.</string>
+<string name="provider_custom_icon_row">Provider icon</string>
+<string name="provider_custom_icon_official">Official mark</string>
+<string name="provider_custom_icon_custom">Custom image</string>
+<string name="provider_custom_icon_pick">Choose image</string>
+<string name="provider_custom_icon_replace">Replace</string>
+<string name="provider_custom_icon_reset">Reset</string>
+
+<!-- [T-provider-custom-quota] user-supplied balance endpoint -->
+<string name="provider_quota_custom_section">Balance endpoint</string>
+<string name="provider_quota_custom_section_footer">Optional. Point at your relay\'s own balance API and the quota card reads it instead of the built-in probe.</string>
+<string name="provider_quota_custom_url">Endpoint</string>
+<string name="provider_quota_custom_path">Value field</string>
+<string name="provider_quota_custom_path_hint">Leave blank if the body is the number</string>
+<string name="provider_quota_custom_unit">Unit</string>
+<string name="provider_quota_custom_title">Balance</string>
+<string name="provider_quota_custom_value">Quota</string>
+<string name="provider_quota_custom_failed">Unavailable</string>
+<string name="provider_quota_custom_tap_to_load">Tap to load</string>
+<string name="provider_quota_custom_not_set">Not set</string>
+<string name="provider_quota_custom_save">Save</string>
+<string name="provider_quota_custom_cancel">Cancel</string>
     <string name="add_models_to_group_add_count">Add %1$d models</string>
     <string name="provider_detail_https_api_example_placeholder">https://api.example.com</string>
     <string name="provider_detail_models_count_header">Models (%1$d)</string>

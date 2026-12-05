@@ -319,6 +319,24 @@ data class ProviderInstance(
     // matches iOS for cross-platform export/import interop.
     var azureMode: Boolean = false,
 
+    // [T-provider-custom-icon] A picture the user picked for this provider,
+    // stored as a path RELATIVE to filesDir ("custom-icons/<uuid>.png") rather
+    // than an absolute one: an absolute path breaks after a backup restore to a
+    // different app data directory. null = use the official brand mark.
+    var customIcon: String? = null,
+
+    // [T-provider-custom-quota] A user-supplied balance endpoint. Most relays
+    // expose their own /user/quota or /api/user/self shape and none of them
+    // match the built-in adapters, so instead of teaching the app every vendor
+    // we let the user point at their own endpoint and name the field.
+    // quotaApiUrl = null keeps the built-in probe exactly as before.
+    var quotaApiUrl: String? = null,
+    // Dotted path into the JSON response, e.g. "data.balance" or "data.0.remain".
+    // null/blank = the response body itself is the number.
+    var quotaApiJsonPath: String? = null,
+    // What the number means, shown next to it: "USD", "¥", "积分". Free text.
+    var quotaApiUnit: String? = null,
+
 ) {
     /** Returns the effective API base URL, applying v1 suffix if configured. */
     val effectiveBaseURL: String?

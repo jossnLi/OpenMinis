@@ -501,7 +501,7 @@ private fun ProviderInstanceRow(
             .padding(start = 14.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ProviderBrandMark(instance.providerType)
+        ProviderIcon(instance.providerType, instance.customIcon)
 
         Spacer(Modifier.width(12.dp))
 

@@ -240,6 +240,7 @@ fun ProviderDetailScreen(
         }
         ProviderDetailHero(
             providerType = instance.providerType,
+            customIcon = instance.customIcon,
             modelCount = entries.size,
             protocolLabel = heroProtocol,
             groupRefCount = heroGroupRefs,
@@ -317,6 +318,23 @@ fun ProviderDetailScreen(
                     }
                 }
             }
+        }
+
+        // ─── Icon [T-provider-custom-icon] ──────────────────────────
+        // Writes through immediately: picking a picture is a single discrete
+        // action with no in-between state to discard, so it needs no Save button
+        // of its own next to the label's.
+        SettingsSection(
+            header = stringResource(R.string.provider_custom_icon_section),
+            footer = stringResource(R.string.provider_custom_icon_section_footer),
+        ) {
+            ProviderIconSetting(
+                providerType = instance.providerType,
+                token = instance.customIcon,
+                onTokenChange = { token ->
+                    providerRepository.updateInstance(instance.copy(customIcon = token))
+                },
+            )
         }
 
         // ─── Credential / API Key ───────────────────────────────────
@@ -633,7 +651,28 @@ fun ProviderDetailScreen(
         // The account's upstream balance / quota, right after Status (iOS:
         // between Status and Thinking Rules). Hidden for a disabled instance or
         // one without a credential.
-        com.openminis.app.ui.quota.ProviderQuotaSection(instance = instance)
+        //
+        // [T-provider-custom-quota] A user-supplied endpoint takes over the card
+        // entirely. Showing both would be two numbers claiming to be "the
+        // balance", and the user has no way to tell which one an error came
+        // from.
+        if (instance.quotaApiUrl.isNullOrBlank()) {
+            com.openminis.app.ui.quota.ProviderQuotaSection(instance = instance)
+        } else {
+            CustomQuotaSection(instance = instance, apiKey = storedKey)
+        }
+        CustomQuotaEditorSection(
+            instance = instance,
+            onSave = { config ->
+                providerRepository.updateInstance(
+                    instance.copy(
+                        quotaApiUrl = config.url.trim().ifEmpty { null },
+                        quotaApiJsonPath = config.path.trim().ifEmpty { null },
+                        quotaApiUnit = config.unit.trim().ifEmpty { null },
+                    ),
+                )
+            },
+        )
 
         // ─── Voice Service (dual visibility) ────────────────────────
         // [T-android-provider-voice] When this instance owns audio-modality
@@ -1753,6 +1792,7 @@ private fun ModelCapabilityChips(labels: List<String>) {
 @Composable
 private fun ProviderDetailHero(
     providerType: com.openminis.app.data.model.ProviderType,
+    customIcon: String?,
     modelCount: Int,
     protocolLabel: String,
     groupRefCount: Int,
@@ -1766,7 +1806,7 @@ private fun ProviderDetailHero(
             .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ProviderBrandMark(providerType, size = 32.dp)
+        ProviderIcon(providerType, customIcon, size = 32.dp)
         Spacer(Modifier.width(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(

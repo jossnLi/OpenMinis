@@ -2,6 +2,8 @@ package com.openminis.app.ui.settings
 
 import com.openminis.app.ui.theme.AppIcons
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -606,6 +609,11 @@ private fun ConfigureProviderScreen(
     }
     var apiKey by remember { mutableStateOf("") }
     var customBaseURL by remember { mutableStateOf(voiceTemplate?.baseURL ?: "") }
+    // [T-provider-custom-icon] Persisted token of a user-picked picture; null =
+    // keep the official brand mark.
+    var iconToken by remember { mutableStateOf<String?>(null) }
+    // [T-provider-custom-quota] Blank url = the built-in probe keeps running.
+    var quotaConfig by remember { mutableStateOf(CustomQuotaConfig()) }
 
     SettingsScaffold(
         title = stringResource(R.string.add_provider_configure_provider, providerType.displayName),
@@ -631,6 +639,21 @@ private fun ConfigureProviderScreen(
             }
         }
 
+        // [T-provider-custom-icon] Right under the label: the two things that
+        // decide how this provider is recognised in the list, name and mark,
+        // therefore sit in the same place instead of the mark being a detail
+        // nobody finds after saving.
+        SettingsSection(
+            header = stringResource(R.string.provider_custom_icon_section),
+            footer = stringResource(R.string.provider_custom_icon_section_footer),
+        ) {
+            ProviderIconSetting(
+                providerType = providerType,
+                token = iconToken,
+                onTokenChange = { iconToken = it },
+            )
+        }
+
         when (credentialType) {
             ProviderCredential.apiKey -> ApiKeyConfigSection(
                 providerType = providerType,
@@ -639,6 +662,9 @@ private fun ConfigureProviderScreen(
                 onApiKeyChange = { apiKey = it },
                 customBaseURL = customBaseURL,
                 onCustomBaseURLChange = { customBaseURL = it },
+                iconToken = iconToken,
+                quotaConfig = quotaConfig,
+                onQuotaConfigChange = { quotaConfig = it },
                 providerRepository = providerRepository,
                 initialAppendV1 = voiceTemplate?.appendV1,
                 onSaved = onSaved,
@@ -663,6 +689,11 @@ private fun ColumnScope.ApiKeyConfigSection(
     onApiKeyChange: (String) -> Unit,
     customBaseURL: String,
     onCustomBaseURLChange: (String) -> Unit,
+    // [T-provider-custom-icon] / [T-provider-custom-quota] Both are collected by
+    // the parent (they own the save action) and only rendered here.
+    iconToken: String? = null,
+    quotaConfig: CustomQuotaConfig = CustomQuotaConfig(),
+    onQuotaConfigChange: (CustomQuotaConfig) -> Unit = {},
     providerRepository: ProviderRepository,
     // [T-android-provider-voice] Voice templates carry their own v1-suffix
     // policy (e.g. MiMo appends /v1, ElevenLabs must not). null = type default.
@@ -795,21 +826,34 @@ private fun ColumnScope.ApiKeyConfigSection(
                 stringResource(R.string.provider_detail_api_format_footer_chat)
             },
         ) {
-            SettingsCardBlock {
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    SegmentedButton(
-                        selected = !useResponsesAPI,
-                        onClick = { useResponsesAPI = false },
-                        shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                    ) { Text(stringResource(R.string.provider_detail_chat_completions)) }
-                    SegmentedButton(
-                        selected = useResponsesAPI,
-                        onClick = { useResponsesAPI = true },
-                        shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                    ) { Text(stringResource(R.string.provider_detail_responses_api)) }
-                }
-            }
+            // [T-provider-detail-paper] M3 SegmentedButton draws its own 40dp
+            // deep track with an outline; on this paper the control read as a
+            // hole punched in the page. SettingsSegmented is the same language
+            // as the detail page, and carries its own 12dp side padding, so it
+            // sits directly in the section rather than inside a card block.
+            SettingsSegmented(
+                items = listOf(
+                    stringResource(R.string.provider_detail_chat_completions),
+                    stringResource(R.string.provider_detail_responses_api),
+                ),
+                selectedIndex = if (useResponsesAPI) 1 else 0,
+                onSelect = { useResponsesAPI = it == 1 },
+            )
         }
+    }
+
+    // ── Balance endpoint (optional, user supplied) ──────────────────────
+    // [T-provider-custom-quota] Only meaningful for key-authenticated
+    // providers: the endpoint is authorised with the same key, and an OAuth
+    // instance has no key to send.
+    SettingsSection(
+        header = stringResource(R.string.provider_quota_custom_section),
+        footer = stringResource(R.string.provider_quota_custom_section_footer),
+    ) {
+        CustomQuotaConfigCard(
+            config = quotaConfig,
+            onChange = onQuotaConfigChange,
+        )
     }
 
     // ── Save button (outside any section — terminal action) ────────────
@@ -828,6 +872,10 @@ private fun ColumnScope.ApiKeyConfigSection(
                 appendV1Suffix = appendV1Suffix,
                 // Only OpenAI-family providers expose the Responses API toggle.
                 useResponsesAPI = providerType == ProviderType.openAI && useResponsesAPI,
+                customIcon = iconToken,
+                quotaApiUrl = quotaConfig.url.trim().ifEmpty { null },
+                quotaApiJsonPath = quotaConfig.path.trim().ifEmpty { null },
+                quotaApiUnit = quotaConfig.unit.trim().ifEmpty { null },
             )
             providerRepository.addInstance(instance)
             // [T-empty-key-compat-endpoints] Never persist an empty string as
@@ -1283,3 +1331,102 @@ internal class SaveOnce {
 
 @Composable
 private fun rememberSaveOnce(): SaveOnce = remember { SaveOnce() }
+
+/**
+ * [T-provider-custom-icon] The one row that lets a provider wear the user's own
+ * picture.
+ *
+ * Two decisions worth recording. First, this is a row and not a grid of
+ * presets: the interesting cases are logos of relays and routers that ship no
+ * artwork at all, and no preset grid can guess those — a photo picker can.
+ * Second, the preview shown here is the same [ProviderIcon] the list and the
+ * detail hero draw, straight from the file that was just written. A picker that
+ * previews its own `Image` would happily show an icon the list cannot load, and
+ * the mismatch would only surface after saving.
+ */
+@Composable
+internal fun ProviderIconSetting(
+    providerType: ProviderType,
+    token: String?,
+    onTokenChange: (String?) -> Unit,
+) {
+    val context = LocalContext.current
+    val picker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent(),
+    ) { uri: android.net.Uri? ->
+        if (uri != null) {
+            val saved = com.openminis.app.data.provider.ProviderIconStore.save(context, uri)
+            if (saved != null) {
+                // Replacing: drop the previous file so re-picking repeatedly
+                // does not leave orphans behind in filesDir.
+                com.openminis.app.data.provider.ProviderIconStore.delete(context, token)
+                onTokenChange(saved)
+            }
+        }
+    }
+
+    SettingsCardBlock {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .clickable { picker.launch("image/*") }
+                .defaultMinSize(minHeight = 52.dp)
+                .padding(end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ProviderIcon(providerType, token, size = 30.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.provider_custom_icon_row),
+                    fontSize = 14.5.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = if (token == null) {
+                        stringResource(R.string.provider_custom_icon_official)
+                    } else {
+                        stringResource(R.string.provider_custom_icon_custom)
+                    },
+                    fontSize = 12.5.sp,
+                    lineHeight = 15.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            MinisTextButton(onClick = { picker.launch("image/*") }) {
+                Text(
+                    stringResource(
+                        if (token == null) {
+                            R.string.provider_custom_icon_pick
+                        } else {
+                            R.string.provider_custom_icon_replace
+                        },
+                    ),
+                )
+            }
+            // Reset only exists when there is something to reset — the row
+            // starts as one button, not two.
+            if (token != null) {
+                IconButton(
+                    onClick = {
+                        com.openminis.app.data.provider.ProviderIconStore.delete(context, token)
+                        onTokenChange(null)
+                    },
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Delete,
+                        contentDescription = stringResource(R.string.provider_custom_icon_reset),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+    }
+}

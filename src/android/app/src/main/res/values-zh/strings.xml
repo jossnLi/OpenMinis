@@ -1324,6 +1324,31 @@
     <string name="add_provider_subtitle_xai">支持 Grok 系列模型</string>
     <string name="add_provider_configure_provider">配置 %1$s</string>
     <string name="add_provider_auto_append_v1_quoted">自动追加 \"/v1\"</string>
+
+<!-- [T-provider-custom-icon] provider icon override -->
+<string name="provider_custom_icon_section">图标</string>
+<string name="provider_custom_icon_section_footer">用于供应商列表与当前页面。</string>
+<string name="provider_custom_icon_row">供应商图标</string>
+<string name="provider_custom_icon_official">官方图标</string>
+<string name="provider_custom_icon_custom">自定义图片</string>
+<string name="provider_custom_icon_pick">选择图片</string>
+<string name="provider_custom_icon_replace">更换</string>
+<string name="provider_custom_icon_reset">恢复默认</string>
+
+<!-- [T-provider-custom-quota] user-supplied balance endpoint -->
+<string name="provider_quota_custom_section">额度接口</string>
+<string name="provider_quota_custom_section_footer">可选。填了之后额度卡片就改读你自己中继的余额接口，不再走内置探测。</string>
+<string name="provider_quota_custom_url">接口地址</string>
+<string name="provider_quota_custom_path">取值字段</string>
+<string name="provider_quota_custom_path_hint">留空表示响应体本身就是数字</string>
+<string name="provider_quota_custom_unit">单位</string>
+<string name="provider_quota_custom_title">余额</string>
+<string name="provider_quota_custom_value">额度</string>
+<string name="provider_quota_custom_failed">读取失败</string>
+<string name="provider_quota_custom_tap_to_load">点按刷新</string>
+<string name="provider_quota_custom_not_set">未设置</string>
+<string name="provider_quota_custom_save">保存</string>
+<string name="provider_quota_custom_cancel">取消</string>
     <string name="add_models_to_group_add_count">添加 %1$d 个模型</string>
     <string name="provider_detail_https_api_example_placeholder">https://api.example.com</string>
     <string name="provider_detail_models_count_header">模型 (%1$d)</string>

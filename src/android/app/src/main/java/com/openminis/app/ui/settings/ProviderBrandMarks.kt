@@ -1,6 +1,12 @@
 package com.openminis.app.ui.settings
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -62,4 +68,39 @@ internal fun ProviderBrandMark(
         },
         modifier = modifier.size(size),
     )
+}
+
+/**
+ * [T-provider-custom-icon] The mark a provider actually wears: the picture the
+ * user picked, or the official brand mark when there is none.
+ *
+ * Every list, hero and picker goes through here so a custom icon cannot show up
+ * on one screen and stay the vendor logo on the next. The 24% corner radius is
+ * the same fraction iOS applies to imported artwork, and matters because a
+ * picked photo is a square: uncropped it would sit as a hard-edged tile next to
+ * the rounded vector marks.
+ */
+@Composable
+internal fun ProviderIcon(
+    type: ProviderType,
+    customIcon: String?,
+    modifier: Modifier = Modifier,
+    size: Dp = 24.dp,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val bitmap = remember(customIcon) {
+        com.openminis.app.data.provider.ProviderIconStore.bitmap(context, customIcon)
+    }
+    if (bitmap != null) {
+        androidx.compose.foundation.Image(
+            bitmap = bitmap.asImageBitmap(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+                .size(size)
+                .clip(RoundedCornerShape(size * 0.24f)),
+        )
+    } else {
+        ProviderBrandMark(type, modifier, size)
+    }
 }
