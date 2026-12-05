@@ -12,11 +12,13 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -620,9 +622,21 @@ private fun GroupRow(g: UsageGroup, reportTotal: Long, byModel: Boolean, merged:
             // text at 12dp everywhere else in settings, and these group rows are
             // exactly that — no icon, so 16 was 4dp of extra indent relative to
             // every neighbouring page.
-            Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(horizontal = 12.dp, vertical = 12.dp),
+            //
+            // [T-usage-row-centering] Vertical padding moved onto the label band
+            // itself (a 46dp band, everything centered inside it) instead of
+            // 12dp around a 19dp line. Wrapping the text in 12dp of symmetric
+            // padding looks centered in the numbers and is not: the 4dp share
+            // bar plus its gap hangs below, so the whole label line sat ~7dp
+            // above the optical middle of the block, and the eye read the rows
+            // as top-aligned. Now the label line is the block, and the bar is
+            // an underline beneath it.
+            Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(horizontal = 12.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 46.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     groupTitle(g, byModel),
                     style = MaterialTheme.typography.bodyLarge,
@@ -631,11 +645,34 @@ private fun GroupRow(g: UsageGroup, reportTotal: Long, byModel: Boolean, merged:
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 Spacer(Modifier.width(6.dp))
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                // [T-usage-row-centering] Name, count, total, share and chevron
+                // all sit in one centered Row. The small texts used to be
+                // baseline-aligned to the 16sp numbers, which put their glyphs a
+                // pixel low against the taller line — every row looked slightly
+                // off without anyone being able to say where.
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    // [T-usage-row-centering] Optical centering. CenterVertically
+                    // centers the two line boxes, and because an 11.5sp line
+                    // carries less ascent than a 16sp one, the small text's
+                    // glyphs land ~2dp low against the number beside them — the
+                    // row reads as resting on its baseline instead of centered.
+                    // 2dp is the difference between the two optical centers.
+                    modifier = Modifier.offset(y = (-2).dp),
+                )
                 Spacer(Modifier.weight(1f))
                 Text(UsageDisplay.tokens(g.tokens.total), style = MaterialTheme.typography.bodyLarge)
                 Spacer(Modifier.width(4.dp))
-                Text(UsageDisplay.percent(share), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // [T-usage-row-centering] Same 2dp optical lift as the subtitle.
+                Text(
+                    UsageDisplay.percent(share),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.offset(y = (-2).dp),
+                )
                 Icon(
                     if (expanded) AppIcons.ExpandMore else AppIcons.KeyboardArrowRight,
                     contentDescription = null,
@@ -643,12 +680,12 @@ private fun GroupRow(g: UsageGroup, reportTotal: Long, byModel: Boolean, merged:
                     modifier = Modifier.size(20.dp),
                 )
             }
-            Spacer(Modifier.height(6.dp))
             ShareBar(share ?: 0.0)
             // The unknown-model bucket keeps its explanation (design 3.4).
             if (byModel && g.key == UsageReportBuilder.UNKNOWN_MODEL) {
-                Text(stringResource(R.string.usage_attr_unknown_session), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+                Text(stringResource(R.string.usage_attr_unknown_session), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
             }
+            Spacer(Modifier.height(12.dp))
         }
         AnimatedVisibility(visible = expanded) {
             Column(Modifier.padding(start = 32.dp, end = 16.dp, bottom = 12.dp)) {
@@ -687,13 +724,22 @@ private fun childTitle(c: UsageGroup, byModel: Boolean): String = when {
 private fun OtherRow(count: Int, value: Long, reportTotal: Long, open: Boolean, onToggle: () -> Unit) {
     val share = UsageDisplay.share(value, reportTotal)
     Column {
-        Column(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 12.dp, vertical = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 46.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(stringResource(R.string.usage_other_fmt, count), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.weight(1f))
                 Text(UsageDisplay.tokens(value), style = MaterialTheme.typography.bodyLarge)
                 Spacer(Modifier.width(4.dp))
-                Text(UsageDisplay.percent(share), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // [T-usage-row-centering] Same 2dp optical lift as the group rows.
+                Text(
+                    UsageDisplay.percent(share),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.offset(y = (-2).dp),
+                )
                 Icon(
                     if (open) AppIcons.ExpandMore else AppIcons.KeyboardArrowRight,
                     contentDescription = null,
@@ -701,8 +747,8 @@ private fun OtherRow(count: Int, value: Long, reportTotal: Long, open: Boolean, 
                     modifier = Modifier.size(20.dp),
                 )
             }
-            Spacer(Modifier.height(6.dp))
             ShareBar(share ?: 0.0)
+            Spacer(Modifier.height(12.dp))
         }
         RowDivider()
     }
