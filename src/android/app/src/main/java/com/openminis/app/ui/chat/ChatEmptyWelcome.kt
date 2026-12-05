@@ -56,10 +56,17 @@ internal fun ChatEmptyWelcome(
         val icon: ImageVector,
     )
 
+    // [UI-1205-starters] Glyphs picked for the sentence on the tile, not for
+    // the noun: a document with text lines (it is *read and summarised*, not
+    // annotated, so EditNote's pencil was the wrong verb), angle brackets (the
+    // plain "code" mark — Terminal's filled frame carried a console window that
+    // read as a desktop app), a two-column table (options laid side by side),
+    // and the folder itself. Terminal/Scale/EditNote also stacked 3–5 strokes
+    // into 20dp, which is where their texture drifted from the settings rows.
     val starters = listOf(
-        Starter(R.string.chat_empty_starter_1, AppIcons.EditNote),
-        Starter(R.string.chat_empty_starter_2, AppIcons.Terminal),
-        Starter(R.string.chat_empty_starter_3, AppIcons.Scale),
+        Starter(R.string.chat_empty_starter_1, AppIcons.TextSnippet),
+        Starter(R.string.chat_empty_starter_2, AppIcons.Code),
+        Starter(R.string.chat_empty_starter_3, AppIcons.TableChart),
         Starter(R.string.chat_empty_starter_4, AppIcons.Folder),
     )
     val tileShape = RoundedCornerShape(16.dp)
@@ -120,7 +127,11 @@ internal fun ChatEmptyWelcome(
                             imageVector = starter.icon,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-                            modifier = Modifier.size(20.dp),
+                            // 22dp: the settings rows' icon box. 20dp was one
+                            // step under, and at the settings stroke weight
+                            // (2.4 on a 24 viewport) it read a touch heavy
+                            // beside 12.5sp labels.
+                            modifier = Modifier.size(22.dp),
                         )
                         Spacer(Modifier.size(9.dp))
                         Text(
