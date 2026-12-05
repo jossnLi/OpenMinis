@@ -1,6 +1,5 @@
 package com.openminis.app.ui.settings
 
-import com.openminis.app.ui.components.SectionTextField
 import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -212,7 +211,11 @@ fun SubAgentDetailScreen(agentId: String, onBack: () -> Unit) {
     val nameTaken = stringResource(R.string.sub_agent_name_taken)
     val nameRequired = stringResource(R.string.sub_agent_name_required)
 
-    fun persist() {
+    // [T-paper-name-field] Returns whether the write went through. The screen's
+    // only save affordance is the back arrow, so a rejected name used to set
+    // `error` and then leave the page anyway — the warning was never seen and
+    // the draft was silently dropped.
+    fun persist(): Boolean {
         if (original.isBuiltIn) {
             // Name and description are fixed; only the user's own fields move.
             repo.upsertSubAgent(
@@ -223,16 +226,16 @@ fun SubAgentDetailScreen(agentId: String, onBack: () -> Unit) {
                 ),
             )
             error = null
-            return
+            return true
         }
         val trimmed = name.trim()
-        if (trimmed.isEmpty()) { error = nameRequired; return }
+        if (trimmed.isEmpty()) { error = nameRequired; return false }
         // The name is an identifier the model emits, so a duplicate would make
         // resolution ambiguous — first match wins and the user cannot tell why.
         val clash = repo.subAgents.any {
             it.id != original.id && SubAgentRoster.nameKey(it.name) == SubAgentRoster.nameKey(trimmed)
         }
-        if (clash) { error = nameTaken; return }
+        if (clash) { error = nameTaken; return false }
         error = null
         repo.upsertSubAgent(
             original.copy(
@@ -243,11 +246,14 @@ fun SubAgentDetailScreen(agentId: String, onBack: () -> Unit) {
                 thinkingLevelOverride = thinking,
             ),
         )
+        return true
     }
 
     SettingsScaffold(
         title = original.displayName(context).ifEmpty { stringResource(R.string.sub_agents_title) },
-        onBack = { persist(); onBack() },
+        // Only leave once the write lands: a blank or duplicate name keeps the
+        // user here with the field marked, instead of closing and losing it.
+        onBack = { if (persist()) onBack() },
     ) {
         if (original.isBuiltIn) {
             SettingsSection(footer = stringResource(R.string.sub_agent_builtin_note)) {
@@ -258,16 +264,27 @@ fun SubAgentDetailScreen(agentId: String, onBack: () -> Unit) {
                 )
             }
         } else {
+            // [T-paper-name-field] Was SectionTextField(rowLabel = …): a label
+            // on the left with a right-aligned caret, which on an EMPTY field
+            // parked the caret against the right border inside a tall blank
+            // card and looked broken. It is the same field as 描述 below now —
+            // label above, 4% wash box, text starting at the left edge — so a
+            // first-time user sees where to type.
             SettingsSection(footer = error) {
-                Column(Modifier.padding(vertical = 4.dp)) {
-                    SectionTextField(
-                        rowLabel = stringResource(R.string.sub_agent_name),
+                Column(Modifier.padding(bottom = 8.dp)) {
+                    SettingsTextArea(
+                        label = stringResource(R.string.sub_agent_name),
                         value = name,
-                        onValueChange = { name = it.take(SubAgentLimits.NAME_MAX_LENGTH) },
+                        // Typing clears the warning: it is only ever about the
+                        // name being empty or taken, so leaving it up while the
+                        // user fixes it kept the field red the whole time.
+                        onValueChange = { name = it; if (error != null) error = null },
                         singleLine = true,
+                        maxLength = SubAgentLimits.NAME_MAX_LENGTH,
                         isError = error != null,
+                        placeholder = stringResource(R.string.sub_agent_name_hint),
                     )
-                    FieldCounter(name.length, SubAgentLimits.NAME_MAX_LENGTH)
+                    FieldCounter(name.length, SubAgentLimits.NAME_MAX_LENGTH, Modifier.padding(end = 12.dp))
                 }
             }
             SettingsSection(footer = stringResource(R.string.sub_agent_description_footer)) {

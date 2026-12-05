@@ -695,6 +695,14 @@ fun SettingsTextArea(
     minLines: Int = 2,
     maxLength: Int? = null,
     isError: Boolean = false,
+    // [T-paper-name-field] Single-line form: same anatomy as the multi-line
+    // box, but one 40dp row with the caret starting at the LEFT edge. A
+    // right-aligned label row was the wrong control for a field the user is
+    // asked to fill in — an empty one showed nothing but a caret parked
+    // against the right border, which read as a broken input.
+    singleLine: Boolean = false,
+    /** Shown at the caret while [value] is empty. */
+    placeholder: String? = null,
 ) {
     val shape = RoundedCornerShape(10.dp)
     Column(modifier = modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
@@ -708,13 +716,32 @@ fun SettingsTextArea(
         BasicTextField(
             value = value,
             onValueChange = { next -> onValueChange(if (maxLength != null) next.take(maxLength) else next) },
-            minLines = minLines,
+            minLines = if (singleLine) 1 else minLines,
+            maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+            singleLine = singleLine,
             textStyle = androidx.compose.ui.text.TextStyle(
                 fontSize = 14.sp,
-                lineHeight = 20.sp,
+                lineHeight = if (singleLine) 18.sp else 20.sp,
                 color = MaterialTheme.colorScheme.onSurface,
             ),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            // One decoration lambda, not an if-expression choosing between two:
+            // a composable lambda built inside a branch is easy to get wrong,
+            // and the placeholder branch costs nothing when it is unused.
+            decorationBox = { inner ->
+                Box {
+                    if (placeholder != null && value.isEmpty()) {
+                        Text(
+                            text = placeholder,
+                            fontSize = 14.sp,
+                            lineHeight = 18.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                            maxLines = 1,
+                        )
+                    }
+                    inner()
+                }
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shape)
@@ -728,7 +755,9 @@ fun SettingsTextArea(
                     },
                     shape = shape,
                 )
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                // Single line: 18sp line box + 11dp top/bottom = a 40dp field,
+                // tall enough to look tappable next to the multi-line boxes.
+                .padding(horizontal = 10.dp, vertical = if (singleLine) 11.dp else 8.dp),
         )
     }
 }
