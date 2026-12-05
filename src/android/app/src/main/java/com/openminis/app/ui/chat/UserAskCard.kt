@@ -20,11 +20,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -225,8 +225,7 @@ private fun UserAskWaiting(t: UserAskTypography) {
             .fillMaxWidth()
             .padding(vertical = 4.dp)
             .clip(shape)
-            .background(tint.copy(alpha = 0.07f))
-            .border(0.8.dp, tint.copy(alpha = 0.35f), shape)
+            .border(0.5.dp, tint.copy(alpha = 0.28f), shape)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -282,14 +281,22 @@ private fun UserAskPendingCard(ask: PendingAsk, t: UserAskTypography) {
             .fillMaxWidth()
             .padding(vertical = 4.dp)
             .clip(shape)
-            .background(tint.copy(alpha = 0.07f))
-            .border(1.dp, tint.copy(alpha = 0.45f), shape)
+            .background(ChatColors.background)
+            .border(0.5.dp, tint.copy(alpha = 0.28f), shape)
             .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         PendingHeader(ask, index, q, tint, t)
+        // A hairline under the header, like every other sectioned surface: the
+        // header is a label on the card, not another paragraph in it.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(0.5.dp)
+                .background(ChatColors.separator),
+        )
         val bodyScroll = rememberScrollState()
-        val cardBg = tint.copy(alpha = 0.07f).compositeOver(ChatColors.background)
+        val cardBg = ChatColors.background
         Box {
         Column(
             modifier = Modifier
@@ -425,15 +432,13 @@ private fun PendingHeader(ask: PendingAsk, index: Int, q: UserAskQuestion, tint:
 @Composable
 private fun PendingHeaderLeading(q: UserAskQuestion, tint: Color, t: UserAskTypography, modifier: Modifier) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(
-            modifier = Modifier.size(28.dp).clip(CircleShape).background(tint.copy(alpha = 0.15f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                if (q.type == UserAskQuestionType.CONFIRM) AppIcons.CheckBox else AppIcons.QuestionMark,
-                null, tint = tint, modifier = Modifier.size(14.dp),
-            )
-        }
+        // [UI-1211-paper-chat] No tinted disc behind the glyph: the paper language
+        // draws icons as glyphs, and a 15% circle here was the last one left in the
+        // transcript. The tint lives in the glyph and in the header chip.
+        Icon(
+            if (q.type == UserAskQuestionType.CONFIRM) AppIcons.CheckBox else AppIcons.QuestionMark,
+            null, tint = tint, modifier = Modifier.size(t.icon.dp),
+        )
         val title = when {
             q.type == UserAskQuestionType.OPTIONS -> stringResource(R.string.user_ask_needs_answer)
             q.risk == UserAskRisk.HIGH -> stringResource(R.string.user_ask_high_risk)
@@ -491,7 +496,7 @@ private fun OptionsBody(
             } else {
                 if (selected) AppIcons.RadioButtonChecked else AppIcons.RadioButtonUnchecked
             },
-            selected = selected, tint = tint, t = t,
+            selected = selected, tint = tint, t = t, topDivider = i > 0,
             onClick = {
                 UserAskCenter.updateAnswer(ask.requestId, index, answer.withOption(i, q))
                 onTap()
@@ -516,7 +521,7 @@ private fun OptionsBody(
             otherSelected -> AppIcons.RadioButtonChecked
             else -> AppIcons.RadioButtonUnchecked
         },
-        selected = otherSelected, tint = tint, t = t, onClick = { UserAskCenter.noteInteraction(ask.requestId); onInput(InputKind.OTHER) },
+        selected = otherSelected, tint = tint, t = t, topDivider = true, onClick = { UserAskCenter.noteInteraction(ask.requestId); onInput(InputKind.OTHER) },
     ) {
         Text(
             if (otherSelected) other else stringResource(if (q.isOpenEnded) R.string.user_ask_type_answer else R.string.user_ask_other),
@@ -529,7 +534,7 @@ private fun OptionsBody(
     if (!q.isOpenEnded) {
         ChoiceRow(
             icon = if (answer.delegated) AppIcons.RadioButtonChecked else AppIcons.RadioButtonUnchecked,
-            selected = answer.delegated, tint = tint, t = t,
+            selected = answer.delegated, tint = tint, t = t, topDivider = true,
             onClick = {
                 UserAskCenter.updateAnswer(ask.requestId, index, UserAskAnswer(delegated = true, note = answer.note))
                 onTap()
@@ -573,22 +578,40 @@ private fun ChoiceRow(
     tint: Color,
     t: UserAskTypography,
     onClick: () -> Unit,
+    topDivider: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = UserAskTypography.MIN_TAP_HEIGHT)
-            .clickable(onClick = onClick)
-            .padding(vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(icon, null, tint = if (selected) tint else ChatColors.tertiaryText, modifier = Modifier.size(t.icon.dp))
-        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, content = content)
+    Column(Modifier.fillMaxWidth()) {
+        // [UI-1211-paper-chat] A hairline above every row but the first turns the
+        // loose stack of options into one list, inset past the radio so the discs
+        // read as the column the rows hang from.
+        if (topDivider) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 24.dp)
+                    .height(0.5.dp)
+                    .background(ChatColors.separator),
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                // A wash, not a plate: the chosen row is marked, the paper still
+                // shows through, and the label carries the weight as well.
+                .then(if (selected) Modifier.background(tint.copy(alpha = 0.06f)) else Modifier)
+                .clickable(onClick = onClick)
+                .heightIn(min = UserAskTypography.MIN_TAP_HEIGHT)
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(icon, null, tint = if (selected) tint else ChatColors.tertiaryText, modifier = Modifier.size(t.icon.dp))
+            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, content = content)
+        }
     }
 }
-
 @Composable
 private fun SecondaryRow(icon: ImageVector, text: String, filled: Boolean, t: UserAskTypography, onClick: () -> Unit) {
     Row(
@@ -620,7 +643,7 @@ private fun ActionBar(
 ) {
     val showsPrevious = PendingAsk.showsPrevious(index)
     val previous: @Composable (Modifier) -> Unit = { m ->
-        CapsuleButton(stringResource(R.string.user_ask_previous), tint, primary = false, t = t, modifier = m) {
+        CapsuleButton(stringResource(R.string.user_ask_previous), primary = false, t = t, modifier = m) {
             UserAskCenter.goTo(ask.requestId, index - 1)
         }
     }
@@ -630,7 +653,7 @@ private fun ActionBar(
             val last = ask.questions.indices.none { it != index && it !in ask.submitted }
             CapsuleButton(
                 stringResource(if (last) R.string.user_ask_submit else R.string.user_ask_next),
-                tint, primary = true, t = t, enabled = answer.isComplete(q), modifier = Modifier.weight(1f),
+                primary = true, t = t, enabled = answer.isComplete(q), modifier = Modifier.weight(1f),
             ) {
                 UserAskCenter.submitQuestion(ask.requestId, index)
                 onTap(false)
@@ -640,13 +663,13 @@ private fun ActionBar(
             // Cancel first: the safe choice sits where the thumb lands. Allow
             // acts on one tap, so Previous is kept apart on the left.
             val cancel: @Composable () -> Unit = {
-                CapsuleButton(stringResource(R.string.user_ask_cancel), UserAskTint.muted, primary = true, t = t) {
+                CapsuleButton(stringResource(R.string.user_ask_cancel), primary = false, t = t) {
                     UserAskCenter.confirm(ask.requestId, index, UserAskConfirmChoice.DENY, answer.note)
                     onTap(false)
                 }
             }
             val allow: @Composable () -> Unit = {
-                CapsuleButton(stringResource(R.string.user_ask_allow), tint, primary = false, t = t) {
+                CapsuleButton(stringResource(R.string.user_ask_allow), primary = true, t = t) {
                     UserAskCenter.confirm(ask.requestId, index, UserAskConfirmChoice.APPROVE)
                     onTap(q.risk == UserAskRisk.HIGH)
                 }
@@ -677,7 +700,6 @@ private fun ActionBar(
 @Composable
 private fun CapsuleButton(
     label: String,
-    tint: Color,
     primary: Boolean,
     t: UserAskTypography,
     modifier: Modifier = Modifier,
@@ -688,15 +710,29 @@ private fun CapsuleButton(
         modifier = modifier
             .widthIn(min = 72.dp)
             .heightIn(min = UserAskTypography.MIN_TAP_HEIGHT)
-            .clip(RoundedCornerShape(50))
-            .background(if (primary) tint.copy(alpha = if (enabled) 1f else 0.4f) else tint.copy(alpha = if (enabled) 0.14f else 0.06f))
+            // [UI-1211-paper-chat] Controls use the 10dp field radius, cards 16dp.
+            // The solid action is the page ink (same as the composer send), so a
+            // primary button in the transcript reads like a primary button anywhere
+            // else; secondary actions are a hairline with the same ink label.
+            .clip(RoundedCornerShape(10.dp))
+            .then(
+                if (primary) {
+                    Modifier.background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.30f))
+                } else {
+                    Modifier.border(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
+                },
+            )
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label, fontSize = t.button.tsp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            color = if (primary) Color.White else tint.copy(alpha = if (enabled) 1f else 0.4f),
+            color = if (primary) {
+                MaterialTheme.colorScheme.surface.copy(alpha = if (enabled) 1f else 0.7f)
+            } else {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 0.88f else 0.4f)
+            },
         )
     }
 }
