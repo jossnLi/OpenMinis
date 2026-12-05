@@ -277,6 +277,11 @@ extension ContentView {
 
         }
         .listStyle(.plain)
+        // [chats-v2-paper] Plain List paints systemBackground; hide it and lay
+        // the warm paper underneath so rows and section headers sit on the
+        // same ground as the v2 previews.
+        .scrollContentBackground(.hidden)
+        .background(ChatColors.paper)
         #if DEBUG
         // TEMPORARY scroll-phase markers to bracket the jitter window in the
         // log. Pair with the [ROWH] probe: a [ROWH] line appearing during
@@ -371,6 +376,8 @@ extension ContentView {
 
         }
         .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(ChatColors.paper)
         .navigationSplitViewColumnWidth(min: 340, ideal: 380, max: 500)
         // [T-macos27-liquid-glass-navbar] See MacOS27GlassWorkaround. Applied to
         // the Mac sidebar List only; the iPhone compact list (the other branch
