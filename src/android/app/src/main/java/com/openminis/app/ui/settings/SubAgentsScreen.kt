@@ -342,7 +342,9 @@ fun SubAgentDetailScreen(agentId: String, onBack: () -> Unit) {
                     thinking = if (enabled) (thinking ?: ThinkingLevel.MEDIUM) else null
                     persist()
                 },
-                icon = AppIcons.Memory,
+                // [T-paper-icons] A reasoning override is a dial on effort;
+                // the brain glyph was unreadable at 22dp and the chip read as hardware.
+                icon = AppIcons.Speed,
                 showDivider = on,
             )
             if (on) {

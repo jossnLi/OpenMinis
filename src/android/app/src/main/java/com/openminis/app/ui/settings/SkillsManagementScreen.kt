@@ -151,6 +151,7 @@ fun SkillsManagementScreen(
                     Icon(
                         AppIcons.Sort,
                         contentDescription = stringResource(R.string.filebrowser_sort_by),
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                     )
                 }
                 com.openminis.app.ui.components.MinisMenu(
@@ -204,7 +205,11 @@ fun SkillsManagementScreen(
                 }
             }
             IconButton(onClick = { showAddMenu = true }) {
-                Icon(AppIcons.Add, contentDescription = stringResource(R.string.skill_add))
+                Icon(
+                    AppIcons.Add,
+                    contentDescription = stringResource(R.string.skill_add),
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                )
             }
         },
     ) {
@@ -239,8 +244,11 @@ fun SkillsManagementScreen(
                     // [T-paper-skills] Ink at 24%, not `onSurfaceVariant` at 30%:
                     // the empty state is a mark on the paper, and a second grey
                     // token here read as a disabled control.
+                    // [T-paper-icons] A puzzle piece, not a page: an empty skill
+                    // list is "no capabilities installed yet", and the page glyph
+                    // read as "no documents".
                     Icon(
-                        AppIcons.Description,
+                        AppIcons.Extension,
                         contentDescription = null,
                         modifier = Modifier.size(30.dp),
                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
@@ -359,8 +367,10 @@ fun SkillsManagementScreen(
                     )
                 }
                 Spacer(Modifier.height(8.dp))
+                // [T-paper-icons] "Import" takes something from outside, so the
+                // glyph shows an arrow coming in rather than another document.
                 SheetAction(
-                    icon = AppIcons.Description,
+                    icon = AppIcons.FileDownload,
                     label = stringResource(R.string.skill_import_modal_title),
                     onClick = {
                         showAddMenu = false
@@ -368,8 +378,10 @@ fun SkillsManagementScreen(
                     },
                 )
                 SettingsHairline(startInset = 16.dp)
+                // AppIcons.Language is the translate glyph (a 文/A), which read
+                // as "change language" on a row that browses the in-app store.
                 SheetAction(
-                    icon = AppIcons.Language,
+                    icon = AppIcons.Apps,
                     label = stringResource(R.string.skill_minis_skills_modal),
                     onClick = {
                         showAddMenu = false

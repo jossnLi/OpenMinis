@@ -92,7 +92,13 @@ fun MCPIntegrationsScreen(
         onBack = onBack,
         actions = {
             IconButton(onClick = { showAddSheet = true }) {
-                Icon(AppIcons.Add, contentDescription = stringResource(R.string.mcp_add))
+                Icon(
+                    AppIcons.Add,
+                    contentDescription = stringResource(R.string.mcp_add),
+                    // [T-paper-icons] Same ink as the glyphs inside the cards;
+                    // the default onSurfaceVariant read lighter than the rows.
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                )
             }
         },
     ) {
@@ -110,8 +116,10 @@ fun MCPIntegrationsScreen(
                 ) {
                     // [T-paper-mcp] Same empty state as the skills list: ink
                     // glyph at 24%, 14.5sp title, 11.5sp caption.
+                    // [T-paper-icons] A hub, not a dashboard grid: an MCP entry
+                    // is a connection between the agent and an outside server.
                     Icon(
-                        AppIcons.Dashboard,
+                        AppIcons.Hub,
                         contentDescription = null,
                         modifier = Modifier.size(30.dp),
                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
@@ -132,7 +140,10 @@ fun MCPIntegrationsScreen(
                 }
             } else {
                 servers.forEachIndexed { index, server ->
-                    val transportIcon = if (server.isStdio) AppIcons.Terminal else AppIcons.Language
+                    // [T-paper-icons] A local process runs in a terminal, a URL
+                    // transport talks to a remote service — AppIcons.Language is
+                    // the translate glyph (文/A) and said "language" here.
+                    val transportIcon = if (server.isStdio) AppIcons.Terminal else AppIcons.Cloud
                     SettingsRow(
                         title = server.id,
                         subtitle = server.transportSummary.takeIf { it.isNotBlank() },
@@ -147,7 +158,7 @@ fun MCPIntegrationsScreen(
                                     transportIcon,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
-                                    modifier = Modifier.size(14.dp),
+                                    modifier = Modifier.size(18.dp),
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 SettingsSwitch(

@@ -138,7 +138,7 @@ fun MemoryManagementScreen(
                         // [T-paper-memory] The page's one hairline, inset to the
                         // text edge. outlineVariant at 50% drew the darkest line
                         // on the screen between the lightest surfaces.
-                        SettingsHairline()
+                        SettingsHairline(startInset = 46.dp)
                     }
                 }
             }
@@ -179,6 +179,16 @@ private fun MemoryFileRow(
             .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // [T-paper-icons] A file-type glyph: every row used to look identical,
+        // so the one persistent file (GLOBAL.md, an Article) and the dated
+        // logs (a clock) were told apart only by reading the names.
+        Icon(
+            if (file.isGlobal) AppIcons.Article else AppIcons.Schedule,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+            modifier = Modifier.size(22.dp),
+        )
+        Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

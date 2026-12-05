@@ -28,6 +28,7 @@ import com.openminis.app.R
 import com.openminis.app.agent.userask.UserAskSettings
 import com.openminis.app.agent.userask.UserAskSettingsSpec
 import com.openminis.app.tools.AgentToolSwitch
+import com.openminis.app.ui.theme.AppIcons
 
 /**
  * [T-tools-granular-switches] Settings › Agent Runtime › Tools — port of iOS
@@ -69,6 +70,10 @@ fun AgentToolsSettingsScreen(onBack: () -> Unit) {
         SettingsSection(footer = stringResource(R.string.agent_tools_browser_footer)) {
             SettingsSwitchRow(
                 title = stringResource(R.string.agent_tools_browser),
+                // [T-paper-icons] Every row carries a glyph that names what it
+                // switches: the page had no icons at all, so a row's only cue
+                // was its wording.
+                icon = AppIcons.Web,
                 checked = browserEnabled,
                 onCheckedChange = {
                     browserEnabled = it
@@ -83,6 +88,7 @@ fun AgentToolsSettingsScreen(onBack: () -> Unit) {
         SettingsSection(footer = stringResource(R.string.user_ask_setting_footer)) {
             SettingsSwitchRow(
                 title = stringResource(R.string.user_ask_setting_title),
+                icon = AppIcons.ChatBubble,
                 checked = userAskEnabled,
                 onCheckedChange = {
                     userAskEnabled = it
@@ -94,11 +100,13 @@ fun AgentToolsSettingsScreen(onBack: () -> Unit) {
                 SettingsValueRow(
                     title = stringResource(R.string.user_ask_setting_wait),
                     value = userAskWaitLabel(userAskTimeout),
+                    icon = AppIcons.Timer,
                     onClick = { showWaitPicker = true },
                     showDivider = true,
                 )
                 SettingsSwitchRow(
                     title = stringResource(R.string.user_ask_setting_notify),
+                    icon = AppIcons.Notifications,
                     checked = userAskNotify,
                     onCheckedChange = {
                         userAskNotify = it
