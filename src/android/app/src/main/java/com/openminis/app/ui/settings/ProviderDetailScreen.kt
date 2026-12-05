@@ -1594,7 +1594,9 @@ private fun ResponseIdleTimeoutSection(instanceId: String) {
         AppLogger.info(TAG, "Set responseIdleTimeout=${seconds}s for $instanceId")
     }
     SettingsSection(
-        header = stringResource(R.string.provider_detail_response_idle_timeout),
+        // [T-provider-detail-paper] No header: it would repeat the row's own
+        // title one line above it ("响应空闲超时" twice). The glyph + title carry
+        // the name, the row's value carries the state.
         footer = stringResource(R.string.provider_detail_response_idle_timeout_footer),
     ) {
         Box {
