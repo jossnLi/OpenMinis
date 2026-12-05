@@ -545,7 +545,7 @@ fun ModelGroupDetailScreen(
         ModalBottomSheet(
             onDismissRequest = { showThinkingPicker = false },
             sheetState = sheetState,
-            containerColor = SectionDesign.cardColor(),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ) {
             Column(
                 modifier = Modifier
@@ -581,7 +581,7 @@ fun ModelGroupDetailScreen(
         ModalBottomSheet(
             onDismissRequest = { showContextPicker = false },
             sheetState = sheetState,
-            containerColor = SectionDesign.cardColor(),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ) {
             Column(
                 modifier = Modifier

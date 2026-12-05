@@ -97,14 +97,18 @@ object SectionDesign {
      *  than touching the card edge — matches iOS). */
     val DividerStartInset = 16.dp
 
-    /** Card background — match iOS pure surface (white in light, near-black in dark).
-     *  T313 follow-up: The app theme deliberately overrides Material3 semantics —
-     *  `surface` is the page-level grouped background (gray / black) while
-     *  `surfaceContainerLow` is the brighter card foreground. Using
-     *  `surfaceContainerLow` here gives us the card color iOS Settings expects. */
+    /** Card background — the same paper tone as the page, not a brighter panel.
+     *
+     *  This mirrors what the Settings root page actually paints
+     *  (`SettingsScreen.SettingsGroupCard` uses `colorScheme.surface`, which the
+     *  theme maps to the warm grouped background) and what the phone shows: a
+     *  card is an outlined region of the paper, separated from its surroundings
+     *  by [CardBorderWidth] and its dividers — not a whiter, glossier block.
+     *  Filling it with `surfaceContainerLow` (#FFFFFF) made the group pages read
+     *  as a different material next to Settings. */
     @Composable
     @ReadOnlyComposable
-    fun cardColor(): Color = MaterialTheme.colorScheme.surfaceContainerLow
+    fun cardColor(): Color = MaterialTheme.colorScheme.surface
 
     /** Section background (the gray behind the cards) — match iOS systemGroupedBackground.
      *  Pairs with [cardColor]: this token is the dimmer page-level surface

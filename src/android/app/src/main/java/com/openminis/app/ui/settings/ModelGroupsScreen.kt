@@ -206,9 +206,9 @@ fun ModelGroupsScreen(
             )
         },
     ) { padding ->
-        // T313: page background uses SectionDesign.screenBackgroundColor()
-        // (= surfaceContainerLow), so the section cards painted in `surface`
-        // visibly stand out as iOS-style inset-grouped panels.
+        // T313: page and cards share the warm grouped background, exactly like
+        // the Settings root page — a card is an outlined region of the paper
+        // (0.5dp hairline + dividers), not a whiter panel on top of it.
         LazyColumn(
             state = lazyListState,
             modifier = Modifier
@@ -400,7 +400,7 @@ fun ModelGroupsScreen(
         ModalBottomSheet(
             onDismissRequest = { pickerSlot = null },
             sheetState = sheetState,
-            containerColor = SectionDesign.cardColor(),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
                 Text(
