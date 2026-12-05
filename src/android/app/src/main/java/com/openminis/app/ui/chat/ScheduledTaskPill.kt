@@ -1,5 +1,6 @@
 package com.openminis.app.ui.chat
 
+import com.openminis.app.ui.components.MinisAlertDialog
 import com.openminis.app.ui.theme.AppIcons
 import android.icu.text.MeasureFormat
 import android.icu.util.Measure
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -195,20 +195,21 @@ internal fun ScheduledTaskPill(currentSessionId: () -> String) {
         )
     }
     if (confirmCancelAll) {
-        AlertDialog(
+        // [UI-1211-paper-chat] Paper dialog chrome; the destructive confirm is a
+        // red label on the trailing edge, not a second Material button row.
+        MinisAlertDialog(
             onDismissRequest = { confirmCancelAll = false },
-            title = { Text(stringResource(R.string.sched_pill_cancel_all_title)) },
-            text = { Text(stringResource(R.string.sched_pill_cancel_all_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmCancelAll = false
-                    val n = manager.disableAllCreatedBy(sessionId, "user cancelled all from the timer pill")
-                    AppLogger.info("SchedPill", "cancel all session=${sessionId.take(8)} cancelled=$n")
-                }) { Text(stringResource(R.string.sched_pill_cancel_all_confirm), color = MaterialTheme.colorScheme.error) }
+            title = stringResource(R.string.sched_pill_cancel_all_title),
+            text = stringResource(R.string.sched_pill_cancel_all_message),
+            confirmText = stringResource(R.string.sched_pill_cancel_all_confirm),
+            onConfirm = {
+                confirmCancelAll = false
+                val n = manager.disableAllCreatedBy(sessionId, "user cancelled all from the timer pill")
+                AppLogger.info("SchedPill", "cancel all session=${sessionId.take(8)} cancelled=$n")
             },
-            dismissButton = {
-                TextButton(onClick = { confirmCancelAll = false }) { Text(stringResource(R.string.sched_pill_not_now)) }
-            },
+            dismissText = stringResource(R.string.sched_pill_not_now),
+            onDismiss = { confirmCancelAll = false },
+            isDestructive = true,
         )
     }
 }

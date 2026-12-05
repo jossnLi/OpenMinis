@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,6 +42,7 @@ import com.openminis.app.scheduled.ScheduledTaskDetailModel
 import com.openminis.app.scheduled.ScheduledTaskManager
 import com.openminis.app.scheduled.ScheduledTaskMarker
 import com.openminis.app.scheduled.ScheduledTaskStore
+import com.openminis.app.ui.components.MinisAlertDialog
 import com.openminis.app.ui.theme.ChatColors
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -74,7 +74,9 @@ internal fun ScheduledTaskCard(
     hostSessionId: String? = null,
 ) {
     val context = LocalContext.current
-    val shape = RoundedCornerShape(12.dp)
+    // [UI-1211-paper-chat] 16dp: the card was the last 12dp corner in the chat
+    // domain; the assistant/tool cards all sit on the 16dp grid.
+    val shape = RoundedCornerShape(16.dp)
     var confirming by remember { mutableStateOf(false) }
     // Local echo: the card must stop claiming a next run the moment the user
     // cancels from it; it then says "Schedule cancelled" in that slot.
@@ -187,32 +189,27 @@ internal fun ScheduledTaskCard(
     }
 
     if (confirming) {
-        AlertDialog(
+        // [UI-1211-paper-chat] Same paper dialog chrome as the rest of the domain.
+        MinisAlertDialog(
             onDismissRequest = { confirming = false },
-            title = { Text(stringResource(R.string.scheduled_card_cancel_confirm_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        R.string.scheduled_card_cancel_confirm_body,
-                        marker.label.ifEmpty { marker.prompt.take(40) },
-                    ),
-                )
+            title = stringResource(R.string.scheduled_card_cancel_confirm_title),
+            text = stringResource(
+                R.string.scheduled_card_cancel_confirm_body,
+                marker.label.ifEmpty { marker.prompt.take(40) },
+            ),
+            confirmText = stringResource(R.string.scheduled_card_cancel_confirm_ok),
+            onConfirm = {
+                // Disable rather than delete: the run history stays readable,
+                // and the task is recoverable from Settings.
+                ScheduledTaskManager(context.applicationContext as android.app.Application)
+                    .setEnabled(marker.taskId, false)
+                cancelled = true
+                confirming = false
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    // Disable rather than delete: the run history stays
-                    // readable, and the task is recoverable from Settings.
-                    ScheduledTaskManager(context.applicationContext as android.app.Application)
-                        .setEnabled(marker.taskId, false)
-                    cancelled = true
-                    confirming = false
-                }) { Text(stringResource(R.string.scheduled_card_cancel_confirm_ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirming = false }) {
-                    Text(stringResource(R.string.scheduled_card_cancel_confirm_keep))
-                }
-            },
+            dismissText = stringResource(R.string.scheduled_card_cancel_confirm_keep),
+            onDismiss = { confirming = false },
+            isDestructive = true,
+            showDismiss = true,
         )
     }
 }

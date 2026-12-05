@@ -7604,11 +7604,14 @@ fun ChatScreen(
                             (sttState == com.openminis.app.speech.RecognitionState.RECORDING ||
                                 sttState == com.openminis.app.speech.RecognitionState.STARTING)
                         ) {
+                            // [UI-1211-paper-chat] No disc, no ring: every other
+                            // composer control (attach / slash / mic) is a plain
+                            // glyph on the paper, and this pill was the only
+                            // filled one. 38dp keeps the tap target; the two
+                            // letters carry the affordance on their own.
                             Box(
                                 modifier = Modifier
                                     .size(38.dp)
-                                    .background(ChatColors.inputIconBg, CircleShape)
-                                    .border(0.5.dp, ChatColors.inputIconBorder, CircleShape)
                                     .clip(CircleShape)
                                     .clickable { showLangSheet = true },
                                 contentAlignment = Alignment.Center,
@@ -7616,8 +7619,9 @@ fun ChatScreen(
                                 Text(
                                     text = sttLocale.language.uppercase().take(2),
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = ChatColors.primaryText,
+                                    letterSpacing = 0.4.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                                 )
                             }
                             Spacer(modifier = Modifier.width(6.dp))

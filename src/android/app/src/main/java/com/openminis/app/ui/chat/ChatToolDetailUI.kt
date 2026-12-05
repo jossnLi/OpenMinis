@@ -281,21 +281,6 @@ internal fun ToolDetailSheet(
                     .padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .clickable { onDismiss() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        AppIcons.Close,
-                        contentDescription = "Close",
-                        tint = ChatColors.primaryText,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-
                 // [T-step-timestamp v3 aa8b1128] Single-line title. The
                 // HH:mm:ss + duration line moved out to the inline
                 // ToolCallPill's trailing column (under the elapsed-duration
@@ -314,7 +299,9 @@ internal fun ToolDetailSheet(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .weight(1f)
-                        .padding(horizontal = 6.dp),
+                        // Row inset is 6dp; 14 more puts the title on the 20dp text
+                        // edge the rest of the paper headers use.
+                        .padding(start = 14.dp, end = 6.dp),
                 )
 
                 // Action button: dispatches per tool kind.
@@ -420,6 +407,23 @@ internal fun ToolDetailSheet(
                         },
                         tint = ChatColors.primaryText,
                         modifier = Modifier.size(18.dp),
+                    )
+                }
+                // [UI-1211-paper-chat] Close on the trailing edge. The header is a
+                // heading — title left, actions right — not the iOS drawer idiom
+                // that put a round outlined X on the leading edge.
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .clickable { onDismiss() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        AppIcons.Close,
+                        contentDescription = "Close",
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
                 LaunchedEffect(copyDone) {
@@ -605,8 +609,8 @@ internal fun ToolDetailSheet(
                         // T126-fix: ChatPalette.isDark follows the in-app theme
                         // override, isSystemInDarkTheme() doesn't.
                         val isDark = ChatColors.isDark
-                        val cardBg = if (isDark) Color(0xFF1A1A1A) else Color(0xFFF0F0F0)
-                        val cardBorder = if (isDark) Color(0xFF404040) else Color(0xFFD1D1D1)
+                        val cardBg = if (isDark) Color(0xFF1A1A1A) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f)
+                        val cardBorder = if (isDark) Color(0xFF404040) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                         val redBg = if (isDark) Color(0xFF4D1414) else Color(0xFFFFE5E5)
                         val redText = if (isDark) Color(0xFFFF6666) else Color(0xFFCC1A1A)
                         val greenBg = if (isDark) Color(0xFF144D14) else Color(0xFFE5FFE5)
@@ -1548,9 +1552,9 @@ private fun EditorCard(
     // Appearance) wins over the system setting. Otherwise users on Light system
     // + Dark in-app would see white card on black chat.
     val isDark = ChatColors.isDark
-    val cardBg = if (isDark) Color(0xFF1A1A1A) else Color(0xFFF0F0F0)
-    val headerBg = if (isDark) Color(0xFF212121) else Color(0xFFEBEBEB)
-    val cardBorder = if (isDark) Color(0xFF404040) else Color(0xFFD1D1D1)
+    val cardBg = if (isDark) Color(0xFF1A1A1A) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f)
+    val headerBg = if (isDark) Color(0xFF212121) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)
+    val cardBorder = if (isDark) Color(0xFF404040) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
 
     Column(
         modifier = Modifier

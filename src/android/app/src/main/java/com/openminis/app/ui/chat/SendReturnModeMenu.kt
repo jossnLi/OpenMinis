@@ -373,15 +373,16 @@ private fun ComposerChoiceMenu(
         onDismissRequest = onDismissRequest,
         properties = PopupProperties(focusable = false, dismissOnClickOutside = true),
     ) {
-        val shape = RoundedCornerShape(20.dp)
-        // Same surface language as MinisMenu (elevated container in dark,
-        // white in light, launcher-style soft halo, hairline border), with a
-        // touch of translucency so the composer reads through the edges.
-        val container = if (ChatColors.isDark) MaterialTheme.colorScheme.surfaceContainerHigh else Color.White
+        // [UI-1211-paper-chat] Paper, not a white plate: this menu was one of the
+        // last surfaces still painting Color.White on a 20dp corner. It now uses
+        // the elevated paper tint on the 16dp grid, with the same 8% hairline and
+        // only enough shadow to read as floating over the transcript.
+        val shape = RoundedCornerShape(16.dp)
+        val container = MaterialTheme.colorScheme.surfaceContainerHigh
         val border = if (ChatColors.isDark) {
             BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
         } else {
-            BorderStroke(0.5.dp, Color.Black.copy(alpha = 0.05f))
+            BorderStroke(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
         }
         Surface(
             modifier = Modifier
@@ -396,14 +397,13 @@ private fun ComposerChoiceMenu(
                 .width(IntrinsicSize.Max)
                 .widthIn(min = 200.dp, max = 280.dp)
                 .shadow(
-                    // [UI-1211-paper-chat] 24dp of cast shadow put this menu in
-                    // another league from MinisMenu's 6–8dp. 8dp with the same
-                    // hairline border keeps it above the page without a haze.
-                    elevation = 8.dp,
+                    // Enough lift to separate the paper panel from the page it
+                    // covers; anything heavier reads as a card floating on white.
+                    elevation = 3.dp,
                     shape = shape,
                     clip = false,
-                    ambientColor = Color.Black.copy(alpha = 0.14f),
-                    spotColor = Color.Black.copy(alpha = 0.14f),
+                    ambientColor = Color.Black.copy(alpha = 0.10f),
+                    spotColor = Color.Black.copy(alpha = 0.10f),
                 ),
             shape = shape,
             color = container.copy(alpha = 0.97f),

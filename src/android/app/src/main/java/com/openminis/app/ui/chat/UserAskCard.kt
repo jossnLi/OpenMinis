@@ -217,7 +217,9 @@ internal fun UserAskBlock(block: AssistantBlock, fallback: @Composable () -> Uni
 @Composable
 private fun UserAskWaiting(t: UserAskTypography) {
     val tint = UserAskTint.question
-    val shape = RoundedCornerShape(12.dp)
+    // [UI-1211-paper-chat] 16dp: the smallest radius the paper language uses.
+    // At 12 these two ask cards were the only rounded surface off the grid.
+    val shape = RoundedCornerShape(16.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -261,7 +263,9 @@ private fun UserAskPendingCard(ask: PendingAsk, t: UserAskTypography) {
     val answer = ask.answers[index]
     val tint = UserAskTint.forQuestion(q)
     val haptic = LocalHapticFeedback.current
-    val shape = RoundedCornerShape(12.dp)
+    // [UI-1211-paper-chat] 16dp: the smallest radius the paper language uses.
+    // At 12 these two ask cards were the only rounded surface off the grid.
+    val shape = RoundedCornerShape(16.dp)
     var input by remember(ask.requestId, index) { mutableStateOf<InputKind?>(null) }
     var expanded by rememberSaveable(ask.requestId, index) { mutableStateOf(false) }
     // [T-user-ask-fold-by-layout] Whether the question does not fit the folded
@@ -707,8 +711,12 @@ private fun InputDialog(
     onDismiss: () -> Unit,
 ) {
     var text by remember { mutableStateOf(initial) }
+    // [UI-1211-paper-chat] Paper dialog chrome: page colour, 16dp corners — the
+    // Material default is a white 28dp container that appears nowhere else.
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(16.dp),
         title = { Text(question, maxLines = 3, overflow = TextOverflow.Ellipsis, fontSize = 15.sp) },
         text = {
             Column {

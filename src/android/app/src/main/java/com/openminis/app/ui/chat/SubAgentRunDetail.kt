@@ -1,5 +1,7 @@
 package com.openminis.app.ui.chat
 
+import com.openminis.app.ui.components.MinisAlertDialog
+
 import com.openminis.app.ui.theme.AppIcons
 import android.content.Context
 import androidx.compose.animation.animateContentSize
@@ -20,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -594,7 +595,8 @@ internal fun SubAgentActionsCard(childSessionId: String, canSteer: Boolean) {
                         placeholder = { Text(stringResource(R.string.subagent_detail_steer_hint), fontSize = 13.sp) },
                         textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = ChatColors.primaryText),
                         minLines = 1, maxLines = 4,
-                        shape = RoundedCornerShape(8.dp),
+                        // [UI-1211-paper-chat] 10dp, the SettingsSearchField radius.
+                        shape = RoundedCornerShape(10.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = accent,
                             unfocusedBorderColor = ChatColors.separator,
@@ -626,7 +628,7 @@ internal fun SubAgentActionsCard(childSessionId: String, canSteer: Boolean) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .background(HelperStatusRed.copy(alpha = 0.12f))
                     .clickable { confirmStop = true }
                     .padding(vertical = 8.dp),
@@ -641,19 +643,19 @@ internal fun SubAgentActionsCard(childSessionId: String, canSteer: Boolean) {
     }
 
     if (confirmStop) {
-        AlertDialog(
+        // [UI-1211-paper-chat] Paper dialog chrome, red label on the trailing edge.
+        MinisAlertDialog(
             onDismissRequest = { confirmStop = false },
-            title = { Text(stringResource(R.string.subagent_detail_stop_confirm_title)) },
-            text = { Text(stringResource(R.string.subagent_detail_stop_confirm_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmStop = false
-                    stopSubAgentByUser(context, childSessionId, "user-stop-detail")
-                }) { Text(stringResource(R.string.helper_stop), color = HelperStatusRed) }
+            title = stringResource(R.string.subagent_detail_stop_confirm_title),
+            text = stringResource(R.string.subagent_detail_stop_confirm_message),
+            confirmText = stringResource(R.string.helper_stop),
+            onConfirm = {
+                confirmStop = false
+                stopSubAgentByUser(context, childSessionId, "user-stop-detail")
             },
-            dismissButton = {
-                TextButton(onClick = { confirmStop = false }) { Text(stringResource(R.string.common_cancel)) }
-            },
+            dismissText = stringResource(R.string.common_cancel),
+            onDismiss = { confirmStop = false },
+            isDestructive = true,
         )
     }
 }

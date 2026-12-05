@@ -230,7 +230,10 @@ internal fun AttachmentChip(
     // (a 20dp circle offset by -6dp / -6dp). The outer Box is sized 72dp
     // so the badge isn't clipped; the chip itself stays exactly 64dp,
     // padded into the Box at TopStart.
-    val chipShape = RoundedCornerShape(12.dp)
+    // [UI-1211-paper-chat] 16dp on the paper grid, and a 4% ink wash instead of
+    // surfaceVariant: that token is white in the light theme, so every file chip
+    // was a small white card sitting on the paper dock.
+    val chipShape = RoundedCornerShape(16.dp)
     // Outer Box gives the badge room to "spill out" past the chip's
     // top-right corner without being clipped: chip is 64dp at TopStart,
     // badge is 20dp at TopEnd, so the outer needs 64 + half(badge) ≈ 72dp
@@ -264,7 +267,7 @@ internal fun AttachmentChip(
                 Column(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(MaterialTheme.colorScheme.surfaceVariant, chipShape)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f), chipShape)
                         .border(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), chipShape),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
