@@ -21,34 +21,6 @@ object AppIcons {
 
     private const val STROKE_WIDTH = 2.4f
 
-    /**
-     * [UI-1208-solid-starters] Solid silhouette on the same 24 grid, filled
-     * with even-odd so the inner bars are punched out of the shape rather than
-     * painted in a background colour — the mark therefore sits correctly on the
-     * paper background, on a 4% wash, and in dark mode.
-     *
-     * This is the family the provider brand marks already use (filled, single
-     * hue, no container), so a coloured glyph in the app looks the same whether
-     * it is a vendor logo in Settings or a starter tile in an empty chat.
-     * Callers tint it with the hue; the fill is black so any tint applies.
-     */
-    private fun solid(name: String, vararg pathData: String): ImageVector {
-        val builder = ImageVector.Builder(
-            name = name,
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f,
-        )
-        pathData.forEach { d ->
-            builder.addPath(
-                pathData = addPathNodes(d),
-                fill = SolidColor(Color.Black),
-                pathFillType = androidx.compose.ui.graphics.PathFillType.EvenOdd,
-            )
-        }
-        return builder.build()
-    }
 
     private fun mono(name: String, vararg pathData: String): ImageVector {
         val builder = ImageVector.Builder(
@@ -295,22 +267,6 @@ object AppIcons {
     val StopCircle: ImageVector by lazy { mono("StopCircle", "M2,12a10,10 0 1,0 20,0a10,10 0 1,0 -20,0", "M10,9h4a1,1 0 0,1 1,1v4a1,1 0 0,1 -1,1h-4a1,1 0 0,1 -1,-1v-4a1,1 0 0,1 1,-1Z") }
     val Storage: ImageVector by lazy { mono("Storage", "M10 16h.01", "M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z", "M21.946 12.013H2.054", "M6 16h.01") }
     val SwapVert: ImageVector by lazy { mono("SwapVert", "m21 16-4 4-4-4", "M17 20V4", "m3 8 4-4 4 4", "M7 4v16") }
-    /**
-     * [UI-1207-summary] "Summarise a document": the same sheet as [TextSnippet]
-     * but with the last line cut short. Three equal lines say "text"; a line that
-     * runs out says "this is the condensed version", which is the verb on the
-     * tile, not the noun.
-     */
-    val Summary: ImageVector by lazy {
-        mono(
-            "Summary",
-            "M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z",
-            "M14 2v5a1 1 0 0 0 1 1h5",
-            "M17 9H7",
-            "M17 13H7",
-            "M13 17H7",
-        )
-    }
     val Sync: ImageVector by lazy { mono("Sync", "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8", "M21 3v5h-5", "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16", "M8 16H3v5") }
     val SystemUpdate: ImageVector by lazy { mono("SystemUpdate", "M12 15V3", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "m7 10 5 5 5-5") }
     val TableChart: ImageVector by lazy { mono("TableChart", "M12 3v18", "M3 9h18", "M3 15h18", "M5,3h14a2,2 0 0,1 2,2v14a2,2 0 0,1 -2,2h-14a2,2 0 0,1 -2,-2v-14a2,2 0 0,1 2,-2Z") }
@@ -607,84 +563,4 @@ object AppIcons {
             "M15 13h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2Z",
         )
     }
-
-    // ---- solid starter marks: one hue each, no container (see solid()) ----
-
-    /** Solid sheet with the last bar cut short: the condensed version. */
-    val SolidDoc: ImageVector by lazy {
-        solid(
-            "SolidDoc",
-            "M6 2h6.6L19 8.4V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z",
-            "M6.9 10.1h9.7v1.5H6.9Z",
-            "M6.9 13.6h9.7v1.5H6.9Z",
-            "M6.9 17.1h5.6v1.5H6.9Z",
-        )
-    }
-
-    /**
-     * [UI-1209-summary] "Summarise a document": a bulleted takeaway list, last
-     * line cut short. A sheet with bars says "file"; a short list of points says
-     * "here is what is left after reading it", which is the tile's verb. The
-     * sheet outline is dropped entirely so the mark does not repeat the folder
-     * and table silhouettes next to it.
-     */
-    val SolidSummary: ImageVector by lazy {
-        solid(
-            "SolidSummary",
-            "M4.1 5.6a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0Z",
-            "M4.1 12a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0Z",
-            "M4.1 18.4a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0Z",
-            "M8.6 4.7h9.4a.9.9 0 0 1 0 1.8H8.6a.9.9 0 0 1 0-1.8Z",
-            "M8.6 11.1h9.4a.9.9 0 0 1 0 1.8H8.6a.9.9 0 0 1 0-1.8Z",
-            "M8.6 17.5h5.4a.9.9 0 0 1 0 1.8H8.6a.9.9 0 0 1 0-1.8Z",
-        )
-    }
-
-    /** Solid angle brackets — the code mark at its heaviest readable weight. */
-    val SolidCode: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "SolidCode",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f,
-        ).apply {
-            addPath(
-                pathData = addPathNodes("m15.6 4.9 7 7.1-7 7.1"),
-                stroke = SolidColor(Color.Black),
-                strokeLineWidth = 3.4f,
-                strokeLineCap = StrokeCap.Round,
-                strokeLineJoin = StrokeJoin.Round,
-                fill = null,
-            )
-            addPath(
-                pathData = addPathNodes("m8.4 4.9-7 7.1 7 7.1"),
-                stroke = SolidColor(Color.Black),
-                strokeLineWidth = 3.4f,
-                strokeLineCap = StrokeCap.Round,
-                strokeLineJoin = StrokeJoin.Round,
-                fill = null,
-            )
-        }.build()
-    }
-
-    /** Solid table: two columns, three bands, cut out with even-odd. */
-    val SolidTable: ImageVector by lazy {
-        solid(
-            "SolidTable",
-            "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z",
-            "M11.2 4h1.6v16h-1.6Z",
-            "M4 8.6h16v1.6H4Z",
-            "M4 14.2h16v1.6H4Z",
-        )
-    }
-
-    /** Solid folder silhouette. */
-    val SolidFolder: ImageVector by lazy {
-        solid(
-            "SolidFolder",
-            "M4.8 4.6h3.9c.5 0 1 .2 1.3.6l1.4 1.7h6.8a2 2 0 0 1 2 2v9.5a2 2 0 0 1-2 2H4.8a2 2 0 0 1-2-2V6.6a2 2 0 0 1 2-2Z",
-        )
-    }
-
 }

@@ -46,27 +46,23 @@ internal fun ChatEmptyWelcome(
     modifier: Modifier = Modifier,
     onPick: (String) -> Unit,
 ) {
-    // [UI-1208-solid-starters] Same rule as the provider brand marks in
-    // Settings: a filled silhouette, ONE flat hue, no container, no gradient.
-    // The previous version wrapped a white stroke glyph in a gradient chip,
-    // which is the app-icon idiom — next to Settings' solid vendor marks it
-    // read as a screenshot from another app. Flattened here: the hue lives in
-    // the shape itself, the tile stays paper.
+    // [UI-1210-starter-notes] Picked from a 20-option sheet: NOTES for the
+    // summarise tile — a sheet with a margin of bullet ticks plus a pen, i.e.
+    // "read it and write the takeaways down". Unlike the solid silhouettes the
+    // other three tiles used, this is the app's standard 2.4 monoline glyph, so
+    // ALL FOUR starters moved back to that family in their own hue: mixing one
+    // outline mark into a row of solid marks read as a mistake, not a choice.
     data class Starter(
         val labelRes: Int,
         val icon: ImageVector,
         val tint: Color,
     )
 
-    // [UI-1205-starters] Glyphs picked for the sentence on the tile, not for
-    // the noun: a sheet whose last bar is cut short (summarised, not annotated),
-    // angle brackets (the plain "code" mark), a two-column table (options side
-    // by side), and the folder itself.
     val starters = listOf(
-        Starter(R.string.chat_empty_starter_1, AppIcons.SolidSummary, Color(0xFF3B7BE8)),
-        Starter(R.string.chat_empty_starter_2, AppIcons.SolidCode, Color(0xFF6C4FE0)),
-        Starter(R.string.chat_empty_starter_3, AppIcons.SolidTable, Color(0xFFD9822B)),
-        Starter(R.string.chat_empty_starter_4, AppIcons.SolidFolder, Color(0xFF0E9B78)),
+        Starter(R.string.chat_empty_starter_1, AppIcons.Notes, Color(0xFF3B7BE8)),
+        Starter(R.string.chat_empty_starter_2, AppIcons.Code, Color(0xFF6C4FE0)),
+        Starter(R.string.chat_empty_starter_3, AppIcons.TableChart, Color(0xFFD9822B)),
+        Starter(R.string.chat_empty_starter_4, AppIcons.Folder, Color(0xFF0E9B78)),
     )
     val tileShape = RoundedCornerShape(16.dp)
 
