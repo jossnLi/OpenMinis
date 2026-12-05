@@ -232,13 +232,36 @@ private fun SettingsTopBar(
  * clickable, so waiving the floor grows the effective target rather than
  * shrinking it. Do NOT use this for a standalone switch.
  */
+/**
+ * [T-paper-switch] The switch as ink on paper.
+ *
+ * M3's default off state is `surfaceContainerHighest` track with an `outline`
+ * thumb. On this theme both of those resolve to #FBFAF5 / #E3DED2, i.e. the
+ * card's own tone — an OFF switch all but disappears while an ON one is the
+ * only saturated thing on the page. Here the off state is 10% ink with a
+ * paper-coloured thumb, so "off" reads as a hole punched in the track and the
+ * still-blue "on" stays the single accent.
+ */
+@Composable
+private fun paperSwitchColors(): androidx.compose.material3.SwitchColors {
+    val ink = MaterialTheme.colorScheme.onSurface
+    return SwitchDefaults.colors(
+        checkedThumbColor = Color.White,
+        checkedTrackColor = MaterialTheme.colorScheme.primary,
+        checkedBorderColor = Color.Transparent,
+        uncheckedThumbColor = MaterialTheme.colorScheme.surface,
+        uncheckedTrackColor = ink.copy(alpha = 0.10f),
+        uncheckedBorderColor = Color.Transparent,
+    )
+}
+
 @Composable
 fun SettingsSwitch(
     checked: Boolean,
     onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    colors: androidx.compose.material3.SwitchColors = SwitchDefaults.colors(),
+    colors: androidx.compose.material3.SwitchColors = paperSwitchColors(),
 ) {
     CompositionLocalProvider(
         LocalMinimumInteractiveComponentSize provides Dp.Unspecified,
@@ -481,7 +504,6 @@ fun SettingsSwitchRow(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 enabled = enabled,
-                colors = SwitchDefaults.colors(),
             )
         },
     )

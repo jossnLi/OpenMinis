@@ -1,13 +1,32 @@
 package com.openminis.app.ui.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.openminis.app.R
+import com.openminis.app.agent.userask.UserAskSettings
+import com.openminis.app.agent.userask.UserAskSettingsSpec
 import com.openminis.app.tools.AgentToolSwitch
 
 /**
@@ -22,6 +41,12 @@ import com.openminis.app.tools.AgentToolSwitch
  * The title stays "Tools" in English to sit alongside Skills and Memory in the
  * Agent Runtime section; locales whose bare "tools" reads as hardware render
  * it as "available tools" instead.
+ *
+ * [T-paper-tools] Restyled onto the paper language: two cards, each a
+ * capability and its caption, nothing else. The wait-length picker used to be
+ * an M3 AlertDialog whose body was a bare Column of rows — a white box with a
+ * different corner radius on the same screen as the cards — so it is now the
+ * same bottom sheet the language picker uses.
  */
 @Composable
 fun AgentToolsSettingsScreen(onBack: () -> Unit) {
@@ -30,13 +55,13 @@ fun AgentToolsSettingsScreen(onBack: () -> Unit) {
         mutableStateOf(AgentToolSwitch.BROWSER.isEnabled(context))
     }
     var userAskEnabled by remember {
-        mutableStateOf(com.openminis.app.agent.userask.UserAskSettings.isEnabled(context))
+        mutableStateOf(UserAskSettings.isEnabled(context))
     }
     var userAskTimeout by remember {
-        mutableStateOf(com.openminis.app.agent.userask.UserAskSettings.timeoutMinutes(context))
+        mutableStateOf(UserAskSettings.timeoutMinutes(context))
     }
     var userAskNotify by remember {
-        mutableStateOf(com.openminis.app.agent.userask.UserAskSettings.notifyInBackground(context))
+        mutableStateOf(UserAskSettings.notifyInBackground(context))
     }
     var showWaitPicker by remember { mutableStateOf(false) }
 
@@ -61,7 +86,7 @@ fun AgentToolsSettingsScreen(onBack: () -> Unit) {
                 checked = userAskEnabled,
                 onCheckedChange = {
                     userAskEnabled = it
-                    com.openminis.app.agent.userask.UserAskSettings.setEnabled(context, it)
+                    UserAskSettings.setEnabled(context, it)
                 },
                 showDivider = userAskEnabled,
             )
@@ -77,39 +102,11 @@ fun AgentToolsSettingsScreen(onBack: () -> Unit) {
                     checked = userAskNotify,
                     onCheckedChange = {
                         userAskNotify = it
-                        com.openminis.app.agent.userask.UserAskSettings.setNotifyInBackground(context, it)
+                        UserAskSettings.setNotifyInBackground(context, it)
                     },
                     showDivider = false,
                 )
             }
-        }
-        if (showWaitPicker) {
-            androidx.compose.material3.AlertDialog(
-                onDismissRequest = { showWaitPicker = false },
-                title = { androidx.compose.material3.Text(stringResource(R.string.user_ask_setting_wait)) },
-                text = {
-                    androidx.compose.foundation.layout.Column {
-                        for (m in com.openminis.app.agent.userask.UserAskSettingsSpec.TIMEOUT_CHOICES) {
-                            SettingsChoiceRow(
-                                title = userAskWaitLabel(m),
-                                selected = m == userAskTimeout,
-                                onSelect = {
-                                    userAskTimeout = m
-                                    com.openminis.app.agent.userask.UserAskSettings.setTimeoutMinutes(context, m)
-                                    showWaitPicker = false
-                                },
-                                showDivider = false,
-                            )
-                        }
-                    }
-                },
-                confirmButton = {},
-                dismissButton = {
-                    androidx.compose.material3.TextButton(onClick = { showWaitPicker = false }) {
-                        androidx.compose.material3.Text(stringResource(R.string.user_ask_cancel))
-                    }
-                },
-            )
         }
         // [T-android-subagent-settings-parity] The agents switch is NOT here.
         //
@@ -118,6 +115,76 @@ fun AgentToolsSettingsScreen(onBack: () -> Unit) {
         // switch to drift out of sync with it. Mirrors iOS, whose
         // ToolsSettingsView likewise only migrates the legacy key and shows no
         // agents row.
+    }
+
+    if (showWaitPicker) {
+        WaitPickerSheet(
+            selectedMinutes = userAskTimeout,
+            onDismiss = { showWaitPicker = false },
+            onPick = { minutes ->
+                userAskTimeout = minutes
+                UserAskSettings.setTimeoutMinutes(context, minutes)
+                showWaitPicker = false
+            },
+        )
+    }
+}
+
+/**
+ * How long a question may wait, as the sheet the rest of settings uses: drag
+ * handle, 19sp title, 52dp choice rows on the shared hairline. The selected row
+ * carries the 82% ink tick — selection is a tone, never a colour.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WaitPickerSheet(
+    selectedMinutes: Int,
+    onDismiss: () -> Unit,
+    onPick: (Int) -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        dragHandle = null,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 34.dp, height = 4.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)),
+                )
+            }
+            Text(
+                text = stringResource(R.string.user_ask_setting_wait),
+                fontSize = 19.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
+            )
+            // The choice rows carry their own 12dp inset; 4dp here puts the
+            // labels on the sheet's 16dp text edge, title included.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 4.dp, end = 4.dp, bottom = 12.dp),
+            ) {
+                UserAskSettingsSpec.TIMEOUT_CHOICES.forEachIndexed { index, minutes ->
+                    SettingsChoiceRow(
+                        title = userAskWaitLabel(minutes),
+                        selected = minutes == selectedMinutes,
+                        onSelect = { onPick(minutes) },
+                        showDivider = index != UserAskSettingsSpec.TIMEOUT_CHOICES.lastIndex,
+                    )
+                }
+            }
+        }
     }
 }
 
