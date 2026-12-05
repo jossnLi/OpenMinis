@@ -70,6 +70,7 @@ import com.openminis.app.ui.components.MinisTextButton
 import com.openminis.app.ui.components.safeLaunchPicker
 import com.openminis.app.ui.settings.SettingsScaffold
 import com.openminis.app.ui.settings.SettingsSection
+import com.openminis.app.ui.settings.SettingsHairline
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.draw.clip
@@ -352,7 +353,6 @@ private fun BackupTab(
             CategorySwitchRow(
                 title = stringResource(categoryNameRes(cat)),
                 icon = categoryIcon(cat),
-                iconColor = categoryTint(cat),
                 checked = cat in selected,
                 onCheckedChange = { vm.toggleCategory(cat, it) },
                 enabled = !running,
@@ -391,7 +391,6 @@ private fun BackupTab(
         CategorySwitchRow(
             title = stringResource(R.string.backup_encrypt_backup),
             icon = AppIcons.Lock,
-            iconColor = Color(0xFF34C759),
             checked = encrypt,
             onCheckedChange = { vm.setEncrypt(it) },
             enabled = !running,
@@ -659,22 +658,17 @@ private fun DeviceNameSection(enabled: Boolean) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .heightIn(min = 52.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier.size(30.dp).background(Color(0xFF007AFF), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = AppIcons.PhoneAndroid,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(17.dp),
-                )
-            }
-            Spacer(Modifier.width(14.dp))
+            Icon(
+                imageVector = AppIcons.PhoneAndroid,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(12.dp))
             val textStyle = MaterialTheme.typography.bodyLarge
             androidx.compose.foundation.text.BasicTextField(
                 value = draft,
@@ -750,7 +744,6 @@ private fun BackupHistorySection(
         if (!expanded && records.size > shown.size) {
             RestoreSourceRow(
                 icon = AppIcons.History,
-                iconColor = Color(0xFF8E8E93),
                 label = stringResource(
                     R.string.backup_history_show_all,
                     records.size,
@@ -769,27 +762,30 @@ private fun BackupHistoryRow(
     showDivider: Boolean,
     onClick: () -> Unit,
 ) {
-    val (icon, tint) = when (record.status) {
-        BackupHistory.Status.RUNNING -> AppIcons.Sync to Color(0xFF8E8E93)
-        BackupHistory.Status.SUCCEEDED -> AppIcons.CheckBox to Color(0xFF34C759)
-        BackupHistory.Status.COMPLETED_WITH_ISSUES -> AppIcons.Warning to Color(0xFFFF9500)
-        BackupHistory.Status.FAILED -> AppIcons.ErrorOutline to Color(0xFFFF3B30)
+    // [backup-paper] Status is said by the glyph and by the subtitle's wording;
+    // the colour only ever repeated it. Failure keeps the app's one signal
+    // colour (error), everything else reads in ink.
+    val icon = when (record.status) {
+        BackupHistory.Status.RUNNING -> AppIcons.Sync
+        BackupHistory.Status.SUCCEEDED -> AppIcons.CheckBox
+        BackupHistory.Status.COMPLETED_WITH_ISSUES -> AppIcons.Warning
+        BackupHistory.Status.FAILED -> AppIcons.ErrorOutline
+    }
+    val tint = if (record.status == BackupHistory.Status.FAILED) {
+        MaterialTheme.colorScheme.error
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
     }
     Column {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
+                .heightIn(min = 52.dp)
                 .clickable(onClick = onClick)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier.size(30.dp).background(tint, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
-            }
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -817,10 +813,7 @@ private fun BackupHistoryRow(
             )
         }
         if (showDivider) {
-            Box(
-                Modifier.fillMaxWidth().padding(start = 56.dp)
-                    .height(0.5.dp).background(MaterialTheme.colorScheme.outlineVariant),
-            )
+            SettingsHairline(startInset = 16.dp)
         }
     }
 }
@@ -885,27 +878,22 @@ private fun MaxFileSizeRow(
         MAX_FILE_UNLIMITED to stringResource(R.string.backup_max_file_unlimited),
     )
     Column {
-        // Circular gray badge to match iOS's doc.zipper circle (and the other
-        // backup rows' circular badges), rather than the shared SettingsRow's
-        // rounded square.
+        // [backup-paper] Ink glyph, no grey disc — same row shape as every other
+        // row on the page now that the discs are gone.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
+                .heightIn(min = 52.dp)
                 .then(if (enabled) Modifier.clickable { expanded = true } else Modifier)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier.size(30.dp).background(Color(0xFF8E8E93), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    AppIcons.FolderZip, contentDescription = null,
-                    tint = Color.White, modifier = Modifier.size(17.dp),
-                )
-            }
-            Spacer(Modifier.width(14.dp))
+            Icon(
+                AppIcons.FolderZip, contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(12.dp))
             Text(
                 stringResource(R.string.backup_max_file_size),
                 style = MaterialTheme.typography.bodyLarge,
@@ -1014,7 +1002,6 @@ private fun RestoreTab(
                 serverDestinations.forEachIndexed { i, r ->
                     RestoreSourceRow(
                         icon = AppIcons.Cloud,
-                        iconColor = Color(0xFFAF52DE),
                         label = r.name,
                         subtitle = stringResource(
                             R.string.backup_dest_row_subtitle,
@@ -1041,7 +1028,6 @@ private fun RestoreTab(
             // folder support is untouched — only this duplicate entry is gone.
             RestoreSourceRow(
                 icon = AppIcons.Description,
-                iconColor = Color(0xFF007AFF),
                 label = if (running) status ?: stringResource(R.string.backup_reading)
                 else stringResource(R.string.backup_choose_file),
                 enabled = !running,
@@ -1050,7 +1036,6 @@ private fun RestoreTab(
             )
             RestoreSourceRow(
                 icon = AppIcons.Cloud,
-                iconColor = Color(0xFFAF52DE),
                 label = stringResource(R.string.backup_choose_server),
                 enabled = !running,
                 // [T-android-restore-server-list] ALWAYS the same destination:
@@ -1132,7 +1117,6 @@ private fun RestoreTab(
                 title = stringResource(categoryNameRes(cat)),
                 subtitle = stat?.let { categoryCountLabel(cat, it) },
                 icon = categoryIcon(cat),
-                iconColor = categoryTint(cat),
                 checked = cat in restoreSelected,
                 onCheckedChange = { vm.toggleRestoreCategory(cat, it) },
                 enabled = !running,
@@ -1358,7 +1342,6 @@ private fun DestinationsSection(
         // knew what either did.
         RestoreSourceRow(
             icon = AppIcons.Add,
-            iconColor = Color(0xFF34C759),
             label = stringResource(R.string.backup_manage_destinations),
             enabled = enabled,
             onClick = onManage,
@@ -1403,19 +1386,20 @@ private fun DestinationRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
+                .heightIn(min = 52.dp)
                 .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
                 // 12dp, matching every other settings row — 10dp here left this
                 // row 4dp shorter than its neighbours.
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier.size(30.dp).background(Color(0xFF007AFF), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
-            }
+            // [backup-paper] One ink glyph for every destination kind; the icon
+            // already differs per backend (folder / cloud / storage / ftp).
+            Icon(
+                icon, contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                modifier = Modifier.size(20.dp),
+            )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -1481,14 +1465,18 @@ private fun ResultDestinationRow(
 ) {
     Column {
         Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 if (outcome.succeeded) AppIcons.CheckBox else AppIcons.Warning,
                 contentDescription = null,
-                tint = if (outcome.succeeded) Color(0xFF34C759) else Color(0xFFFF9500),
+                tint = if (outcome.succeeded) {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+                } else {
+                    MaterialTheme.colorScheme.error
+                },
                 modifier = Modifier.size(20.dp),
             )
             Spacer(Modifier.width(10.dp))
@@ -1618,7 +1606,10 @@ private fun backupResultFooter(r: com.openminis.app.backup.BackupRunController.R
 // its rows with the same shape as the restore sources they follow from.
 internal fun RestoreSourceRow(
     icon: ImageVector,
-    iconColor: Color,
+    // [backup-paper] Kept for call-site compatibility (RestoreServersScreen
+    // passes a per-backend colour); the row itself now draws one ink glyph, so
+    // the value is deliberately unused.
+    @Suppress("UNUSED_PARAMETER") iconColor: Color = Color.Transparent,
     label: String,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -1631,18 +1622,17 @@ internal fun RestoreSourceRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
+                .heightIn(min = 52.dp)
                 .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier.size(30.dp).background(iconColor, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
-            }
-            Spacer(Modifier.width(14.dp))
+            Icon(
+                icon, contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     label,
@@ -1750,7 +1740,6 @@ private fun InfoLine(label: String, value: String) {
 private fun CategorySwitchRow(
     title: String,
     icon: ImageVector,
-    iconColor: Color,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     subtitle: String? = null,
@@ -1761,25 +1750,24 @@ private fun CategorySwitchRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
+                .heightIn(min = 52.dp)
                 .then(
                     if (enabled) Modifier.clickable { onCheckedChange(!checked) } else Modifier,
                 )
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier.size(30.dp).background(iconColor, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(17.dp),
-                )
-            }
-            Spacer(Modifier.width(14.dp))
+            // [backup-paper] One ink glyph, no 30dp colour disc. Eight categories
+            // × one hue each put more colour on this page than the rest of
+            // Settings combined, and the disc carried no state that the label
+            // did not: what the row is called already says which category it is.
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(12.dp))
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(1.dp),
@@ -1804,13 +1792,7 @@ private fun CategorySwitchRow(
             SettingsSwitch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
         }
         if (showDivider) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 58.dp, end = 14.dp)
-                    .height(0.5.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-            )
+            SettingsHairline(startInset = 16.dp)
         }
     }
 }
@@ -1853,17 +1835,13 @@ private fun categoryIcon(cat: BackupCategory): ImageVector = when (cat) {
     BackupCategory.VOICE_CORRECTIONS -> AppIcons.RecordVoiceOver // waveform
 }
 
-/** Tint per category, mirroring iOS BackupCategoryIcon.tint(for:). */
-private fun categoryTint(cat: BackupCategory): Color = when (cat) {
-    BackupCategory.CHATS -> Color(0xFF007AFF)                 // blue
-    BackupCategory.SHARED_FILES -> Color(0xFF5856D6)         // indigo
-    BackupCategory.SKILLS -> Color(0xFFFF9500)              // orange
-    BackupCategory.MEMORY -> Color(0xFFFF2D55)             // pink
-    BackupCategory.PROVIDERS -> Color(0xFF30B0C7)         // teal
-    BackupCategory.MCP_SERVERS -> Color(0xFF32ADE6)      // cyan
-    BackupCategory.ENVIRONMENT_VARIABLES -> Color(0xFFA2845E) // brown
-    BackupCategory.VOICE_CORRECTIONS -> Color(0xFFAF52DE) // purple
-}
+/**
+ * [backup-paper] The eight iOS category hues are gone. Eight saturated colours
+ * in one column made the backup page look like a different app from the rest of
+ * Settings, and a colour per category encodes nothing a reader can decode — the
+ * row's own name already says which category it is. The per-category glyph plus
+ * ink carries it now, so there is no tint function left to call.
+ */
 
 /**
  * Name the UNIT, not just the number.
@@ -2069,20 +2047,12 @@ private fun ReportLine(text: String, icon: ImageVector, tint: Color) {
 }
 
 /**
- * [T-android-restore-report-severity] Amber for "left out on purpose".
+ * [T-android-restore-report-severity] Colour for "left out on purpose".
  *
- * Two values because no single amber works on both grounds at body-text size.
- * The commonly used #E6A23C measures 2.19:1 against a light surface — well
- * under the 4.5:1 small text needs — so it would be close to unreadable in
- * light mode. #B45309 gives 5.02:1 on light; #FFB74D gives 9.83:1 on dark.
- *
- * Keyed on ChatColors.isDark, the theme the app actually resolved, so it
- * follows the in-app Appearance setting rather than the OS one (GH#187).
+ * [backup-paper] Was a hand-tuned amber pair (light/dark) chosen for contrast.
+ * The app already has exactly one signal colour for "this did not fully work"
+ * — `error` — and it is theme-resolved, so the two hard-coded hexes and the
+ * ChatColors.isDark branch that picked between them both go.
  */
 @Composable
-private fun reportNoticeColor(): Color =
-    if (ChatColors.isDark) {
-        Color(0xFFFFB74D)
-    } else {
-        Color(0xFFB45309)
-    }
+private fun reportNoticeColor(): Color = MaterialTheme.colorScheme.error
