@@ -106,6 +106,12 @@ fun SectionLabelFieldRow(
             modifier = Modifier.width(labelWidth),
             maxLines = 1,
         )
+        // [T-add-provider-quota-endpoint] 12dp of air between the name and the
+        // value. Without it a long value (a balance URL is 26+ characters) ran
+        // flush into the label and the row read as one broken string —
+        // "接口地址https://…". The gutter also gives the ellipsis somewhere to
+        // start from, so a clipped value looks clipped instead of squashed.
+        Spacer(modifier = Modifier.width(12.dp))
         BasicTextField(
             value = fieldValue,
             onValueChange = { newValue ->

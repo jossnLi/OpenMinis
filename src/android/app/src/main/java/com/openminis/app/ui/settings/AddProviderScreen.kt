@@ -783,13 +783,13 @@ private fun ColumnScope.ApiKeyConfigSection(
         // without scraping issue threads. Default Anthropic + other
         // provider types keep their original footer copy.
         val baseUrlFooter = if (providerType == ProviderType.gemini) {
-            "Leave empty to use the default Google endpoint. Enter the full base URL including version path."
+            stringResource(R.string.add_provider_endpoint_footer_gemini)
         } else if (providerType == ProviderType.anthropic) {
             stringResource(R.string.add_provider_endpoint_anthropic_hint)
         } else if (appendV1Suffix) {
-            "Leave empty to use the default endpoint. \"/v1\" is appended automatically — enter the base host only."
+            stringResource(R.string.add_provider_endpoint_footer_default)
         } else {
-            "The URL is used verbatim. Include the full path up to (but not including) the endpoint."
+            stringResource(R.string.add_provider_endpoint_footer_verbatim)
         }
         SettingsSection(
             header = stringResource(R.string.add_provider_endpoint),
@@ -838,6 +838,11 @@ private fun ColumnScope.ApiKeyConfigSection(
                 ),
                 selectedIndex = if (useResponsesAPI) 1 else 0,
                 onSelect = { useResponsesAPI = it == 1 },
+                // SettingsSegmented insets itself 12dp, which is right when it
+                // follows a card block but leaves it 4dp wider than the cards
+                // here, where it sits directly in the section. Nudge it out to
+                // the same 16dp edge as everything above it.
+                modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
     }

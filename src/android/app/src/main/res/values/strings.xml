@@ -1265,7 +1265,7 @@
     <string name="add_provider_your_key_is_stored_securely_in_encrypted">Your key is stored securely in encrypted storage and never leaves the device.</string>
     <string name="add_provider_endpoint">Endpoint</string>
     <string name="add_provider_endpoint_anthropic_hint">Use the official Anthropic endpoint as-is. For third-party Anthropic-compatible services (e.g. Mimo), the base URL may need a path suffix such as \"/anthropic\" — check your provider\'s docs. The URL is used verbatim with \"/v1/messages\" appended.</string>
-    <string name="add_provider_custom_api_base_optional">Custom API Base (Optional)</string>
+    <string name="add_provider_custom_api_base_optional">API base</string>
     <string name="add_provider_authentication">Authentication</string>
     <string name="add_provider_sign_in_succeeded_the_token_is_stored_in">Sign-in succeeded. The token is stored in encrypted storage. Tap Save to add the provider.</string>
     <string name="add_provider_authenticated">Authenticated</string>
@@ -2916,4 +2916,11 @@
     <string name="appearance_keep_awake_subtitle_short">Keep the screen on while a task runs</string>
     <string name="appearance_tool_group_footer">Folding only affects consecutive calls; tap a row to expand each one.</string>
     <string name="appearance_session_group_footer">Grouping only files into groups you already created.</string>
+<!-- [T-add-provider-endpoint-copy] These three footers were hard-coded English
+     string literals in AddProviderScreen.kt, so a Chinese build explained the
+     endpoint in English. Moved into resources; the Gemini wording used to say
+     "Google endpoint" in both languages for the same reason. -->
+<string name="add_provider_endpoint_footer_default">Leave empty to use the default endpoint. \"/v1\" is appended automatically — enter the base host only.</string>
+<string name="add_provider_endpoint_footer_verbatim">The URL is used verbatim. Include the full path up to (but not including) the endpoint.</string>
+<string name="add_provider_endpoint_footer_gemini">Leave empty to use the default Google endpoint. Enter the full base URL including version path.</string>
 </resources>
