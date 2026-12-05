@@ -1,7 +1,11 @@
 package com.openminis.app.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,10 +15,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /**
  * Single source of truth for Settings section-card visual rhythm.
@@ -205,6 +213,125 @@ fun SectionDivider() {
  * our own 16dp on top would double-indent the label relative to sibling
  * SectionHeader / description text / radio rows — see T353. Mirrors
  * SectionTextField's contentPadding=0 from T352.
+ */
+/**
+ * Paints the [SectionCard] visual on a per-row basis, for sections whose rows
+ * must stay top-level LazyColumn items so a reorder library can see them
+ * (Model Groups' group list, the group detail's member list).
+ *
+ * [SectionCard] is Column-scoped and cannot wrap lazy rows, so the card is
+ * reconstructed from the same tokens: outer inset, surface fill, and corner
+ * clipping applied only to the first/last row of the run.
+ */
+@Composable
+fun Modifier.cardRow(isFirst: Boolean, isLast: Boolean): Modifier {
+    val shape = when {
+        isFirst && isLast -> SectionDesign.CardShape
+        isFirst -> RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
+        isLast -> RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)
+        else -> RectangleShape
+    }
+    // Match SectionCard's inner Column vertical padding so first/last rows get
+    // the same breathing room from the card edge as Column-scoped sections.
+    return this
+        .padding(horizontal = SectionDesign.ScreenHorizontalPadding)
+        .clip(shape)
+        .background(SectionDesign.cardColor())
+        .padding(
+            top = if (isFirst) SectionDesign.CardInnerVerticalPadding else 0.dp,
+            bottom = if (isLast) SectionDesign.CardInnerVerticalPadding else 0.dp,
+        )
+}
+
+/** Divider between two [cardRow] rows, painted on the same surface fill so it
+ *  reads as a divider inside the card panel, not a line on the page. */
+@Composable
+fun SectionDividerInsetCard() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = SectionDesign.ScreenHorizontalPadding)
+            .background(SectionDesign.cardColor()),
+    ) {
+        HorizontalDivider(
+            modifier = Modifier.padding(start = SectionDesign.DividerStartInset),
+            thickness = SectionDesign.DividerThickness,
+            color = SectionDesign.dividerColor(),
+        )
+    }
+}
+
+/**
+ * Section caption used by the list-style settings screens (Model Groups and
+ * the group detail behind it). 12.5sp label + optional right-aligned count,
+ * instead of [SectionHeader]'s 17sp title: three stacked 17sp titles make one
+ * page read as three, and the only number the user needs at this level is how
+ * many things the section holds.
+ */
+@Composable
+fun SectionLabel(
+    text: String,
+    trailing: String? = null,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(
+                start = SectionDesign.ScreenHorizontalPadding,
+                end = SectionDesign.ScreenHorizontalPadding,
+                bottom = SectionDesign.HeaderToCardGap,
+            ),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        Text(
+            text = text,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 0.7.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (trailing != null) {
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = trailing,
+                fontSize = 11.sp,
+                letterSpacing = 0.2.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+            )
+        }
+    }
+}
+
+/**
+ * One-line caption under a card. Kept to a single sentence: anything longer
+ * belongs inside the row it explains, or on the screen that owns the setting.
+ */
+@Composable
+fun SectionNote(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        fontSize = 11.5.sp,
+        lineHeight = 17.sp,
+        letterSpacing = 0.2.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(
+            start = SectionDesign.ScreenHorizontalPadding + 4.dp,
+            end = SectionDesign.ScreenHorizontalPadding + 4.dp,
+            top = SectionDesign.CardToFooterGap + 2.dp,
+        ),
+    )
+}
+
+/**
+ * Inline label placed directly above a [SectionTextField] (or [SectionDropdown])
+ * when several labelled fields share a section but each row needs its own short
+ * caption — too small a scope for a full [SectionHeader].
+ *
+ * Horizontal padding is 0: callsites place this inside [SettingsCardBlock] (or
+ * a manually padded Column) which already adds the 16dp inset. Adding our own
+ * 16dp on top would double-indent the label relative to sibling SectionHeader /
+ * description text — see T353. Mirrors SectionTextField's contentPadding=0.
  */
 @Composable
 fun RowLabel(

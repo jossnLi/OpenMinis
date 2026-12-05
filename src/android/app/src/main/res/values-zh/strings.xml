@@ -1223,6 +1223,17 @@
     <string name="modelgroup_speech_transcription">语音转写</string>
     <string name="modelgroup_text_generation">文本生成</string>
     <string name="model_group_detail_back">返回</string>
+    <!-- T-modelgroupdetail-rebuild -->
+    <string name="model_group_detail_models">模型</string>
+    <string name="model_group_detail_strategy_note_fallback">按顺序依次尝试，某个模型失败就顺延到下一个。</string>
+    <string name="model_group_detail_strategy_note_balance">会话分摊到组内模型，避免单个模型吃满。</string>
+    <string name="model_group_detail_trigger_note_default">仅在限流（429）与服务端错误（5xx）时回退。</string>
+    <string name="model_group_detail_trigger_note_always">任何错误都回退，包括网络与鉴权失败。</string>
+    <string name="model_group_detail_no_members_title">还没有模型</string>
+    <string name="model_group_detail_no_members_desc">添加模型后，这个分组才有可以路由的对象。</string>
+    <string name="model_group_detail_provider_disabled">服务商已停用</string>
+    <string name="model_group_detail_rename_title">重命名分组</string>
+    <string name="model_group_detail_defaults_note">留空即使用各模型自身的设置。</string>
     <string name="model_group_detail_name">名称</string>
     <string name="model_group_detail_the_label_shown_in_the_model_picker_save">在模型选择器里显示的标签。点击其它位置时自动保存。</string>
     <string name="model_group_detail_routing_strategy">路由策略</string>

@@ -1417,6 +1417,17 @@
     <string name="provider_detail_delete_model_confirm">Are you sure you want to delete \"%1$s\"? This action cannot be undone.</string>
     <string name="agent_loop_models_model_count_singular">1 model</string>
     <string name="agent_loop_models_model_count_plural">%1$d models</string>
+    <!-- T-modelgroupdetail-rebuild: single-line rows, one-sentence notes -->
+    <string name="model_group_detail_models">Models</string>
+    <string name="model_group_detail_strategy_note_fallback">Try the models in order; step to the next one when a request fails.</string>
+    <string name="model_group_detail_strategy_note_balance">Spread sessions across the group so no single model takes the load.</string>
+    <string name="model_group_detail_trigger_note_default">Falls back on rate limits (429) and server errors (5xx) only.</string>
+    <string name="model_group_detail_trigger_note_always">Falls back on any error, including network and auth failures.</string>
+    <string name="model_group_detail_no_members_title">No models yet</string>
+    <string name="model_group_detail_no_members_desc">Add a model to give this group something to route to.</string>
+    <string name="model_group_detail_provider_disabled">Provider disabled</string>
+    <string name="model_group_detail_rename_title">Rename group</string>
+    <string name="model_group_detail_defaults_note">Leave a default empty to use the model default.</string>
     <string name="model_group_detail_models_header_count">MODELS (%1$d)</string>
     <!-- [T-disabled-provider-via-group-android] Badge shown on the group
          summary row when every member belongs to a currently-disabled

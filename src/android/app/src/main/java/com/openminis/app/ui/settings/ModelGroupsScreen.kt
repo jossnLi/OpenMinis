@@ -67,66 +67,17 @@ import com.openminis.app.ui.components.MinisTextButton
 import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.components.SectionCard
 import com.openminis.app.ui.components.SectionDesign
+import com.openminis.app.ui.components.cardRow
 import com.openminis.app.ui.components.SectionDivider
+import com.openminis.app.ui.components.SectionDividerInsetCard
+import com.openminis.app.ui.components.SectionLabel
+import com.openminis.app.ui.components.SectionNote
 import com.openminis.app.ui.components.SwipeRowAction
 import com.openminis.app.ui.components.SwipeRowActions
 import com.openminis.app.ui.theme.AppIcons
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.ReorderableLazyListState
 import sh.calvin.reorderable.rememberReorderableLazyListState
-
-/** Small sentence-case section label with an optional right-aligned count.
- *  Replaces the 17sp SectionHeader on this screen: three stacked sections of
- *  big titles made the page read as three pages, while the count is the only
- *  number the user needs at this level. */
-@Composable
-private fun ModelSectionLabel(text: String, trailing: String? = null) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                start = SectionDesign.ScreenHorizontalPadding,
-                end = SectionDesign.ScreenHorizontalPadding,
-                bottom = SectionDesign.HeaderToCardGap,
-            ),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        Text(
-            text = text,
-            fontSize = 12.5.sp,
-            fontWeight = FontWeight.Medium,
-            letterSpacing = 0.7.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (trailing != null) {
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = trailing,
-                fontSize = 11.sp,
-                letterSpacing = 0.2.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-            )
-        }
-    }
-}
-
-/** One-line caption under a card. Kept to a single sentence: everything
- *  longer belongs in the row itself or in a secondary screen. */
-@Composable
-private fun ModelSectionNote(text: String) {
-    Text(
-        text = text,
-        fontSize = 11.5.sp,
-        lineHeight = 17.sp,
-        letterSpacing = 0.2.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(
-            start = SectionDesign.ScreenHorizontalPadding + 4.dp,
-            end = SectionDesign.ScreenHorizontalPadding + 4.dp,
-            top = SectionDesign.CardToFooterGap + 2.dp,
-        ),
-    )
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -277,7 +228,7 @@ fun ModelGroupsScreen(
             // group would appear. The empty state now lives INSIDE the card,
             // in the same shape as a row, with "New group" closing it.
             item("groups_section_header") {
-                ModelSectionLabel(
+                SectionLabel(
                     text = stringResource(R.string.model_groups_model_groups),
                     trailing = stringResource(R.string.model_groups_group_count, groups.size),
                 )
@@ -367,7 +318,7 @@ fun ModelGroupsScreen(
                 Spacer(modifier = Modifier.height(SectionDesign.SectionTopGap))
             }
             item("defaults_section_header") {
-                ModelSectionLabel(
+                SectionLabel(
                     text = stringResource(R.string.model_groups_defaults_section),
                     trailing = stringResource(
                         R.string.model_groups_defaults_count,
@@ -420,7 +371,7 @@ fun ModelGroupsScreen(
                 }
             }
             item("defaults_section_footer") {
-                ModelSectionNote(text = stringResource(R.string.model_groups_footer_short))
+                SectionNote(text = stringResource(R.string.model_groups_footer_short))
             }
 
             // Section 3 — models the Agent may call at runtime. Rows keep
@@ -850,7 +801,7 @@ private fun LazyListScope.agentLoopModelsSectionItems(
         Spacer(modifier = Modifier.height(SectionDesign.SectionTopGap))
     }
     item("agent_loop_section_header") {
-        ModelSectionLabel(
+        SectionLabel(
             text = stringResource(R.string.agent_loop_section_title_short),
             trailing = stringResource(
                 R.string.model_groups_group_count,
@@ -972,7 +923,7 @@ private fun LazyListScope.agentLoopModelsSectionItems(
     }
 
     item("agent_loop_section_footer") {
-        ModelSectionNote(text = stringResource(R.string.agent_loop_footer_short))
+        SectionNote(text = stringResource(R.string.agent_loop_footer_short))
     }
 
     item("bottom_gap") { Spacer(modifier = Modifier.height(SectionDesign.SectionTopGap)) }
@@ -1042,54 +993,6 @@ private fun AgentLoopRow(
     }
 }
 
-// ── T313 LazyList card helpers ────────────────────────────────────────────
-//
-// SectionCard / SectionDivider from SectionDesign are designed for
-// Column-scoped sections, but the agent-loop section needs each row to
-// stay a top-level LazyColumn item so ReorderableLazyListState (T186) can
-// see it. These helpers paint the SectionDesign card visual on a per-row
-// basis: cardRow() applies horizontal insets + surface fill + per-row
-// corner clipping; SectionDividerInsetCard() draws the inner divider
-// between consecutive rows so the painted run reads as one panel.
-
-@Composable
-private fun Modifier.cardRow(isFirst: Boolean, isLast: Boolean): Modifier {
-    val shape = when {
-        isFirst && isLast -> SectionDesign.CardShape
-        isFirst -> RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
-        isLast -> RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)
-        else -> RectangleShape
-    }
-    // Match SectionCard's inner Column vertical padding so first/last rows
-    // get the same breathing room from the card edge as Sections 1 & 2.
-    return this
-        .padding(horizontal = SectionDesign.ScreenHorizontalPadding)
-        .clip(shape)
-        .background(SectionDesign.cardColor())
-        .padding(
-            top = if (isFirst) SectionDesign.CardInnerVerticalPadding else 0.dp,
-            bottom = if (isLast) SectionDesign.CardInnerVerticalPadding else 0.dp,
-        )
-}
-
-/** Divider between two cardRow rows. Painted on the same surface fill so
- *  it reads as an inset divider inside the card panel rather than a hard
- *  line floating on the page background. */
-@Composable
-private fun SectionDividerInsetCard() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = SectionDesign.ScreenHorizontalPadding)
-            .background(SectionDesign.cardColor()),
-    ) {
-        HorizontalDivider(
-            modifier = Modifier.padding(start = SectionDesign.DividerStartInset),
-            thickness = SectionDesign.DividerThickness,
-            color = SectionDesign.dividerColor(),
-        )
-    }
-}
 
 /**
  * [T-android-modelgroup-modality-icons] One modality marker shown after a Model
