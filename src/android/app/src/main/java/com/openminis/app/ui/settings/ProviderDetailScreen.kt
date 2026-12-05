@@ -61,13 +61,11 @@ import com.openminis.app.ui.components.MinisAlertDialog
 import com.openminis.app.ui.util.bringIntoViewOnFocus
 import com.openminis.app.R
 import kotlinx.coroutines.launch
-import com.openminis.app.ui.components.MinisButton
 import com.openminis.app.ui.components.contextWindowLabel
 import com.openminis.app.ui.components.MinisOutlinedButton
 import com.openminis.app.ui.components.MinisSmallButton
 import com.openminis.app.ui.components.MinisSmallOutlinedButton
 import com.openminis.app.ui.components.MinisSmallTextButton
-import com.openminis.app.ui.components.MinisTextButton
 import com.openminis.app.ui.components.SectionTextField
 
 private const val TAG = "ProviderDetail"
@@ -613,10 +611,10 @@ fun ProviderDetailScreen(
         }
 
         // ─── Status ─────────────────────────────────────────────────
-        // [T-provider-detail-paper] Decision rows carry ONE ink glyph, the same
-        // 0.72/0.82 rule as the Appearance page — the section header already
-        // says "Status", so the glyph carries the state, not the category.
-        SettingsSection(header = stringResource(R.string.provider_detail_status)) {
+        // [T-provider-detail-paper] No header: the card holds exactly one row,
+        // and "状态" above "已启用" made a section title out of a word the row
+        // already says. The glyph carries the state, not the category.
+        SettingsSection {
             SettingsSwitchRow(
                 icon = AppIcons.Check,
                 iconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
@@ -876,41 +874,22 @@ fun ProviderDetailScreen(
             }
         }
 
-        // ── Primary action: fetch the model list ──
-        // Black capsule on the page background (same weight as the session
-        // list's "New chat"), with the secondary "add a model by hand" reduced
-        // to a text button under it. The two used to be an outlined button and a
-        // list row of equal weight, so the page had no main action at all.
-        MinisButton(
-            onClick = { refreshModels() },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(top = 24.dp),
-            enabled = !isRefreshing,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.onSurface,
-                contentColor = MaterialTheme.colorScheme.surface,
-            ),
-        ) {
-            Icon(
-                AppIcons.Refresh,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                stringResource(
-                    if (isRefreshing) R.string.provider_refreshing_models
-                    else R.string.provider_detail_fetch_models,
-                ),
-            )
-        }
-        // What the last fetch did, stated under the button that caused it: a
-        // silent no-op reads as a broken button.
-        refreshOutcome?.let { o ->
+        // ── Actions ─────────────────────────────────────────────────
+        // [T-provider-detail-actions] The page's two actions are ROWS in one
+        // card now — not a black capsule, a blue text link and a red block
+        // stacked on the background. That stack was the only place on the page
+        // where a control carried a fill of its own; everything above it is a
+        // row on paper, so the bottom read as a different screen glued on, and
+        // the solid red slab was the loudest thing in the product.
+        //
+        // Refresh is still the primary action: it is the first row, the whole
+        // row is the target (larger than the old 48dp pill), and it carries its
+        // own progress instead of hiding it inside a button label. What the
+        // fetch did becomes the card's footer, where every other section on the
+        // page already puts its explanation.
+        val refreshFooter = refreshOutcome?.let { o ->
             val error = o.vendorError
-            val message = when {
+            when {
                 error == null -> stringResource(R.string.provider_refresh_result_ok, o.total, o.added)
                 o.source == com.openminis.app.data.repository.ProviderRepository.ModelRefreshSource.KEPT && o.added > 0 ->
                     stringResource(R.string.provider_refresh_result_builtin, error, o.added)
@@ -918,40 +897,66 @@ fun ProviderDetailScreen(
                     stringResource(R.string.provider_refresh_result_kept, error)
                 else -> stringResource(R.string.provider_refresh_result_fallback, error, o.total)
             }
-            Text(
-                text = message,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp),
+        }
+        SettingsSection(footer = refreshFooter) {
+            SettingsRow(
+                title = stringResource(
+                    if (isRefreshing) R.string.provider_refreshing_models
+                    else R.string.provider_detail_fetch_models,
+                ),
+                icon = AppIcons.Refresh,
+                iconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                onClick = if (isRefreshing) null else ({ refreshModels() }),
+                showChevron = false,
+                showDivider = true,
+                titleColor = if (isRefreshing) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                trailing = if (isRefreshing) {
+                    {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    }
+                } else {
+                    null
+                },
+            )
+            SettingsRow(
+                title = stringResource(R.string.provider_detail_add_custom_model),
+                icon = AppIcons.Add,
+                iconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                onClick = onAddCustomModel,
+                showChevron = false,
+                showDivider = false,
             )
         }
 
-        MinisTextButton(
-            onClick = onAddCustomModel,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(top = 4.dp),
-        ) {
-            Text(stringResource(R.string.provider_detail_add_custom_model))
-        }
-
-        // [T-android-delete-provider-button-height] The "Delete provider" button
-        // uses the same default 48dp MinisButtonHeight as "Add custom model"
-        // above it for visual consistency (no explicit .height override). The
-        // destructive intent is conveyed by the error container color, not by a
-        // taller button.
-        MinisButton(
-            onClick = { showDeleteDialog = true },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(top = 20.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.error,
-            ),
-        ) {
-            Text(stringResource(R.string.provider_detail_delete_provider))
+        // Destructive action: a centred red LABEL on its own card, the way a
+        // settings list states "delete" — not a filled red block. On paper the
+        // weight of a row is its ink, and the confirmation dialog is where the
+        // danger is actually said out loud.
+        SettingsSection {
+            SettingsCardBlock {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { showDeleteDialog = true },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.provider_detail_delete_provider),
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(32.dp))
