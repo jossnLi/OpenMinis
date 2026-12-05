@@ -10,7 +10,7 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
 /**
- * The app's icon set: 24x24 grid, 1.75dp monoline strokes with round caps and joins,
+ * The app's icon set: 24x24 grid, 2.4dp monoline strokes with round caps and joins,
  * no fills and no background containers. Replaces the Material icon set so every
  * screen draws the same visual language; geometry is derived from the Lucide set.
  *
@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
  */
 object AppIcons {
 
-    private const val STROKE_WIDTH = 1.75f
+    private const val STROKE_WIDTH = 2.4f
 
     private fun mono(name: String, vararg pathData: String): ImageVector {
         val builder = ImageVector.Builder(
@@ -355,7 +355,7 @@ object AppIcons {
 
     // ─── Session-category glyphs (wider 32-scenario picker) ─────────────────
     // Added so the Edit Session sheet can offer the full scenario list from the
-    // approved mock. Same 24 grid / 1.75 stroke as everything else.
+    // approved mock. Same 24 grid / 2.4 stroke as everything else.
 
     val Scale: ImageVector by lazy {
         mono(

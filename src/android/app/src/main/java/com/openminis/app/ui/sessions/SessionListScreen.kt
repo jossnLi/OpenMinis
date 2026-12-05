@@ -1038,41 +1038,43 @@ fun SessionListScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(56.dp)
-                            .padding(horizontal = 6.dp),
+                            .padding(start = 20.dp, end = 10.dp, top = 10.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // [T-sessionlist-settings-entry] The start slot used to be
-                        // an empty 80dp spacer mirroring the two actions on the
-                        // right. On a screen with one row of content that read as
-                        // a hole, and it pushed the whole header's weight to the
-                        // right. A 40dp gear now fills it and goes straight to
-                        // Settings (the overflow menu still carries the长尾
-                        // entries: scheduled tasks, select, terminal, browser).
-                        Box(
-                            modifier = Modifier.width(80.dp),
-                            contentAlignment = Alignment.CenterStart,
-                        ) {
-                            IconButton(
-                                onClick = onSettingsClick,
-                                modifier = Modifier.size(40.dp),
-                            ) {
-                                Icon(
-                                    AppIcons.Settings,
-                                    contentDescription = stringResource(R.string.sessionlist_settings),
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
+                        // [chats-v2-header] Eyebrow + display title, left aligned.
+                        // The old centred 16sp "Chats" between an 80dp gear slot
+                        // and two actions read as a system navigation bar; the
+                        // v2 language gives the list an editorial masthead so the
+                        // screen has one clear reading start on the left.
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.sessionlist_eyebrow).uppercase(),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 1.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                            Text(
+                                text = stringResource(R.string.sessionlist_title),
+                                modifier = Modifier.padding(top = 3.dp),
+                                fontSize = 31.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-1.1).sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                            )
                         }
-                        Text(
-                            text = stringResource(R.string.sessionlist_title),
-                            modifier = Modifier.weight(1f),
-                            textAlign = TextAlign.Center,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = (-0.22).sp,
-                            maxLines = 1,
-                        )
+                        IconButton(
+                            onClick = onSettingsClick,
+                            modifier = Modifier.size(40.dp),
+                        ) {
+                            Icon(
+                                AppIcons.Tune,
+                                contentDescription = stringResource(R.string.sessionlist_settings),
+                                modifier = Modifier.size(21.dp),
+                            )
+                        }
                         val updateBadge by com.openminis.app.data.UpdateStateStore.hasUpdateBadge.collectAsState()
                         val updateChannel by com.openminis.app.data.UpdateStateStore.channel.collectAsState()
                         val hasHomeBadge = com.openminis.app.data.UpdatePolicy
@@ -3267,7 +3269,8 @@ private fun SessionRow(
             // bottom (the 44dp avatar keeps the row at 68dp), and LIST_GUTTER
             // (loose rows) or the wrapper's gutter (folder members) + 12 puts
             // every avatar - the group tile's too - on one 16dp column.
-            .padding(AVATAR_INSET),
+            .height(64.dp)
+            .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -3290,7 +3293,7 @@ private fun SessionRow(
         val badgeHead = badgeMap[session.id]?.firstOrNull()
         val unreadIds by com.openminis.app.service.SessionUnreadStore.ids.collectAsState()
         Box(
-            modifier = Modifier.size(44.dp),
+            modifier = Modifier.size(28.dp),
         ) {
             // [T-mainflow-p1] Bare glyph, no 18%-tinted circle behind it: the
             // category icon sits directly on the row surface in its semantic
@@ -3304,19 +3307,19 @@ private fun SessionRow(
                     imageVector = style.icon,
                     contentDescription = null,
                     tint = style.color,
-                    modifier = Modifier.size(26.dp),
+                    modifier = Modifier.size(22.dp),
                 )
             }
             if (isActive) {
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(28.dp)
                         .align(Alignment.Center),
                     contentAlignment = Alignment.Center,
                 ) {
                     SpinningRing(
                         color = style.color,
-                        modifier = Modifier.size(42.dp),
+                        modifier = Modifier.size(30.dp),
                     )
                 }
             }
@@ -3329,7 +3332,7 @@ private fun SessionRow(
             // [UI-261023-07] Unread reply: iOS SessionRow's top-trailing dot,
             // apart from the bottom corner badge so both can show.
             if (session.id in unreadIds) {
-                UnreadDot(modifier = Modifier.align(Alignment.TopEnd).offset(x = (-1).dp, y = 1.dp))
+                UnreadDot(modifier = Modifier.align(Alignment.TopEnd).offset(x = 1.dp, y = (-1).dp))
             }
         }
 
@@ -3339,11 +3342,13 @@ private fun SessionRow(
             verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             val titleText = session.title ?: "New Chat"
+            val titleWeight = if (session.id in unreadIds) FontWeight.Bold else FontWeight.SemiBold
             if (searchQuery.isNotBlank()) {
                 Text(
                     text = highlightedAnnotatedString(titleText, searchQuery),
-                    fontSize = 15.5.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
+                    fontWeight = titleWeight,
+                    letterSpacing = (-0.15).sp,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -3351,8 +3356,9 @@ private fun SessionRow(
             } else {
                 Text(
                     text = titleText,
-                    fontSize = 15.5.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
+                    fontWeight = titleWeight,
+                    letterSpacing = (-0.15).sp,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -3386,11 +3392,13 @@ private fun SessionRow(
         // and leaves the preview line running full width underneath.
         Text(
             text = timeText,
-            fontSize = 11.5.sp,
-            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.8f),
+            fontSize = 10.5.sp,
+            fontWeight = if (session.id in unreadIds) FontWeight.SemiBold else FontWeight.Normal,
+            color = (if (session.id in unreadIds) MaterialTheme.colorScheme.onSurfaceVariant
+                else MaterialTheme.colorScheme.outline).copy(alpha = 0.85f),
             modifier = Modifier
                 .align(Alignment.Top)
-                .padding(top = 10.dp),
+                .padding(top = 12.dp),
         )
     }
 }
@@ -4465,9 +4473,9 @@ private fun NewChatFab(
     Box(modifier = modifier) {
         Row(
             modifier = Modifier
-                .height(48.dp)
-                .shadow(6.dp, RoundedCornerShape(24.dp))
-                .clip(RoundedCornerShape(24.dp))
+                .height(58.dp)
+                .shadow(8.dp, RoundedCornerShape(29.dp))
+                .clip(RoundedCornerShape(29.dp))
                 .background(minisFabColor())
                 .combinedClickable(
                     onClick = onNewChat,
@@ -4476,18 +4484,20 @@ private fun NewChatFab(
                 .padding(start = 16.dp, end = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // [chats-v2-dock] Warm CTA reads as the one primary action: ink on
+            // beige instead of white on beige, which never cleared 3:1 contrast.
             Icon(
-                imageVector = AppIcons.EditNote,
+                imageVector = AppIcons.Add,
                 contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(19.dp),
+                tint = Color(0xFF3B3121),
+                modifier = Modifier.size(18.dp),
             )
             Spacer(Modifier.width(8.dp))
             Text(
                 text = stringResource(R.string.sessionlist_new_chat),
-                color = Color.White,
+                color = Color(0xFF3B3121),
                 fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
             )
         }
         DropdownMenu(expanded = showGroupMenu, onDismissRequest = { showGroupMenu = false }) {

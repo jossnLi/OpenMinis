@@ -82,33 +82,42 @@ fun MinisAlertDialog(
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 if (isDestructive) {
-                    Box(
+                    // [chats-v2-dialog] The glyph used to sit alone in a 34dp
+                    // error-tinted rounded square ABOVE the title, which read as
+                    // a detached decoration plus a separate sentence. Inline it
+                    // with the title instead: one header block, one reading
+                    // start, and the red already carries the warning.
+                    Row(
                         modifier = Modifier
-                            .padding(start = 22.dp, end = 22.dp, top = 22.dp)
-                            .size(34.dp)
-                            .clip(RoundedCornerShape(11.dp))
-                            .background(MaterialTheme.colorScheme.error.copy(alpha = 0.12f)),
-                        contentAlignment = Alignment.Center,
+                            .padding(start = 22.dp, end = 22.dp, top = 22.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(
                             imageVector = AppIcons.Delete,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(17.dp),
+                            modifier = Modifier.size(21.dp),
+                        )
+                        Text(
+                            text = title,
+                            fontSize = 17.sp,
+                            lineHeight = 22.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                    Spacer(Modifier.height(14.dp))
                 } else {
                     Spacer(Modifier.height(22.dp))
+                    Text(
+                        text = title,
+                        fontSize = 17.sp,
+                        lineHeight = 22.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 22.dp),
+                    )
                 }
-                Text(
-                    text = title,
-                    fontSize = 17.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 22.dp),
-                )
                 if (text != null) {
                     Spacer(Modifier.height(8.dp))
                     Text(

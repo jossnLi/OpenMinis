@@ -46,11 +46,11 @@ private val TealOnTertiary = Color(0xFFFFFFFF)
 private val TealTertiaryContainer = Color(0xFFCDE5FF)
 private val TealOnTertiaryContainer = Color(0xFF001D32)
 private val TealBackground = Color(0xFFF5FAFA)
-private val TealOnBackground = Color(0xFF171D1C)
+private val TealOnBackground = Color(0xFF15140F)
 private val TealSurface = Color(0xFFF5FAFA)
-private val TealOnSurface = Color(0xFF171D1C)
+private val TealOnSurface = Color(0xFF15140F)
 private val TealSurfaceVariant = Color(0xFFDAE5E2)
-private val TealOnSurfaceVariant = Color(0xFF3F4947)
+private val TealOnSurfaceVariant = Color(0xFF6B675C)
 private val TealOutline = Color(0xFF6F7977)
 
 private val TealDarkPrimary = Color(0xFF6A94CE)
@@ -62,11 +62,11 @@ private val TealDarkOnSecondary = Color(0xFF1C3532)
 private val TealDarkSecondaryContainer = Color(0xFF334B48)
 private val TealDarkOnSecondaryContainer = Color(0xFFCCE8E4)
 private val TealDarkBackground = Color(0xFF0E1514)
-private val TealDarkOnBackground = Color(0xFFDEE4E2)
+private val TealDarkOnBackground = Color(0xFFF5F1E7)
 private val TealDarkSurface = Color(0xFF0E1514)
-private val TealDarkOnSurface = Color(0xFFDEE4E2)
+private val TealDarkOnSurface = Color(0xFFF5F1E7)
 private val TealDarkSurfaceVariant = Color(0xFF3F4947)
-private val TealDarkOnSurfaceVariant = Color(0xFFBEC9C6)
+private val TealDarkOnSurfaceVariant = Color(0xFFA39C8D)
 private val TealDarkOutline = Color(0xFF899390)
 
 // Neutral grouped-card surfaces (iOS-style system-grouped background).
@@ -74,15 +74,15 @@ private val TealDarkOutline = Color(0xFF899390)
 // teal primary tint.
 // Light: page = #F2F2F7 gray, card = white
 // Dark:  page = #000, card = #1C1C1E
-private val NeutralGroupedBg = Color(0xFFF2F2F7)
+private val NeutralGroupedBg = Color(0xFFF7F5F0)
 private val NeutralGroupedCard = Color(0xFFFFFFFF)
-private val NeutralGroupedCardElevated = Color(0xFFF7F7FA)
-private val NeutralOutline = Color(0xFFD1D1D6)
+private val NeutralGroupedCardElevated = Color(0xFFFBFAF5)
+private val NeutralOutline = Color(0xFFE3DED2)
 
-private val NeutralDarkGroupedBg = Color(0xFF000000)
-private val NeutralDarkGroupedCard = Color(0xFF1C1C1E)
-private val NeutralDarkGroupedCardElevated = Color(0xFF2C2C2E)
-private val NeutralDarkOutline = Color(0xFF38383A)
+private val NeutralDarkGroupedBg = Color(0xFF0B0A08)
+private val NeutralDarkGroupedCard = Color(0xFF171510)
+private val NeutralDarkGroupedCardElevated = Color(0xFF221F17)
+private val NeutralDarkOutline = Color(0xFF2A261D)
 
 private val LightColorScheme = lightColorScheme(
     primary = TealPrimary,
