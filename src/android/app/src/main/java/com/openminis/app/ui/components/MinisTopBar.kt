@@ -10,9 +10,12 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
@@ -25,6 +28,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -159,4 +163,49 @@ fun MinisTopBar(
         actions = actions,
         colors = colors,
     )
+}
+
+/**
+ * [T-topbar-icon-scale] 顶部栏图标的统一字形尺寸。
+ *
+ * 之前在顶部栏里一律用 MD3 默认的 24dp，可这一行的标题只有 18sp：24dp 的方框
+ * 在 56dp 高的栏里比标题更重，返回箭头和右侧操作图标(「+」「⋯」)读起来像两个
+ * 大图标夹着一行小字。20dp 让字形回到与标题同一视觉重量，触摸面积不受影响——
+ * 那由 [MinisTopBarIconButtonSize] 单独保底。
+ */
+val MinisTopBarIconSize: Dp = 20.dp
+
+/**
+ * 顶部栏图标按钮的点击区。这是触摸下限，不是图标尺寸：图标始终画
+ * [MinisTopBarIconSize]，多出来的 10dp 只是可点区域。
+ */
+val MinisTopBarIconButtonSize: Dp = 40.dp
+
+/**
+ * 顶部栏上的图标按钮：40dp 点击区 + 20dp 字形。
+ *
+ * 顶部栏的返回箭头和右侧操作共用一个函数，页与页之间才不会一个 24dp、
+ * 一个 20dp；要整体调大小只需改上面两个常量。
+ */
+@Composable
+fun MinisTopBarIconButton(
+    onClick: () -> Unit,
+    icon: ImageVector,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    tint: Color = LocalContentColor.current,
+    enabled: Boolean = true,
+) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.size(MinisTopBarIconButtonSize),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(MinisTopBarIconSize),
+        )
+    }
 }
