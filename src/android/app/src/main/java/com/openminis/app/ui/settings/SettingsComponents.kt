@@ -324,6 +324,33 @@ fun SettingsSection(
 // ─── Row primitives ────────────────────────────────────────────────────────────
 
 /**
+ * [T-appearance-paper-card] The one hairline used inside a card.
+ *
+ * 0.5dp of ink at 7.5% — the same weight as the card's own border, so a
+ * separator reads as a crease in the paper rather than a drawn rule. It starts
+ * at [startInset] because every other line on the page starts at the text edge:
+ * 12dp for a plain row, 46dp for a row whose glyph indents the text, 0 for a
+ * block that spans the card.
+ *
+ * `HorizontalDivider(outlineVariant)` is what this replaces: outlineVariant is
+ * a *border* colour, so using it at full opacity inside a card drew the darkest
+ * line on the screen between the lightest surfaces.
+ */
+@Composable
+fun SettingsHairline(
+    startInset: Dp = 12.dp,
+    color: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.075f),
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = startInset)
+            .height(0.5.dp)
+            .background(color),
+    )
+}
+
+/**
  * Generic row: left icon + title/subtitle + trailing slot + optional chevron.
  * Pass `showDivider = false` on the last row of a section.
  */

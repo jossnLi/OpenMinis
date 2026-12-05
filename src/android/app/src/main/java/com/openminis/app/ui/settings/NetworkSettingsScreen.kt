@@ -587,6 +587,10 @@ internal fun ProviderNetworkRouteSection(instanceId: String) {
         SettingsValueRow(
             title = title,
             value = routeLabel(settings.providerRoute(instanceId), settings),
+            // [T-provider-detail-paper] An ink glyph so this lone value row reads
+            // as part of the page's row family rather than an orphan card.
+            icon = com.openminis.app.ui.theme.AppIcons.Router,
+            iconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
             onClick = { picking = true },
             showDivider = false,
         )

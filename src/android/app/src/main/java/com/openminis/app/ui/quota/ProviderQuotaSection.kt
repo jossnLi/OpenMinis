@@ -2,6 +2,7 @@ package com.openminis.app.ui.quota
 
 import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -127,8 +128,17 @@ fun ProviderQuotaSection(instance: ProviderInstance) {
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerLow),
+                // [T-provider-detail-paper] Same paper as every other card on the
+                // provider page: `surface` + a 0.5dp ink hairline at 16dp, not a
+                // #FFFFFF `surfaceContainerLow` panel with a 14dp radius. The old
+                // fill made Quota the one bright block on a page of warm cards.
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .border(
+                    width = 0.5.dp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                    shape = RoundedCornerShape(16.dp),
+                ),
         ) {
             SectionContent(st, display)
             if (linkUrl != null) {
@@ -155,7 +165,8 @@ internal fun QuotaDivider() {
             .fillMaxWidth()
             .padding(start = 14.dp, end = 14.dp)
             .height(0.5.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+            // [T-provider-detail-paper] 7.5% ink, the page's one rule weight.
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.075f)),
     )
 }
 

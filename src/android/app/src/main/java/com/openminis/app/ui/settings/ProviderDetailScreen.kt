@@ -30,14 +30,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -415,38 +410,22 @@ fun ProviderDetailScreen(
                     placeholder = stringResource(R.string.provider_detail_https_api_example_placeholder),
                     fieldModifier = Modifier.bringIntoViewOnFocus(),
                 )
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                )
-                // Auto-append /v1 switch row — inline Row with heightIn=44dp
-                // so the row matches the URL-input row above and the save
-                // action below. SettingsSwitchRow's intrinsic 12dp padding
-                // around the 32dp Switch over-reported the height (~60dp),
-                // breaking the three-row rhythm in the Custom API base card
-                // (T231).
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 44.dp)
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.provider_detail_auto_append_v1),
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f),
-                    )
-                    SettingsSwitch(
-                        checked = appendV1Suffix,
-                        onCheckedChange = { appendV1Suffix = it },
-                    )
-                }
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                // [T-provider-detail-paper] The card's internal rules are the
+                // shared 7.5% ink hairline. `HorizontalDivider(outlineVariant)`
+                // drew the darkest line on the screen between two rows of the
+                // same paper — outlineVariant is a border colour, not a rule.
+                SettingsHairline()
+                // [T-provider-detail-paper] The "/v1" toggle is a ROW like every
+                // other decision on this page: 52dp tall, 12dp inset, with the
+                // card's own hairline underneath. It used to be a hand-built
+                // 44dp Row at a 16dp inset, so it sat 4dp right of the URL field
+                // above it and drew a separate `outlineVariant` divider (T231
+                // fixed the height; this fixes the inset and the rule).
+                SettingsSwitchRow(
+                    title = stringResource(R.string.provider_detail_auto_append_v1),
+                    checked = appendV1Suffix,
+                    onCheckedChange = { appendV1Suffix = it },
+                    showDivider = true,
                 )
                 // [T-provider-custom-user-agent] Custom User-Agent input —
                 // only for OpenAI-/Anthropic-compat (relay) protocols. Some
@@ -468,11 +447,7 @@ fun ProviderDetailScreen(
                         placeholder = stringResource(R.string.provider_detail_custom_user_agent_placeholder),
                         fieldModifier = Modifier.bringIntoViewOnFocus(),
                     )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                    )
+                    SettingsHairline()
                 }
                 // Save action — TextButton presentation so it reads as a list
                 // row rather than a floating filled button inside the card.
@@ -520,28 +495,26 @@ fun ProviderDetailScreen(
                     stringResource(R.string.provider_detail_api_format_footer_chat)
                 },
             ) {
-                SettingsCardBlock {
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        SegmentedButton(
-                            selected = !instance.useResponsesAPI,
-                            onClick = {
-                                if (instance.useResponsesAPI) {
-                                    providerRepository.updateInstance(instance.copy(useResponsesAPI = false))
-                                }
-                            },
-                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                        ) { Text(stringResource(R.string.provider_detail_chat_completions)) }
-                        SegmentedButton(
-                            selected = instance.useResponsesAPI,
-                            onClick = {
-                                if (!instance.useResponsesAPI) {
-                                    providerRepository.updateInstance(instance.copy(useResponsesAPI = true))
-                                }
-                            },
-                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                        ) { Text(stringResource(R.string.provider_detail_responses_api)) }
-                    }
-                }
+                // [T-provider-detail-segmented] API format is a MODE, not a list
+                // of destinations — the same control as 主题 on the Appearance
+                // page. The M3 SegmentedButton row it replaces drew a 1dp
+                // outlined trough with its own check icon, which read as a third
+                // kind of control next to the page's switches and field rows.
+                SettingsSegmented(
+                    items = listOf(
+                        stringResource(R.string.provider_detail_chat_completions),
+                        stringResource(R.string.provider_detail_responses_api),
+                    ),
+                    selectedIndex = if (instance.useResponsesAPI) 1 else 0,
+                    onSelect = { index ->
+                        val want = index == 1
+                        if (want != instance.useResponsesAPI) {
+                            providerRepository.updateInstance(
+                                instance.copy(useResponsesAPI = want),
+                            )
+                        }
+                    },
+                )
             }
         }
 
@@ -566,6 +539,8 @@ fun ProviderDetailScreen(
                 footer = stringResource(R.string.provider_detail_azure_openai_footer),
             ) {
                 SettingsSwitchRow(
+                    icon = AppIcons.Cloud,
+                    iconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                     title = stringResource(R.string.provider_detail_azure_openai),
                     checked = instance.azureMode,
                     onCheckedChange = { on ->
@@ -603,58 +578,48 @@ fun ProviderDetailScreen(
                         "Always use /v1/chat/completions (multimodal output)."
                 },
             ) {
-                SettingsCardBlock {
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        SegmentedButton(
-                            selected = mode == com.openminis.app.data.model.ImageEndpointMode.auto,
-                            onClick = {
-                                if (mode != com.openminis.app.data.model.ImageEndpointMode.auto) {
-                                    providerRepository.updateInstance(
-                                        instance.copy(
-                                            imageEndpointMode = com.openminis.app.data.model.ImageEndpointMode.auto,
-                                        ),
-                                    )
-                                }
-                            },
-                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3),
-                        ) { Text("Auto") }
-                        SegmentedButton(
-                            selected = mode == com.openminis.app.data.model.ImageEndpointMode.imagesGenerations,
-                            onClick = {
-                                if (mode != com.openminis.app.data.model.ImageEndpointMode.imagesGenerations) {
-                                    providerRepository.updateInstance(
-                                        instance.copy(
-                                            imageEndpointMode = com.openminis.app.data.model.ImageEndpointMode.imagesGenerations,
-                                            // User-forced mode supersedes any cached probe result.
-                                            imageEndpointResolved = null,
-                                        ),
-                                    )
-                                }
-                            },
-                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3),
-                        ) { Text("Images API") }
-                        SegmentedButton(
-                            selected = mode == com.openminis.app.data.model.ImageEndpointMode.chatCompletions,
-                            onClick = {
-                                if (mode != com.openminis.app.data.model.ImageEndpointMode.chatCompletions) {
-                                    providerRepository.updateInstance(
-                                        instance.copy(
-                                            imageEndpointMode = com.openminis.app.data.model.ImageEndpointMode.chatCompletions,
-                                            imageEndpointResolved = null,
-                                        ),
-                                    )
-                                }
-                            },
-                            shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3),
-                        ) { Text("Chat") }
-                    }
-                }
+                // Same control as API format / 主题 (see the note there).
+                SettingsSegmented(
+                    items = listOf("Auto", "Images API", "Chat"),
+                    selectedIndex = when (mode) {
+                        com.openminis.app.data.model.ImageEndpointMode.auto -> 0
+                        com.openminis.app.data.model.ImageEndpointMode.imagesGenerations -> 1
+                        com.openminis.app.data.model.ImageEndpointMode.chatCompletions -> 2
+                    },
+                    onSelect = { index ->
+                        val target = when (index) {
+                            0 -> com.openminis.app.data.model.ImageEndpointMode.auto
+                            1 -> com.openminis.app.data.model.ImageEndpointMode.imagesGenerations
+                            else -> com.openminis.app.data.model.ImageEndpointMode.chatCompletions
+                        }
+                        if (target != mode) {
+                            providerRepository.updateInstance(
+                                instance.copy(
+                                    imageEndpointMode = target,
+                                    // User-forced mode supersedes any cached probe result.
+                                    imageEndpointResolved = if (target ==
+                                        com.openminis.app.data.model.ImageEndpointMode.auto
+                                    ) {
+                                        instance.imageEndpointResolved
+                                    } else {
+                                        null
+                                    },
+                                ),
+                            )
+                        }
+                    },
+                )
             }
         }
 
         // ─── Status ─────────────────────────────────────────────────
+        // [T-provider-detail-paper] Decision rows carry ONE ink glyph, the same
+        // 0.72/0.82 rule as the Appearance page — the section header already
+        // says "Status", so the glyph carries the state, not the category.
         SettingsSection(header = stringResource(R.string.provider_detail_status)) {
             SettingsSwitchRow(
+                icon = AppIcons.Check,
+                iconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                 title = stringResource(R.string.provider_detail_enabled),
                 checked = isEnabled,
                 onCheckedChange = {
@@ -682,6 +647,8 @@ fun ProviderDetailScreen(
             SettingsSection(header = null) {
                 SettingsRow(
                     title = stringResource(R.string.voice_services_section),
+                    icon = AppIcons.RecordVoiceOver,
+                    iconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                     onClick = { onVoiceServiceClick(instance.id) },
                     showDivider = false,
                     trailing = if (providerRepository.isVoiceShadowDisabled(instance.id)) {
@@ -1376,7 +1343,15 @@ private fun ApiKeyCredentialBlock(
             }
         }
     } else {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // [T-provider-detail-paper] 52dp and no extra horizontal inset: the row
+        // is a row, matching the switches and field rows around it. It used to
+        // be a bare Row whose height came from the 48dp IconButton inside it.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 text = if (keyVisible) storedKey else maskedKey(storedKey),
                 style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
@@ -1625,10 +1600,18 @@ private fun ResponseIdleTimeoutSection(instanceId: String) {
         Box {
             SettingsRow(
                 title = stringResource(R.string.provider_detail_response_idle_timeout),
+                icon = AppIcons.Timer,
+                iconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                 onClick = { menuOpen = true },
                 showChevron = false,
                 showDivider = false,
-                trailing = { Text(label(seconds), color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                trailing = {
+                    Text(
+                        text = label(seconds),
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.9f),
+                    )
+                },
             )
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 for (preset in setting.PRESETS) {
@@ -1737,7 +1720,11 @@ private fun ModelCapabilityChips(labels: List<String>) {
                 maxLines = 1,
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    // [T-provider-detail-paper] An ink wash, not
+                    // surfaceContainerHigh: on a paper-coloured card that token
+                    // is #FBFAF5, i.e. invisible — the chips used to read as bare
+                    // floating words.
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
                     .padding(horizontal = 5.dp, vertical = 2.dp),
             )
         }
@@ -1765,8 +1752,11 @@ private fun ProviderDetailHero(
 ) {
     Row(
         modifier = Modifier
+            // [T-provider-detail-paper] 20dp — the same left edge as every
+            // section header on the page. At 22dp the hero, the headers (20) and
+            // the row text (28) made three near-miss columns.
             .fillMaxWidth()
-            .padding(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 4.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ProviderBrandMark(providerType, size = 32.dp)

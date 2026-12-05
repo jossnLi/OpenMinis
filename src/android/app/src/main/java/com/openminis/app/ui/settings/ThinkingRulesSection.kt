@@ -301,9 +301,8 @@ private fun ThinkingRuleRow(
 
 @Composable
 private fun SettingsRowInsetDivider() {
-    androidx.compose.material3.HorizontalDivider(
-        modifier = Modifier.padding(start = 14.dp),
-        thickness = 0.5.dp,
-        color = MaterialTheme.colorScheme.outlineVariant,
-    )
+    // [T-provider-detail-paper] The page's shared hairline. `outlineVariant` at
+    // full opacity is a 1px BORDER tone; between two rows of the same card it
+    // drew the heaviest line on the screen.
+    SettingsHairline(startInset = 14.dp)
 }

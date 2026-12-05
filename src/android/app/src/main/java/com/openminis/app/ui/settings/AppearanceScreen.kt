@@ -745,15 +745,7 @@ fun AppearanceScreen(
 /** Hairline used inside a SettingsSection card; [inset] matches the row rhythm
  *  (0 for full-bleed blocks, 12 for rows without a leading icon). */
 @Composable
-private fun SectionHairline(inset: Dp) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = inset)
-            .height(0.5.dp)
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.075f)),
-    )
-}
+private fun SectionHairline(inset: Dp) = SettingsHairline(startInset = inset)
 
 /**
  * [T-appearance-font-preview] Live sample bubble above the three rails.
