@@ -182,7 +182,11 @@ private val iconGroups: List<Pair<Int, List<String>>> by lazy {
 private fun categoryStyle(category: String?): CategoryStyle {
     return when (category?.lowercase()) {
         "code"         -> CategoryStyle(AppIcons.Code, Color(0xFFF09A37))
-        "writing"      -> CategoryStyle(AppIcons.PenLine, Color(0xFF3478F6))
+        // [cat-icons] Writing is a page with a pen on it, not a bare nib. The
+        // nib read as "edit"/"underline" at 21dp and was the very glyph the
+        // row menu uses for "导出纯文本", so the category and the action wore
+        // the same face. PenLine now belongs to that menu item alone.
+        "writing"      -> CategoryStyle(AppIcons.Notes, Color(0xFF3478F6))
         "research"     -> CategoryStyle(AppIcons.Search, Color(0xFF30B0C7))
         "analysis"     -> CategoryStyle(AppIcons.BarChart, Color(0xFF5856D6))
         "creative"     -> CategoryStyle(AppIcons.Palette, Color(0xFFFF2D55))
