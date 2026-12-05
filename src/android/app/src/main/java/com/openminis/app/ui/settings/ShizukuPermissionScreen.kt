@@ -53,8 +53,13 @@ fun ShizukuPermissionScreen(onBack: () -> Unit) {
             header = stringResource(R.string.shizuku_status_header),
             footer = stringResource(R.string.shizuku_status_footer),
         ) {
+            // [perm-paper] One statement per row. This used to say "Ready" as
+            // the title AND "Ready" again as a trailing badge (and "Service Not
+            // Running" / "Stopped" for the next state down); the badge is gone
+            // and the state now rides on the title's ink.
             SettingsRow(
                 title = stringResource(stateTitle(snap.state)),
+                titleColor = stateColor(snap.state),
                 subtitle = if (snap.state == ShizukuManager.State.READY) {
                     // [T-android-sui-support] Name the live provider so a Sui
                     // user can see their root module is what's serving Minis.
@@ -65,13 +70,6 @@ fun ShizukuPermissionScreen(onBack: () -> Unit) {
                     }
                 } else {
                     stringResource(stateSubtitle(snap.state))
-                },
-                trailing = {
-                    Text(
-                        text = stringResource(stateBadge(snap.state)),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = stateColor(snap.state),
-                    )
                 },
                 showDivider = false,
             )
@@ -206,18 +204,19 @@ private fun stateSubtitle(s: ShizukuManager.State): Int = when (s) {
     ShizukuManager.State.READY -> R.string.shizuku_state_ready
 }
 
-private fun stateBadge(s: ShizukuManager.State): Int = when (s) {
-    ShizukuManager.State.NOT_INSTALLED -> R.string.shizuku_badge_not_installed
-    ShizukuManager.State.NOT_RUNNING -> R.string.shizuku_badge_not_running
-    ShizukuManager.State.NEED_PERMISSION -> R.string.shizuku_badge_need_permission
-    ShizukuManager.State.READY -> R.string.shizuku_badge_ready
-}
-
+/**
+ * [perm-paper] The badge was brand blue / orange / red. One axis, one ink:
+ * working is full ink, "not set up yet" is the quiet secondary grey (a to-do,
+ * not a failure), and only "not installed" — the state that blocks the feature
+ * outright — is red.
+ */
 @Composable
 private fun stateColor(s: ShizukuManager.State): Color = when (s) {
-    ShizukuManager.State.READY -> MaterialTheme.colorScheme.primary
-    ShizukuManager.State.NEED_PERMISSION -> MaterialTheme.colorScheme.tertiary
-    ShizukuManager.State.NOT_RUNNING -> MaterialTheme.colorScheme.tertiary
+    ShizukuManager.State.READY -> MaterialTheme.colorScheme.onSurface
+    ShizukuManager.State.NEED_PERMISSION ->
+        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+    ShizukuManager.State.NOT_RUNNING ->
+        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
     ShizukuManager.State.NOT_INSTALLED -> MaterialTheme.colorScheme.error
 }
 

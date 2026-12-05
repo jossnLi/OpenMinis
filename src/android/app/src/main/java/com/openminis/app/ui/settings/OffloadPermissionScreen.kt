@@ -83,11 +83,6 @@ fun OffloadPermissionScreen(
     SettingsScaffold(
         title = stringResource(R.string.perm_title),
         onBack = onBack,
-        actions = {
-            MinisTextButton(onClick = { showResetConfirm = true }) {
-                Text(stringResource(R.string.perm_reset_all))
-            }
-        },
     ) {
         // T-config: master switch for the minis-config CLI surface.
         SettingsSection(
@@ -123,7 +118,6 @@ fun OffloadPermissionScreen(
         // deeplink back to the OS settings page that fixes it.
         IntegrationSection(
             iconVector = AppIcons.Accessibility,
-            iconTint = Color(0xFF34C759),
             sectionHeaderRes = R.string.perm_section_a11y,
             sectionFooterRes = R.string.perm_a11y_section_footer,
             toolName = "a11y_cli",
@@ -196,7 +190,6 @@ fun OffloadPermissionScreen(
 
         IntegrationSection(
             iconVector = AppIcons.Fingerprint,
-            iconTint = Color(0xFFAF52DE),
             // [T-android-privileged-backend] One section covers both Shizuku
             // and AXManager (they share the same binder slot + protocol);
             // toolName stays "shizuku_cli" so user authz is preserved.
@@ -212,6 +205,15 @@ fun OffloadPermissionScreen(
             // The status row itself opens the same page so users can revisit
             // the setup walkthrough even after the manager is already ready.
             onStatusRowClick = onOpenPrivilegedBackend,
+        )
+
+        // [perm-paper] Reset All used to sit in the top bar as a text button —
+        // the one destructive action on the page, in the smallest tap target on
+        // the screen, next to the title. It is a footer action now, in the same
+        // red-on-paper card every other settings page uses for "start over".
+        SettingsDestructiveRow(
+            title = stringResource(R.string.perm_reset_all),
+            onClick = { showResetConfirm = true },
         )
 
         Spacer(Modifier.height(16.dp))
@@ -260,7 +262,6 @@ fun OffloadPermissionScreen(
 @Composable
 private fun IntegrationSection(
     iconVector: ImageVector,
-    iconTint: Color,
     sectionHeaderRes: Int,
     sectionFooterRes: Int,
     toolName: String,
@@ -280,10 +281,9 @@ private fun IntegrationSection(
         header = stringResource(sectionHeaderRes),
         footer = stringResource(sectionFooterRes),
     ) {
-        // Header row: CLI title + description, with a colored leading icon.
+        // Header row: CLI title + description, with a leading glyph.
         SettingsRow(
             icon = iconVector,
-            iconColor = iconTint,
             title = stringResource(toolTitleRes(toolName)),
             subtitle = stringResource(descriptionRes),
             showChevron = false,
@@ -303,8 +303,13 @@ private fun IntegrationSection(
                 Text(
                     text = stringResource(systemStatusTitleRes),
                     style = MaterialTheme.typography.labelLarge,
-                    color = if (systemReady) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.error,
+                    // [perm-paper] "Authorized" is ink, not the brand blue: on
+                    // this page colour means danger only (see levelColor).
+                    color = if (systemReady) {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    },
                 )
             },
         )
@@ -468,10 +473,17 @@ private fun levelDisplayName(level: OffloadPermissionManager.PermissionLevel): S
     },
 )
 
+/**
+ * [perm-paper] The tri-state level used to be brand-blue / teal / red — three
+ * hues for what is really one axis of trust. On paper the axis is opacity:
+ * bypassed is full ink (the tool just runs), ask-first is the quiet secondary
+ * grey, blocked is the only red on the page.
+ */
 @Composable
 private fun levelColor(level: OffloadPermissionManager.PermissionLevel): Color = when (level) {
-    OffloadPermissionManager.PermissionLevel.BYPASS -> MaterialTheme.colorScheme.primary
-    OffloadPermissionManager.PermissionLevel.ASK_ONCE -> MaterialTheme.colorScheme.tertiary
+    OffloadPermissionManager.PermissionLevel.BYPASS -> MaterialTheme.colorScheme.onSurface
+    OffloadPermissionManager.PermissionLevel.ASK_ONCE ->
+        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
     OffloadPermissionManager.PermissionLevel.NOT_ALLOWED -> MaterialTheme.colorScheme.error
 }
 
