@@ -1,40 +1,18 @@
 package com.openminis.app.ui.settings
 
-import com.openminis.app.ui.components.MinisTopBar
-import com.openminis.app.ui.theme.AppIcons
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.R
+import com.openminis.app.ui.theme.AppIcons
 
 /**
  * Settings → Shared Folders. Mirrors iOS SharedFoldersView.
@@ -43,130 +21,60 @@ import com.openminis.app.R
  * exposing the first-class /var/minis/{shared,skills,memory} dirs to a native
  * browse UI. Skills and Memory are agent-tool-maintained and intentionally
  * read-only here so the user doesn't desync them by hand.
+ *
+ * [storage-paper] One grouped card of SettingsRow, like the rest of Settings:
+ * each entry used to sit on its own raised, tonal card with a 28dp glyph in a
+ * brand colour (blue / purple / pink), which made three plain directories look
+ * like three different products. The glyph is now one ink at 72%, the access
+ * level is a neutral chip rather than a green/orange light, and the path is the
+ * row's subtitle.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SharedFoldersScreen(
     onBack: () -> Unit,
     onFolderClick: (folderId: String) -> Unit,
 ) {
-    Scaffold(
-        topBar = {
-            MinisTopBar(
-                title = { Text(stringResource(R.string.shared_folders_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(AppIcons.ArrowLeft, contentDescription = null)
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
+    val entries = SharedFolderRegistry.entries
+
+    SettingsScaffold(
+        title = stringResource(R.string.shared_folders_title),
+        onBack = onBack,
+    ) {
+        SettingsSection(
+            footer = stringResource(R.string.shared_folders_info_banner),
         ) {
-            InfoBanner()
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(SharedFolderRegistry.entries, key = { it.id }) { folder ->
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                    ) {
-                        SharedFolderRow(folder = folder, onClick = { onFolderClick(folder.id) })
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun InfoBanner() {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .clip(RoundedCornerShape(12.dp)),
-    ) {
-        Text(
-            text = stringResource(R.string.shared_folders_info_banner),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(14.dp),
-        )
-    }
-}
-
-@Composable
-private fun SharedFolderRow(
-    folder: SharedFolderEntry,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = folder.icon,
-            contentDescription = null,
-            tint = folder.iconColor,
-            modifier = Modifier.size(28.dp),
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(folder.nameRes),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+            entries.forEachIndexed { i, folder ->
+                SettingsRow(
+                    title = stringResource(folder.nameRes),
+                    subtitle = folder.linuxPath,
+                    icon = folder.icon,
+                    onClick = { onFolderClick(folder.id) },
+                    trailing = { AccessBadge(writable = folder.writable) },
+                    showDivider = i < entries.lastIndex,
                 )
-                Spacer(Modifier.width(8.dp))
-                AccessBadge(writable = folder.writable)
             }
-            Text(
-                text = folder.linuxPath,
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }
 
+/**
+ * Access level, as a chip in the same ink as the text around it. Green for
+ * writable and orange for read-only said "good" and "warning" about something
+ * that is neither — a read-only Skills folder is correct, not a problem.
+ */
 @Composable
 private fun AccessBadge(writable: Boolean) {
-    val (textRes, color) = if (writable) {
-        R.string.mount_badge_rw to Color(0xFF34C759)
-    } else {
-        R.string.mount_badge_readonly to Color(0xFFFF9500)
-    }
+    val textRes = if (writable) R.string.mount_badge_rw else R.string.mount_badge_readonly
     Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = color.copy(alpha = 0.12f),
-        contentColor = color,
+        shape = RoundedCornerShape(5.dp),
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     ) {
         Text(
             text = stringResource(textRes),
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
         )
     }
 }
@@ -177,7 +85,6 @@ internal data class SharedFolderEntry(
     val linuxPath: String,
     val writable: Boolean,
     val icon: ImageVector,
-    val iconColor: Color,
 )
 
 internal object SharedFolderRegistry {
@@ -188,15 +95,15 @@ internal object SharedFolderRegistry {
             linuxPath = "/var/minis/shared",
             writable = true,
             icon = AppIcons.Folder,
-            iconColor = Color(0xFF007AFF),
         ),
         SharedFolderEntry(
             id = "skills",
             nameRes = R.string.shared_folder_name_skills,
             linuxPath = "/var/minis/skills",
             writable = false,
-            icon = AppIcons.AutoAwesome,
-            iconColor = Color(0xFFAF52DE),
+            // A sparkle said "magic"; this folder is just where skill packages
+            // live, and the backup categories already use Dashboard for Skills.
+            icon = AppIcons.Dashboard,
         ),
         SharedFolderEntry(
             id = "memory",
@@ -204,7 +111,6 @@ internal object SharedFolderRegistry {
             linuxPath = "/var/minis/memory",
             writable = false,
             icon = AppIcons.Memory,
-            iconColor = Color(0xFFFF2D55),
         ),
     )
 
