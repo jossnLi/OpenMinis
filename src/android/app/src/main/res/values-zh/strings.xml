@@ -2720,4 +2720,7 @@
 <string name="add_provider_endpoint_footer_default">留空使用默认端点。会自动在末尾追加 \"/v1\"，所以这里只填主机地址。</string>
 <string name="add_provider_endpoint_footer_verbatim">URL 会原样使用，请填到端点之前为止的完整路径。</string>
 <string name="add_provider_endpoint_footer_gemini">留空使用默认的 Google 端点。请填写包含版本路径的完整基础地址。</string>
-</resources>
+    <string name="memory_file_lines_full">%1$d 行（全文）</string>
+    <string name="memory_file_lines_injected">%1$d/%2$d 行已注入</string>
+    <string name="memory_mutation_result_title">结果</string>
+    <string name="common_ok">确定</string></resources>

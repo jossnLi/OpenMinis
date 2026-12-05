@@ -70,6 +70,10 @@ fun StandardChatSheet(
     title: String,
     onDismiss: () -> Unit,
     leadingAction: (@Composable () -> Unit)? = null,
+    // [T-chat-paper-sheet] Trailing actions (a detail page's Edit / Save /
+    // Revoke) belong in the header, not in a second toolbar row above the
+    // body: one top bar, one text edge, one place to look.
+    actions: (@Composable () -> Unit)? = null,
     heightFraction: Float = 0.9f,
     onBack: (() -> Boolean)? = null,
     content: @Composable () -> Unit,
@@ -103,6 +107,7 @@ fun StandardChatSheet(
                 title = title,
                 onDismiss = onDismiss,
                 leadingAction = leadingAction,
+                actions = actions,
             )
             SettingsHairline(startInset = 16.dp)
             Box(modifier = Modifier.fillMaxSize()) {
@@ -144,6 +149,7 @@ fun StandardChatSheetHeader(
     title: String,
     onDismiss: () -> Unit,
     leadingAction: (@Composable () -> Unit)? = null,
+    actions: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -168,6 +174,9 @@ fun StandardChatSheetHeader(
                 .weight(1f)
                 .padding(start = if (leadingAction == null) 0.dp else 8.dp),
         )
+        if (actions != null) {
+            actions()
+        }
         IconButton(
             onClick = onDismiss,
             modifier = Modifier.size(40.dp),

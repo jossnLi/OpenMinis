@@ -2924,4 +2924,7 @@
 <string name="add_provider_endpoint_footer_default">Leave empty to use the default endpoint. \"/v1\" is appended automatically — enter the base host only.</string>
 <string name="add_provider_endpoint_footer_verbatim">The URL is used verbatim. Include the full path up to (but not including) the endpoint.</string>
 <string name="add_provider_endpoint_footer_gemini">Leave empty to use the default Google endpoint. Enter the full base URL including version path.</string>
-</resources>
+    <string name="memory_file_lines_full">%1$d lines (full)</string>
+    <string name="memory_file_lines_injected">%1$d/%2$d lines injected</string>
+    <string name="memory_mutation_result_title">Result</string>
+    <string name="common_ok">OK</string></resources>

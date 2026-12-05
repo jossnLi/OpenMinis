@@ -70,6 +70,12 @@ fun MinisAlertDialog(
      * ([T-stop-choice]: "Stop Current Tool Only" next to a red "Stop All").
      */
     neutralColor: Color? = null,
+    /**
+     * Set false for a one-button acknowledgement ("OK"): a result message has
+     * nothing to dismiss *from*, and offering both "Cancel" and "OK" on it
+     * asked the user to choose between two ways of closing the same box.
+     */
+    showDismiss: Boolean = true,
 ) {
     Dialog(
         onDismissRequest = onDismissRequest,
@@ -144,8 +150,10 @@ fun MinisAlertDialog(
                             .padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
                         horizontalAlignment = Alignment.End,
                     ) {
-                        MinisTextButton(onClick = onDismiss) {
-                            Text(dismissText)
+                        if (showDismiss) {
+                            MinisTextButton(onClick = onDismiss) {
+                                Text(dismissText)
+                            }
                         }
                         MinisTextButton(onClick = onConfirm) {
                             Text(text = confirmText, color = confirmColor)
@@ -167,10 +175,12 @@ fun MinisAlertDialog(
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        MinisTextButton(onClick = onDismiss) {
-                            Text(dismissText)
+                        if (showDismiss) {
+                            MinisTextButton(onClick = onDismiss) {
+                                Text(dismissText)
+                            }
+                            Spacer(Modifier.width(6.dp))
                         }
-                        Spacer(Modifier.width(6.dp))
                         MinisTextButton(onClick = onConfirm) {
                             Text(text = confirmText, color = confirmColor)
                         }

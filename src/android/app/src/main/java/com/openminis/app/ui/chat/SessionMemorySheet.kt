@@ -108,6 +108,58 @@ fun SessionMemorySheet(
         is MemorySheetMode.Get -> m.record.title
     }
 
+    // [T-chat-paper-sheet] Detail actions (Edit / Save / Revoke) are header
+    // actions now, so their callbacks are hoisted out of the branch bodies.
+    // The old DetailToolbar was a second row above the content with a bare
+    // 24dp Edit icon and a TextButton, sitting on a different text edge than
+    // the sheet title.
+    val startEdit: () -> Unit = {
+        editedContent = when (val m = mode) {
+            is MemorySheetMode.AutoFile -> m.content
+            is MemorySheetMode.Write -> m.record.writtenContent ?: ""
+            else -> ""
+        }
+        isEditing = true
+    }
+    val saveEdits: () -> Unit = {
+        when (val m = mode) {
+            is MemorySheetMode.AutoFile -> {
+                try {
+                    memoryRepository.saveFile(m.name, editedContent)
+                    // SOUL.md drives [SoulStore.cachedMetadata] which backs the
+                    // chat-bubble header name. The raw saveFile() path here
+                    // bypasses SoulStore.save(), so refresh the cache manually
+                    // to keep readers in sync after an in-sheet edit.
+                    if (m.name == "SOUL.md") {
+                        com.openminis.app.agent.SoulStore.refreshCache(context)
+                    }
+                    mode = MemorySheetMode.AutoFile(m.name, editedContent, m.editable)
+                    isEditing = false
+                    savedToastVisible = true
+                } catch (_: Exception) { /* fall through; UI toast omitted on failure */ }
+            }
+            is MemorySheetMode.Write -> {
+                val result = onSaveRecord(m.record, editedContent)
+                if (result is MemoryRepository.EntryMutationResult.Success) {
+                    // Update the displayed record in-place so a follow-up revoke
+                    // targets the new body.
+                    mode = MemorySheetMode.Write(m.record.copy(writtenContent = editedContent))
+                    isEditing = false
+                    savedToastVisible = true
+                } else {
+                    mutationResult = result
+                }
+            }
+            else -> Unit
+        }
+    }
+    val canEditCurrent = when (val m = mode) {
+        is MemorySheetMode.AutoFile -> m.editable
+        is MemorySheetMode.Write -> m.record.writtenContent != null
+        else -> false
+    }
+    val canRevokeCurrent = (mode as? MemorySheetMode.Write)?.record?.writtenContent != null
+
     StandardChatSheet(
         title = title,
         onDismiss = onDismiss,
@@ -128,6 +180,38 @@ fun SessionMemorySheet(
                 }
             }
         } else null,
+        actions = if (canEditCurrent) {
+            {
+                if (!isEditing) {
+                    IconButton(onClick = startEdit, modifier = Modifier.size(40.dp)) {
+                        Icon(
+                            imageVector = AppIcons.PenLine,
+                            contentDescription = stringResource(R.string.memory_action_edit),
+                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                } else {
+                    MinisTextButton(onClick = saveEdits) {
+                        Text(
+                            stringResource(R.string.memory_action_save),
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+                if (canRevokeCurrent && !isEditing) {
+                    IconButton(onClick = { showRevokeConfirm = true }, modifier = Modifier.size(40.dp)) {
+                        Icon(
+                            imageVector = AppIcons.Undo,
+                            contentDescription = stringResource(R.string.memory_action_revoke),
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            }
+        } else null,
     ) {
         when (val m = mode) {
             MemorySheetMode.List -> ListBody(
@@ -145,73 +229,21 @@ fun SessionMemorySheet(
                 onGetClick = { rec -> mode = MemorySheetMode.Get(rec) },
             )
 
-            is MemorySheetMode.AutoFile -> Column(modifier = Modifier.fillMaxSize()) {
-                DetailToolbar(
-                    showEdit = m.editable && !isEditing,
-                    showSave = m.editable && isEditing,
-                    showRevoke = false,
-                    onEdit = { isEditing = true; editedContent = m.content },
-                    onSave = {
-                        try {
-                            memoryRepository.saveFile(m.name, editedContent)
-                            // SOUL.md drives [SoulStore.cachedMetadata] which
-                            // backs the chat-bubble header name. The raw
-                            // saveFile() path here bypasses SoulStore.save(),
-                            // so refresh the cache manually to keep readers
-                            // in sync after an in-sheet edit.
-                            if (m.name == "SOUL.md") {
-                                com.openminis.app.agent.SoulStore.refreshCache(context)
-                            }
-                            mode = MemorySheetMode.AutoFile(m.name, editedContent, m.editable)
-                            isEditing = false
-                            savedToastVisible = true
-                        } catch (_: Exception) { /* fall through; UI toast omitted on failure */ }
-                    },
-                    onRevoke = {},
-                )
-                MemoryFileViewerBody(
-                    initialContent = m.content,
-                    isEditing = isEditing,
-                    editedContent = editedContent,
-                    onEditedContentChange = { editedContent = it },
-                    showSavedToast = savedToastVisible,
-                )
-            }
+            is MemorySheetMode.AutoFile -> MemoryFileViewerBody(
+                initialContent = m.content,
+                isEditing = isEditing,
+                editedContent = editedContent,
+                onEditedContentChange = { editedContent = it },
+                showSavedToast = savedToastVisible,
+            )
 
-            is MemorySheetMode.Write -> Column(modifier = Modifier.fillMaxSize()) {
-                val canEditOrRevoke = m.record.writtenContent != null
-                DetailToolbar(
-                    showEdit = canEditOrRevoke && !isEditing,
-                    showSave = canEditOrRevoke && isEditing,
-                    showRevoke = canEditOrRevoke && !isEditing,
-                    onEdit = {
-                        isEditing = true
-                        editedContent = m.record.writtenContent ?: ""
-                    },
-                    onSave = {
-                        val result = onSaveRecord(m.record, editedContent)
-                        if (result is MemoryRepository.EntryMutationResult.Success) {
-                            // Update the displayed record in-place so a follow-up
-                            // revoke targets the new body.
-                            mode = MemorySheetMode.Write(
-                                m.record.copy(writtenContent = editedContent)
-                            )
-                            isEditing = false
-                            savedToastVisible = true
-                        } else {
-                            mutationResult = result
-                        }
-                    },
-                    onRevoke = { showRevokeConfirm = true },
-                )
-                MemoryWriteDetailBody(
-                    record = m.record,
-                    isEditing = isEditing,
-                    editedContent = editedContent,
-                    onEditedContentChange = { editedContent = it },
-                    showSavedToast = savedToastVisible,
-                )
-            }
+            is MemorySheetMode.Write -> MemoryWriteDetailBody(
+                record = m.record,
+                isEditing = isEditing,
+                editedContent = editedContent,
+                onEditedContentChange = { editedContent = it },
+                showSavedToast = savedToastVisible,
+            )
 
             is MemorySheetMode.Get -> MemoryGetDetailBody(record = m.record)
         }
@@ -241,54 +273,6 @@ fun SessionMemorySheet(
             result = resultSnapshot,
             onDismiss = { mutationResult = null },
         )
-    }
-}
-
-/**
- * Compact toolbar rendered inside the body (above the main content) for
- * detail screens. Sits inside the body slot so it doesn't compete with the
- * sheet's standard header — keeps the header visually identical across all
- * modes (back-arrow / title / close X).
- */
-@Composable
-private fun DetailToolbar(
-    showEdit: Boolean,
-    showSave: Boolean,
-    showRevoke: Boolean,
-    onEdit: () -> Unit,
-    onSave: () -> Unit,
-    onRevoke: () -> Unit,
-) {
-    if (!showEdit && !showSave && !showRevoke) return
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.End,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (showEdit) {
-            IconButton(onClick = onEdit) {
-                Icon(
-                    AppIcons.Edit,
-                    contentDescription = stringResource(R.string.memory_action_edit),
-                )
-            }
-        }
-        if (showSave) {
-            MinisTextButton(onClick = onSave) {
-                Text(stringResource(R.string.memory_action_save))
-            }
-        }
-        if (showRevoke) {
-            IconButton(onClick = onRevoke) {
-                Icon(
-                    AppIcons.Undo,
-                    contentDescription = stringResource(R.string.memory_action_revoke),
-                    tint = MaterialTheme.colorScheme.error,
-                )
-            }
-        }
     }
 }
 
@@ -454,7 +438,7 @@ private fun buildAutoInjectedItems(context: Context, memoryRepository: MemoryRep
         val lineCount = soulContent.lines().size
         items.add(AutoItem(
             name = "SOUL.md",
-            detail = "$lineCount lines (full)",
+            detail = context.getString(R.string.memory_file_lines_full, lineCount),
             fileName = "SOUL.md",
             content = soulContent,
         ))
@@ -473,7 +457,7 @@ private fun buildAutoInjectedItems(context: Context, memoryRepository: MemoryRep
         val lineCount = globalContent.lines().size
         items.add(AutoItem(
             name = "GLOBAL.md",
-            detail = "$lineCount lines (full)",
+            detail = context.getString(R.string.memory_file_lines_full, lineCount),
             fileName = "GLOBAL.md",
             content = globalContent,
         ))
@@ -498,7 +482,11 @@ private fun buildAutoInjectedItems(context: Context, memoryRepository: MemoryRep
         if (content.isNotBlank()) {
             val lineCount = content.lines().size
             val injected = minOf(lineCount, 200)
-            val detail = if (lineCount > 200) "$injected/$lineCount lines injected" else "$lineCount lines (full)"
+            val detail = if (lineCount > 200) {
+                context.getString(R.string.memory_file_lines_injected, injected, lineCount)
+            } else {
+                context.getString(R.string.memory_file_lines_full, lineCount)
+            }
             items.add(AutoItem(
                 name = "$label — $fileName",
                 detail = detail,
