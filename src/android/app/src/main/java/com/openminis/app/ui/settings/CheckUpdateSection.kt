@@ -3,24 +3,27 @@ package com.openminis.app.ui.settings
 import com.openminis.app.ui.theme.AppIcons
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.material3.Badge
-import androidx.compose.material3.RadioButton
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +32,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
@@ -138,7 +142,6 @@ fun CheckUpdateSection() {
     ) {
         SettingsRow(
             icon = AppIcons.SystemUpdate,
-            iconColor = Color(0xFF007AFF),
             title = stringResource(
                 if (checking) R.string.check_update_checking
                 else R.string.check_update_check_button
@@ -181,7 +184,6 @@ fun CheckUpdateSection() {
         // [T-update-channels] Channel: stable (default) or beta (asks first).
         SettingsRow(
             icon = AppIcons.Science,
-            iconColor = Color(0xFFFF9500),
             title = stringResource(R.string.update_channel_title),
             subtitle = stringResource(
                 if (channel == UpdatePolicy.Channel.BETA) R.string.update_channel_beta else R.string.update_channel_stable,
@@ -194,7 +196,6 @@ fun CheckUpdateSection() {
         if (BuildConfig.AUTO_UPDATE_CHECK) {
             SettingsSwitchRow(
                 icon = AppIcons.Autorenew,
-                iconColor = Color(0xFF34C759),
                 title = stringResource(R.string.update_auto_check_title),
                 checked = autoEnabled,
                 onCheckedChange = { on ->
@@ -207,10 +208,15 @@ fun CheckUpdateSection() {
         }
         if (showReleasesLink) {
             val linkLabel = stringResource(R.string.update_error_open_releases)
+            // [update-paper] The one link on the page was 1.5sp of primary blue
+            // with an underline — the pattern of an M3 "TextButton as link" on a
+            // page whose every other tappable line is ink. Ink, underlined, at
+            // the same 82% the row titles use.
+            val ink = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f)
             val annotated = buildAnnotatedString {
                 withStyle(
                     SpanStyle(
-                        color = MaterialTheme.colorScheme.primary,
+                        color = ink,
                         textDecoration = TextDecoration.Underline,
                     )
                 ) {
@@ -263,6 +269,10 @@ fun CheckUpdateSection() {
     if (confirmBeta) {
         AlertDialog(
             onDismissRequest = { confirmBeta = false },
+            // [update-paper] Surface + the app's 18dp dialog radius, not M3's
+            // grey container.
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(18.dp),
             title = { Text(stringResource(R.string.update_channel_beta_warning_title)) },
             text = { Text(stringResource(R.string.update_channel_beta_warning_body)) },
             confirmButton = {
@@ -365,6 +375,8 @@ private fun UpdateDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(18.dp),
         title = {
             Column {
                 Text(stringResource(R.string.check_update_available_title))
@@ -404,9 +416,13 @@ private fun UpdateDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (downloadProgress != null) {
+                    // [update-paper] Ink bar on an ink track, the same pair the
+                    // usage page uses, instead of the theme's blue on lavender.
                     LinearProgressIndicator(
                         progress = { downloadProgress.coerceIn(0f, 1f) },
                         modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                        trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                     )
                     Text(
                         stringResource(R.string.check_update_downloading, (downloadProgress * 100).toInt()),
@@ -475,6 +491,7 @@ private fun UpdateDialog(
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(14.dp),
                                         strokeWidth = 1.5.dp,
+                                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f),
                                     )
                                     Text(stringResource(R.string.check_update_downloading, (downloadProgress * 100).toInt()))
                                 }
@@ -493,7 +510,15 @@ private fun UpdateDialog(
 /** [T-update-channels] The small, numberless update badge every layer shows. */
 @Composable
 internal fun UpdateBadgeDot() {
-    Badge()
+    // [update-paper] An M3 `Badge()` is an error-red pill with a label — a
+    // notification count, for a badge that has no count. On paper the marker is
+    // a 6dp ink dot, which is also what the About row's trailing slot wants.
+    Box(
+        modifier = Modifier
+            .size(6.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)),
+    )
 }
 
 @Composable
@@ -504,24 +529,32 @@ private fun ChannelPickerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(18.dp),
         title = { Text(stringResource(R.string.update_channel_title)) },
         text = {
             Column {
+                // [update-paper] Was two M3 RadioButtons — the only radio group
+                // left in Settings, in the theme's blue. A choice that carries
+                // its own description reads as two paper rows with an ink check
+                // on the picked one, the same mark the launch-session rows use.
                 for (ch in UpdatePolicy.Channel.entries) {
+                    val selected = ch == current
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
                             .clickable { onPick(ch) }
-                            .padding(vertical = 4.dp),
+                            .padding(horizontal = 4.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = ch == current, onClick = { onPick(ch) })
-                        Column {
+                        Column(Modifier.weight(1f)) {
                             Text(
                                 stringResource(
                                     if (ch == UpdatePolicy.Channel.BETA) R.string.update_channel_beta else R.string.update_channel_stable,
                                 ),
                                 style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
                                 stringResource(
@@ -529,7 +562,15 @@ private fun ChannelPickerDialog(
                                     else R.string.update_channel_stable_desc,
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f),
+                            )
+                        }
+                        if (selected) {
+                            Icon(
+                                imageVector = AppIcons.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
+                                modifier = Modifier.size(18.dp),
                             )
                         }
                     }
