@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import com.openminis.app.R
+import com.openminis.app.ui.components.SectionDesign
 import com.openminis.app.i18n.uppercaseForDisplay
 
 /**
@@ -286,8 +287,14 @@ fun SettingsSection(
         // brighter panel on top of it: it fills with `surface` (the same tone as
         // the page) and is separated only by a 0.5dp ink hairline. Filling it
         // with `surfaceContainerLow` (#FFFFFF) is what made the old page read as
-        // white stickers floating on a warm ground.
-        val shape = RoundedCornerShape(16.dp)
+        // white stickers on a warm ground.
+        //
+        // The radius comes from [SectionDesign.CardShape] rather than a literal:
+        // the Model Groups pages build their cards row-by-row and only that
+        // token can keep both shapes identical. This file used to hard-code
+        // 16dp while the token said 13dp, which is exactly how the two families
+        // drifted apart.
+        val shape = SectionDesign.CardShape
         Column(
             modifier = Modifier
                 .fillMaxWidth()

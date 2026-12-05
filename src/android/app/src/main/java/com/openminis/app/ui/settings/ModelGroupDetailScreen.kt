@@ -887,7 +887,13 @@ private fun DetailMembersEmpty(onAddModels: () -> Unit) {
         Spacer(Modifier.height(18.dp))
         MinisButton(
             onClick = onAddModels,
-            modifier = Modifier.fillMaxWidth(),
+            // 46dp, not the 48dp [MinisButton] default: this button sits INSIDE a
+            // card, where every other element is measured against the 52dp row
+            // and the 6dp card inset. At 48 it reads as a page-level primary
+            // action that happens to be boxed, not as the card's last row.
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(46.dp),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.onSurface,
