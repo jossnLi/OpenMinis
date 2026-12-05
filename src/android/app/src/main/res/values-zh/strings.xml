@@ -1805,6 +1805,8 @@
     <string name="mount_all_files_access_required">未授予「所有文件访问权限」</string>
     <string name="mount_all_files_access_required_desc">未开启时，shell 只能看到本应用创建的文件——其他应用（如 Obsidian）写入的文件会被隐藏。点此前往系统设置授权。</string>
     <string name="mount_detail_title">编辑挂载</string>
+    <string name="mount_detail_mount_path">挂载路径</string>
+    <string name="mount_detail_source">指向</string>
     <string name="mount_detail_browse_files">浏览文件</string>
     <string name="mount_detail_browse_files_toast">在聊天中通过 @ 提及访问此挂载。</string>
     <string name="mount_detail_name_invalid">挂载名称不能为空，不能包含 \'/\'，也不能是 \'.\' 或 \'..\'</string>
