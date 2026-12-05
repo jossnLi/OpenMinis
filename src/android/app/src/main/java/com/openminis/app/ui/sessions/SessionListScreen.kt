@@ -1203,19 +1203,15 @@ fun SessionListScreen(
                     }
                     // [T-mainflow-p1] The network pills used to live under the
                     // big 26sp title; the bar is a single 56dp line now, so they
-                    // get their own strip below it. NetworkStatusBadges draws
-                    // nothing when routing is off, so the strip is 0dp tall.
-                    // [T-mainflow-p12] Network pills belong to the normal list
-                    // header; in search mode the field already owns the row.
-                    if (!isSearchActive) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp),
-                        ) {
-                            NetworkStatusBadges(onOpen = onNetworkPageClick)
-                        }
-                    }
+                    // got their own strip below it.
+                    //
+                    // That strip is gone. It sat directly under the masthead and
+                    // above the search capsule, which meant the first three
+                    // things on the screen were "会话", a node name and a dot —
+                    // one line of product chrome the list never needed, since
+                    // the same state is one tap away in Settings > Network.
+                    // onNetworkPageClick stays in the signature so callers do
+                    // not change; nothing in this screen reads it now.
                     // [T-mainflow-p1] Always-visible 38dp search capsule, as in
                     // the design. Tapping it opens the same search mode the
                     // toolbar icon does; it hides once the inline field is up.
