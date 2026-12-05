@@ -161,20 +161,25 @@ internal fun classifyAttribution(
 
 private const val TAG = "UsageStats"
 
-/** [T-usage-step2] Colours of the four stacked segments, input -> output. */
 private data class SegmentColors(val input: Color, val cacheWrite: Color, val cacheRead: Color, val output: Color)
 
+/**
+ * [T-usage-step2] Colours of the four stacked segments, input -> output.
+ *
+ * [usage-paper] These were four hues on paper — the theme's blue, its tertiary,
+ * a 35% blue, and an orange — so the page's one chart carried more colour than
+ * the rest of Settings combined. On paper a chart is printed, not coloured: the
+ * four segments are one ink at four weights, read in the same order the legend
+ * lists them, with the values spelled out beside every swatch.
+ */
 @Composable
 private fun segmentColors(): SegmentColors {
-    val cs = MaterialTheme.colorScheme
-    // Cache read is the same hue as input at low emphasis: it is the cheap
-    // part of the total, and the legend/values carry it for anyone who cannot
-    // tell the shades apart.
+    val ink = MaterialTheme.colorScheme.onSurface
     return SegmentColors(
-        input = cs.primary,
-        cacheWrite = cs.tertiary,
-        cacheRead = cs.primary.copy(alpha = 0.35f),
-        output = Color(0xFFF29A2E),
+        input = ink.copy(alpha = 0.88f),
+        cacheWrite = ink.copy(alpha = 0.64f),
+        cacheRead = ink.copy(alpha = 0.42f),
+        output = ink.copy(alpha = 0.22f),
     )
 }
 
@@ -248,7 +253,13 @@ fun UsageStatsScreen(
         // Switching ranges keeps the previous content on screen under a thin
         // progress bar instead of flashing an empty page.
         Box(Modifier.fillMaxWidth().height(2.dp).padding(horizontal = 16.dp)) {
-            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            // [usage-paper] The default indicator is the theme's blue on a
+            // lavender track — two colours for a 2dp line. Ink bar, ink track.
+            if (loading) LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+            )
         }
         val r = report
         when {
@@ -398,6 +409,9 @@ private fun OverviewCard(r: UsageReport) {
 @Composable
 private fun SplitBar(t: Tokens, c: SegmentColors) {
     val total = t.total.toFloat()
+    // [usage-paper] With four weights of one ink, a boundary needs a line the
+    // way a printed bar chart has one; the page colour does that job.
+    val gapColor = MaterialTheme.colorScheme.surface
     Canvas(
         Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp))
             // surfaceVariant is a grey that reads as a hole on paper; 6% ink is
@@ -405,10 +419,17 @@ private fun SplitBar(t: Tokens, c: SegmentColors) {
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)),
     ) {
         if (total <= 0f) return@Canvas
+        val gap = 1.dp.toPx()
         var x = 0f
         for ((value, color) in listOf(t.input to c.input, t.cacheWrite to c.cacheWrite, t.cacheRead to c.cacheRead, t.output to c.output)) {
             val w = size.width * value / total
-            if (w > 0f) drawRect(color, Offset(x, 0f), Size(w, size.height))
+            if (w > 0f) {
+                drawRect(color, Offset(x, 0f), Size(w, size.height))
+                val edge = x + w
+                if (edge < size.width - gap && w > gap * 2) {
+                    drawRect(gapColor, Offset(edge - gap, 0f), Size(gap, size.height))
+                }
+            }
             x += w
         }
     }
@@ -476,6 +497,7 @@ private fun TrendCard(r: UsageReport) {
             Spacer(Modifier.height(12.dp))
             val placeholder = MaterialTheme.colorScheme.outlineVariant
             val highlight = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+            val gapColor = MaterialTheme.colorScheme.surface
             Canvas(
                 Modifier.fillMaxWidth().height(140.dp)
                     .semantics { contentDescription = a11y }
@@ -522,10 +544,14 @@ private fun TrendCard(r: UsageReport) {
                         )
                     }
                     clipPath(column) {
+                        val gap = 1.dp.toPx()
                         for ((value, color) in listOf(b.tokens.input to colors.input, b.tokens.cacheWrite to colors.cacheWrite, b.tokens.cacheRead to colors.cacheRead, b.tokens.output to colors.output)) {
                             val h = value * scale
                             if (h <= 0f) continue
                             drawRect(color, Offset(left, top - h), Size(barW, h))
+                            // [usage-paper] Same paper gap as the KPI split bar:
+                            // four ink weights need the boundary drawn.
+                            if (h > gap * 2) drawRect(gapColor, Offset(left, top - h), Size(barW, gap))
                             top -= h
                         }
                     }
@@ -778,7 +804,10 @@ private fun ShareBar(share: Double) {
     // 6% ink track, matching the split bar in the KPI card. surfaceVariant was
     // two shades darker than the card and read as a second divider.
     val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
-    val fill = MaterialTheme.colorScheme.primary
+    // [usage-paper] The fill was the theme's blue: one row per provider means
+    // a dozen blue bars under a page of ink type. Shares are ink like every
+    // other bar on the page.
+    val fill = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
     Canvas(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp))) {
         drawRect(track)
         // A sliver stays visible so a <1% row does not look empty.
