@@ -1,6 +1,5 @@
 package com.openminis.app.ui.chat
 
-import com.openminis.app.ui.theme.AppIcons
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -8,18 +7,17 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,9 +27,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,14 +47,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,10 +61,10 @@ import com.openminis.app.scheduled.ScheduledTaskDetailModel.FireState
 import com.openminis.app.scheduled.ScheduledTaskDetailModel.Status
 import com.openminis.app.scheduled.ScheduledTaskManager
 import com.openminis.app.scheduled.ScheduledTaskMarker
-import com.openminis.app.ui.components.decorativePhase
-import com.openminis.app.ui.components.decorativePingPong
-import com.openminis.app.ui.components.rememberDecorativeTick
-import com.openminis.app.ui.theme.ChatColors
+import com.openminis.app.ui.settings.SettingsRow
+import com.openminis.app.ui.settings.SettingsSection
+import com.openminis.app.ui.settings.SettingsValueRow
+import com.openminis.app.ui.theme.AppIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -79,17 +74,21 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private val StatusGreen = Color(0xFF34C759)
-private val StatusRed = Color(0xFFFF3B30)
-
 /**
  * [T-scheduled-task-detail] The page a scheduled-task card opens: the task's
- * parameters, progress, prompt and every fire it has run, in the card's amber.
+ * parameters, progress, prompt and every fire it has run.
  *
- * Shared design with iOS. Everything
- * shown is derived by [ScheduledTaskDetailModel]; this file only lays it out.
- * The task is read live from [com.openminis.app.scheduled.ScheduledTaskStore],
- * so a fire completing or a cancel elsewhere updates the page in place.
+ * Everything shown is derived by [ScheduledTaskDetailModel]; this file only
+ * lays it out. The task is read live from
+ * [com.openminis.app.scheduled.ScheduledTaskStore], so a fire completing or a
+ * cancel elsewhere updates the page in place.
+ *
+ * [sched-paper] This was the last page on the app's amber chat palette — its
+ * own 14dp "section cards" on a secondary fill, an amber pill per status and
+ * iOS green / red result marks. It now uses the same paper cards, hairline
+ * rules and ink glyphs as the scheduled-task list it is opened beside, so the
+ * two halves of the feature stop looking like different apps. Status is said
+ * in words (ink, or the palette's error for a failure) instead of a pill.
  *
  * @param hostSessionId the chat the card was tapped in — decides "this chat"
  *   wording and which history rows link to another chat. Null in read-only
@@ -142,81 +141,85 @@ internal fun ScheduledTaskDetailSheet(
     var confirmingCancel by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    // A fixed-height sheet with the nav bar pinned above a scrolling body, as
-    // ChatToolDetailUI does. Sized to its content, a long page grew to the
-    // full window: the sheet slid under the status bar (the title and close
-    // button collided with the clock and icons) and the nav bar scrolled away
-    // with the cards. iOS pins the bar the same way.
+    // A fixed-height sheet with the bar pinned above a scrolling body. Sized to
+    // its content, a long page grew to the full window and slid under the
+    // status bar.
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = ChatColors.background,
+        containerColor = MaterialTheme.colorScheme.background,
         dragHandle = null,
         contentWindowInsets = { WindowInsets(0) },
     ) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
-            // Nav bar: close on the left, centred title.
-            Box(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 16.dp)) {
+            Box(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 12.dp)) {
                 IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterStart)) {
-                    Icon(AppIcons.Close, contentDescription = stringResource(R.string.scheduled_detail_close), tint = ChatColors.primaryText)
+                    Icon(
+                        AppIcons.Close,
+                        contentDescription = stringResource(R.string.scheduled_detail_close),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
                 }
                 Text(
                     stringResource(R.string.scheduled_detail_title),
                     modifier = Modifier.align(Alignment.Center),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = ChatColors.primaryText,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
             }
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp)
                     .navigationBarsPadding()
                     .padding(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                HeaderCard(name = name, trigger = trigger, status = status)
+                HeaderBlock(name = name, trigger = trigger, status = status)
 
                 if (status == Status.DELETED) {
                     Text(
                         stringResource(R.string.scheduled_detail_deleted_note),
-                        fontSize = 12.sp,
-                        color = ChatColors.secondaryText,
-                        modifier = Modifier.padding(horizontal = 4.dp),
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                     )
                 }
 
-                if (progress.visible) ProgressCard(progress, now)
+                if (progress.visible) ProgressSection(progress, now)
 
-                if (task != null) {
-                    ParametersCard(task, name, trigger, hostSessionId, progress.firesSoFar)
-                }
+                if (task != null) ParametersSection(task, name, trigger, hostSessionId, progress.firesSoFar)
 
-                PromptCard(prompt)
+                PromptSection(prompt)
 
-                HistoryCard(history)
+                HistorySection(history)
 
-                // Actions: full-width card buttons, icon + label, as iOS
-                // ScheduledTaskDetailView.actions (Label on the card background).
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SettingsSection {
                     if (task != null && task.enabled) {
-                        ActionCardButton(
+                        SettingsRow(
+                            title = stringResource(R.string.scheduled_card_cancel),
                             icon = AppIcons.EventBusy,
-                            label = stringResource(R.string.scheduled_card_cancel),
-                            color = StatusRed,
+                            iconColor = MaterialTheme.colorScheme.error,
+                            titleColor = MaterialTheme.colorScheme.error,
                             onClick = { confirmingCancel = true },
+                            showChevron = false,
                         )
                     }
-                    ActionCardButton(
+                    SettingsRow(
+                        title = stringResource(R.string.scheduled_detail_copy_prompt),
                         icon = AppIcons.ContentCopy,
-                        label = stringResource(R.string.scheduled_detail_copy_prompt),
-                        color = ChatColors.primaryText,
                         onClick = { copy(context, prompt) },
+                        showChevron = false,
+                        showDivider = false,
                     )
                 }
+                Spacer(Modifier.height(8.dp))
             }
         }
     }
@@ -243,197 +246,150 @@ internal fun ScheduledTaskDetailSheet(
     }
 }
 
-// ── cards ────────────────────────────────────────────────────────────────
+// ── sections ─────────────────────────────────────────────────────────────
 
-/**
- * A bottom action of the detail page: the whole card is the button, with the icon and
- * label centred in [color]. Same card shape and fill as [SectionCard], so the actions
- * read as part of the page rather than as bare links (iOS draws them the same way).
- */
+/** Name, trigger and state, as a page heading rather than a card. */
 @Composable
-private fun ActionCardButton(icon: ImageVector, label: String, color: Color, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(ChatColors.secondaryBg)
-            .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(label, color = color, fontSize = 16.sp)
-    }
-}
-
-@Composable
-private fun SectionCard(title: String? = null, badge: String? = null, content: @Composable () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(ChatColors.secondaryBg)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (title != null) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = ChatColors.secondaryText)
-                if (badge != null) {
-                    Text(
-                        badge,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = ScheduledAccent,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(ScheduledAccent.copy(alpha = 0.15f))
-                            .padding(horizontal = 6.dp, vertical = 1.dp),
-                    )
-                }
-            }
-        }
-        content()
-    }
-}
-
-@Composable
-private fun HeaderCard(name: String, trigger: String?, status: Status) {
-    SectionCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(ScheduledAccent.copy(alpha = 0.15f))
-                    .border(0.8.dp, ScheduledAccent.copy(alpha = 0.25f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(AppIcons.Schedule, contentDescription = null, tint = ScheduledAccent, modifier = Modifier.size(22.dp))
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    name,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = ChatColors.primaryText,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (trigger != null) {
-                    Text(trigger, fontSize = 12.sp, color = ChatColors.secondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            Spacer(Modifier.width(8.dp))
-            StatusPill(status)
-        }
-    }
-}
-
-@Composable
-private fun StatusPill(status: Status) {
-    val (label, color) = when (status) {
-        Status.RUNNING -> stringResource(R.string.scheduled_status_running) to ScheduledAccent
-        Status.WAITING -> stringResource(R.string.scheduled_status_waiting) to ScheduledAccent
-        Status.COMPLETED -> stringResource(R.string.scheduled_status_completed) to StatusGreen
-        Status.FAILED -> stringResource(R.string.scheduled_status_failed) to StatusRed
-        Status.DISABLED -> stringResource(R.string.scheduled_status_disabled) to ChatColors.secondaryText
-        Status.DELETED -> stringResource(R.string.scheduled_status_deleted) to ChatColors.secondaryText
-    }
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(color.copy(alpha = 0.12f))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        if (status == Status.RUNNING) PulsingDot(color) else Box(Modifier.size(6.dp).clip(CircleShape).background(color))
-        Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = color, maxLines = 1)
-    }
-}
-
-/** Pulse driven by the shared 30 fps decorative clock, read in the layer. */
-@Composable
-private fun PulsingDot(color: Color) {
-    val tick = rememberDecorativeTick()
-    Box(
-        Modifier
-            .size(6.dp)
-            .graphicsLayer { alpha = 0.35f + 0.65f * decorativePingPong(decorativePhase(tick.value, 1400)) }
-            .clip(CircleShape)
-            .background(color),
-    )
-}
-
-@Composable
-private fun ProgressCard(p: ScheduledTaskDetailModel.Progress, now: Long) {
-    val context = LocalContext.current
-    SectionCard {
-        val idx = p.currentIndex
-        if (idx != null) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    stringResource(R.string.scheduled_detail_run_n, idx),
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = ChatColors.primaryText,
-                )
-                if (p.total != null) {
-                    Text(
-                        stringResource(R.string.scheduled_detail_of_total, p.total),
-                        fontSize = 14.sp,
-                        color = ChatColors.secondaryText,
-                        modifier = Modifier.padding(bottom = 3.dp),
-                    )
-                }
-            }
-        }
-        val total = p.total
-        if (total != null && total > 0) {
-            val done = (p.firesSoFar.coerceAtMost(total)).toFloat() / total
-            LinearProgressIndicator(
-                progress = { done },
-                modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
-                color = ScheduledAccent,
-                trackColor = ScheduledAccent.copy(alpha = 0.15f),
+private fun HeaderBlock(name: String, trigger: String?, status: Status) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 16.dp, bottom = 6.dp)) {
+        Text(
+            name,
+            fontSize = 19.sp,
+            fontWeight = FontWeight.SemiBold,
+            lineHeight = 24.sp,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (trigger != null) {
+            Spacer(Modifier.height(3.dp))
+            Text(
+                trigger,
+                fontSize = 12.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-        val next = p.nextFireAt
-        LabeledRow(
-            stringResource(R.string.scheduled_detail_next_run),
-            if (next == null) "—" else "${formatFireTime(context, next, now)} · ${relative(context, next - now)}",
-        )
-        LabeledRow(
-            stringResource(R.string.scheduled_detail_remaining),
-            when (val r = p.remaining) {
-                null -> stringResource(R.string.scheduled_detail_unlimited)
-                else -> stringResource(R.string.scheduled_detail_remaining_n, r)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            statusLabel(status),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = if (status == Status.FAILED) {
+                MaterialTheme.colorScheme.error
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
             },
         )
     }
 }
 
 @Composable
-private fun ParametersCard(task: ScheduledTask, name: String, trigger: String?, hostSessionId: String?, firesSoFar: Int) {
+private fun statusLabel(status: Status): String = stringResource(
+    when (status) {
+        Status.RUNNING -> R.string.scheduled_status_running
+        Status.WAITING -> R.string.scheduled_status_waiting
+        Status.COMPLETED -> R.string.scheduled_status_completed
+        Status.FAILED -> R.string.scheduled_status_failed
+        Status.DISABLED -> R.string.scheduled_status_disabled
+        Status.DELETED -> R.string.scheduled_status_deleted
+    },
+)
+
+@Composable
+private fun ProgressSection(p: ScheduledTaskDetailModel.Progress, now: Long) {
     val context = LocalContext.current
-    SectionCard(title = stringResource(R.string.scheduled_detail_params)) {
-        LabeledRow(stringResource(R.string.scheduled_detail_name), name)
-        if (trigger != null) LabeledRow(stringResource(R.string.scheduled_detail_trigger), trigger)
-        LabeledRow(stringResource(R.string.scheduled_detail_delivery), deliveryText(task, hostSessionId))
-        task.prefillToolCall?.shellCommand?.let { cmd ->
-            LabeledRow(stringResource(R.string.scheduled_detail_preset), cmd, monospace = true, maxLines = 3)
+    SettingsSection(header = stringResource(R.string.scheduled_detail_progress)) {
+        // "Run 3 / 12" as a headline inside the card, then what is left.
+        Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 10.dp, bottom = 4.dp)) {
+            Column {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    val idx = p.currentIndex
+                    if (idx != null) {
+                        Text(
+                            stringResource(R.string.scheduled_detail_run_n, idx),
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        val total = p.total
+                        if (total != null) {
+                            Text(
+                                stringResource(R.string.scheduled_detail_of_total, total),
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 3.dp),
+                            )
+                        }
+                    }
+                }
+                val total = p.total
+                if (total != null && total > 0) {
+                    val done = (p.firesSoFar.coerceAtMost(total)).toFloat() / total
+                    Spacer(Modifier.height(8.dp))
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)),
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth(done)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)),
+                        )
+                    }
+                }
+            }
         }
-        LabeledRow(stringResource(R.string.scheduled_detail_fired_count), firesSoFar.toString())
-        LabeledRow(stringResource(R.string.scheduled_detail_created), formatFireTime(context, task.createdAt, System.currentTimeMillis()))
-        LabeledRow(
-            stringResource(R.string.scheduled_detail_task_id),
-            task.id.take(8),
-            monospace = true,
+        val next = p.nextFireAt
+        SettingsValueRow(
+            title = stringResource(R.string.scheduled_detail_next_run),
+            value = if (next == null) "—" else "${formatFireTime(context, next, now)} · ${relative(context, next - now)}",
+        )
+        SettingsValueRow(
+            title = stringResource(R.string.scheduled_detail_remaining),
+            value = when (val r = p.remaining) {
+                null -> stringResource(R.string.scheduled_detail_unlimited)
+                else -> stringResource(R.string.scheduled_detail_remaining_n, r)
+            },
+            showDivider = false,
+        )
+    }
+}
+
+@Composable
+private fun ParametersSection(
+    task: ScheduledTask,
+    name: String,
+    trigger: String?,
+    hostSessionId: String?,
+    firesSoFar: Int,
+) {
+    val context = LocalContext.current
+    SettingsSection(header = stringResource(R.string.scheduled_detail_params)) {
+        SettingsValueRow(stringResource(R.string.scheduled_detail_name), name)
+        if (trigger != null) SettingsValueRow(stringResource(R.string.scheduled_detail_trigger), trigger)
+        SettingsValueRow(stringResource(R.string.scheduled_detail_delivery), deliveryText(task, hostSessionId))
+        task.prefillToolCall?.shellCommand?.let { cmd ->
+            SettingsValueRow(stringResource(R.string.scheduled_detail_preset), cmd)
+        }
+        SettingsValueRow(stringResource(R.string.scheduled_detail_fired_count), firesSoFar.toString())
+        SettingsValueRow(
+            stringResource(R.string.scheduled_detail_created),
+            formatFireTime(context, task.createdAt, System.currentTimeMillis()),
+        )
+        // Tapping the id copies it: the one row here whose value is a token
+        // someone would want on the clipboard.
+        SettingsValueRow(
+            title = stringResource(R.string.scheduled_detail_task_id),
+            value = task.id.take(8),
             onClick = { copy(context, task.id) },
+            showDivider = false,
         )
     }
 }
@@ -468,134 +424,66 @@ private fun sessionTitle(sessionId: String): String {
 }
 
 @Composable
-private fun PromptCard(prompt: String) {
+private fun PromptSection(prompt: String) {
     val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
     var overflows by remember { mutableStateOf(false) }
-    SectionCard(title = stringResource(R.string.scheduled_detail_prompt)) {
-        Row(verticalAlignment = Alignment.Top) {
+    SettingsSection(header = stringResource(R.string.scheduled_detail_prompt)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(
                 prompt,
-                fontSize = 14.sp,
-                color = ChatColors.primaryText,
+                fontSize = 13.5.sp,
+                lineHeight = 19.sp,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = if (expanded) Int.MAX_VALUE else 6,
                 overflow = TextOverflow.Ellipsis,
                 onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
-                modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = { copy(context, prompt) }, modifier = Modifier.size(32.dp)) {
-                Icon(
-                    AppIcons.ContentCopy,
-                    contentDescription = stringResource(R.string.scheduled_detail_copy_prompt),
-                    tint = ChatColors.secondaryText,
-                    modifier = Modifier.size(16.dp),
+            if (overflows || expanded) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    stringResource(if (expanded) R.string.scheduled_detail_collapse else R.string.scheduled_detail_expand),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clickable { expanded = !expanded },
                 )
             }
         }
-        if (overflows || expanded) {
-            Text(
-                stringResource(if (expanded) R.string.scheduled_detail_collapse else R.string.scheduled_detail_expand),
-                fontSize = 13.sp,
-                color = ScheduledAccent,
-                modifier = Modifier.clickable { expanded = !expanded },
-            )
-        }
     }
 }
 
 @Composable
-private fun HistoryCard(rows: List<ScheduledTaskDetailModel.FireRow>) {
+private fun HistorySection(rows: List<ScheduledTaskDetailModel.FireRow>) {
     val context = LocalContext.current
     val now = System.currentTimeMillis()
-    SectionCard(
-        title = stringResource(R.string.scheduled_detail_history),
-        badge = rows.size.takeIf { it > 0 }?.toString(),
+    SettingsSection(
+        header = stringResource(R.string.scheduled_detail_history),
+        footer = if (rows.isEmpty()) stringResource(R.string.scheduled_detail_history_empty) else null,
     ) {
-        if (rows.isEmpty()) {
-            Text(
-                stringResource(R.string.scheduled_detail_history_empty),
-                fontSize = 13.sp,
-                color = ChatColors.secondaryText,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            )
-            return@SectionCard
-        }
-        rows.forEach { row ->
+        rows.forEachIndexed { i, row ->
             val sid = row.sessionId
             val opens = row.inOtherSession && sid != null
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(if (opens) Modifier.clickable { openSession(context, sid!!) } else Modifier)
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                when (row.state) {
-                    FireState.OK -> Icon(AppIcons.CheckBox, null, tint = StatusGreen, modifier = Modifier.size(16.dp))
-                    FireState.FAILED -> Icon(AppIcons.Error, null, tint = StatusRed, modifier = Modifier.size(16.dp))
-                    FireState.RUNNING -> Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) { PulsingDot(ScheduledAccent) }
-                }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.scheduled_detail_run_n, row.index),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = ChatColors.primaryText,
-                    )
-                    Text(formatFireTime(context, row.firedAt, now), fontSize = 12.sp, color = ChatColors.secondaryText)
-                    row.preview?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, fontSize = 12.sp, color = ChatColors.tertiaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                if (row.isCurrent) {
-                    Text(
-                        stringResource(R.string.scheduled_detail_current),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = ScheduledAccent,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(ScheduledAccent.copy(alpha = 0.15f))
-                            .padding(horizontal = 6.dp, vertical = 1.dp),
-                    )
-                }
-                if (opens) {
-                    Icon(
-                        AppIcons.KeyboardArrowRight,
-                        contentDescription = stringResource(R.string.scheduled_detail_open_chat),
-                        tint = ChatColors.secondaryText,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
+            SettingsRow(
+                title = stringResource(R.string.scheduled_detail_run_n, row.index),
+                subtitle = buildString {
+                    append(formatFireTime(context, row.firedAt, now))
+                    row.preview?.takeIf { it.isNotBlank() }?.let { append("\n").append(it) }
+                },
+                icon = when (row.state) {
+                    FireState.OK -> AppIcons.CheckBox
+                    FireState.FAILED -> AppIcons.Error
+                    FireState.RUNNING -> AppIcons.Timer
+                },
+                iconColor = when (row.state) {
+                    FireState.FAILED -> MaterialTheme.colorScheme.error
+                    FireState.RUNNING -> MaterialTheme.colorScheme.onSurfaceVariant
+                    FireState.OK -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+                },
+                onClick = if (opens) ({ openSession(context, sid!!) }) else null,
+                showDivider = i < rows.lastIndex,
+            )
         }
-    }
-}
-
-@Composable
-private fun LabeledRow(
-    label: String,
-    value: String,
-    monospace: Boolean = false,
-    maxLines: Int = 2,
-    onClick: (() -> Unit)? = null,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Text(label, fontSize = 13.sp, color = ChatColors.secondaryText, modifier = Modifier.width(96.dp))
-        Text(
-            value,
-            fontSize = 13.sp,
-            color = ChatColors.primaryText,
-            fontFamily = if (monospace) FontFamily.Monospace else null,
-            maxLines = maxLines,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
     }
 }
 
