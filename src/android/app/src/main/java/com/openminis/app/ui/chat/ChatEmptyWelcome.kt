@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -48,33 +46,29 @@ internal fun ChatEmptyWelcome(
     modifier: Modifier = Modifier,
     onPick: (String) -> Unit,
 ) {
-    // [UI-1206-starter-chips] One hue per suggestion, as a small gradient chip
-    // with the glyph knocked out in white — the ChatGPT-starters reading the
-    // user asked for: blue = document, violet = code, amber = weighing options,
-    // green = files. The chip is the only container colour on the screen, and
-    // the tile itself stays paper (4% wash + hairline), so the page keeps its
-    // face while the four entries finally read as four different things.
+    // [UI-1208-solid-starters] Same rule as the provider brand marks in
+    // Settings: a filled silhouette, ONE flat hue, no container, no gradient.
+    // The previous version wrapped a white stroke glyph in a gradient chip,
+    // which is the app-icon idiom — next to Settings' solid vendor marks it
+    // read as a screenshot from another app. Flattened here: the hue lives in
+    // the shape itself, the tile stays paper.
     data class Starter(
         val labelRes: Int,
         val icon: ImageVector,
-        val from: Color,
-        val to: Color,
+        val tint: Color,
     )
 
     // [UI-1205-starters] Glyphs picked for the sentence on the tile, not for
-    // the noun: a document with text lines (it is *read and summarised*, not
-    // annotated, so EditNote's pencil was the wrong verb), angle brackets (the
-    // plain "code" mark — Terminal's filled frame carried a console window that
-    // read as a desktop app), a two-column table (options laid side by side),
-    // and the folder itself.
+    // the noun: a sheet whose last bar is cut short (summarised, not annotated),
+    // angle brackets (the plain "code" mark), a two-column table (options side
+    // by side), and the folder itself.
     val starters = listOf(
-        Starter(R.string.chat_empty_starter_1, AppIcons.Summary, Color(0xFF8FB4FF), Color(0xFF3D6FE0)),
-        Starter(R.string.chat_empty_starter_2, AppIcons.Code, Color(0xFFB59BFF), Color(0xFF6742E0)),
-        Starter(R.string.chat_empty_starter_3, AppIcons.TableChart, Color(0xFFFFC978), Color(0xFFE07B1F)),
-        Starter(R.string.chat_empty_starter_4, AppIcons.Folder, Color(0xFF6FE0BE), Color(0xFF0E9B78)),
+        Starter(R.string.chat_empty_starter_1, AppIcons.SolidDoc, Color(0xFF3B7BE8)),
+        Starter(R.string.chat_empty_starter_2, AppIcons.SolidCode, Color(0xFF6C4FE0)),
+        Starter(R.string.chat_empty_starter_3, AppIcons.SolidTable, Color(0xFFD9822B)),
+        Starter(R.string.chat_empty_starter_4, AppIcons.SolidFolder, Color(0xFF0E9B78)),
     )
     val tileShape = RoundedCornerShape(16.dp)
-    val chipShape = RoundedCornerShape(9.dp)
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -128,29 +122,14 @@ internal fun ChatEmptyWelcome(
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // 28dp chip, 9dp corner: reads as an app-tile mark, not
-                        // as a filled row. Diagonal gradient, so the chip has a
-                        // light source like every other surface on the page.
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(chipShape)
-                                .background(
-                                    Brush.linearGradient(
-                                        colors = listOf(starter.from, starter.to),
-                                    ),
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = starter.icon,
-                                contentDescription = null,
-                                tint = Color.White,
-                                // 17dp in a 28dp chip keeps the same optical
-                                // air as a 22dp icon in a 28dp settings row.
-                                modifier = Modifier.size(17.dp),
-                            )
-                        }
+                        // 24dp, the size the provider brand marks use in
+                        // Settings, and the glyph carries the hue itself.
+                        Icon(
+                            imageVector = starter.icon,
+                            contentDescription = null,
+                            tint = starter.tint,
+                            modifier = Modifier.size(24.dp),
+                        )
                         Spacer(modifier = Modifier.size(10.dp))
                         Text(
                             text = label,
