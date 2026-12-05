@@ -30,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -66,7 +65,6 @@ import java.text.NumberFormat
 fun ThinkingFullDialog(content: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    val thinkingBlue = Color(0xFF007AFF)
     val chunks by produceState<List<ThinkingChunking.Chunk>?>(null, content) {
         value = withContext(Dispatchers.Default) { ThinkingChunking.chunks(content) }
     }
@@ -99,19 +97,25 @@ fun ThinkingFullDialog(content: String, onDismiss: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
+                        // [UI-1211-paper-chat] Ink title, not the model's
+                        // blue: this is a document viewer, and the blue made
+                        // the header read as a link in a page of text.
                         Text(
                             text = stringResource(R.string.thinking_full_title),
-                            fontSize = 15.sp,
+                            fontSize = 17.sp,
+                            lineHeight = 22.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = thinkingBlue,
+                            letterSpacing = (-0.2).sp,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
                             text = stringResource(
                                 R.string.thinking_full_char_count,
                                 NumberFormat.getIntegerInstance().format(content.length),
                             ),
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                            fontSize = 11.5.sp,
+                            lineHeight = 15.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.76f),
                         )
                     }
                     MinisTextButton(onClick = {
@@ -125,11 +129,22 @@ fun ThinkingFullDialog(content: String, onDismiss: () -> Unit) {
                     }) {
                         Text(text = stringResource(R.string.terminal_copy_all))
                     }
-                    MinisTextButton(onClick = onDismiss) {
-                        Text(text = stringResource(android.R.string.ok))
+                    // Paper viewer ends in a close glyph, like every sheet header,
+                    // instead of a second text button beside Copy All.
+                    androidx.compose.material3.IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        androidx.compose.material3.Icon(
+                            imageVector = com.openminis.app.ui.theme.AppIcons.Close,
+                            contentDescription = stringResource(android.R.string.ok),
+                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                 }
-                HorizontalDivider()
+                // One hairline on the 16dp text edge, not a full-bleed divider.
+                com.openminis.app.ui.settings.SettingsHairline(startInset = 16.dp)
                 val list = chunks
                 if (list == null) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

@@ -378,35 +378,20 @@ internal fun ModelPickerSheet(
         }
     val truncatedSearch = searchResult?.takeIf { query.isNotEmpty() && it.truncated }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        // Match the slim drag handle used by StandardChatSheet (6dp top / 4dp
-        // bottom) so the title sits flush with the indicator instead of the
-        // Material default's ~44dp whitespace gap above it.
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp, bottom = 4.dp),
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(32.dp)
-                        .height(4.dp)
-                        .background(
-                            color = ChatColors.secondaryText.copy(alpha = 0.4f),
-                            shape = RoundedCornerShape(2.dp),
-                        ),
-                )
-            }
-        },
+    // [UI-1211-paper-chat] Paper shell: paper container, 34×4 grip, 19sp
+    // left-aligned title, one hairline. The old sheet carried a centred
+    // 16sp title with a trailing "Done" button, a 32dp grip and a
+    // full-bleed rule — the one popup in chat that still looked like M3.
+    // "Done" goes with it: the header already ends in the close glyph, and
+    // two ways to leave the same sheet is one too many.
+    StandardChatSheet(
+        title = stringResource(R.string.model_picker_title),
+        onDismiss = onDismiss,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.9f)
+                .fillMaxSize()
                 // [T-android-model-picker-polish] navigationBarsPadding ALONE.
                 //
                 // This also carried a fixed `padding(bottom = 32.dp)`, so the
@@ -418,97 +403,15 @@ internal fun ModelPickerSheet(
                 // floats too high off the home indicator".
                 .navigationBarsPadding(),
         ) {
-            // ── Title bar (iOS: "Choose Model" + Done) ──
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Spacer(Modifier.weight(1f))
-                Text(
-                    stringResource(R.string.model_picker_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    MinisTextButton(onClick = onDismiss) {
-                        Text(stringResource(R.string.model_picker_done))
-                    }
-                }
-            }
 
-            // ── Search bar (iOS: capsule rounded) ──
-            //
-            // [T-android-search-height] BasicTextField + DecorationBox rather
-            // than a plain OutlinedTextField, so contentPadding is ours to set.
-            //
-            // The plain component cannot be made 42dp tall: its intrinsic
-            // height is 56dp, so `heightIn(min=42)` never binds, and forcing
-            // `height(42)` squeezes the frame while its own 16dp vertical
-            // contentPadding stays put — which clipped the placeholder to its
-            // top half on device. Owning contentPadding is the only way to
-            // shrink the field without cutting the text; same pattern
-            // SectionTextField already uses for this reason.
-            val searchInteraction = remember { MutableInteractionSource() }
-            BasicTextField(
+            // [UI-1211-paper-chat] Same search field as the token / skills /
+            // MCP dialogs: 4% ink wash, 0.5dp 8% hairline, 10dp corners. The
+            // hand-rolled 42dp OutlinedTextField here was the only fully
+            // rounded search box left in the app.
+            com.openminis.app.ui.settings.SettingsSearchField(
                 value = searchText,
                 onValueChange = { searchText = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                    .height(42.dp),
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                ),
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
-                interactionSource = searchInteraction,
-                decorationBox = { innerTextField ->
-                    OutlinedTextFieldDefaults.DecorationBox(
-                        value = searchText,
-                        visualTransformation = androidx.compose.ui.text.input.VisualTransformation.None,
-                        innerTextField = innerTextField,
-                        placeholder = { Text(stringResource(R.string.model_picker_search_placeholder)) },
-                        label = null,
-                        leadingIcon = {
-                            Icon(
-                                AppIcons.Search,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        },
-                        trailingIcon = {
-                            if (searchText.isNotEmpty()) {
-                                IconButton(onClick = { searchText = "" }) {
-                                    Icon(
-                                        AppIcons.Close,
-                                        contentDescription = stringResource(R.string.model_picker_search_clear),
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        enabled = true,
-                        isError = false,
-                        interactionSource = searchInteraction,
-                        colors = OutlinedTextFieldDefaults.colors(),
-                        // Zero vertical: the 42dp frame plus the icons already
-                        // give the text room; any inset here re-clips it.
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                        container = {
-                            OutlinedTextFieldDefaults.Container(
-                                enabled = true,
-                                isError = false,
-                                interactionSource = searchInteraction,
-                                colors = OutlinedTextFieldDefaults.colors(),
-                                shape = RoundedCornerShape(50),
-                            )
-                        },
-                    )
-                },
+                placeholder = stringResource(R.string.model_picker_search_placeholder),
             )
 
             // [T-picker-recent-models] 作用域胶囊。只在没搜索时出现（搜索期间列表已被
@@ -600,8 +503,8 @@ internal fun ModelPickerSheet(
                             modifier = Modifier
                                 .padding(horizontal = 16.dp, vertical = 6.dp)
                                 .background(
-                                    MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    RoundedCornerShape(14.dp),
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f),
+                                    RoundedCornerShape(16.dp),
                                 ),
                         ) {
                             // [T-android-modelpicker-group-edit] Section header
@@ -669,7 +572,7 @@ internal fun ModelPickerSheet(
                                 // first-row corners are no longer rounded
                                 // (only the bottom row of the last group is).
                                 val groupShape = when {
-                                    index == shownGroups.size - 1 -> RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp)
+                                    index == shownGroups.size - 1 -> RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
                                     else -> RoundedCornerShape(0.dp)
                                 }
 
@@ -1002,9 +905,9 @@ internal fun ModelPickerSheet(
                                 modifier = Modifier
                                     .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = if (isCollapsed) 6.dp else 0.dp)
                                     .background(
-                                        MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        if (isCollapsed) RoundedCornerShape(14.dp)
-                                        else RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp),
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f),
+                                        if (isCollapsed) RoundedCornerShape(16.dp)
+                                        else RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
                                     ),
                             ) {
                                 // Header row, embedded in the card.
@@ -1128,7 +1031,7 @@ internal fun ModelPickerSheet(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .heightIn(min = 48.dp)
-                                                .clip(RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp))
+                                                .clip(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))
                                                 .clickable { onSelectEntry(displayEntry.id) }
                                                 .padding(horizontal = 16.dp, vertical = 8.dp),
                                             verticalAlignment = Alignment.CenterVertically,
@@ -1198,7 +1101,7 @@ internal fun ModelPickerSheet(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .heightIn(min = 40.dp)
-                                                .clip(RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp))
+                                                .clip(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))
                                                 .clickable { collapsedInstanceIds = collapsedInstanceIds - instance.id }
                                                 .padding(horizontal = 16.dp, vertical = 6.dp),
                                             verticalAlignment = Alignment.CenterVertically,
@@ -1239,8 +1142,8 @@ internal fun ModelPickerSheet(
                                     modifier = Modifier
                                         .padding(start = 16.dp, end = 16.dp, bottom = if (isLastRow) 6.dp else 0.dp)
                                         .background(
-                                            MaterialTheme.colorScheme.surfaceContainerHigh,
-                                            if (isLastRow) RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp)
+                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f),
+                                            if (isLastRow) RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
                                             else androidx.compose.ui.graphics.RectangleShape,
                                         ),
                                 ) {
@@ -1249,7 +1152,7 @@ internal fun ModelPickerSheet(
                                         // Last row clips its own bottom so the
                                         // ripple respects the card corners.
                                         val rowShape = if (index == entries.size - 1) {
-                                            RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp)
+                                            RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
                                         } else {
                                             RoundedCornerShape(0.dp)
                                         }
@@ -1543,7 +1446,7 @@ private fun PickerScopePill(
     Row(
         modifier = Modifier
             .height(28.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(
                 if (selected) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.surfaceContainerHigh

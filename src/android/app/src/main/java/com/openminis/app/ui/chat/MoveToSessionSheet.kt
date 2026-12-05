@@ -17,9 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
@@ -90,7 +88,6 @@ fun MoveToSessionSheet(
     onSelect: (String) -> Unit,
     initialSessions: List<ChatSessionEntity> = emptyList(),
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     // [T-android-moveto-perf] Paint something on the FIRST frame.
     //
@@ -139,13 +136,15 @@ fun MoveToSessionSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    // [UI-1211-paper-chat] Same shell as every other chat popup: paper
+    // container, 34×4 grip, 19sp left-aligned title, one hairline. The old
+    // Material sheet put a 16sp centred title under a 32dp handle with a
+    // full-bleed rule — three surfaces away from the settings grammar.
+    StandardChatSheet(
+        title = stringResource(R.string.move_to_sheet_title),
+        onDismiss = onDismiss,
+    ) {
         Column(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-            Text(
-                stringResource(R.string.move_to_sheet_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
             // [T-android-moveto-new-chat] Deliberately OUTSIDE the
             // `sessions.isEmpty()` branch below: "no other sessions" is
             // precisely when the user most needs a new one, and the old

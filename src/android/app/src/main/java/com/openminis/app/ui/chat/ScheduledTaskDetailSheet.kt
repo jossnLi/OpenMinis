@@ -152,26 +152,36 @@ internal fun ScheduledTaskDetailSheet(
         contentWindowInsets = { WindowInsets(0) },
     ) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
-            Box(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 12.dp)) {
-                IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterStart)) {
+            // [UI-1211-paper-chat] Header on the settings grammar: 19sp title on
+            // the 20dp text edge, close glyph on the right at 55% ink. The old
+            // bar centred a 16sp title with the X on the left — the iOS-modal
+            // idiom, not this app's — and it fought the 19sp task name heading
+            // directly beneath it.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 6.dp, top = 12.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.scheduled_detail_title),
+                    modifier = Modifier.weight(1f),
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp)) {
                     Icon(
                         AppIcons.Close,
                         contentDescription = stringResource(R.string.scheduled_detail_close),
-                        tint = MaterialTheme.colorScheme.onSurface,
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
-                Text(
-                    stringResource(R.string.scheduled_detail_title),
-                    modifier = Modifier.align(Alignment.Center),
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
             }
-            HorizontalDivider(
-                thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-            )
+            com.openminis.app.ui.settings.SettingsHairline(startInset = 16.dp)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -225,23 +235,21 @@ internal fun ScheduledTaskDetailSheet(
     }
 
     if (confirmingCancel) {
-        AlertDialog(
+        // [UI-1211-paper-chat] Paper confirm instead of a Material AlertDialog:
+        // the same dialog every other destructive action in the app uses.
+        com.openminis.app.ui.components.MinisAlertDialog(
             onDismissRequest = { confirmingCancel = false },
-            title = { Text(stringResource(R.string.scheduled_card_cancel_confirm_title)) },
-            text = { Text(stringResource(R.string.scheduled_card_cancel_confirm_body, name)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    // Disable rather than delete, as the card does: the history
-                    // stays, and the task can be re-enabled from Settings.
-                    manager.setEnabled(marker.taskId, false)
-                    confirmingCancel = false
-                }) { Text(stringResource(R.string.scheduled_card_cancel_confirm_ok)) }
+            title = stringResource(R.string.scheduled_card_cancel_confirm_title),
+            text = stringResource(R.string.scheduled_card_cancel_confirm_body, name),
+            confirmText = stringResource(R.string.scheduled_card_cancel_confirm_ok),
+            onConfirm = {
+                // Disable rather than delete, as the card does: the history
+                // stays, and the task can be re-enabled from Settings.
+                manager.setEnabled(marker.taskId, false)
+                confirmingCancel = false
             },
-            dismissButton = {
-                TextButton(onClick = { confirmingCancel = false }) {
-                    Text(stringResource(R.string.scheduled_card_cancel_confirm_keep))
-                }
-            },
+            dismissText = stringResource(R.string.scheduled_card_cancel_confirm_keep),
+            isDestructive = true,
         )
     }
 }
