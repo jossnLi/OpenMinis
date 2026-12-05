@@ -16,6 +16,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -158,38 +160,57 @@ private data class CategoryStyle(val icon: ImageVector, val color: Color)
 // so existing rows keep their glyph), the next 16 widen the picker to cover the
 // scenarios the mock lists. Colors are the approved mock palette; every glyph is
 // the same 24-grid / 1.75-stroke monoline so the grid reads as one family.
+/**
+ * [allCategories] in four labelled blocks of eight. Presentation only: each block
+ * is a contiguous slice of the stored order, so the picker never reorders what the
+ * database and the iOS client share.
+ */
+private val iconGroupLabels = listOf(
+    R.string.sessionlist_icon_group_create,
+    R.string.sessionlist_icon_group_daily,
+    R.string.sessionlist_icon_group_life,
+    R.string.sessionlist_icon_group_work,
+)
+// `lazy` because [allCategories] is declared further down the file; the slice
+// itself is pure, so deferring it costs nothing and keeps the two definitions
+// next to the code that reads them.
+private val iconGroups: List<Pair<Int, List<String>>> by lazy {
+    allCategories.chunked(iconGroupLabels.size * 2)
+        .mapIndexed { index, chunk -> iconGroupLabels[index] to chunk }
+}
+
 private fun categoryStyle(category: String?): CategoryStyle {
     return when (category?.lowercase()) {
         "code"         -> CategoryStyle(AppIcons.Code, Color(0xFFF09A37))
-        "writing"      -> CategoryStyle(AppIcons.Description, Color(0xFF3478F6))
-        "research"     -> CategoryStyle(AppIcons.Public, Color(0xFF30B0C7))
+        "writing"      -> CategoryStyle(AppIcons.PenLine, Color(0xFF3478F6))
+        "research"     -> CategoryStyle(AppIcons.Search, Color(0xFF30B0C7))
         "analysis"     -> CategoryStyle(AppIcons.BarChart, Color(0xFF5856D6))
-        "creative"     -> CategoryStyle(AppIcons.Brush, Color(0xFFFF2D55))
+        "creative"     -> CategoryStyle(AppIcons.Palette, Color(0xFFFF2D55))
         "chat"         -> CategoryStyle(AppIcons.Chat, Color(0xFF34C759))
-        "math"         -> CategoryStyle(AppIcons.Calculate, Color(0xFF9B59B6))
+        "math"         -> CategoryStyle(AppIcons.Sigma, Color(0xFF9B59B6))
         "translation"  -> CategoryStyle(AppIcons.Translate, Color(0xFF00BCD4))
         "health"       -> CategoryStyle(AppIcons.Favorite, Color(0xFFFF3B30))
-        "finance"      -> CategoryStyle(AppIcons.Payments, Color(0xFF00C7BE))
-        "travel"       -> CategoryStyle(AppIcons.Map, Color(0xFFF09A37))
-        "education"    -> CategoryStyle(AppIcons.Book, Color(0xFF3478F6))
-        "design"       -> CategoryStyle(AppIcons.Palette, Color(0xFFE0457B))
-        "productivity" -> CategoryStyle(AppIcons.CalendarMonth, Color(0xFFE0A800))
-        "support"      -> CategoryStyle(AppIcons.Tune, Color(0xFFC08552))
-        "other"        -> CategoryStyle(AppIcons.GridView, Color(0xFFFF8A65))
+        "finance"      -> CategoryStyle(AppIcons.CurrencyYen, Color(0xFF00C7BE))
+        "travel"       -> CategoryStyle(AppIcons.Send, Color(0xFFF09A37))
+        "education"    -> CategoryStyle(AppIcons.BookOpen, Color(0xFF3478F6))
+        "design"       -> CategoryStyle(AppIcons.Dashboard, Color(0xFFE0457B))
+        "productivity" -> CategoryStyle(AppIcons.Speed, Color(0xFFE0A800))
+        "support"      -> CategoryStyle(AppIcons.HelpCircle, Color(0xFFC08552))
+        "other"        -> CategoryStyle(AppIcons.MoreHoriz, Color(0xFFFF8A65))
         // ── wider scenario set ──
         "image"        -> CategoryStyle(AppIcons.Image, Color(0xFF7B74E4))
-        "video"        -> CategoryStyle(AppIcons.MovieCreation, Color(0xFFE5684F))
+        "video"        -> CategoryStyle(AppIcons.Film, Color(0xFFE5684F))
         "audio"        -> CategoryStyle(AppIcons.GraphicEq, Color(0xFF12A594))
-        "data"         -> CategoryStyle(AppIcons.Storage, Color(0xFF0C7BE8))
-        "automation"   -> CategoryStyle(AppIcons.Bolt, Color(0xFF7C4DFF))
+        "data"         -> CategoryStyle(AppIcons.Database, Color(0xFF0C7BE8))
+        "automation"   -> CategoryStyle(AppIcons.Workflow, Color(0xFF7C4DFF))
         "legal"        -> CategoryStyle(AppIcons.Scale, Color(0xFF8E6BC8))
         "medical"      -> CategoryStyle(AppIcons.MedicalCross, Color(0xFF00897B))
         "food"         -> CategoryStyle(AppIcons.Utensils, Color(0xFFE9772E))
         "fitness"      -> CategoryStyle(AppIcons.Dumbbell, Color(0xFF2E9E5B))
         "shopping"     -> CategoryStyle(AppIcons.ShoppingBag, Color(0xFFC2185B))
-        "home"         -> CategoryStyle(AppIcons.Home, Color(0xFFC97C5D))
+        "home"         -> CategoryStyle(AppIcons.Armchair, Color(0xFFC97C5D))
         "pet"          -> CategoryStyle(AppIcons.PawPrint, Color(0xFFF4A261))
-        "work"         -> CategoryStyle(AppIcons.Inventory2, Color(0xFF7A6FF0))
+        "work"         -> CategoryStyle(AppIcons.Briefcase, Color(0xFF7A6FF0))
         "mail"         -> CategoryStyle(AppIcons.Email, Color(0xFF1E88E5))
         "social"       -> CategoryStyle(AppIcons.Groups, Color(0xFF00A0A0))
         "checklist"    -> CategoryStyle(AppIcons.List, Color(0xFF8E7CC3))
@@ -2427,7 +2448,11 @@ private fun SessionItemContent(
                     onDismissRequest = { showContextMenu = false },
                     alignEnd = menuAlignEnd,
                 ) {
-                // Pin / Unpin
+                // Grouped: what you do TO this row (pin, select), what you change
+                // ABOUT it (title, regenerate, copy, file), what you take OUT of
+                // it (export), and the one destructive act. Nine flat rows with a
+                // single divider made Delete the tenth equal choice; the groups
+                // are what let the eye stop scanning.
                 DropdownMenuItem(
                     text = { Text(stringResource(if (isPinned) R.string.sessionlist_unpin else R.string.sessionlist_pin)) },
                     onClick = {
@@ -2442,32 +2467,24 @@ private fun SessionItemContent(
                         )
                     },
                 )
-                // [T-mainflow-p9] Export was an in-place expander: one tap to
-                // reveal, then two label-only rows indented 24dp with no icon,
-                // the menu growing under the finger and shifting everything
-                // below it. Two flat entries state the same choice in one tap
-                // and keep the icon-plus-label grid every other row follows.
+                // [T-android-sessionlist-longpress-select] Must ENTER selection
+                // mode, not just toggle the hidden set — onToggleSelect alone
+                // never set isSelecting, so nothing visibly happened and the id
+                // sat invisibly pre-selected.
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.sessionlist_export_json)) },
+                    text = { Text(stringResource(R.string.sessionlist_select_action)) },
                     onClick = {
                         showContextMenu = false
-                        onExportRequest(session, "json")
+                        onEnterSelect(session.id)
                     },
                     leadingIcon = {
-                        Icon(AppIcons.Code, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Icon(AppIcons.CheckBox, contentDescription = null, modifier = Modifier.size(20.dp))
                     },
                 )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.sessionlist_export_plain)) },
-                    onClick = {
-                        showContextMenu = false
-                        onExportRequest(session, "text")
-                    },
-                    leadingIcon = {
-                        Icon(AppIcons.Description, contentDescription = null, modifier = Modifier.size(20.dp))
-                    },
-                )
-                // Edit Title & Category
+                MinisMenuDivider()
+                // Edit Title & Category — SquarePen (a framed pen) rather than a
+                // bare pencil: at 20dp the pencil collapses into a solid nib, and
+                // "edit this record" is what the frame is saying.
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.sessionlist_edit_title_category)) },
                     onClick = {
@@ -2475,10 +2492,11 @@ private fun SessionItemContent(
                         onEditRequest(session)
                     },
                     leadingIcon = {
-                        Icon(AppIcons.Edit, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Icon(AppIcons.SquarePen, contentDescription = null, modifier = Modifier.size(20.dp))
                     },
                 )
-                // Regenerate Title
+                // Regenerate Title — single-arc RotateCcw; the old two-arc Refresh
+                // read as a ring with a notch at this size.
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.sessionlist_regenerate_title)) },
                     onClick = {
@@ -2486,7 +2504,7 @@ private fun SessionItemContent(
                         onRegenerateTitle(session.id)
                     },
                     leadingIcon = {
-                        Icon(AppIcons.Refresh, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Icon(AppIcons.RotateCcw, contentDescription = null, modifier = Modifier.size(20.dp))
                     },
                 )
                 // Duplicate
@@ -2531,19 +2549,30 @@ private fun SessionItemContent(
                         )
                     },
                 )
-                // Select
-                // [T-android-sessionlist-longpress-select] Must ENTER
-                // selection mode, not just toggle the hidden set —
-                // onToggleSelect alone never set isSelecting, so nothing
-                // visibly happened and the id sat invisibly pre-selected.
+                MinisMenuDivider()
+                // [T-mainflow-p9] Export stays two flat entries. A real submenu
+                // was the design, but a second Popup anchored inside this one
+                // takes focus and swallows the parent's back gesture on Android;
+                // its own group states the same thing without that risk, and the
+                // format icons keep the row grid intact.
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.sessionlist_select_action)) },
+                    text = { Text(stringResource(R.string.sessionlist_export_json)) },
                     onClick = {
                         showContextMenu = false
-                        onEnterSelect(session.id)
+                        onExportRequest(session, "json")
                     },
                     leadingIcon = {
-                        Icon(AppIcons.CheckBox, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Icon(AppIcons.Code, contentDescription = null, modifier = Modifier.size(20.dp))
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.sessionlist_export_plain)) },
+                    onClick = {
+                        showContextMenu = false
+                        onExportRequest(session, "text")
+                    },
+                    leadingIcon = {
+                        Icon(AppIcons.PenLine, contentDescription = null, modifier = Modifier.size(20.dp))
                     },
                 )
                 MinisMenuDivider()
@@ -3971,6 +4000,11 @@ internal fun SessionEditSheet(
 ) {
     var title by remember { mutableStateOf(session.title ?: "") }
     var selectedCategory by remember { mutableStateOf(session.category) }
+    // The 32-glyph grid used to sit inline in this sheet, which forced the
+    // sheet to a fixed 258dp scrolling window inside an otherwise 300dp panel.
+    // It is a picker now: the sheet keeps three rows and the grid gets a page
+    // of its own, so every glyph is visible without an invisible scroll area.
+    var showingPicker by remember { mutableStateOf(false) }
 
     // [T-android-sessionedit-regenerate-button] When a regeneration run writes a
     // new title/category to the DB, `liveSession` updates — mirror those values
@@ -3982,37 +4016,49 @@ internal fun SessionEditSheet(
     }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (showingPicker) showingPicker = false else onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
+        // One sheet, two pages: the picker replaces the edit content in place
+        // rather than stacking a second ModalBottomSheet over the first — a
+        // nested sheet cannot be dismissed with the same back gesture and
+        // leaves two scrims behind it.
+        if (showingPicker) {
+            CategoryPickerSheet(
+                selected = selectedCategory,
+                onPick = { selectedCategory = it; showingPicker = false },
+                onBack = { showingPicker = false },
+            )
+            return@ModalBottomSheet
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(bottom = 28.dp),
+                .padding(bottom = 14.dp),
         ) {
-            // Title bar — v2 sheet header: 20sp/700 title flush left at the
-            // 20dp text column, 30dp circular close pinned right. The old
-            // "Cancel / title / Save" trio centred the name and split the
-            // sheet's only primary action into a small text button; both now
-            // read as one surface: close up top, 52dp ink Save at the bottom.
+            // Sheet header. 17sp/600 — the same weight as the context-picker and
+            // every other sheet in the app. The previous 20sp/700 made this one
+            // sheet out-shout the content it was labelling, and its 30dp close
+            // was the largest control on the page.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 14.dp, top = 8.dp, bottom = 16.dp),
+                    .padding(start = 20.dp, end = 16.dp, top = 0.dp, bottom = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     stringResource(R.string.sessionlist_edit_sheet_title),
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.3).sp,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.2).sp,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.weight(1f))
                 Box(
                     modifier = Modifier
-                        .size(30.dp)
+                        .size(28.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                         .clickable(onClick = onDismiss),
@@ -4022,170 +4068,137 @@ internal fun SessionEditSheet(
                         AppIcons.Close,
                         contentDescription = stringResource(R.string.sessionlist_edit_cancel),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(14.dp),
                     )
                 }
             }
 
             Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-                Spacer(Modifier.height(6.dp))
-
-                Text(
-                    stringResource(R.string.sessionlist_edit_title_label),
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 0.4.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(7.dp))
-                // [chats-v2-field] Filled 14dp field on paper instead of a
-                // 12dp outlined box: an outline competes with the hairline
-                // dividers behind the sheet and reads as a form control from a
-                // different system.
-                Box(
+                // Title is edited in place inside one 56dp paper card: label and
+                // value share the row, so the sheet reads as three lines (title,
+                // icon, regenerate) plus Save. The old 11.5sp caption above a
+                // 46dp filled box cost two extra baselines to say one word.
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(46.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .height(56.dp)
+                        .clip(RoundedCornerShape(13.dp))
                         .background(MaterialTheme.colorScheme.surface)
+                        .border(
+                            0.5.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
+                            RoundedCornerShape(13.dp),
+                        )
                         .padding(horizontal = 14.dp),
-                    contentAlignment = Alignment.CenterStart,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    Text(
+                        stringResource(R.string.sessionlist_edit_title_label),
+                        fontSize = 13.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                    )
+                    Spacer(Modifier.width(12.dp))
                     BasicTextField(
                         value = title,
                         onValueChange = { title = it },
                         singleLine = true,
                         textStyle = MaterialTheme.typography.bodyLarge.copy(
-                            fontSize = 16.sp,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurface,
                         ),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-
-                Spacer(Modifier.height(18.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        stringResource(R.string.sessionlist_edit_icon_label),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        stringResource(R.string.sessionlist_edit_icon_count, allCategories.size),
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
+                        modifier = Modifier.weight(1f),
                     )
                 }
 
                 Spacer(Modifier.height(10.dp))
 
-                // 4-column scenario grid — fixed height keeps the sheet compact
-                // while still scrolling so all 32 glyphs stay reachable.
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(4),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.height(258.dp),
+                // Icon row: current glyph, the word "图标", the chosen category
+                // and a chevron. Tapping anywhere opens the picker — the 32-cell
+                // grid no longer lives inside this sheet.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(
+                            0.5.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
+                            RoundedCornerShape(13.dp),
+                        )
+                        .clickable { showingPicker = true }
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    items(allCategories) { cat ->
-                        val key = cat.lowercase()
-                        val isSelected = selectedCategory?.equals(cat, ignoreCase = true) == true
-                        val style = categoryStyle(key)
-                        val shape = RoundedCornerShape(14.dp)
-                        Box(
-                            modifier = Modifier
-                                .height(64.dp)
-                                .clip(shape)
-                                .background(
-                                    if (isSelected) style.color.copy(alpha = 0.11f)
-                                    else MaterialTheme.colorScheme.surfaceContainerHigh
-                                )
-                                .then(
-                                    if (isSelected) {
-                                        Modifier.border(1.4.dp, style.color.copy(alpha = 0.42f), shape)
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                                .clickable { selectedCategory = if (isSelected) null else key },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
-                                modifier = Modifier.padding(horizontal = 2.dp),
-                            ) {
-                                Icon(
-                                    imageVector = style.icon,
-                                    contentDescription = null,
-                                    tint = style.color,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                                Spacer(Modifier.height(5.dp))
-                                Text(
-                                    categoryLabel(cat),
-                                    fontSize = 11.sp,
-                                    maxLines = 1,
-                                    color = if (isSelected) style.color
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                )
-                            }
-                            if (isSelected) {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .padding(5.dp)
-                                        .size(16.dp)
-                                        .clip(CircleShape)
-                                        .background(style.color)
-                                        .border(1.5.dp, MaterialTheme.colorScheme.surface, CircleShape),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = AppIcons.Check,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(9.dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    Icon(
+                        imageVector = categoryStyle(selectedCategory?.lowercase()).icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        stringResource(R.string.sessionlist_edit_icon_label),
+                        fontSize = 13.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = selectedCategory?.let { categoryLabel(it) }
+                            ?: stringResource(R.string.sessionlist_icon_none),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Icon(
+                        AppIcons.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                        modifier = Modifier.size(14.dp),
+                    )
                 }
 
-                Spacer(Modifier.height(18.dp))
-
-                // [T-android-sessionedit-regenerate-button] Regenerate Title —
-                // matches iOS SessionEditSheet's dedicated section below Category.
-                // Reuses SessionListViewModel.regenerateTitle; shows a spinner and
-                // disables while running (regeneratingIds) to prevent double taps.
-                MinisOutlinedButton(
-                    onClick = onRegenerate,
-                    enabled = !isRegenerating,
-                    modifier = Modifier.fillMaxWidth(),
+                // Regenerate is a secondary row, not a full-width outlined
+                // button: it acts on the title above it, so it sits under it at
+                // 13.5sp with a 16dp glyph and no container — which leaves Save
+                // as the sheet's only strong control.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(enabled = !isRegenerating, onClick = onRegenerate),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (isRegenerating) {
                         androidx.compose.material3.CircularProgressIndicator(
                             modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.sessionlist_regenerating_title))
+                        Text(
+                            stringResource(R.string.sessionlist_regenerating_title),
+                            fontSize = 13.5.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
+                        )
                     } else {
                         Icon(
-                            AppIcons.Refresh,
+                            AppIcons.RotateCcw,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            modifier = Modifier.size(16.dp),
                         )
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.sessionlist_regenerate_title))
+                        Spacer(Modifier.width(9.dp))
+                        Text(
+                            stringResource(R.string.sessionlist_regenerate_title),
+                            fontSize = 13.5.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
+                        )
                     }
                 }
 
@@ -4216,6 +4229,142 @@ internal fun SessionEditSheet(
         }
     }
 }
+/**
+ * The 32 scenario glyphs, on a page of their own.
+ *
+ * As a 258dp scroll window inside the edit sheet, half of these were below the
+ * fold with nothing saying so, and each cell carried its own colour — sixteen
+ * hues in a product that is otherwise warm paper and ink. Here the set is four
+ * labelled blocks of eight that fit on one screen, drawn in ink only, and
+ * selection is a single signal: a warm paper cell with one ink hairline, the
+ * same construction as the cards, instead of the old colour wash + colour
+ * border + corner check badge stacked in a 64dp square.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CategoryPickerSheet(
+    selected: String?,
+    onPick: (String) -> Unit,
+    onBack: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 16.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.sessionlist_icon_picker_title),
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.2).sp,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clickable(onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    AppIcons.Close,
+                    contentDescription = stringResource(R.string.sessionlist_edit_cancel),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 20.dp),
+        ) {
+            iconGroups.forEach { (labelRes, chunk) ->
+                Text(
+                    stringResource(labelRes),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.6.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                    modifier = Modifier.padding(top = 14.dp, bottom = 8.dp),
+                )
+                chunk.chunked(4).forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        row.forEach { cat ->
+                            CategoryCell(
+                                category = cat,
+                                selected = selected?.equals(cat, ignoreCase = true) == true,
+                                onClick = { onPick(cat) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+        }
+    }
+}
+
+/** One glyph in the picker: 58dp cell, ink glyph, one-line caption. */
+@Composable
+private fun CategoryCell(
+    category: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    val ink = MaterialTheme.colorScheme.onSurface
+    Box(
+        modifier = modifier
+            .height(58.dp)
+            .clip(shape)
+            .background(if (selected) ink.copy(alpha = 0.05f) else Color.Transparent)
+            .then(
+                if (selected) Modifier.border(0.9.dp, ink.copy(alpha = 0.3f), shape)
+                else Modifier,
+            )
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                imageVector = categoryStyle(category.lowercase()).icon,
+                contentDescription = null,
+                tint = if (selected) ink else ink.copy(alpha = 0.66f),
+                modifier = Modifier.size(21.dp),
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = categoryLabel(category),
+                fontSize = 10.5.sp,
+                maxLines = 1,
+                color = if (selected) ink
+                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            )
+        }
+    }
+}
+
 // ─── Export Session ────────────────────────────────────────────────────────
 
 /** [T-android-session-multi-export] Hand a finished export to the share sheet. */

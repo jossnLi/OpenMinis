@@ -561,6 +561,12 @@
     <string name="sessionlist_edit_title_label">标题</string>
     <string name="sessionlist_edit_icon_label">图标</string>
     <string name="sessionlist_edit_icon_count">共 %1$d 个 · 可滚动</string>
+    <string name="sessionlist_icon_picker_title">选择图标</string>
+    <string name="sessionlist_icon_none">未选择</string>
+    <string name="sessionlist_icon_group_create">创作</string>
+    <string name="sessionlist_icon_group_daily">日常</string>
+    <string name="sessionlist_icon_group_life">生活</string>
+    <string name="sessionlist_icon_group_work">工作</string>
     <string name="sessionlist_cat_code">代码</string>
     <string name="sessionlist_cat_writing">写作</string>
     <string name="sessionlist_cat_creative">创意</string>

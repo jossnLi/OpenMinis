@@ -625,6 +625,12 @@
     <string name="sessionlist_edit_title_label">Title</string>
     <string name="sessionlist_edit_icon_label">Icon</string>
     <string name="sessionlist_edit_icon_count">%1$d icons · scrollable</string>
+    <string name="sessionlist_icon_picker_title">Choose icon</string>
+    <string name="sessionlist_icon_none">Not set</string>
+    <string name="sessionlist_icon_group_create">Create</string>
+    <string name="sessionlist_icon_group_daily">Daily</string>
+    <string name="sessionlist_icon_group_life">Life</string>
+    <string name="sessionlist_icon_group_work">Work</string>
     <string name="sessionlist_cat_code">Code</string>
     <string name="sessionlist_cat_writing">Writing</string>
     <string name="sessionlist_cat_creative">Creative</string>

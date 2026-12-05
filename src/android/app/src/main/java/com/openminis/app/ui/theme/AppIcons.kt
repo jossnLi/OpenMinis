@@ -416,4 +416,122 @@ object AppIcons {
         )
     }
 
+    // ── session categories & row actions ─────────────────────────────────────
+    // Added when the icon picker was rebuilt: the 32 category glyphs were
+    // re-chosen against a reference set, and these are the ones the app did not
+    // already carry. Same 24 grid / 2.4 stroke as everything above.
+
+    val PenLine: ImageVector by lazy {
+        mono(
+            "PenLine",
+            "M12 20h9",
+            "M16.4 3.6a1 1 0 0 1 3 3L7.4 18.6a2 2 0 0 1-.9.5l-2.9.9a.5.5 0 0 1-.6-.6l.9-2.9a2 2 0 0 1 .5-.9Z",
+        )
+    }
+
+    val SquarePen: ImageVector by lazy {
+        mono(
+            "SquarePen",
+            "M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7",
+            "M18.4 2.6a1 1 0 0 1 3 3l-9 9a2 2 0 0 1-.9.5l-2.9.9a.5.5 0 0 1-.6-.6l.8-2.9a2 2 0 0 1 .5-.8Z",
+        )
+    }
+
+    val RotateCcw: ImageVector by lazy {
+        mono(
+            "RotateCcw",
+            "M3 12a9 9 0 1 0 9-9 9.8 9.8 0 0 0-6.7 2.7L3 8",
+            "M3 3v5h5",
+        )
+    }
+
+    val Upload: ImageVector by lazy {
+        mono(
+            "Upload",
+            "M12 3v12",
+            "m17 8-5-5-5 5",
+            "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",
+        )
+    }
+
+    val Film: ImageVector by lazy {
+        mono(
+            "Film",
+            "M5,3h14a2,2 0 0,1 2,2v14a2,2 0 0,1 -2,2h-14a2,2 0 0,1 -2,-2v-14a2,2 0 0,1 2,-2Z",
+            "M7 3v18",
+            "M17 3v18",
+            "M3 7.5h4",
+            "M17 7.5h4",
+            "M3 16.5h4",
+            "M17 16.5h4",
+            "M3 12h18",
+        )
+    }
+
+    val Database: ImageVector by lazy {
+        mono(
+            "Database",
+            "M21,5a9,3 0 1,0 -18,0a9,3 0 1,0 18,0",
+            "M3 5v14a9 3 0 0 0 18 0V5",
+            "M3 12a9 3 0 0 0 18 0",
+        )
+    }
+
+    val Sigma: ImageVector by lazy { mono("Sigma", "M18 7V4H6l6 8-6 8h12v-3") }
+
+    val CurrencyYen: ImageVector by lazy {
+        mono(
+            "CurrencyYen",
+            "M12 9.5V21",
+            "m6 3 6 6.5",
+            "m18 3-6 6.5",
+            "M6 15h12",
+            "M6 18h12",
+        )
+    }
+
+    val Briefcase: ImageVector by lazy {
+        mono(
+            "Briefcase",
+            "M5,7h14a2,2 0 0,1 2,2v9a2,2 0 0,1 -2,2h-14a2,2 0 0,1 -2,-2v-9a2,2 0 0,1 2,-2Z",
+            "M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16",
+        )
+    }
+
+    val BookOpen: ImageVector by lazy {
+        mono(
+            "BookOpen",
+            "M12 7v14",
+            "M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z",
+        )
+    }
+
+    val HelpCircle: ImageVector by lazy {
+        mono(
+            "HelpCircle",
+            "M12,22a10,10 0 1,0 0,-20a10,10 0 1,0 0,20Z",
+            "M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2-3 3",
+            "M12 17h.01",
+        )
+    }
+
+    val Armchair: ImageVector by lazy {
+        mono(
+            "Armchair",
+            "M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3",
+            "M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0Z",
+            "M5 18v2",
+            "M19 18v2",
+        )
+    }
+
+    val Workflow: ImageVector by lazy {
+        mono(
+            "Workflow",
+            "M5,3h4a2,2 0 0,1 2,2v4a2,2 0 0,1 -2,2h-4a2,2 0 0,1 -2,-2v-4a2,2 0 0,1 2,-2Z",
+            "M7 11v4a2 2 0 0 0 2 2h4",
+            "M15 13h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2Z",
+        )
+    }
+
 }
