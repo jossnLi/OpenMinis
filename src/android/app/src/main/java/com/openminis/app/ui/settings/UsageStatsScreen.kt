@@ -637,33 +637,52 @@ private fun GroupRow(g: UsageGroup, reportTotal: Long, byModel: Boolean, merged:
                 modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 46.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    groupTitle(g, byModel),
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                Spacer(Modifier.width(6.dp))
-                // [T-usage-row-centering] Name, count, total, share and chevron
-                // all sit in one centered Row. The small texts used to be
-                // baseline-aligned to the 16sp numbers, which put their glyphs a
-                // pixel low against the taller line — every row looked slightly
-                // off without anyone being able to say where.
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    // [T-usage-row-centering] Optical centering. CenterVertically
-                    // centers the two line boxes, and because an 11.5sp line
-                    // carries less ascent than a 16sp one, the small text's
-                    // glyphs land ~2dp low against the number beside them — the
-                    // row reads as resting on its baseline instead of centered.
-                    // 2dp is the difference between the two optical centers.
-                    modifier = Modifier.offset(y = (-2).dp),
-                )
-                Spacer(Modifier.weight(1f))
+                // [T-usage-row-right] Name and count travel together as one
+                // left-hand block that owns the slack, so total + share +
+                // chevron hug the right edge.
+                //
+                // The name used to carry weight(1f, fill = false) with a second
+                // weight(1f) spacer further down. Two weighted children split
+                // the leftover width 50/50 — and with fill = false the name
+                // never claimed its half, so the spacer kept a half-row of
+                // emptiness and the numbers stopped around the middle of the
+                // card. That is the misplacement this fixes; one weight on the
+                // whole left block is the only thing holding the right cluster
+                // against the edge.
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        groupTitle(g, byModel),
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    // [T-usage-row-centering] Name, count, total, share and
+                    // chevron all sit in one centered Row. The small texts used
+                    // to be baseline-aligned to the 16sp numbers, which put
+                    // their glyphs a pixel low against the taller line — every
+                    // row looked slightly off without anyone being able to say
+                    // where.
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        // [T-usage-row-centering] Optical centering.
+                        // CenterVertically centers the two line boxes, and
+                        // because an 11.5sp line carries less ascent than a
+                        // 16sp one, the small text's glyphs land ~2dp low
+                        // against the number beside them — the row reads as
+                        // resting on its baseline instead of centered. 2dp is
+                        // the difference between the two optical centers.
+                        modifier = Modifier.offset(y = (-2).dp),
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
                 Text(UsageDisplay.tokens(g.tokens.total), style = MaterialTheme.typography.bodyLarge)
                 Spacer(Modifier.width(4.dp))
                 // [T-usage-row-centering] Same 2dp optical lift as the subtitle.
