@@ -266,6 +266,22 @@ object AppIcons {
     val StopCircle: ImageVector by lazy { mono("StopCircle", "M2,12a10,10 0 1,0 20,0a10,10 0 1,0 -20,0", "M10,9h4a1,1 0 0,1 1,1v4a1,1 0 0,1 -1,1h-4a1,1 0 0,1 -1,-1v-4a1,1 0 0,1 1,-1Z") }
     val Storage: ImageVector by lazy { mono("Storage", "M10 16h.01", "M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z", "M21.946 12.013H2.054", "M6 16h.01") }
     val SwapVert: ImageVector by lazy { mono("SwapVert", "m21 16-4 4-4-4", "M17 20V4", "m3 8 4-4 4 4", "M7 4v16") }
+    /**
+     * [UI-1207-summary] "Summarise a document": the same sheet as [TextSnippet]
+     * but with the last line cut short. Three equal lines say "text"; a line that
+     * runs out says "this is the condensed version", which is the verb on the
+     * tile, not the noun.
+     */
+    val Summary: ImageVector by lazy {
+        mono(
+            "Summary",
+            "M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z",
+            "M14 2v5a1 1 0 0 0 1 1h5",
+            "M17 9H7",
+            "M17 13H7",
+            "M13 17H7",
+        )
+    }
     val Sync: ImageVector by lazy { mono("Sync", "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8", "M21 3v5h-5", "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16", "M8 16H3v5") }
     val SystemUpdate: ImageVector by lazy { mono("SystemUpdate", "M12 15V3", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "m7 10 5 5 5-5") }
     val TableChart: ImageVector by lazy { mono("TableChart", "M12 3v18", "M3 9h18", "M3 15h18", "M5,3h14a2,2 0 0,1 2,2v14a2,2 0 0,1 -2,2h-14a2,2 0 0,1 -2,-2v-14a2,2 0 0,1 2,-2Z") }

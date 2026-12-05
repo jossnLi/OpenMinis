@@ -68,7 +68,7 @@ internal fun ChatEmptyWelcome(
     // read as a desktop app), a two-column table (options laid side by side),
     // and the folder itself.
     val starters = listOf(
-        Starter(R.string.chat_empty_starter_1, AppIcons.TextSnippet, Color(0xFF8FB4FF), Color(0xFF3D6FE0)),
+        Starter(R.string.chat_empty_starter_1, AppIcons.Summary, Color(0xFF8FB4FF), Color(0xFF3D6FE0)),
         Starter(R.string.chat_empty_starter_2, AppIcons.Code, Color(0xFFB59BFF), Color(0xFF6742E0)),
         Starter(R.string.chat_empty_starter_3, AppIcons.TableChart, Color(0xFFFFC978), Color(0xFFE07B1F)),
         Starter(R.string.chat_empty_starter_4, AppIcons.Folder, Color(0xFF6FE0BE), Color(0xFF0E9B78)),
