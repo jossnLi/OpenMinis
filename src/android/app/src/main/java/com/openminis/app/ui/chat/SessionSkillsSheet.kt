@@ -40,12 +40,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openminis.app.R
 import com.openminis.app.data.repository.SkillRepository
-import com.openminis.app.ui.components.DialogTextField
+import com.openminis.app.i18n.uppercaseForDisplay
 import com.openminis.app.ui.components.MinisMenu
 import com.openminis.app.ui.sandbox.FileItem
 import com.openminis.app.ui.sandbox.ImagePreview
 import com.openminis.app.ui.sandbox.TextPreview
 import com.openminis.app.ui.settings.SettingsRow
+import com.openminis.app.ui.settings.SettingsSearchField
 import com.openminis.app.ui.settings.SettingsSection
 import com.openminis.app.ui.settings.SkillRowItem
 import com.openminis.app.ui.settings.SkillSourceUrl
@@ -172,16 +173,15 @@ fun SessionSkillsSheet(
             if (skills.isEmpty()) {
                 EmptySkillsCard()
             } else {
-                // Search field — filters by skill name + description.
-                DialogTextField(
+                // Search field — filters by skill name + description. Uses the
+                // settings paper field (4% wash + 0.5dp hairline, 10dp radius)
+                // instead of the Material outlined text field this sheet used
+                // to open with, which was a white box on the paper sheet.
+                SettingsSearchField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     placeholder = stringResource(R.string.skills_search_placeholder),
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .padding(top = 12.dp),
+                    modifier = Modifier.padding(top = 8.dp),
                 )
                 // Header row: small-caps "INSTALLED" label on the left,
                 // Enable-All / Disable-All TextButtons on the right. Echoes
@@ -191,15 +191,15 @@ fun SessionSkillsSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 16.dp)
-                        .padding(start = 32.dp, end = 8.dp),
+                        .padding(start = 20.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = stringResource(R.string.session_skills_header_installed),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = stringResource(R.string.session_skills_header_installed).uppercaseForDisplay(),
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.76f),
                         fontWeight = FontWeight.Medium,
-                        letterSpacing = 0.5.sp,
+                        letterSpacing = 0.6.sp,
                     )
                     Spacer(modifier = Modifier.weight(1f))
                     // Enable/Disable All operate on the FILTERED subset so a
@@ -235,11 +235,11 @@ fun SessionSkillsSheet(
                 if (filteredSkills.isEmpty()) {
                     Text(
                         text = stringResource(R.string.skills_search_no_match, searchQuery),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 32.dp, vertical = 24.dp),
+                            .padding(horizontal = 20.dp, vertical = 24.dp),
                     )
                 } else {
                     SettingsSection(
@@ -308,23 +308,29 @@ private fun EmptySkillsCard() {
                 .fillMaxWidth()
                 .padding(vertical = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            // Paper empty state: one 32dp glyph at 22%, a 14.5sp line, a 11.5sp
+            // hint. The 36dp glyph at 30% plus bodyMedium/bodySmall put three
+            // different ramps in a 32dp column.
             Icon(
-                AppIcons.Description,
+                AppIcons.Extension,
                 contentDescription = null,
-                modifier = Modifier.size(36.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                modifier = Modifier.size(32.dp),
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f),
             )
             Text(
                 stringResource(R.string.session_skills_empty_title),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 stringResource(R.string.session_skills_empty_subtitle),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                fontSize = 11.5.sp,
+                lineHeight = 16.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
         }
     }

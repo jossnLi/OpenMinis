@@ -47,9 +47,10 @@ import androidx.compose.ui.unit.sp
 import com.openminis.app.R
 import com.openminis.app.data.repository.MCPRepository
 import com.openminis.app.i18n.uppercaseForDisplay
-import com.openminis.app.ui.components.DialogTextField
 import com.openminis.app.ui.components.MinisTextButton
+import com.openminis.app.ui.settings.SettingsHairline
 import com.openminis.app.ui.settings.SettingsRow
+import com.openminis.app.ui.settings.SettingsSearchField
 import com.openminis.app.ui.settings.SettingsSection
 import com.openminis.app.ui.settings.SettingsSwitch
 
@@ -149,15 +150,12 @@ fun SessionMcpsSheet(
             if (servers.isEmpty()) {
                 EmptyMcpsCard()
             } else {
-                DialogTextField(
+                // Paper search field, as on the Skills sheet.
+                SettingsSearchField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     placeholder = stringResource(R.string.mcps_search_placeholder),
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .padding(top = 12.dp),
+                    modifier = Modifier.padding(top = 8.dp),
                 )
                 // Same header row as the Skills sheet: section label on the
                 // left, Enable All / Disable All (on the filtered rows) on the
@@ -166,15 +164,15 @@ fun SessionMcpsSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 16.dp)
-                        .padding(start = 32.dp, end = 8.dp),
+                        .padding(start = 20.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = stringResource(R.string.mcp_section_servers).uppercaseForDisplay(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.76f),
                         fontWeight = FontWeight.Medium,
-                        letterSpacing = 0.5.sp,
+                        letterSpacing = 0.6.sp,
                     )
                     Spacer(modifier = Modifier.weight(1f))
                     MinisTextButton(
@@ -198,11 +196,11 @@ fun SessionMcpsSheet(
                 if (filteredServers.isEmpty()) {
                     Text(
                         text = stringResource(R.string.mcps_search_no_match, searchQuery),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 32.dp, vertical = 24.dp),
+                            .padding(horizontal = 20.dp, vertical = 24.dp),
                     )
                 } else {
                     SettingsSection(
@@ -334,10 +332,10 @@ private fun SessionMcpDetail(server: MCPRepository.MCPServerConfig) {
         if (headerNames.isNotEmpty() || envNames.isNotEmpty()) {
             Text(
                 text = stringResource(R.string.session_mcp_detail_values_hidden),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 8.dp),
+                fontSize = 11.5.sp,
                 lineHeight = 16.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
             )
         }
         Spacer(modifier = Modifier.padding(bottom = 24.dp))
@@ -363,20 +361,20 @@ private fun McpDetailRow(
                     Modifier
                 },
             )
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
         Text(
             label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 11.5.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
         )
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(3.dp))
         val text: @Composable () -> Unit = {
             Text(
                 value,
-                style = MaterialTheme.typography.bodyMedium.let {
-                    if (monospace) it.copy(fontFamily = FontFamily.Monospace, fontSize = 13.sp) else it
-                },
+                fontSize = 14.5.sp,
+                lineHeight = 20.sp,
+                fontFamily = if (monospace) FontFamily.Monospace else FontFamily.Default,
                 color = MaterialTheme.colorScheme.onSurface,
             )
         }
@@ -390,26 +388,22 @@ private fun McpDetailText(text: String, monospace: Boolean = false) {
     SelectionContainer {
         Text(
             text,
-            style = MaterialTheme.typography.bodyMedium.let {
-                if (monospace) it.copy(fontFamily = FontFamily.Monospace, fontSize = 13.sp) else it
-            },
+            fontSize = 14.5.sp,
+            lineHeight = 20.sp,
+            fontFamily = if (monospace) FontFamily.Monospace else FontFamily.Default,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 12.dp),
         )
     }
 }
 
+/** The shared 7.5% ink hairline; `outlineVariant` at 50% was a border colour
+ *  used as a crease and read darker than the card's own edge. */
 @Composable
 private fun McpDetailDivider() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 14.dp, end = 14.dp)
-            .height(0.5.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-    )
+    SettingsHairline(startInset = 12.dp)
 }
 
 private fun copyMcpUrl(context: Context, url: String) {
@@ -432,23 +426,28 @@ private fun EmptyMcpsCard() {
                 .fillMaxWidth()
                 .padding(vertical = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            // Hub, like Settings → MCP: the empty state names the thing, not a
+            // dashboard panel.
             Icon(
-                AppIcons.Dashboard,
+                AppIcons.Hub,
                 contentDescription = null,
-                modifier = Modifier.size(36.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                modifier = Modifier.size(32.dp),
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f),
             )
             Text(
                 stringResource(R.string.session_mcps_empty_title),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 stringResource(R.string.session_mcps_empty_subtitle),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                fontSize = 11.5.sp,
+                lineHeight = 16.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
         }
     }

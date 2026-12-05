@@ -1,7 +1,6 @@
 package com.openminis.app.ui.chat
 
 import com.openminis.app.ui.theme.AppIcons
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,8 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import android.content.Context
 import com.openminis.app.R
 import com.openminis.app.data.repository.MemoryRepository
+import com.openminis.app.ui.settings.SettingsHairline
 import com.openminis.app.ui.settings.SettingsSection
 import com.openminis.app.ui.settings.SettingsValueRow
 import kotlinx.coroutines.delay
@@ -347,8 +347,13 @@ private fun ListBody(
 
 /**
  * Row for a single memory tool call. Distinct from [SettingsValueRow] because
- * the body needs three lines: title, op-type pill, and a monospace preview of
- * the keywords / content the tool wrote or read.
+ * the body needs the op type and a monospace preview of what the tool wrote or
+ * read.
+ *
+ * [T-chat-paper-sheet] Paper row: 14.5sp title, one 11.5sp monospace line
+ * (`memory_write · …`) instead of a primary-tinted pill, chevron at 38% ink,
+ * and the shared 7.5% hairline. The pill carried the app's only blue chip in a
+ * sheet whose every other row is ink on paper.
  */
 @Composable
 private fun MemoryToolRow(
@@ -357,61 +362,50 @@ private fun MemoryToolRow(
     showDivider: Boolean,
 ) {
     val opLabel = if (record.isWrite) "memory_write" else "memory_get"
-    val opColor = MaterialTheme.colorScheme.primary
+    val detail = if (record.preview.isNotEmpty()) "$opLabel · ${record.preview}" else opLabel
 
-    Column(modifier = Modifier.clickable(onClick = onClick)) {
+    Column {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.Top,
+                .clickable(onClick = onClick)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 Text(
                     record.title,
-                    style = MaterialTheme.typography.bodyLarge,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    lineHeight = 18.sp,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                Box(
-                    modifier = Modifier
-                        .background(
-                            color = opColor.copy(alpha = 0.15f),
-                            shape = RoundedCornerShape(4.dp),
-                        )
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        opLabel,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium,
-                        fontFamily = FontFamily.Monospace,
-                        color = opColor,
-                    )
-                }
-                if (record.preview.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        record.preview,
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                Text(
+                    detail,
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
+            Spacer(modifier = Modifier.width(8.dp))
+            Icon(
+                imageVector = AppIcons.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                modifier = Modifier.size(16.dp),
+            )
         }
 
         if (showDivider) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 14.dp, end = 14.dp)
-                    .height(0.5.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-            )
+            SettingsHairline(startInset = 12.dp)
         }
     }
 }

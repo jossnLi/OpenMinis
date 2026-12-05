@@ -148,9 +148,15 @@ fun StandardChatSheetHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 6.dp, top = 12.dp, bottom = 8.dp),
+            .padding(start = if (leadingAction == null) 20.dp else 2.dp, end = 6.dp, top = 12.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // A detail page puts its back arrow on the leading edge, the same place
+        // Settings detail pages put theirs; the title then starts after it
+        // instead of on the sheet's 20dp text edge.
+        if (leadingAction != null) {
+            leadingAction()
+        }
         Text(
             text = title,
             fontSize = 19.sp,
@@ -158,11 +164,10 @@ fun StandardChatSheetHeader(
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = if (leadingAction == null) 0.dp else 8.dp),
         )
-        if (leadingAction != null) {
-            leadingAction()
-        }
         IconButton(
             onClick = onDismiss,
             modifier = Modifier.size(40.dp),

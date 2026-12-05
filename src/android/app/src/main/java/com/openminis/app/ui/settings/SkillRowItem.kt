@@ -1,11 +1,9 @@
 package com.openminis.app.ui.settings
 
 import com.openminis.app.ui.theme.AppIcons
-import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,8 +21,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.openminis.app.data.repository.SkillRepository
 
 /**
@@ -66,34 +66,45 @@ fun SkillRowItem(
                         else -> Modifier
                     },
                 )
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         name,
-                        style = MaterialTheme.typography.bodyLarge,
+                        // [T-chat-paper-sheet] Row copy on the same ramp as
+                        // every other settings row — bodyLarge (16sp) was a
+                        // card title sitting among 14.5sp rows.
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        lineHeight = 18.sp,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
-                    val (badgeIcon, badgeColor) = sourceIconAndColor(importSource)
+                    // [T-chat-paper-sheet] One ink for the source mark, as
+                    // everywhere else in settings: the four iOS hues (blue /
+                    // orange / green / purple) were the last colours on a
+                    // monochrome card, and the glyph shape already says where
+                    // the skill came from.
+                    val (badgeIcon, _) = sourceIconAndColor(importSource)
                     Spacer(modifier = Modifier.width(6.dp))
                     Icon(
                         imageVector = badgeIcon,
                         contentDescription = null,
-                        tint = badgeColor,
-                        modifier = Modifier.size(14.dp),
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                        modifier = Modifier.size(16.dp),
                     )
                 }
                 if (description.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.5.sp,
+                        lineHeight = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -111,20 +122,14 @@ fun SkillRowItem(
                 Icon(
                     AppIcons.KeyboardArrowRight,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
 
         if (showDivider) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 14.dp, end = 14.dp)
-                    .height(0.5.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-            )
+            SettingsHairline(startInset = 12.dp)
         }
     }
 }
