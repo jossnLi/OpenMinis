@@ -97,7 +97,7 @@ fun MCPIntegrationsScreen(
                     contentDescription = stringResource(R.string.mcp_add),
                     // [T-paper-icons] Same ink as the glyphs inside the cards;
                     // the default onSurfaceVariant read lighter than the rows.
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                    tint = MaterialTheme.colorScheme.onSurface,
                 )
             }
         },

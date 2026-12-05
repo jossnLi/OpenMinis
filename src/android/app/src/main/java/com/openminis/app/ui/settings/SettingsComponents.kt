@@ -194,7 +194,13 @@ private fun SettingsTopBar(
                     } else {
                         Text(
                             text = title,
-                            fontSize = 16.sp,
+                            // [T-paper-topbar-scale] 18sp, not 16: at 16 the
+                            // 24dp back arrow and the top-bar actions carried
+                            // more mass than the title, so the bar read as
+                            // "small text, big icons". 18sp puts the label at
+                            // the same size class as its two glyphs; the icons
+                            // stay 24dp and never grow past it.
+                            fontSize = 18.sp,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = (-0.22).sp,
                             color = MaterialTheme.colorScheme.onSurface,

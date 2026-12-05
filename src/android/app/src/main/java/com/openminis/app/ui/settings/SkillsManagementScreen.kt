@@ -7,7 +7,6 @@ import com.openminis.app.ui.components.MinisAlertDialog
 import com.openminis.app.ui.components.MinisButton
 import com.openminis.app.ui.components.MinisTextButton
 import com.openminis.app.ui.components.DialogTextField
-import com.openminis.app.ui.components.MinisTextButton
 
 import android.net.Uri
 import android.widget.Toast
@@ -156,7 +155,9 @@ fun SkillsManagementScreen(
                     Icon(
                         AppIcons.Sort,
                         contentDescription = stringResource(R.string.filebrowser_sort_by),
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                        // [T-paper-topbar-scale] Full ink, like the back arrow
+                        // on the same bar: at 72% the two ends disagreed.
+                        tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
                 com.openminis.app.ui.components.MinisMenu(
@@ -213,7 +214,7 @@ fun SkillsManagementScreen(
                 Icon(
                     AppIcons.Add,
                     contentDescription = stringResource(R.string.skill_add),
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                    tint = MaterialTheme.colorScheme.onSurface,
                 )
             }
         },
