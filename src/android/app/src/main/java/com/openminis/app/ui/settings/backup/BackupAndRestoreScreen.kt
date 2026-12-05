@@ -1649,6 +1649,18 @@ internal fun RestoreSourceRow(
                 }
             }
             trailing?.invoke()
+            // A tappable row says so. Without this, "Upload File" and
+            // "Choose from Server…" were the only rows in Settings that opened
+            // something and gave no sign of it.
+            if (enabled) {
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    AppIcons.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
         if (showDivider) {
             SettingsHairline(startInset = 16.dp)

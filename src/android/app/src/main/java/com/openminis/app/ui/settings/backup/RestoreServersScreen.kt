@@ -20,6 +20,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.openminis.app.R
 import com.openminis.app.ui.settings.SettingsScaffold
 import com.openminis.app.ui.settings.SettingsSection
+import com.openminis.app.ui.settings.SettingsRow
 
 /**
  * [T-android-restore-server-list] The servers you can RESTORE FROM.
@@ -104,17 +105,15 @@ fun RestoreServersScreen(
             footer = stringResource(R.string.backup_restore_servers_footer),
         ) {
             remotes.forEach { r ->
-                RestoreSourceRow(
-                    icon = AppIcons.Cloud,
-                    label = r.name,
+                SettingsRow(
+                    title = r.name,
                     subtitle = stringResource(
                         R.string.backup_server_row,
                         r.backend.uppercase(),
                         r.path.trimStart('/'),
                     ),
-                    enabled = true,
+                    icon = AppIcons.Cloud,
                     onClick = { onPickServer(r.name) },
-                    showDivider = true,
                     trailing = {
                         IconButton(onClick = {
                             vm.clearError()
@@ -132,10 +131,9 @@ fun RestoreServersScreen(
             // ALWAYS last, present in both states. With no servers it is the
             // only row, which is exactly the affordance the old empty dialog
             // withheld.
-            RestoreSourceRow(
+            SettingsRow(
+                title = stringResource(R.string.backup_dest_add_server),
                 icon = AppIcons.Add,
-                label = stringResource(R.string.backup_dest_add_server),
-                enabled = true,
                 onClick = { adding = true },
                 showDivider = false,
             )
