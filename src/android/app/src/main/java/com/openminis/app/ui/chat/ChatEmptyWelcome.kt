@@ -20,6 +20,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -46,14 +48,17 @@ internal fun ChatEmptyWelcome(
     modifier: Modifier = Modifier,
     onPick: (String) -> Unit,
 ) {
-    // [UI-1204-paper] Starters carry no per-tile accent. Four colour-coded
-    // glyphs (blue/teal/orange/purple) were the last saturated element on the
-    // first screen of a chat; the labels already say what each one does, so the
-    // tint only restated the category in a palette the rest of the app no
-    // longer uses. One warm-ink glyph at the same 72% as every settings row.
+    // [UI-1206-starter-chips] One hue per suggestion, as a small gradient chip
+    // with the glyph knocked out in white — the ChatGPT-starters reading the
+    // user asked for: blue = document, violet = code, amber = weighing options,
+    // green = files. The chip is the only container colour on the screen, and
+    // the tile itself stays paper (4% wash + hairline), so the page keeps its
+    // face while the four entries finally read as four different things.
     data class Starter(
         val labelRes: Int,
         val icon: ImageVector,
+        val from: Color,
+        val to: Color,
     )
 
     // [UI-1205-starters] Glyphs picked for the sentence on the tile, not for
@@ -61,15 +66,15 @@ internal fun ChatEmptyWelcome(
     // annotated, so EditNote's pencil was the wrong verb), angle brackets (the
     // plain "code" mark — Terminal's filled frame carried a console window that
     // read as a desktop app), a two-column table (options laid side by side),
-    // and the folder itself. Terminal/Scale/EditNote also stacked 3–5 strokes
-    // into 20dp, which is where their texture drifted from the settings rows.
+    // and the folder itself.
     val starters = listOf(
-        Starter(R.string.chat_empty_starter_1, AppIcons.TextSnippet),
-        Starter(R.string.chat_empty_starter_2, AppIcons.Code),
-        Starter(R.string.chat_empty_starter_3, AppIcons.TableChart),
-        Starter(R.string.chat_empty_starter_4, AppIcons.Folder),
+        Starter(R.string.chat_empty_starter_1, AppIcons.TextSnippet, Color(0xFF8FB4FF), Color(0xFF3D6FE0)),
+        Starter(R.string.chat_empty_starter_2, AppIcons.Code, Color(0xFFB59BFF), Color(0xFF6742E0)),
+        Starter(R.string.chat_empty_starter_3, AppIcons.TableChart, Color(0xFFFFC978), Color(0xFFE07B1F)),
+        Starter(R.string.chat_empty_starter_4, AppIcons.Folder, Color(0xFF6FE0BE), Color(0xFF0E9B78)),
     )
     val tileShape = RoundedCornerShape(16.dp)
+    val chipShape = RoundedCornerShape(9.dp)
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -123,17 +128,30 @@ internal fun ChatEmptyWelcome(
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            imageVector = starter.icon,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-                            // 22dp: the settings rows' icon box. 20dp was one
-                            // step under, and at the settings stroke weight
-                            // (2.4 on a 24 viewport) it read a touch heavy
-                            // beside 12.5sp labels.
-                            modifier = Modifier.size(22.dp),
-                        )
-                        Spacer(Modifier.size(9.dp))
+                        // 28dp chip, 9dp corner: reads as an app-tile mark, not
+                        // as a filled row. Diagonal gradient, so the chip has a
+                        // light source like every other surface on the page.
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(chipShape)
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(starter.from, starter.to),
+                                    ),
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = starter.icon,
+                                contentDescription = null,
+                                tint = Color.White,
+                                // 17dp in a 28dp chip keeps the same optical
+                                // air as a 22dp icon in a 28dp settings row.
+                                modifier = Modifier.size(17.dp),
+                            )
+                        }
+                        Spacer(modifier = Modifier.size(10.dp))
                         Text(
                             text = label,
                             fontSize = 12.5.sp,
