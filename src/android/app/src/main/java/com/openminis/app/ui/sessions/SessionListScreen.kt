@@ -1040,23 +1040,18 @@ fun SessionListScreen(
                             .padding(start = 20.dp, end = 10.dp, top = 10.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // [chats-v2-header] Eyebrow + display title, left aligned.
-                        // The old centred 16sp "Chats" between an 80dp gear slot
-                        // and two actions read as a system navigation bar; the
-                        // v2 language gives the list an editorial masthead so the
-                        // screen has one clear reading start on the left.
+                        // [chats-v2-header] Display title, left aligned. The old
+                        // centred 16sp "Chats" between an 80dp gear slot and two
+                        // actions read as a system navigation bar; the v2 language
+                        // gives the list an editorial masthead so the screen has
+                        // one clear reading start on the left.
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.sessionlist_eyebrow).uppercase(),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 1.5.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                            )
+                            // [chats-v2-header] Title only. The "Minis ·
+                            // On-device" eyebrow above it was removed: the
+                            // masthead reads cleaner with one line, and the
+                            // product name already sits in the app chrome.
                             Text(
                                 text = stringResource(R.string.sessionlist_title),
-                                modifier = Modifier.padding(top = 3.dp),
                                 fontSize = 31.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = (-1.1).sp,
