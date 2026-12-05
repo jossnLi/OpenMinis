@@ -754,7 +754,7 @@ private fun DetailChoiceRow(label: String, selected: Boolean, onClick: () -> Uni
             Icon(
                 imageVector = AppIcons.CheckBox,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.size(20.dp),
             )
         }
@@ -993,13 +993,13 @@ private fun DetailPickerRow(label: String, selected: Boolean, onClick: () -> Uni
                 modifier = Modifier
                     .size(21.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
+                    .background(MaterialTheme.colorScheme.onSurface),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = AppIcons.Check,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
+                    tint = MaterialTheme.colorScheme.surface,
                     modifier = Modifier.size(13.dp),
                 )
             }

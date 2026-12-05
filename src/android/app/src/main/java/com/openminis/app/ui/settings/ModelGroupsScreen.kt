@@ -730,13 +730,13 @@ private fun DefaultSlotPickerRow(label: String, selected: Boolean, onClick: () -
                 modifier = Modifier
                     .size(21.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
+                    .background(MaterialTheme.colorScheme.onSurface),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = AppIcons.Check,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
+                    tint = MaterialTheme.colorScheme.surface,
                     modifier = Modifier.size(13.dp),
                 )
             }

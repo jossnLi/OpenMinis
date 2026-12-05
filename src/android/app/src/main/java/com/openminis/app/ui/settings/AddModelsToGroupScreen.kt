@@ -383,7 +383,9 @@ private fun AddModelsRow(
             },
             contentDescription = null,
             tint = if (selected) {
-                MaterialTheme.colorScheme.primary
+                // Warm ink, not the accent: the tick is a state, and a blue mark
+                // was the only saturated thing on an otherwise monochrome page.
+                MaterialTheme.colorScheme.onSurface
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f)
             },
