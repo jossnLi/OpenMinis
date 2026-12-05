@@ -66,7 +66,6 @@ import com.openminis.app.ui.components.SectionDesign
 import com.openminis.app.ui.components.SectionTextField
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Badge
 import androidx.compose.material3.FloatingActionButton
@@ -1489,8 +1488,14 @@ fun SessionListScreen(
                                     // selected row, or a selected row inside a
                                     // group would show no highlight at all.
                                     rowBackground = when {
+                                        // [chats-v2-selection] The selected row in
+                                        // split view was an accent tint (primary@12%),
+                                        // which put a cool green cast on warm paper.
+                                        // A warm hairline-grey band keeps the row
+                                        // readable as "selected" without leaving the
+                                        // palette.
                                         session.id == selectedSessionId ->
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
                                         inFolder -> Color.Transparent
                                         else -> null
                                     },
@@ -2108,8 +2113,11 @@ private fun SelectionToolbar(
             // top of the home indicator at the old 12dp bottom inset.
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 14.dp),
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(20.dp),
+        // [chats-v2-selectbar] A floating card on paper, not a tonal surface:
+        // the bar reads as the same card language as the rows behind it, and
+        // 20dp matches the menu/sheet corner instead of the old 22.
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         shadowElevation = 10.dp,
     ) {
         Row(
@@ -4032,17 +4040,30 @@ internal fun SessionEditSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(7.dp))
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(
-                        fontSize = 16.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    ),
-                )
+                // [chats-v2-field] Filled 14dp field on paper instead of a
+                // 12dp outlined box: an outline competes with the hairline
+                // dividers behind the sheet and reads as a form control from a
+                // different system.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    BasicTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(
+                            fontSize = 16.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
 
                 Spacer(Modifier.height(18.dp))
 
@@ -4402,9 +4423,12 @@ private fun SessionSearchField(
             ),
             modifier = Modifier
                 .weight(1f)
-                .height(38.dp)
-                .clip(RoundedCornerShape(19.dp))
-                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+                // [chats-v2-search] 44dp pill on the card fill instead of the
+                // old 38dp 5%-ink wash — the wash was tuned for a grey list
+                // and disappears on warm paper.
+                .height(44.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
                 .focusRequester(focusRequester)
                 .padding(horizontal = 14.dp),
             decorationBox = { inner ->
@@ -4416,9 +4440,9 @@ private fun SessionSearchField(
                         imageVector = AppIcons.Search,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(15.dp),
+                        modifier = Modifier.size(16.dp),
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(9.dp))
                     Box(
                         modifier = Modifier.weight(1f),
                         contentAlignment = Alignment.CenterStart,

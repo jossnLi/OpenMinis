@@ -189,10 +189,18 @@ fun MinisMenu(
                     // Mirrors DropdownMenu's content layout: a vertically-scrollable
                     // Column inside the surface (scrollState preserved from the old
                     // DropdownMenu branch so long menus still scroll).
-                    Column(
-                        modifier = Modifier.verticalScroll(scrollState),
-                        content = content,
-                    )
+                    // [chats-v2-menu-density] DropdownMenuItem's touch floor is
+                    // 48dp; the v2 menu rows are 44dp, so the floor is lowered
+                    // for the menu's own content only (the popup is already
+                    // dismissable by tapping outside, so no target is lost).
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.material3.LocalMinimumInteractiveComponentSize provides 40.dp,
+                    ) {
+                        Column(
+                            modifier = Modifier.verticalScroll(scrollState),
+                            content = content,
+                        )
+                    }
                 }
             }
         }
