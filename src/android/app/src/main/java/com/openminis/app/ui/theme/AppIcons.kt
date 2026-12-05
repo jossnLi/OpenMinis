@@ -621,6 +621,25 @@ object AppIcons {
         )
     }
 
+    /**
+     * [UI-1209-summary] "Summarise a document": a bulleted takeaway list, last
+     * line cut short. A sheet with bars says "file"; a short list of points says
+     * "here is what is left after reading it", which is the tile's verb. The
+     * sheet outline is dropped entirely so the mark does not repeat the folder
+     * and table silhouettes next to it.
+     */
+    val SolidSummary: ImageVector by lazy {
+        solid(
+            "SolidSummary",
+            "M4.1 5.6a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0Z",
+            "M4.1 12a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0Z",
+            "M4.1 18.4a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0Z",
+            "M8.6 4.7h9.4a.9.9 0 0 1 0 1.8H8.6a.9.9 0 0 1 0-1.8Z",
+            "M8.6 11.1h9.4a.9.9 0 0 1 0 1.8H8.6a.9.9 0 0 1 0-1.8Z",
+            "M8.6 17.5h5.4a.9.9 0 0 1 0 1.8H8.6a.9.9 0 0 1 0-1.8Z",
+        )
+    }
+
     /** Solid angle brackets — the code mark at its heaviest readable weight. */
     val SolidCode: ImageVector by lazy {
         ImageVector.Builder(

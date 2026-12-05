@@ -63,7 +63,7 @@ internal fun ChatEmptyWelcome(
     // angle brackets (the plain "code" mark), a two-column table (options side
     // by side), and the folder itself.
     val starters = listOf(
-        Starter(R.string.chat_empty_starter_1, AppIcons.SolidDoc, Color(0xFF3B7BE8)),
+        Starter(R.string.chat_empty_starter_1, AppIcons.SolidSummary, Color(0xFF3B7BE8)),
         Starter(R.string.chat_empty_starter_2, AppIcons.SolidCode, Color(0xFF6C4FE0)),
         Starter(R.string.chat_empty_starter_3, AppIcons.SolidTable, Color(0xFFD9822B)),
         Starter(R.string.chat_empty_starter_4, AppIcons.SolidFolder, Color(0xFF0E9B78)),
