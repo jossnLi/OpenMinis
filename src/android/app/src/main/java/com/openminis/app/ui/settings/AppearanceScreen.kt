@@ -3,7 +3,6 @@ package com.openminis.app.ui.settings
 import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.R
 import com.openminis.app.data.repository.AppIconRepository
-import com.openminis.app.ui.components.MinisTextButton
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -62,7 +61,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
@@ -566,25 +564,26 @@ fun AppearanceScreen(
                     prefs.edit().putInt(KEY_FONT_APP_BASE, it).apply()
                 },
             )
-            if (fontsModified) {
-                SectionHairline(inset = 12.dp)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    MinisTextButton(onClick = {
+            // [appearance-paper] The reset used to be a red text button sitting
+            // inside the font card, one hairline under the last slider — the
+            // page's only destructive action, hidden in the middle of the card.
+            // It is the same centred red line on its own card that every other
+            // settings page uses for "start over", and it only exists while
+            // something is actually changed.
+        }
+        if (fontsModified) {
+            SettingsSection {
+                SettingsDestructiveRow(
+                    title = stringResource(R.string.appearance_font_reset),
+                    onClick = {
                         chatInputLevel = 0; messageLevel = 0; appBaseLevel = 0
                         prefs.edit()
                             .putInt(KEY_FONT_CHAT_INPUT, 0)
                             .putInt(KEY_FONT_MESSAGE, 0)
                             .putInt(KEY_FONT_APP_BASE, 0)
                             .apply()
-                    }) {
-                        Text(stringResource(R.string.appearance_font_reset), color = MaterialTheme.colorScheme.error)
-                    }
-                }
+                    },
+                )
             }
         }
 
@@ -682,12 +681,17 @@ fun AppearanceScreen(
                                     ),
                             )
                             if (isSelected) {
+                                // [appearance-paper] The check sat on a hard
+                                // `Color.White` disc — pure white, a shade no
+                                // surface on this page uses, and the one patch
+                                // of it that a dark-mode page would still show
+                                // as white. It is the card colour now.
                                 Box(
                                     modifier = Modifier
                                         .align(Alignment.TopEnd)
                                         .padding(4.dp)
                                         .size(22.dp)
-                                        .background(color = Color.White, shape = CircleShape),
+                                        .background(color = MaterialTheme.colorScheme.surface, shape = CircleShape),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
