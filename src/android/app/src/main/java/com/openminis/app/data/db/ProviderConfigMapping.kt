@@ -109,6 +109,9 @@ fun ProviderConfig.toSnapshot(
             // [T-provider-custom-icon] Without this line the token never reaches
             // the row, and toProviderConfig hands back null on the same save.
             customIcon = inst.customIcon,
+            quotaApiUrl = inst.quotaApiUrl,
+            quotaApiJsonPath = inst.quotaApiJsonPath,
+            quotaApiUnit = inst.quotaApiUnit,
             isEnabled = if (inst.isEnabled) 1 else 0,
             sortOrder = idx,
             createdAt = inst.createdAt,
@@ -241,6 +244,9 @@ fun ProviderConfigSnapshot.toProviderConfig(jsonForBlobs: Json): ProviderConfig 
             appendV1Suffix = row.appendV1Suffix != 0,
             customUserAgent = row.customUserAgent,
             customIcon = row.customIcon,
+            quotaApiUrl = row.quotaApiUrl,
+            quotaApiJsonPath = row.quotaApiJsonPath,
+            quotaApiUnit = row.quotaApiUnit,
             useResponsesAPI = row.useResponsesAPI != 0,
             azureMode = row.azureMode != 0,
             // [GH#68] Safe parse: null (pre-migration rows) or an unknown

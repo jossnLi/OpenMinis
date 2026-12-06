@@ -36,7 +36,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ProviderConfigMetaEntity::class,
         ProviderThinkingRuleEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 abstract class ProviderDatabase : RoomDatabase() {
@@ -122,6 +122,22 @@ abstract class ProviderDatabase : RoomDatabase() {
         }
 
 
+        /**
+         * [T-provider-custom-quota] Add the three balance-endpoint columns the
+         * same save path was dropping: the row could not hold them, so the
+         * custom quota section read back blank on the next recomposition. Pure
+         * additive nullable TEXT ALTERs; null keeps the built-in probe, so a
+         * provider that never touched the section is byte-identical.
+         */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE provider_instances ADD COLUMN quota_api_url TEXT")
+                db.execSQL("ALTER TABLE provider_instances ADD COLUMN quota_api_json_path TEXT")
+                db.execSQL("ALTER TABLE provider_instances ADD COLUMN quota_api_unit TEXT")
+            }
+        }
+
+
         fun getInstance(context: Context): ProviderDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -129,7 +145,7 @@ abstract class ProviderDatabase : RoomDatabase() {
                     ProviderDatabase::class.java,
                     "provider.db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .build()
                     .also { INSTANCE = it }
             }

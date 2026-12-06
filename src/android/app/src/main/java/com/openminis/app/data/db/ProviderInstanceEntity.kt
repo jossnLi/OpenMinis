@@ -39,6 +39,13 @@ data class ProviderInstanceEntity(
     // wrote the file, persisted nothing, and the row redrew the vendor logo with
     // no error to explain it.
     @ColumnInfo(name = "custom_icon") val customIcon: String? = null,
+    // [T-provider-custom-quota] The user's own balance endpoint, three parts as
+    // the UI edits them. Third instance of the same omission: the balance row
+    // read back empty right after being filled in, because the save rebuilt the
+    // instance from this table and the table had nowhere to put them.
+    @ColumnInfo(name = "quota_api_url") val quotaApiUrl: String? = null,
+    @ColumnInfo(name = "quota_api_json_path") val quotaApiJsonPath: String? = null,
+    @ColumnInfo(name = "quota_api_unit") val quotaApiUnit: String? = null,
     @ColumnInfo(name = "is_enabled") val isEnabled: Int = 1,
     @ColumnInfo(name = "sort_order") val sortOrder: Int = 0,
     @ColumnInfo(name = "created_at") val createdAt: Long,
