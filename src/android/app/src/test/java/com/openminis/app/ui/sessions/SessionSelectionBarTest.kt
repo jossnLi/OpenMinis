@@ -23,7 +23,9 @@ class SessionSelectionBarTest {
         .substringAfter("private fun SelectionToolbar(")
         .substringBefore("private fun SelectionAction(")
 
-    private val action: String = src.substringAfter("private fun SelectionAction(")
+    private val action: String = src
+        .substringAfter("private fun SelectionAction(")
+        .substringBefore("// ─── Section Header (matching iOS")
 
     @Test
     fun `the bar is four cells of equal weight`() {
@@ -49,14 +51,12 @@ class SessionSelectionBarTest {
     }
 
     @Test
-    fun `the whole cell is the hit target and the label never wraps`() {
+    fun `the whole cell is the hit target and the icon carries the label`() {
         assertTrue(action.contains(".fillMaxHeight()"))
         assertTrue(action.contains(".clickable(enabled = enabled, onClick = onClick)"))
-        assertTrue(action.contains("maxLines = 1"))
-        assertTrue(action.contains("softWrap = false"))
-        assertTrue("icon 20dp, label 10.5sp, 4dp apart",
-            action.contains("Modifier.size(20.dp)") &&
-                action.contains("fontSize = 10.5.sp") &&
-                action.contains("Spacer(Modifier.height(4.dp))"))
+        assertTrue("icon is 20dp, centred in the cell", action.contains("Modifier.size(20.dp)"))
+        assertTrue("no visible caption under the icon", !action.contains("fontSize = 10.5.sp"))
+        assertTrue("TalkBack still names the action",
+            action.contains("contentDescription = label"))
     }
 }

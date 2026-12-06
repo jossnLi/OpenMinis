@@ -2228,34 +2228,27 @@ private fun SelectionAction(
     modifier: Modifier = Modifier,
     tint: Color = MaterialTheme.colorScheme.onSurface,
 ) {
-    // [T-selectbar-even-cells] The cell — not the icon — is the hit target, so
-    // every action is tappable across its full quarter of the bar and the four
-    // labels sit on quarter centres rather than wherever their glyph widths
-    // happened to put them.
-    Column(
+    // [T-selectbar-icon-only] Icon, no caption.
+    //
+    // The four 10.5sp labels sat 4dp under their icons and made the bar read as
+    // a row of buttons with fine print: the captions were the smallest text on
+    // the screen, they crowded the card's bottom edge, and 导出/移动/置顶 are
+    // short enough that the icons already say them. The cell — not the icon —
+    // stays the hit target, so each action is still tappable across its full
+    // quarter, and the label moves to contentDescription, where TalkBack still
+    // reads it.
+    Box(
         modifier = modifier
             .fillMaxHeight()
             .clip(RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = label,
             tint = if (enabled) tint else tint.copy(alpha = 0.4f),
             modifier = Modifier.size(20.dp),
-        )
-        // 4dp matches the iOS VStack(spacing: 4) this bar mirrors.
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = label,
-            fontSize = 10.5.sp,
-            // One line, always: a wrapped label would make one column taller
-            // than its neighbours and bring the ragged spacing back.
-            maxLines = 1,
-            softWrap = false,
-            color = if (enabled) tint else tint.copy(alpha = 0.4f),
         )
     }
 }
