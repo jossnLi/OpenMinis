@@ -1429,6 +1429,7 @@
 <string name="provider_custom_icon_pick">Choose image</string>
 <string name="provider_custom_icon_replace">Replace</string>
 <string name="provider_custom_icon_reset">Reset</string>
+<string name="provider_custom_icon_error">That image could not be used. Try a different one.</string>
 
 <!-- [T-provider-custom-quota] user-supplied balance endpoint -->
 <string name="provider_quota_custom_section">Balance endpoint</string>

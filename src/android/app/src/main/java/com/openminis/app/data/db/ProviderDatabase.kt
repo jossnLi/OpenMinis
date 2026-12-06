@@ -36,7 +36,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ProviderConfigMetaEntity::class,
         ProviderThinkingRuleEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class ProviderDatabase : RoomDatabase() {
@@ -105,6 +105,23 @@ abstract class ProviderDatabase : RoomDatabase() {
         }
 
 
+        /**
+         * [T-provider-custom-icon] Add the provider-icon column. Same class of
+         * bug as MIGRATION_2_3 one version earlier: `ProviderInstance.customIcon`
+         * existed only on the JSON model, so `persistToDbAndMirror` rebuilt the
+         * instance from this table, found no column, and handed back
+         * `customIcon = null` on the very save that was supposed to store it —
+         * the picked image stayed on disk, the row kept drawing the vendor logo,
+         * and nothing failed. Pure additive nullable TEXT ALTER; existing rows
+         * read as null → official mark, no rewrite, no provider drop.
+         */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE provider_instances ADD COLUMN custom_icon TEXT")
+            }
+        }
+
+
         fun getInstance(context: Context): ProviderDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -112,7 +129,7 @@ abstract class ProviderDatabase : RoomDatabase() {
                     ProviderDatabase::class.java,
                     "provider.db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { INSTANCE = it }
             }

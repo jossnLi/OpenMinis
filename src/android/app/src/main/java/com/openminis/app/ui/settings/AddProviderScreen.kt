@@ -1366,6 +1366,14 @@ internal fun ProviderIconSetting(
                 // does not leave orphans behind in filesDir.
                 com.openminis.app.data.provider.ProviderIconStore.delete(context, token)
                 onTokenChange(saved)
+            } else {
+                // A pick that decodes to nothing used to return silently, which
+                // reads as "the button did nothing". Say so instead.
+                android.widget.Toast.makeText(
+                    context,
+                    context.getString(R.string.provider_custom_icon_error),
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
             }
         }
     }

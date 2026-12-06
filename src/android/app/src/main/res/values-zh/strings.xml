@@ -1335,6 +1335,7 @@
 <string name="provider_custom_icon_pick">选择图片</string>
 <string name="provider_custom_icon_replace">更换</string>
 <string name="provider_custom_icon_reset">恢复默认</string>
+<string name="provider_custom_icon_error">这张图片无法使用，请换一张。</string>
 
 <!-- [T-provider-custom-quota] user-supplied balance endpoint -->
 <string name="provider_quota_custom_section">额度接口</string>

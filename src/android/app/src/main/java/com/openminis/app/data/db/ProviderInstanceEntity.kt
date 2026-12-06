@@ -31,6 +31,14 @@ data class ProviderInstanceEntity(
     @ColumnInfo(name = "image_endpoint_mode") val imageEndpointMode: String? = null,
     @ColumnInfo(name = "image_endpoint_resolved") val imageEndpointResolved: String? = null,
     @ColumnInfo(name = "custom_user_agent") val customUserAgent: String? = null,
+    // [T-provider-custom-icon] Path relative to filesDir ("custom-icons/<uuid>.png"),
+    // null → official brand mark. Added in provider.db v5 for the same reason
+    // image_endpoint_mode was added in v3: the JSON model carried the value but
+    // the row did not, so every save→load round-trip reset it. There the symptom
+    // was a picker snapping back to Auto; here it was worse — picking an image
+    // wrote the file, persisted nothing, and the row redrew the vendor logo with
+    // no error to explain it.
+    @ColumnInfo(name = "custom_icon") val customIcon: String? = null,
     @ColumnInfo(name = "is_enabled") val isEnabled: Int = 1,
     @ColumnInfo(name = "sort_order") val sortOrder: Int = 0,
     @ColumnInfo(name = "created_at") val createdAt: Long,
