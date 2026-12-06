@@ -331,6 +331,7 @@
     <string name="soul_personality_footer">Edited as the Markdown body of SOUL.md. Length cap is language-aware: Chinese ≤ 1600 characters OR English ≤ 1000 words (the rule is picked by the majority language). Over-limit bodies are rejected on save and ignored at prompt-build time.</string>
     <string name="soul_field_name">Name</string>
     <string name="soul_field_style">Style</string>
+    <string name="soul_field_style_hint">e.g. Warm, direct, opinionated</string>
     <string name="soul_field_lang">Language</string>
     <string name="soul_lang_auto">Auto</string>
     <string name="soul_lang_zh">中文</string>

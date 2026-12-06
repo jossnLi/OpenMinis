@@ -336,30 +336,41 @@ fun SoulSettingsScreen(onBack: () -> Unit) {
         SettingsSection(
             header = stringResource(R.string.soul_section_identity),
         ) {
-            // [T-settings-field-row] Name and style are label–value rows now.
-            // Two stacked outlined boxes with floating labels read as a form
-            // bolted onto the section; as rows they sit on the same card rhythm
-            // as every other setting, with no border to compete with the
-            // language row below them.
-            Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                SectionTextField(
-                    rowLabel = stringResource(R.string.soul_field_name),
-                    value = name,
-                    onValueChange = { name = it },
-                    singleLine = true,
-                )
-                // Emoji field intentionally removed — identity emoji is
-                // locked to ✨; only name / style / lang are editable.
-                SectionTextField(
-                    rowLabel = stringResource(R.string.soul_field_style),
-                    value = style,
-                    onValueChange = { style = it },
-                    singleLine = true,
-                )
-                Spacer(Modifier.height(6.dp))
-                LangPicker(lang = lang, onLangChange = { lang = it })
-                Spacer(Modifier.height(4.dp))
-            }
+            // [T-settings-field-row] Name and style are label–value rows, not
+            // stacked outlined boxes: two bordered inputs read as a form bolted
+            // onto a page of rows.
+            //
+            // [T-soul-identity-rhythm] The block used to be a Column with its
+            // own 4dp padding, no separators, and a language mini-form dropped
+            // into the middle of it (13sp caption 4dp from the card edge, three
+            // equal buttons 8dp apart, the chosen one filled with primary). Three
+            // different gutters and one saturated block inside a 358dp card is
+            // what made the section look assembled rather than drawn. It is now
+            // one column of 52dp rows on 12dp gutters with hairline creases
+            // between them, and the language choice is a trailing control on the
+            // same baseline as the two values above it.
+            SectionTextField(
+                rowLabel = stringResource(R.string.soul_field_name),
+                value = name,
+                onValueChange = { name = it },
+                singleLine = true,
+                placeholder = SOUL_NAME_PLACEHOLDER,
+            )
+            SettingsHairline()
+            // Emoji field intentionally removed — identity emoji is locked to ✨;
+            // only name / style / lang are editable.
+            SectionTextField(
+                rowLabel = stringResource(R.string.soul_field_style),
+                value = style,
+                onValueChange = { style = it },
+                singleLine = true,
+                // An empty style row drew nothing at all — a 52dp blank strip
+                // between the name and the language row. The hint is the shape
+                // of the answer, not a label, so it sits in the value slot.
+                placeholder = stringResource(R.string.soul_field_style_hint),
+            )
+            SettingsHairline()
+            LangPicker(lang = lang, onLangChange = { lang = it })
         }
 
         SettingsSection(
@@ -744,15 +755,26 @@ private fun soulBodyCountTextAndroid(body: String): String {
     }
 }
 
-/** [T-soul-lang-button-wrap] Side padding of the language buttons. */
-internal val LANG_BUTTON_SIDE_PADDING = 8.dp
+/** Fallback name shown in the empty name row — the identity the page opens with. */
+private const val SOUL_NAME_PLACEHOLDER = "Minis"
 
-@Composable
-private fun LangButtonLabel(label: String) {
-    Text(label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * [T-soul-identity-rhythm] The language choice as the card's third row: field
+ * name on the left, a compact pill track on the right, on the same 52dp rhythm
+ * and 12dp gutters as the name and style rows above it.
+ *
+ * It used to be a mini-form wedged into the card — a 13sp caption 4dp from the
+ * edge, then three equal-width buttons 8dp apart with the selected one filled
+ * with `primary`. That was the only saturated block on a page made of paper,
+ * it started 4dp off the gutter every other row uses, and its three weights
+ * (caption / buttons / rows) is what the section looked assembled from parts.
+ *
+ * The track and pill copy [SettingsSegmented]'s tokens — 5.5% ink track,
+ * `surfaceContainerHigh` pill, its own hairline — so the two segmented controls
+ * in the app are visibly the same control. Only the sizing differs: segments
+ * are as wide as their labels instead of equal thirds of the card, because a
+ * 13dp-high choice does not need 290dp of width to be understood.
+ */
 @Composable
 private fun LangPicker(lang: String, onLangChange: (String) -> Unit) {
     val options = listOf(
@@ -760,41 +782,76 @@ private fun LangPicker(lang: String, onLangChange: (String) -> Unit) {
         "zh" to stringResource(R.string.soul_lang_zh),
         "en" to stringResource(R.string.soul_lang_en),
     )
-    val current = options.firstOrNull { it.first == lang } ?: options.first()
-    var expanded by remember { mutableStateOf(false) }
-    // Render the picker as a simple labeled row of buttons. Three options
-    // (auto / Chinese / English) fit comfortably without a dropdown — avoids
-    // depending on material3 ExposedDropdownMenu, which has a fragile
-    // alignment story across compose versions.
-    Column(modifier = Modifier.fillMaxWidth()) {
+    val selectedIndex = options.indexOfFirst { it.first == lang }.coerceAtLeast(0)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(
             text = stringResource(R.string.soul_field_lang),
-            fontSize = 13.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+            maxLines = 1,
+            // Same 92dp name column as [SectionLabelFieldRow], so the three
+            // rows' values start on one vertical line even though only this one
+            // has a control instead of text.
+            modifier = Modifier.width(92.dp),
         )
-        // [T-soul-lang-button-wrap] Three equal-width buttons leave little room
-        // once the default 24dp side padding is taken: on narrow phones
-        // "English" broke mid-word ("Englis" / "h"). Keep labels on one line
-        // and use a tighter side padding.
-        val padding = PaddingValues(horizontal = LANG_BUTTON_SIDE_PADDING, vertical = 8.dp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            options.forEach { (key, label) ->
-                if (key == current.first) {
-                    MinisButton(
-                        onClick = { onLangChange(key) },
-                        modifier = Modifier.weight(1f),
-                        contentPadding = padding,
-                    ) { LangButtonLabel(label) }
-                } else {
-                    MinisOutlinedButton(
-                        onClick = { onLangChange(key) },
-                        modifier = Modifier.weight(1f),
-                        contentPadding = padding,
-                    ) { LangButtonLabel(label) }
+        // Content-width track, pushed to the right edge: equal thirds of the row
+        // would stretch a 13sp choice across 230dp, and the card already has a
+        // full-width segmented control elsewhere ([SettingsSegmented]); this one
+        // is a value, sized like one.
+        Spacer(Modifier.weight(1f))
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.055f))
+                .padding(3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            options.forEachIndexed { index, (key, label) ->
+                val selected = index == selectedIndex
+                Box(
+                    modifier = Modifier
+                        .height(30.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .then(
+                            if (selected) {
+                                Modifier
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                    .border(
+                                        width = 0.5.dp,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                                        shape = RoundedCornerShape(8.dp),
+                                    )
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .clickable { onLangChange(key) }
+                        .padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 13.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.95f)
+                        },
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
     }
-    expanded // suppress unused-var warning
 }
