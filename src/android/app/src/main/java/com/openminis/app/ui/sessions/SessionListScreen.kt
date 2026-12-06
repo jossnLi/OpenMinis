@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -2122,82 +2123,98 @@ private fun SelectionToolbar(
     modifier: Modifier = Modifier,
 ) {
     var showExportMenu by remember { mutableStateOf(false) }
-    Surface(
+    // [T-selectbar-even-cells] Four equal cells, one inset, no rule between
+    // them.
+    //
+    // It used to be `Arrangement.SpaceEvenly` over four actions *plus* a 0.5dp
+    // divider, so the divider ate a slot and the four icons landed at uneven
+    // intervals (214 / 195 / 180dp apart at 390dp wide) — nothing in the bar
+    // shared a gutter with anything else. The divider was also the only
+    // asymmetry in a row of four equally-sized actions: it pushed 删除 away
+    // from the group it belongs to and made the right end read as a different
+    // control. The red tint already says "destructive" on its own.
+    //
+    // iOS is `HStack(spacing: 0)` with `.frame(maxWidth: .infinity)` per cell —
+    // equal columns, no rule — which is what this now is.
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            // [T-mainflow-p13] Clear the gesture bar: the bar used to sit on
-            // top of the home indicator at the old 12dp bottom inset.
+            // The gesture inset belongs outside the card: padding it inside
+            // the Surface stretched the white card down into the home
+            // indicator instead of lifting the card off it.
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        shape = RoundedCornerShape(20.dp),
-        // [chats-v2-selectbar] A floating card on paper, not a tonal surface:
-        // the bar reads as the same card language as the rows behind it, and
-        // 20dp matches the menu/sheet corner instead of the old 22.
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shadowElevation = 10.dp,
+            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .padding(horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceEvenly,
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            // [chats-v2-selectbar] A floating card on paper, not a tonal surface:
+            // the bar reads as the same card language as the rows behind it, and
+            // 20dp matches the menu/sheet corner instead of the old 22.
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shadowElevation = 10.dp,
         ) {
-            // Export (menu of JSON / Plain Text)
-            Box {
-                SelectionAction(
-                    icon = AppIcons.Share,
-                    label = stringResource(R.string.sessionlist_export),
-                    enabled = selectedCount > 0,
-                    onClick = { showExportMenu = true },
-                )
-                DropdownMenu(expanded = showExportMenu, onDismissRequest = { showExportMenu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.sessionlist_export_json)) },
-                        onClick = {
-                            showExportMenu = false
-                            onExport(com.openminis.app.share.SessionExporter.Format.JSON)
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.sessionlist_export_plain)) },
-                        onClick = {
-                            showExportMenu = false
-                            onExport(com.openminis.app.share.SessionExporter.Format.PLAIN_TEXT)
-                        },
-                    )
-                }
-            }
-
-            SelectionAction(
-                icon = AppIcons.DriveFileMove,
-                label = stringResource(R.string.group_move_action),
-                enabled = selectedCount > 0,
-                onClick = onMove,
-            )
-
-            SelectionAction(
-                icon = AppIcons.PushPin,
-                label = stringResource(R.string.sessionlist_pin),
-                enabled = selectedCount > 0,
-                onClick = onPin,
-            )
-
-            // Divider, then the destructive action stands apart on the right.
-            Box(
+            Row(
                 modifier = Modifier
-                    .width(0.5.dp)
-                    .height(24.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant),
-            )
-            SelectionAction(
-                icon = AppIcons.Delete,
-                label = stringResource(R.string.delete),
-                enabled = selectedCount > 0,
-                onClick = onDelete,
-                tint = if (selectedCount > 0) MaterialTheme.colorScheme.error else Color.Gray,
-            )
+                    .fillMaxWidth()
+                    .height(56.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // Export (menu of JSON / Plain Text)
+                Box(modifier = Modifier.weight(1f)) {
+                    SelectionAction(
+                        icon = AppIcons.Share,
+                        label = stringResource(R.string.sessionlist_export),
+                        enabled = selectedCount > 0,
+                        onClick = { showExportMenu = true },
+                        // The menu needs a Box anchor, so this cell can't take
+                        // the weight itself; it fills the weighted Box instead
+                        // and keeps the same touch area as its three siblings.
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    DropdownMenu(expanded = showExportMenu, onDismissRequest = { showExportMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.sessionlist_export_json)) },
+                            onClick = {
+                                showExportMenu = false
+                                onExport(com.openminis.app.share.SessionExporter.Format.JSON)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.sessionlist_export_plain)) },
+                            onClick = {
+                                showExportMenu = false
+                                onExport(com.openminis.app.share.SessionExporter.Format.PLAIN_TEXT)
+                            },
+                        )
+                    }
+                }
+
+                SelectionAction(
+                    icon = AppIcons.DriveFileMove,
+                    label = stringResource(R.string.group_move_action),
+                    enabled = selectedCount > 0,
+                    onClick = onMove,
+                    modifier = Modifier.weight(1f),
+                )
+
+                SelectionAction(
+                    icon = AppIcons.PushPin,
+                    label = stringResource(R.string.sessionlist_pin),
+                    enabled = selectedCount > 0,
+                    onClick = onPin,
+                    modifier = Modifier.weight(1f),
+                )
+
+                SelectionAction(
+                    icon = AppIcons.Delete,
+                    label = stringResource(R.string.delete),
+                    enabled = selectedCount > 0,
+                    onClick = onDelete,
+                    modifier = Modifier.weight(1f),
+                    tint = if (selectedCount > 0) MaterialTheme.colorScheme.error else Color.Gray,
+                )
+            }
         }
     }
 }
@@ -2208,25 +2225,36 @@ private fun SelectionAction(
     label: String,
     enabled: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     tint: Color = MaterialTheme.colorScheme.onSurface,
 ) {
+    // [T-selectbar-even-cells] The cell — not the icon — is the hit target, so
+    // every action is tappable across its full quarter of the bar and the four
+    // labels sit on quarter centres rather than wherever their glyph widths
+    // happened to put them.
     Column(
-        modifier = Modifier
+        modifier = modifier
+            .fillMaxHeight()
             .clip(RoundedCornerShape(14.dp))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 6.dp),
+            .clickable(enabled = enabled, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = label,
             tint = if (enabled) tint else tint.copy(alpha = 0.4f),
-            modifier = Modifier.size(19.dp),
+            modifier = Modifier.size(20.dp),
         )
-        Spacer(Modifier.height(3.dp))
+        // 4dp matches the iOS VStack(spacing: 4) this bar mirrors.
+        Spacer(Modifier.height(4.dp))
         Text(
             text = label,
             fontSize = 10.5.sp,
+            // One line, always: a wrapped label would make one column taller
+            // than its neighbours and bring the ragged spacing back.
+            maxLines = 1,
+            softWrap = false,
             color = if (enabled) tint else tint.copy(alpha = 0.4f),
         )
     }
