@@ -8765,18 +8765,19 @@ private fun ThinkingLevelBadge(
     onClick: () -> Unit,
 ) {
     val context = LocalContext.current
-    // [T-paper-chat-topbar] Ink, not grey-on-grey: a 9sp label inside an 8%
-    // capsule was a smudge next to the 12sp model line. 10.5sp on a 7.5% wash
-    // reads as a tag; the bulb keeps the same cap-height relationship it has to
-    // the text beside it.
-    val badgeColor = ChatColors.primaryText.copy(alpha = 0.72f)
+    // [T-paper-chat-topbar] The badge is the one control in the bar that changes
+    // how the model behaves, and "High" in quiet ink read as a caption for the
+    // model name rather than a live state. It wears the palette's thinking
+    // family instead: `link` is that same blue at text weight (#007AFF at 10.5sp
+    // lands near 3.7:1 on paper, under the bar for small text), and the wash is
+    // the same hue at 8%, so the pill stays a tag — colour, not a button.
+    val badgeColor = ChatColors.link
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp),
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            // Faint translucent wash (iOS Color.secondary.opacity(0.10)).
-            .background(ChatColors.primaryText.copy(alpha = 0.075f))
+            .background(badgeColor.copy(alpha = 0.08f))
             // Own clickable → consumes the tap, opens the thinking sheet.
             .clickable(onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 1.5.dp),
@@ -8794,7 +8795,7 @@ private fun ThinkingLevelBadge(
             fontSize = 10.5.sp,
             lineHeight = 13.sp,
             fontWeight = FontWeight.Medium,
-            color = badgeColor,
+            color = if (level.isEnabled) badgeColor else badgeColor.copy(alpha = 0.60f),
             maxLines = 1,
         )
     }
