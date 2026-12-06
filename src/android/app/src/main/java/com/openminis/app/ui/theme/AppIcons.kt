@@ -85,8 +85,18 @@ object AppIcons {
     val Chat: ImageVector by lazy { mono("Chat", "M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z") }
     val ChatBubble: ImageVector by lazy { mono("ChatBubble", "M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z") }
     val ChatBubbleOutline: ImageVector by lazy { mono("ChatBubbleOutline", "M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719") }
-    val CheckBox: ImageVector by lazy { mono("CheckBox", "m16 9-5.5 5.5L8 12", "M5,3h14a2,2 0 0,1 2,2v14a2,2 0 0,1 -2,2h-14a2,2 0 0,1 -2,-2v-14a2,2 0 0,1 2,-2Z") }
-    val CheckBoxOutlineBlank: ImageVector by lazy { mono("CheckBoxOutlineBlank", "M5,3h14a2,2 0 0,1 2,2v14a2,2 0 0,1 -2,2h-14a2,2 0 0,1 -2,-2v-14a2,2 0 0,1 2,-2Z") }
+    // [UI-1211-paper-chat] CheckBox draws a ring, not a square box. Everywhere it
+    // appears (model rows, group rows, storage, task lists) it pairs with the
+    // circular RadioButtonUnchecked when nothing is chosen, so a square tick on
+    // the chosen side read as two different controls. The name stays CheckBox
+    // because forty call sites reference it.
+    val CheckBox: ImageVector by lazy {
+        mono("CheckBox", "m7.4 12.3 3.1 3.1 6.1-6.6", "M2,12a10,10 0 1,0 20,0a10,10 0 1,0 -20,0")
+    }
+
+    val CheckBoxOutlineBlank: ImageVector by lazy {
+        mono("CheckBoxOutlineBlank", "M2,12a10,10 0 1,0 20,0a10,10 0 1,0 -20,0")
+    }
     val ChevronRight: ImageVector by lazy { mono("ChevronRight", "m9 18 6-6-6-6") }
     val Circle: ImageVector by lazy { mono("Circle", "M2,12a10,10 0 1,0 20,0a10,10 0 1,0 -20,0") }
     val Close: ImageVector by lazy { mono("Close", "M18 6 6 18", "m6 6 12 12") }
