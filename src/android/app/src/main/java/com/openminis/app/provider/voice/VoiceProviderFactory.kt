@@ -51,6 +51,12 @@ object VoiceProviderFactory {
                 when {
                     normalizedBase.contains("groq.com") ->
                         GroqVoiceProvider(instance.id, custom ?: "https://api.groq.com/openai", apiKey)
+                    // [T-deepseek-voice] DeepSeek's audio lives on the standalone
+                    // /v1/tools/* endpoints, not OpenAI's /v1/audio/* — without
+                    // this route a DeepSeek instance fell through to the generic
+                    // OpenAI provider and 404'd on every read-aloud.
+                    DeepSeekVoiceProvider.matches(normalizedBase) ->
+                        DeepSeekVoiceProvider(instance.id, custom ?: "https://api.deepseek.com", apiKey)
                     normalizedBase.contains("dashscope") ->
                         AlibabaVoiceProvider(instance.id, custom ?: "https://dashscope.aliyuncs.com/compatible-mode", apiKey)
                     // [T-android-zhipu-tts] Zhipu serves voice under
@@ -95,11 +101,16 @@ object VoiceProviderFactory {
                 XAIVoiceProvider(instance.id, custom ?: "https://api.x.ai", apiKey)
 
             // Anthropic — only MiniMax-behind-Anthropic-base serves voice ------
+            // [T-deepseek-voice] DeepSeek also ships an Anthropic-compatible chat
+            // shim (…/anthropic), which is how many users point the app at it;
+            // the audio endpoints sit on the origin either way.
             ProviderType.anthropic ->
-                if (normalizedBase.contains("minimax")) {
-                    MiniMaxVoiceProvider(instance.id, custom ?: "https://api.minimax.io", apiKey)
-                } else {
-                    null
+                when {
+                    normalizedBase.contains("minimax") ->
+                        MiniMaxVoiceProvider(instance.id, custom ?: "https://api.minimax.io", apiKey)
+                    DeepSeekVoiceProvider.matches(normalizedBase) ->
+                        DeepSeekVoiceProvider(instance.id, custom ?: "https://api.deepseek.com", apiKey)
+                    else -> null
                 }
 
             // Native Gemini TTS (generateContent + AUDIO modality, ?key= auth).

@@ -199,6 +199,27 @@ data class VoiceProviderTemplate(
                 ),
                 note = "Enter the API Key from the Volcano Engine new console.",
             ),
+            // [T-deepseek-voice] DeepSeek's own speech APIs (/v1/tools/tts and
+            // /v1/tools/asr) — not the OpenAI-compatible chat surface. Two fixed
+            // TTS voices and no model parameter, so the TTS entries carry the
+            // voice id as their model id (ElevenLabs convention); ASR has a
+            // single display-only entry. Base URL marker "deepseek" also covers
+            // the …/anthropic chat shim.
+            VoiceProviderTemplate(
+                id = "deepseek",
+                name = "DeepSeek",
+                providerType = ProviderType.openAI,
+                baseURL = "https://api.deepseek.com",
+                appendV1 = false,
+                capability = Capability.BOTH,
+                baseURLMarkers = listOf("deepseek"),
+                mockModels = listOf(
+                    asr("deepseek-asr", "DeepSeek ASR (自动识别语言)", "deepseek"),
+                    tts("stella", "Stella (TTS, 女)", "deepseek"),
+                    tts("tide", "Tide (TTS, 男)", "deepseek"),
+                ),
+                note = "DeepSeek speech uses the same API key as chat: 21 languages for recognition (≤120 s per clip), 10 languages for two voices on synthesis.",
+            ),
             VoiceProviderTemplate(
                 id = "xunfei",
                 name = "iFlytek (Xunfei)",

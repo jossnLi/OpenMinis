@@ -9,6 +9,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
@@ -655,6 +656,116 @@ class GeminiVoiceProvider(providerId: String, baseURL: String, apiKey: String?) 
             return wrapPcm16InWav(pcm, sampleRate(mime))
         }
         throw VoiceProviderException.Parse("No audio in Gemini TTS response")
+    }
+}
+
+// -- DeepSeek (ASR + TTS on standalone /v1/tools/* endpoints) ----------------
+
+/**
+ * [T-deepseek-voice] DeepSeek's app-stack APIs, not the OpenAI audio surface:
+ *
+ *  - TTS `POST {origin}/v1/tools/tts`, JSON in, binary WAV (or raw 24 kHz PCM)
+ *    out. No model parameter — the request carries one of two fixed voices,
+ *    `stella` (F) or `tide` (M), and the spoken language follows the text.
+ *  - ASR `POST {origin}/v1/tools/asr`, multipart with a single `file` field
+ *    (16-bit PCM WAV or Ogg Opus, ≤ 8 MiB / 120 s), JSON out with `text` and
+ *    `duration_ms`. No model, no language hint — it auto-detects.
+ *
+ * So the model ENTRY is a display label on the ASR side and a voice id on the
+ * TTS side — the same convention as ElevenLabs, and the reason [VOICES] filters
+ * whatever the picker hands us instead of trusting it as a voice id.
+ *
+ * Deliberately WAV, never the raw-PCM option: the players hand the bytes to
+ * MediaPlayer, which needs a container header to know what it is looking at.
+ */
+class DeepSeekVoiceProvider(providerId: String, baseURL: String, apiKey: String?) :
+    VoiceProvider(providerId, baseURL, apiKey) {
+
+    /**
+     * A DeepSeek instance's chat base is whatever the user configured — the
+     * plain origin, the Anthropic shim (`…/anthropic`), or a `/v1`-suffixed
+     * proxied endpoint — while the audio APIs are absolute from the origin.
+     * Trim those known suffixes, but do NOT collapse to scheme+host: relay
+     * deployments put the API behind a path, and that path is load-bearing.
+     */
+    override fun effectiveBaseURL(): String {
+        var base = super.effectiveBaseURL()
+        for (suffix in listOf("/v1", "/anthropic", "/beta")) {
+            if (base.endsWith(suffix)) base = base.dropLast(suffix.length)
+        }
+        return base.trimEnd('/')
+    }
+
+    override fun voiceOutputEndpointPath() = "/v1/tools/tts"
+    override fun voiceInputEndpointPath() = "/v1/tools/asr"
+    override fun defaultVoiceInputModel() = ASR_ENTRY_ID
+    override fun defaultVoiceOutputModel() = VOICE_STELLA
+    override fun defaultVoiceOutputVoice() = VOICE_STELLA
+
+    override fun buildVoiceOutputRequest(request: VoiceOutputRequest): Request {
+        // Read-aloud passes the entry id as both model and voice; a hand-added
+        // entry may carry neither. Take the first value that is a real voice id
+        // and fall back to the default rather than shipping a bogus voice_id.
+        val voice = request.voice?.takeIf { it in VOICES }
+            ?: request.model?.takeIf { it in VOICES }
+            ?: VOICE_STELLA
+        val body = JSONObject().apply {
+            put("text", request.input)
+            put("voice_id", voice)
+            put("format", "wav")
+            // This path reads assistant answers, which are Markdown: leave the
+            // server's stripping on so "**bold**" is not read out as symbols.
+            put("filter_markdown", true)
+        }
+        val builder = Request.Builder()
+            .url(composedUrlString(voiceOutputEndpointPath()))
+            .post(body.toString().toRequestBody("application/json".toMediaType()))
+        applyVoiceAuth(builder)
+        return builder.build()
+    }
+
+    override fun buildVoiceInputRequest(request: VoiceInputRequest): Request {
+        // Only `file`: there is no model to name and the endpoint auto-detects
+        // the language, so OpenAI's model/language/response_format fields would
+        // be invented parameters.
+        val multipart = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart(
+                "file", "voice.wav",
+                request.audioData.toRequestBody("audio/wav".toMediaType()),
+            )
+            .build()
+        val builder = Request.Builder()
+            .url(composedUrlString(voiceInputEndpointPath()))
+            .post(multipart)
+        applyVoiceAuth(builder)
+        return builder.build()
+    }
+
+    override fun parseVoiceInputResponse(data: ByteArray, request: VoiceInputRequest): VoiceInputResponse {
+        val obj = runCatching { JSONObject(String(data, Charsets.UTF_8)) }.getOrNull()
+            ?: throw VoiceProviderException.Parse("Undecodable DeepSeek ASR response")
+        if (!obj.has("text")) {
+            throw VoiceProviderException.Parse("Unexpected DeepSeek ASR response: ${String(data, Charsets.UTF_8).take(200)}")
+        }
+        return VoiceInputResponse(
+            text = obj.optString("text"),
+            language = request.language,
+            durationSeconds = obj.optLong("duration_ms", -1L).takeIf { it >= 0 }?.div(1000.0),
+        )
+    }
+
+    companion object {
+        const val VOICE_STELLA = "stella"
+        const val VOICE_TIDE = "tide"
+
+        /** ASR has no model choice; the seeded entry id exists to be displayed. */
+        const val ASR_ENTRY_ID = "deepseek-asr"
+
+        private val VOICES = setOf(VOICE_STELLA, VOICE_TIDE)
+
+        /** Base URLs routed here by [VoiceProviderFactory]. */
+        fun matches(normalizedBase: String): Boolean = normalizedBase.contains("deepseek")
     }
 }
 
