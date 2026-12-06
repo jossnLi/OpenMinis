@@ -138,9 +138,11 @@ fun ThinkingRulesSection(
         }
 
         // --- Default (built-in) rules, collapsed ---
+        // [thinking-rules-builtin] 分组头与每条内置规则共用「叠层」这一枚：
+        // 它表达的是「垫在自定义规则下面、不可改」，不是「已加密」。
         SettingsRow(
             title = stringResource(R.string.thinking_rules_default_rules_count, builtIns.size),
-            icon = AppIcons.Lock,
+            icon = AppIcons.LayersStack,
             iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
             onClick = { defaultsExpanded = !defaultsExpanded },
             showChevron = false,
@@ -244,8 +246,10 @@ private fun ThinkingRuleRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (locked) {
+                // [thinking-rules-builtin] 16dp 下也要立得住：同一枚叠层，
+                // 不换第二个隐喻。
                 Icon(
-                    AppIcons.Lock,
+                    AppIcons.LayersStack,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp),
