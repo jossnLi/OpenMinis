@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openminis.app.R
+import com.openminis.app.data.model.ProviderType
 import com.openminis.app.quota.QuotaLevel
 import com.openminis.app.quota.QuotaLowRules
 import com.openminis.app.quota.QuotaPickerHintRules
@@ -246,15 +247,20 @@ fun rememberQuotaLow(isAuthed: Boolean, instanceId: String?, modelId: String?): 
 }
 
 /**
- * Paper palette. A healthy session gets no colour at all — the dot is a mark of
- * state, so "nothing to report" is quiet ink rather than a green light. Only a
- * real problem earns a hue: warm amber for low quota, the paper red for signed
- * out. iOS' #FFCC00 was unreadable on paper anyway (it read as a highlighter).
+ * Paper palette. The healthy dot wears the provider's own brand hue — the same
+ * RGB the model rows and the pickers use — so the line reads "OpenAI · gpt-5"
+ * as one statement instead of a grey speck followed by words. Problems still
+ * outrank identity: warm amber for low quota, the paper red for signed out.
+ * iOS' #FFCC00 was unreadable on paper anyway (it read as a highlighter).
  */
-fun quotaDotColor(isAuthed: Boolean, quotaLow: Boolean): Color = when {
+fun quotaDotColor(
+    isAuthed: Boolean,
+    quotaLow: Boolean,
+    providerType: ProviderType? = null,
+): Color = when {
     !isAuthed -> Color(0xFFB3261E).copy(alpha = 0.85f)
     quotaLow -> Color(0xFFB08A1E)
-    else -> Color(0xFF15140F).copy(alpha = 0.30f)
+    else -> com.openminis.app.ui.components.providerDotColor(providerType)
 }
 
 /**
@@ -273,10 +279,16 @@ fun ModelQuotaStatusDot(
     val entry = entryId?.let { id -> config.modelEntries.find { it.id == id } }
     val low = rememberQuotaLow(isAuthed, entry?.providerInstanceId, entry?.model?.id)
     val lowLabel = if (low) LocalContext.current.getString(R.string.quota_low) else null
+    // The dot names the provider, so it has to know which instance the chat is
+    // on. Resolved here rather than passed in: entryId is the only input that
+    // moves, and a provider switch re-reads config anyway.
+    val providerType = entry?.providerInstanceId?.let { iid ->
+        config.instances.find { it.id == iid }?.providerType
+    }
     androidx.compose.foundation.layout.Box(
         modifier = Modifier
             .size(6.dp)
-            .background(quotaDotColor(isAuthed, low), CircleShape)
+            .background(quotaDotColor(isAuthed, low, providerType), CircleShape)
             .then(if (lowLabel != null) Modifier.semantics { contentDescription = lowLabel } else Modifier),
     )
 }
