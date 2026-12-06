@@ -287,8 +287,13 @@ object UpdateChecker {
         return CheckResult.UpToDate
     }
 
-    /** Public so UI can deep-link users to manual download when GitHub is blocked. */
-    const val RELEASES_URL: String = "https://github.com/OpenMinis/OpenMinis/releases"
+    /**
+     * Public so UI can deep-link users to manual download when GitHub is
+     * blocked. Derived from [BuildConfig.RELEASE_REPO] rather than written out:
+     * a fork that repoints the checker must not keep sending its users to
+     * upstream's download page.
+     */
+    val RELEASES_URL: String get() = "https://github.com/${BuildConfig.RELEASE_REPO}/releases"
 
     /**
      * Stream the APK from [url] into `${cacheDir}/shared/minis-update.apk`,

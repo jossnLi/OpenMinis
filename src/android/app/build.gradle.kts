@@ -63,7 +63,12 @@ android {
         // prerelease flag and cut a tag at its first '-') see them as version
         // 0 and never offer them. UPDATE_CHANNEL is the channel a fresh
         // install starts on; the user can switch to beta in About.
-        buildConfigField("String", "RELEASE_REPO", "\"OpenMinis/OpenMinis\"")
+        //
+        // Points at this fork's own releases, not upstream's: a fork that kept
+        // OpenMinis/OpenMinis here would offer its users upstream APKs signed
+        // with a key this build cannot install over. The releases page link in
+        // UpdateChecker is derived from this value, so it follows along.
+        buildConfigField("String", "RELEASE_REPO", "\"jossnLi/OpenMinis\"")
         buildConfigField("String", "UPDATE_CHANNEL", "\"stable\"")
 
         ndk {
