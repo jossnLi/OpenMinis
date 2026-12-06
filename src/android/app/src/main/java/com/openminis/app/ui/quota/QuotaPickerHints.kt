@@ -264,6 +264,35 @@ fun quotaDotColor(
 }
 
 /**
+ * The provider of the chat's current entry, read straight off the config.
+ *
+ * One source for every accent in the top bar: the status dot and the thinking
+ * badge both name "which provider this session runs on", so they must not be
+ * able to drift apart when the chat switches model.
+ */
+@Composable
+fun rememberActiveProviderType(
+    activeEntryId: kotlinx.coroutines.flow.StateFlow<String?>,
+    providerRepository: com.openminis.app.data.repository.ProviderRepository,
+): ProviderType? {
+    val entryId by activeEntryId.collectAsState()
+    val config by providerRepository.config.collectAsState()
+    return entryId
+        ?.let { id -> config.modelEntries.find { it.id == id } }
+        ?.providerInstanceId
+        ?.let { iid -> config.instances.find { it.id == iid }?.providerType }
+}
+
+/** The provider's own hue for the chat's current entry — the dot's colour. */
+@Composable
+fun rememberProviderAccent(
+    activeEntryId: kotlinx.coroutines.flow.StateFlow<String?>,
+    providerRepository: com.openminis.app.data.repository.ProviderRepository,
+): Color = com.openminis.app.ui.components.providerDotColor(
+    rememberActiveProviderType(activeEntryId, providerRepository),
+)
+
+/**
  * The nav bar dot itself: resolves the chat's current entry (instance +
  * model) here, so a config or quota change redraws only the dot. VoiceOver /
  * TalkBack hear "Quota low" merged into the model row when it is yellow.
@@ -280,11 +309,9 @@ fun ModelQuotaStatusDot(
     val low = rememberQuotaLow(isAuthed, entry?.providerInstanceId, entry?.model?.id)
     val lowLabel = if (low) LocalContext.current.getString(R.string.quota_low) else null
     // The dot names the provider, so it has to know which instance the chat is
-    // on. Resolved here rather than passed in: entryId is the only input that
-    // moves, and a provider switch re-reads config anyway.
-    val providerType = entry?.providerInstanceId?.let { iid ->
-        config.instances.find { it.id == iid }?.providerType
-    }
+    // on — same resolution the thinking badge uses, so the two ends of the
+    // subtitle never disagree.
+    val providerType = rememberActiveProviderType(activeEntryId, providerRepository)
     androidx.compose.foundation.layout.Box(
         modifier = Modifier
             .size(6.dp)

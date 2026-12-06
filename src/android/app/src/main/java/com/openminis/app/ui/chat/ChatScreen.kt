@@ -3086,6 +3086,16 @@ fun ChatScreen(
                                 }
                                 val isGroupBound = selectedGroupId != null
                                 val thinkingLevelBadgeState by viewModel.thinkingLevel.collectAsState()
+                                // The badge wears the dot's hue: both name the
+                                // same thing — which provider this session runs
+                                // on — so one resolution feeds the two ends of
+                                // the line and a provider switch cannot leave
+                                // them out of step.
+                                val providerAccent =
+                                    com.openminis.app.ui.quota.rememberProviderAccent(
+                                        viewModel.activeEntryId,
+                                        providerRepository,
+                                    )
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -3174,6 +3184,7 @@ fun ChatScreen(
                                     ) {
                                         ThinkingLevelBadge(
                                             level = thinkingLevelBadgeState,
+                                            accent = providerAccent,
                                             onClick = { showThinkingLevelSheet = true },
                                         )
                                     }
@@ -8762,22 +8773,29 @@ fun ChatScreen(
 @Composable
 private fun ThinkingLevelBadge(
     level: com.openminis.app.data.model.ThinkingLevel,
+    accent: Color,
     onClick: () -> Unit,
 ) {
     val context = LocalContext.current
     // [T-paper-chat-topbar] The badge is the one control in the bar that changes
     // how the model behaves, and "High" in quiet ink read as a caption for the
-    // model name rather than a live state. It wears the palette's thinking
-    // family instead: `link` is that same blue at text weight (#007AFF at 10.5sp
-    // lands near 3.7:1 on paper, under the bar for small text), and the wash is
-    // the same hue at 8%, so the pill stays a tag — colour, not a button.
-    val badgeColor = ChatColors.link
+    // model name rather than a live state. It takes the dot's hue instead: both
+    // marks name the same provider, so the subtitle reads as one colour standing
+    // for one session.
+    //
+    // The 6dp dot can carry the brand RGB raw; 10.5sp text cannot — provider
+    // green sits near 2.6:1 on paper. The label is the same hue blended toward
+    // the ink (and toward the paper's light ink in dark mode), which keeps the
+    // green recognisably green at 4.5:1+. The bulb glows at the dot's exact
+    // colour, so the two marks at either end of the line still match.
+    val labelColor = androidx.compose.ui.graphics.lerp(accent, ChatColors.primaryText, 0.38f)
+    val badgeColor = if (level.isEnabled) labelColor else labelColor.copy(alpha = 0.60f)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp),
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(badgeColor.copy(alpha = 0.08f))
+            .background(accent.copy(alpha = 0.10f))
             // Own clickable → consumes the tap, opens the thinking sheet.
             .clickable(onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 1.5.dp),
@@ -8787,7 +8805,7 @@ private fun ThinkingLevelBadge(
             contentDescription = null,
             // Dimmed in the Off state (sheet Off-row convention) so "Off" reads
             // as "thinking disabled" at a glance.
-            tint = if (level.isEnabled) badgeColor else badgeColor.copy(alpha = 0.45f),
+            tint = if (level.isEnabled) accent else accent.copy(alpha = 0.45f),
             modifier = Modifier.size(11.dp),
         )
         Text(
@@ -8795,7 +8813,7 @@ private fun ThinkingLevelBadge(
             fontSize = 10.5.sp,
             lineHeight = 13.sp,
             fontWeight = FontWeight.Medium,
-            color = if (level.isEnabled) badgeColor else badgeColor.copy(alpha = 0.60f),
+            color = badgeColor,
             maxLines = 1,
         )
     }
