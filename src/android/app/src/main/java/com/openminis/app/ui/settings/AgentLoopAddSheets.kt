@@ -1,7 +1,5 @@
 package com.openminis.app.ui.settings
 
-import com.openminis.app.ui.components.MinisTopBar
-import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -14,12 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -37,16 +33,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.R
-import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.data.repository.ProviderRepository
 import com.openminis.app.ui.components.MinisTopBar
+import com.openminis.app.ui.components.MinisTopBarIconButton
 import com.openminis.app.ui.components.modelEntryPickerItems
-import com.openminis.app.ui.components.MinisTopBar
-import com.openminis.app.ui.components.MinisButton
-import com.openminis.app.ui.components.MinisTopBar
-import com.openminis.app.ui.components.MinisTextButton
+import com.openminis.app.ui.theme.AppIcons
 
 /**
  * T185 — full-screen picker for adding model entries to the agent-loop
@@ -96,37 +88,39 @@ fun AddAgentLoopModelsScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            AppIcons.ArrowLeft,
-                            contentDescription = stringResource(R.string.model_group_detail_back),
-                        )
-                    }
+                    // [T-topbar-icon-scale] 顶部栏图标统一 20dp 字形 / 40dp 点击区。
+                    MinisTopBarIconButton(
+                        onClick = onBack,
+                        icon = AppIcons.ArrowLeft,
+                        contentDescription = stringResource(R.string.model_group_detail_back),
+                    )
                 },
-                actions = {
-                    MinisTextButton(onClick = onBack) { Text(stringResource(R.string.common_cancel)) }
-                    MinisButton(
-                        onClick = {
-                            // Add in stable order so the section renders
-                            // pinned items in the order the user saw them
-                            // in the picker, not insertion-set order.
-                            val orderedToAdd = availableEntries
-                                .map { it.id }
-                                .filter { it in selectedIds }
-                            for (id in orderedToAdd) {
-                                providerRepository.addAgentLoopEntry(id)
-                            }
-                            onBack()
-                        },
-                        enabled = selectedIds.isNotEmpty(),
-                        modifier = Modifier.padding(end = 8.dp),
-                    ) {
-                        Text(stringResource(R.string.add_models_to_group_add_count, selectedIds.size))
-                    }
-                },
+                // [T-picker-confirm-bar] No actions up here: the back arrow
+                // already cancels, and the confirm action lives in the
+                // bottomBar so it sits under the thumb instead of in the
+                // corner of a 56dp header.
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                 ),
+            )
+        },
+        bottomBar = {
+            SettingsConfirmBar(
+                count = selectedIds.size,
+                countLabel = R.string.add_models_to_group_add_count,
+                idleLabel = R.string.agent_loop_section_add_models_title,
+                onClick = {
+                    // Add in stable order so the section renders pinned items
+                    // in the order the user saw them in the picker, not
+                    // insertion-set order.
+                    val orderedToAdd = availableEntries
+                        .map { it.id }
+                        .filter { it in selectedIds }
+                    for (id in orderedToAdd) {
+                        providerRepository.addAgentLoopEntry(id)
+                    }
+                    onBack()
+                },
             )
         },
         containerColor = MaterialTheme.colorScheme.background,
@@ -192,37 +186,36 @@ fun AddAgentLoopGroupsScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            AppIcons.ArrowLeft,
-                            contentDescription = stringResource(R.string.model_group_detail_back),
-                        )
-                    }
+                    // [T-topbar-icon-scale] 顶部栏图标统一 20dp 字形 / 40dp 点击区。
+                    MinisTopBarIconButton(
+                        onClick = onBack,
+                        icon = AppIcons.ArrowLeft,
+                        contentDescription = stringResource(R.string.model_group_detail_back),
+                    )
                 },
-                actions = {
-                    MinisTextButton(onClick = onBack) { Text(stringResource(R.string.common_cancel)) }
-                    MinisButton(
-                        onClick = {
-                            // Same stable-order add policy as the entries
-                            // picker so the section ordering matches the
-                            // user's mental model.
-                            val orderedToAdd = available
-                                .map { it.id }
-                                .filter { it in selectedIds }
-                            for (id in orderedToAdd) {
-                                providerRepository.addAgentLoopGroup(id)
-                            }
-                            onBack()
-                        },
-                        enabled = selectedIds.isNotEmpty(),
-                        modifier = Modifier.padding(end = 8.dp),
-                    ) {
-                        Text(stringResource(R.string.add_models_to_group_add_count, selectedIds.size))
-                    }
-                },
+                // [T-picker-confirm-bar] Header holds the back arrow only; the
+                // add action is the bottom bar's.
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                 ),
+            )
+        },
+        bottomBar = {
+            SettingsConfirmBar(
+                count = selectedIds.size,
+                countLabel = R.string.agent_loop_add_groups_count,
+                idleLabel = R.string.agent_loop_section_add_groups_title,
+                onClick = {
+                    // Same stable-order add policy as the entries picker so the
+                    // section ordering matches the user's mental model.
+                    val orderedToAdd = available
+                        .map { it.id }
+                        .filter { it in selectedIds }
+                    for (id in orderedToAdd) {
+                        providerRepository.addAgentLoopGroup(id)
+                    }
+                    onBack()
+                },
             )
         },
         containerColor = MaterialTheme.colorScheme.background,

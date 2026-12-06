@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,12 +21,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -48,8 +45,8 @@ import androidx.compose.ui.unit.sp
 import com.openminis.app.R
 import com.openminis.app.data.model.ProviderInstance
 import com.openminis.app.data.repository.ProviderRepository
-import com.openminis.app.ui.components.MinisButton
 import com.openminis.app.ui.components.MinisTopBar
+import com.openminis.app.ui.components.MinisTopBarIconButton
 import com.openminis.app.ui.components.PickerModalityFilter
 import com.openminis.app.ui.components.SectionDesign
 import com.openminis.app.ui.components.SectionDividerInsetCard
@@ -59,7 +56,6 @@ import com.openminis.app.ui.components.cardRow
 import com.openminis.app.ui.components.modalityBadges
 import com.openminis.app.ui.components.rememberModelEntryPickerSections
 import com.openminis.app.ui.theme.AppIcons
-import androidx.compose.material3.ButtonDefaults
 
 /**
  * Add models to a group.
@@ -136,18 +132,19 @@ fun AddModelsToGroupScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            AppIcons.ArrowLeft,
-                            contentDescription = stringResource(R.string.model_group_detail_back),
-                        )
-                    }
+                    MinisTopBarIconButton(
+                        onClick = onBack,
+                        icon = AppIcons.ArrowLeft,
+                        contentDescription = stringResource(R.string.model_group_detail_back),
+                    )
                 },
             )
         },
         bottomBar = {
-            AddModelsConfirmBar(
+            SettingsConfirmBar(
                 count = selectedIds.size,
+                countLabel = R.string.add_models_to_group_add_count,
+                idleLabel = R.string.model_group_detail_add_models,
                 onClick = confirm,
             )
         },
@@ -391,51 +388,6 @@ private fun AddModelsRow(
             },
             modifier = Modifier.size(20.dp),
         )
-    }
-}
-
-/** Bottom action: the only way selection leaves this screen. */
-@Composable
-private fun AddModelsConfirmBar(count: Int, onClick: () -> Unit) {
-    val enabled = count > 0
-    Surface(color = MaterialTheme.colorScheme.background) {
-        Column {
-            HorizontalDivider(
-                thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-            )
-            MinisButton(
-                onClick = onClick,
-                enabled = enabled,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = if (enabled) {
-                    ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.onSurface,
-                        contentColor = MaterialTheme.colorScheme.surface,
-                    )
-                } else {
-                    ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                    )
-                },
-                elevation = null,
-            ) {
-                Text(
-                    text = if (enabled) {
-                        stringResource(R.string.add_models_to_group_add_count, count)
-                    } else {
-                        stringResource(R.string.model_group_detail_add_models)
-                    },
-                    fontSize = 14.5.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-        }
     }
 }
 

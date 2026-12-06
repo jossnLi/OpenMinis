@@ -1554,6 +1554,8 @@
     <string name="agent_loop_section_add_groups">Add Groups</string>
     <string name="agent_loop_section_add_models_title">Add Models</string>
     <string name="agent_loop_section_add_groups_title">Add Groups</string>
+    <!-- [T-picker-confirm-bar] Count label for the bottom bar of the Add Groups picker. -->
+    <string name="agent_loop_add_groups_count">Add %1$d groups</string>
     <string name="agent_loop_section_no_available_models">All eligible models are already added.</string>
     <string name="agent_loop_section_no_available_groups">All groups are already added.</string>
     <string name="agent_loop_section_empty_group_subtitle">(empty group)</string>

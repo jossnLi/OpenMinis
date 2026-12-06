@@ -1426,6 +1426,8 @@
     <string name="agent_loop_section_add_groups">添加分组</string>
     <string name="agent_loop_section_add_models_title">添加模型</string>
     <string name="agent_loop_section_add_groups_title">添加分组</string>
+    <!-- [T-picker-confirm-bar] Count label for the bottom bar of the Add Groups picker. -->
+    <string name="agent_loop_add_groups_count">添加 %1$d 个分组</string>
     <string name="agent_loop_section_no_available_models">所有符合条件的模型都已添加。</string>
     <string name="agent_loop_section_no_available_groups">所有分组都已添加。</string>
     <string name="agent_loop_section_empty_group_subtitle">（空分组）</string>
