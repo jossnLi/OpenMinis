@@ -286,7 +286,7 @@ private fun MCPAddSheet(
                     onSelect = { selectedTab = it },
                     // The sheet column is already inset 16dp; the control insets
                     // itself 12, so pull it back by 12 to land on the same edge.
-                    modifier = Modifier.padding(horizontal = (-12).dp),
+                    horizontalInset = 4.dp,
                 )
             }
 
@@ -526,7 +526,7 @@ private fun MCPFormTab(
             ),
             selectedIndex = transport,
             onSelect = { transport = it; errorText = null },
-            modifier = Modifier.padding(horizontal = (-12).dp),
+            horizontalInset = 4.dp,
         )
 
         FieldLabel(stringResource(R.string.mcp_form_name))
