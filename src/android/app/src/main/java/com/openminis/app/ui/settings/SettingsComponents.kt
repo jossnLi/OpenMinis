@@ -865,6 +865,7 @@ fun SettingsSegmented(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    horizontalInset: Dp = 16.dp,
 ) {
     val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.055f)
     val pill = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -882,7 +883,7 @@ fun SettingsSegmented(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = horizontalInset, vertical = 12.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(track)
             .padding(4.dp),
