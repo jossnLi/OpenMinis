@@ -1,6 +1,11 @@
 package com.openminis.app.ui.chat
 
+import com.openminis.app.ui.components.MinisTopBarIconButton
 import com.openminis.app.ui.theme.AppIcons
+// [T-glass-composer] Backdrop plumbing for the glass composer dock.
+import com.openminis.app.ui.components.glass.glassBackdropSource
+import com.openminis.app.ui.components.glass.glassPanel
+import com.openminis.app.ui.components.glass.rememberGlassBackdrop
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
@@ -3196,14 +3201,13 @@ fun ChatScreen(
             val topBarNavContent: @Composable () -> Unit = {
                     // [T-android-tablet-split] See `isTwoPane`.
                     if (!isTwoPane) {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                AppIcons.ArrowLeft,
-                                contentDescription = "Back",
-                                tint = ChatColors.primaryText,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        }
+                        // [T-topbar-icon-scale] 顶部栏图标统一 20dp 字形 / 40dp 点击区。
+                        MinisTopBarIconButton(
+                            onClick = onBack,
+                            icon = AppIcons.ArrowLeft,
+                            contentDescription = "Back",
+                            tint = ChatColors.primaryText,
+                        )
                     } else if (onToggleSidebar != null) {
                         // [T-android-tablet-sidebar-collapse] The slot the back
                         // arrow vacates in two-pane becomes the sidebar toggle.
@@ -3250,14 +3254,15 @@ fun ChatScreen(
                         //    Offsetting by half the delta lands it on the list's
                         //    baseline while leaving the taller bar intact.
                         //
-                        // 2. `size(28.dp)`: Menu's three bars ink only ~12 of
+                        // 2. `size(24.dp)`: Menu's three bars ink only ~12 of
                         //    their 24dp viewport (bars at y=6/11/16), where the
                         //    circular Schedule and boxy Terminal fill ~20 of
                         //    theirs. At a matched box size Menu therefore reads
-                        //    markedly lighter and smaller. Scaling the box to
-                        //    28dp brings its ink to ~14dp, closing most of the
-                        //    optical gap. The IconButton's 48dp touch target is
-                        //    unchanged, so this is purely visual weight.
+                        //    markedly lighter and smaller. [T-topbar-icon-scale]
+                        //    the bar glyphs went 24dp → 20dp, so this box came
+                        //    28dp → 24dp for the same optical match; the
+                        //    IconButton's touch target is unchanged, so this is
+                        //    purely visual weight.
                         IconButton(
                             onClick = onToggleSidebar,
                             modifier = Modifier.offset(y = (-2).dp),
@@ -3271,7 +3276,7 @@ fun ChatScreen(
                                         R.string.chat_hide_sidebar
                                     },
                                 ),
-                                modifier = Modifier.size(28.dp),
+                                modifier = Modifier.size(24.dp),
                             )
                         }
                     }
@@ -3279,17 +3284,16 @@ fun ChatScreen(
             val topBarActionsContent: @Composable () -> Unit = {
                     // iOS: "..." circle button → dropdown menu
                     Box {
-                        IconButton(onClick = { showChatMenu = true }) {
-                            // [T-paper-chat-topbar] Same 24dp pure-ink glyph as the
+                        MinisTopBarIconButton(
+                            onClick = { showChatMenu = true },
+                            // [T-paper-chat-topbar] Same pure-ink glyph as the
                             // settings headers, so the two ends of the bar and the
-                            // page beneath it share one weight.
-                            Icon(
-                                AppIcons.MoreVert,
-                                contentDescription = "More",
-                                tint = ChatColors.primaryText,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        }
+                            // page beneath it share one weight. [T-topbar-icon-scale]
+                            // 20dp，与 SettingsTopBar / MinisTopBar 一致。
+                            icon = AppIcons.MoreVert,
+                            contentDescription = "More",
+                            tint = ChatColors.primaryText,
+                        )
                         MinisMenu(
                             expanded = showChatMenu,
                             onDismissRequest = { showChatMenu = false },
@@ -3700,6 +3704,13 @@ fun ChatScreen(
         // [T-android-scroll-fab-content-inset] The chat pane's own width, used
         // below to inset the scroll buttons to the capped content column.
         var chatPaneWidthPx by remember { mutableStateOf(0) }
+        // [T-glass-composer] The dock's measured height, published back into the
+        // list's bottom padding, plus the layer the dock refracts.
+        var composerHeightPx by remember { mutableStateOf(0) }
+        val dockReserve = with(androidx.compose.ui.platform.LocalDensity.current) {
+            composerHeightPx.toDp()
+        }
+        val composerBackdrop = rememberGlassBackdrop(ChatColors.background)
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -3707,7 +3718,13 @@ fun ChatScreen(
                 .imePadding()
                 .onGloballyPositioned { chatPaneWidthPx = it.size.width },
         ) {
-        Column(
+        // [T-glass-composer] Box, not Column. The composer is a glass panel that
+        // has to float OVER the conversation — a Column gave it a row of its
+        // own, so there was literally nothing behind it to refract and the dock
+        // could never be more than a tinted slab. With a Box the list fills the
+        // pane and the dock is laid on top; the list reserves the dock's
+        // measured height as extra bottom padding so no message hides under it.
+        Box(
             modifier = Modifier.fillMaxSize(),
         ) {
             // Dismiss keyboard when the USER scrolls the messages. Gated on
@@ -3738,7 +3755,9 @@ fun ChatScreen(
             }
 
             // Messages + scroll-to-bottom button
-            Box(modifier = Modifier.weight(1f)) {
+            // [T-glass-composer] matchParentSize, not weight: the parent is a
+            // Box now, and this layer is what the dock's glass samples.
+            Box(modifier = Modifier.matchParentSize().glassBackdropSource(composerBackdrop)) {
                 var toolBarHeightPx by remember { mutableStateOf(0) }
                 // [T-p2-agent-callback] Synthetic delegate block behind a tapped
                 // callback card; hosted at this stable scope so the sheet survives
@@ -4568,7 +4587,10 @@ fun ChatScreen(
                     // message spacing are untouched.
                     contentPadding = PaddingValues(
                         top = 4.dp,
-                        bottom = if (bottomReserve == 0.dp) 12.dp else bottomReserve,
+                        // [T-glass-composer] + the dock's own height: the panel
+                        // floats over the list now, so the list has to reserve
+                        // the band the panel covers.
+                        bottom = (if (bottomReserve == 0.dp) 12.dp else bottomReserve) + dockReserve,
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -5457,7 +5479,10 @@ fun ChatScreen(
                             .fillMaxWidth()
                             .onGloballyPositioned { toolBarHeightPx = it.size.height }
                             .padding(horizontal = 12.dp)
-                            .padding(bottom = FloatingToolBarMetrics.WRAPPER_BOTTOM_PADDING),
+                            // [T-glass-composer] Lift the bar by the dock's
+                            // height: it is pinned to the bottom of the list
+                            // layer, which the glass dock now covers.
+                            .padding(bottom = FloatingToolBarMetrics.WRAPPER_BOTTOM_PADDING + dockReserve),
                     ) {
                         Column {
                         FloatingToolStatusBar(
@@ -5651,7 +5676,9 @@ fun ChatScreen(
                 }
 
                 if (userScrolledAway && contentOverflows.value && messages.isNotEmpty()) {
-                    val fabBottomPadding = if (lastToolBlocks.isNotEmpty()) 80.dp else 8.dp
+                    // [T-glass-composer] Clear the dock as well as the tool bar.
+                    val fabBottomPadding =
+                        (if (lastToolBlocks.isNotEmpty()) 80.dp else 8.dp) + dockReserve
                     androidx.compose.material3.FilledIconButton(
                         onClick = {
                             // [T-android-scroll-fab-down-stuck] Clear the
@@ -5735,6 +5762,9 @@ fun ChatScreen(
             // [T-android-slash-popup-width] The composer's laid-out width, read
             // back by the slash / mention popups below so they line up with it.
             var composerWidthPx by remember { mutableStateOf(0) }
+            // [T-glass-composer] One shape for the clip and the glass rim, so
+            // the two cannot drift apart.
+            val dockShape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
 
             // ─── Input area (iOS-style: rounded box with text + buttons below) ───
             Column(
@@ -5760,7 +5790,14 @@ fun ChatScreen(
                     // width and the popup faithfully matched the wrong number —
                     // which is exactly how the first attempt at this fix still
                     // looked broken.
-                    .onGloballyPositioned { composerWidthPx = it.size.width },
+                    .onGloballyPositioned {
+                        composerWidthPx = it.size.width
+                        // [T-glass-composer] Publish the dock's height so the
+                        // list can reserve it — nothing may hide under the glass.
+                        composerHeightPx = it.size.height
+                    }
+                    // [T-glass-composer] Laid on top of the list, bottom-centre.
+                    .align(Alignment.BottomCenter),
             ) {
                 // T13 banner moved INSIDE the LazyColumn so it renders at the
                 // visual end of the message list (mirrors iOS — see the
@@ -6396,8 +6433,27 @@ fun ChatScreen(
                         // separation from the message list is one hairline
                         // instead of a full outline. There is nothing left to
                         // float, so nothing reads as pasted on.
-                        .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                        .background(ChatColors.inputDockBg)
+                        .clip(dockShape)
+                        // [T-glass-composer] Glass, not paint: the dock refracts
+                        // the conversation scrolling underneath it. Below API 33
+                        // the backdrop cannot be sampled, so the solid dock
+                        // colour stays — that is the honest fallback, not a
+                        // half-transparent card over nothing.
+                        .then(
+                            if (composerBackdrop == null) {
+                                Modifier.background(ChatColors.inputDockBg)
+                            } else {
+                                Modifier.glassPanel(
+                                    backdrop = composerBackdrop,
+                                    shape = dockShape,
+                                    fill = ChatColors.inputDockBg,
+                                    alpha = 0.72f,
+                                    blurRadius = 10.dp,
+                                    refractionHeight = 14.dp,
+                                    refractionAmount = 26.dp,
+                                )
+                            },
+                        )
                         .drawBehind {
                             val h = 0.5.dp.toPx().coerceAtLeast(1f)
                             drawRect(
