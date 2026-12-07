@@ -1,6 +1,7 @@
 package com.openminis.app.config.readable
 
 import com.openminis.app.config.ConfigValue
+import com.openminis.app.canonicalJson
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -234,7 +235,7 @@ class ConfigReadableCoreTest {
         assertEquals("groups:G1", decoded.subject)
         assertEquals("Models: added A; order changed", decoded.displayText { null })
         // Re-encoding yields the same structure.
-        assertEquals(JSONObject(ios).similar(JSONObject(decoded.jsonString())), true)
+        assertEquals(canonicalJson(JSONObject(ios)), canonicalJson(JSONObject(decoded.jsonString())))
     }
 
     @Test

@@ -23,6 +23,19 @@ class SessionSelectionBarTest {
         .substringAfter("private fun SelectionToolbar(")
         .substringBefore("private fun SelectionAction(")
 
+    /**
+     * [T-glass-selectbar] The same range with line comments dropped.
+     *
+     * The function's own header explains the old divider by naming
+     * `Arrangement.SpaceEvenly`, and a forbidden-token check over raw text reads
+     * that prose as code — which is why this test was failing on `main` before
+     * anything here changed. Only code can compete with the cells.
+     */
+    private val toolbarCode: String = toolbar
+        .lines()
+        .filterNot { it.trimStart().startsWith("//") }
+        .joinToString("\n")
+
     private val action: String = src
         .substringAfter("private fun SelectionAction(")
         .substringBefore("// ─── Section Header (matching iOS")
@@ -36,9 +49,9 @@ class SessionSelectionBarTest {
     @Test
     fun `no spacer or rule competes with the cells`() {
         assertFalse("SpaceEvenly plus a divider is what made the gaps uneven",
-            toolbar.contains("Arrangement.SpaceEvenly"))
+            toolbarCode.contains("Arrangement.SpaceEvenly"))
         assertFalse("the divider was the bar's only asymmetry",
-            toolbar.contains(".height(24.dp)"))
+            toolbarCode.contains(".height(24.dp)"))
     }
 
     @Test
@@ -58,5 +71,35 @@ class SessionSelectionBarTest {
         assertTrue("no visible caption under the icon", !action.contains("fontSize = 10.5.sp"))
         assertTrue("TalkBack still names the action",
             action.contains("contentDescription = label"))
+    }
+
+    // [T-glass-selectbar] The bar is drawn through the backdrop library, but the
+    // geometry above is what the glass is poured into — both paths share the same
+    // `cells` row, so the four equal cells can't drift between them.
+
+    @Test
+    fun `the glass surface is gated on API 33`() {
+        assertTrue("glass fill comes from the captured list",
+            toolbar.contains(".drawBackdrop("))
+        assertTrue("lens() is a RuntimeShader and no-ops below 33, so the glass " +
+            "must be conditional rather than progressive",
+            toolbar.contains("Build.VERSION_CODES.TIRAMISU"))
+        assertTrue("below 33 the bar stays the paper card",
+            toolbar.contains("Surface("))
+        assertTrue("both branches lay out the same cells", toolbar.contains("content = cells"))
+    }
+
+    @Test
+    fun `the list is recorded only while the bar is up`() {
+        assertTrue("the capturing layer exists",
+            src.contains("rememberLayerBackdrop"))
+        assertTrue("recording starts with selection",
+            src.contains("if (isSelecting) {"))
+        assertTrue("the paper is drawn into the layer, otherwise the glass " +
+            "samples transparent pixels at the edges",
+            src.contains("drawRect(pageColor)"))
+        assertTrue(src.contains("Modifier.layerBackdrop(barBackdrop)"))
+        assertTrue("the bar receives that layer",
+            src.contains("backdrop = barBackdrop"))
     }
 }

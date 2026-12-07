@@ -34,16 +34,27 @@ class CloudAsrProtocolsTest {
     private fun assertJson(expected: Any?, actual: Any?, path: String = "$") {
         when (expected) {
             is JSONObject -> {
-                actual as? JSONObject ?: fail("$path: expected an object, got $actual")
-                actual as JSONObject
-                assertEquals("$path keys", expected.keySet(), actual.keySet())
-                for (k in expected.keySet()) assertJson(expected.get(k), actual.get(k), "$path.$k")
+                // [T-glass-selectbar] Explicit null check instead of
+                // `as? X ?: fail(...)`: under Kotlin 2.2 the elvis with
+                // fail()'s Unit widens the value back to Any and the smart
+                // cast stops applying, so the keys call had no receiver.
+                val obj = actual as? JSONObject
+                if (obj == null) {
+                    fail("$path: expected an object, got $actual")
+                    return
+                }
+                val expectedKeys = expected.keys().asSequence().toList()
+                assertEquals("$path keys", expectedKeys.toSet(), obj.keys().asSequence().toSet())
+                for (k in expectedKeys) assertJson(expected.get(k), obj.get(k), "$path.$k")
             }
             is JSONArray -> {
-                actual as? JSONArray ?: fail("$path: expected an array, got $actual")
-                actual as JSONArray
-                assertEquals("$path length", expected.length(), actual.length())
-                for (i in 0 until expected.length()) assertJson(expected.get(i), actual.get(i), "$path[$i]")
+                val arr = actual as? JSONArray
+                if (arr == null) {
+                    fail("$path: expected an array, got $actual")
+                    return
+                }
+                assertEquals("$path length", expected.length(), arr.length())
+                for (i in 0 until expected.length()) assertJson(expected.get(i), arr.get(i), "$path[$i]")
             }
             is Number -> assertEquals(path, expected.toDouble(), (actual as Number).toDouble(), 0.0)
             else -> assertEquals(path, expected, actual)

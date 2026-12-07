@@ -1,6 +1,16 @@
 package com.openminis.app.ui.sessions
 
 import com.openminis.app.ui.theme.AppIcons
+import android.os.Build
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.Shadow
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -29,6 +39,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -1284,13 +1295,40 @@ fun SessionListScreen(
                 .fillMaxSize()
                 .padding(padding),
         ) {
+            // [T-glass-selectbar] The list is the layer the floating bar
+            // refracts. Recorded only while the bar is up — the backdrop
+            // re-draws the whole list into a layer every frame, so keeping it
+            // alive during ordinary browsing would bill a graphics layer for a
+            // glass surface nobody is looking at.
+            //
+            // The paper has to go into the layer with the content: recording
+            // only the Column leaves the Scaffold's background outside the
+            // layer, and the glass would sample transparent black at the edges
+            // instead of paper.
+            val pageColor = MaterialTheme.colorScheme.background
+            val barBackdrop =
+                if (isSelecting) {
+                    rememberLayerBackdrop {
+                        drawRect(pageColor)
+                        drawContent()
+                    }
+                } else {
+                    null
+                }
             // Main content — render an empty frame until the first DB
             // emission lands. Otherwise `sessions.isEmpty()` reads true for
             // the brief window before Room delivers real data and the
             // onboarding flashes on top of existing user history. Mirrors
             // iOS `didInitialLoad` on ContentView. The transition is usually
             // sub-200ms, so no spinner.
-            if (isInitialLoadComplete) Column(modifier = Modifier.fillMaxSize()) {
+            if (isInitialLoadComplete) Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (barBackdrop != null) Modifier.layerBackdrop(barBackdrop)
+                        else Modifier,
+                    ),
+            ) {
                 // [T-search-folder-expand] A folder whose name matched is a result
                 // even with no member: the list shows it rather than "no results".
                 if (sessions.isEmpty() && !(searchResultsActive && folderBlocks.isNotEmpty())) {
@@ -1777,6 +1815,10 @@ fun SessionListScreen(
                     },
                     onDelete = { showBulkDeleteDialog = true },
                     modifier = Modifier.align(Alignment.BottomCenter),
+                    // [T-glass-selectbar] Same layer the list was recorded
+                    // into; null while `isSelecting` is false, which is also
+                    // when this bar is not composed.
+                    backdrop = barBackdrop,
                 )
             } else if (hasProviders && (sessions.isNotEmpty() || isSearchActive)) {
                 NewChatFab(
@@ -2121,6 +2163,11 @@ private fun SelectionToolbar(
     onPin: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    /**
+     * [T-glass-selectbar] The list this bar floats over, or null when there is
+     * nothing to refract — the bar is then the plain paper card.
+     */
+    backdrop: Backdrop? = null,
 ) {
     var showExportMenu by remember { mutableStateOf(false) }
     // [T-selectbar-even-cells] Four equal cells, one inset, no rule between
@@ -2145,74 +2192,125 @@ private fun SelectionToolbar(
             .navigationBarsPadding()
             .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
     ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            // [chats-v2-selectbar] A floating card on paper, not a tonal surface:
-            // the bar reads as the same card language as the rows behind it, and
-            // 20dp matches the menu/sheet corner instead of the old 22.
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            shadowElevation = 10.dp,
-        ) {
+        // [T-glass-selectbar] One layout, two materials.
+        //
+        // The geometry is unchanged — four weighted cells, one 56dp row, a
+        // 20dp card inset 16/16/12 with the gesture bar outside it. Only the
+        // fill moves: on API 33+ the bar is drawn as Liquid Glass (the list
+        // behind it is captured into a backdrop, then blurred, refracted and
+        // tinted), and below 33 it stays the paper card.
+        //
+        // Conditional, not progressive: `lens` is a RuntimeShader and returns
+        // without drawing under 33, which would leave a sharp, unblurred copy
+        // of the rows showing through the bar — worse than not trying.
+        val cardShape = RoundedCornerShape(20.dp)
+        val cardFill = MaterialTheme.colorScheme.surfaceContainerLow
+        val glass = backdrop?.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU }
+
+        val cells: @Composable RowScope.() -> Unit = {
+            // Export (menu of JSON / Plain Text)
+            Box(modifier = Modifier.weight(1f)) {
+                SelectionAction(
+                    icon = AppIcons.Share,
+                    label = stringResource(R.string.sessionlist_export),
+                    enabled = selectedCount > 0,
+                    onClick = { showExportMenu = true },
+                    // The menu needs a Box anchor, so this cell can't take
+                    // the weight itself; it fills the weighted Box instead
+                    // and keeps the same touch area as its three siblings.
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                DropdownMenu(expanded = showExportMenu, onDismissRequest = { showExportMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.sessionlist_export_json)) },
+                        onClick = {
+                            showExportMenu = false
+                            onExport(com.openminis.app.share.SessionExporter.Format.JSON)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.sessionlist_export_plain)) },
+                        onClick = {
+                            showExportMenu = false
+                            onExport(com.openminis.app.share.SessionExporter.Format.PLAIN_TEXT)
+                        },
+                    )
+                }
+            }
+
+            SelectionAction(
+                icon = AppIcons.DriveFileMove,
+                label = stringResource(R.string.group_move_action),
+                enabled = selectedCount > 0,
+                onClick = onMove,
+                modifier = Modifier.weight(1f),
+            )
+
+            SelectionAction(
+                icon = AppIcons.PushPin,
+                label = stringResource(R.string.sessionlist_pin),
+                enabled = selectedCount > 0,
+                onClick = onPin,
+                modifier = Modifier.weight(1f),
+            )
+
+            SelectionAction(
+                icon = AppIcons.Delete,
+                label = stringResource(R.string.delete),
+                enabled = selectedCount > 0,
+                onClick = onDelete,
+                modifier = Modifier.weight(1f),
+                tint = if (selectedCount > 0) MaterialTheme.colorScheme.error else Color.Gray,
+            )
+        }
+
+        if (glass != null) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
+                    .height(56.dp)
+                    // Blur is what makes this read as glass rather than a
+                    // punched hole; the lens bends the rows near the rim, the
+                    // highlight is the lit lip that separates the bar from the
+                    // paper, and the white surface keeps 20dp icons legible on
+                    // top of whatever scrolls under them.
+                    .drawBackdrop(
+                        backdrop = glass,
+                        shape = { cardShape },
+                        effects = {
+                            vibrancy()
+                            blur(9.dp.toPx())
+                            lens(12.dp.toPx(), 26.dp.toPx())
+                        },
+                        highlight = { Highlight(width = 0.75.dp, alpha = 0.7f) },
+                        shadow = {
+                            Shadow(
+                                radius = 10.dp,
+                                offset = DpOffset(0.dp, 3.dp),
+                                color = Color.Black.copy(alpha = 0.10f),
+                            )
+                        },
+                        onDrawSurface = { drawRect(cardFill.copy(alpha = 0.55f)) },
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
+                content = cells,
+            )
+        } else {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = cardShape,
+                // [chats-v2-selectbar] A floating card on paper, not a tonal surface:
+                // the bar reads as the same card language as the rows behind it, and
+                // 20dp matches the menu/sheet corner instead of the old 22.
+                color = cardFill,
+                shadowElevation = 10.dp,
             ) {
-                // Export (menu of JSON / Plain Text)
-                Box(modifier = Modifier.weight(1f)) {
-                    SelectionAction(
-                        icon = AppIcons.Share,
-                        label = stringResource(R.string.sessionlist_export),
-                        enabled = selectedCount > 0,
-                        onClick = { showExportMenu = true },
-                        // The menu needs a Box anchor, so this cell can't take
-                        // the weight itself; it fills the weighted Box instead
-                        // and keeps the same touch area as its three siblings.
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    DropdownMenu(expanded = showExportMenu, onDismissRequest = { showExportMenu = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.sessionlist_export_json)) },
-                            onClick = {
-                                showExportMenu = false
-                                onExport(com.openminis.app.share.SessionExporter.Format.JSON)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.sessionlist_export_plain)) },
-                            onClick = {
-                                showExportMenu = false
-                                onExport(com.openminis.app.share.SessionExporter.Format.PLAIN_TEXT)
-                            },
-                        )
-                    }
-                }
-
-                SelectionAction(
-                    icon = AppIcons.DriveFileMove,
-                    label = stringResource(R.string.group_move_action),
-                    enabled = selectedCount > 0,
-                    onClick = onMove,
-                    modifier = Modifier.weight(1f),
-                )
-
-                SelectionAction(
-                    icon = AppIcons.PushPin,
-                    label = stringResource(R.string.sessionlist_pin),
-                    enabled = selectedCount > 0,
-                    onClick = onPin,
-                    modifier = Modifier.weight(1f),
-                )
-
-                SelectionAction(
-                    icon = AppIcons.Delete,
-                    label = stringResource(R.string.delete),
-                    enabled = selectedCount > 0,
-                    onClick = onDelete,
-                    modifier = Modifier.weight(1f),
-                    tint = if (selectedCount > 0) MaterialTheme.colorScheme.error else Color.Gray,
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = cells,
                 )
             }
         }

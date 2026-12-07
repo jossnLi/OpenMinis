@@ -448,6 +448,26 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
+    // [T-glass-selectbar] Liquid Glass for one surface: the multi-select bar.
+    //
+    // Backdrop is a rendering primitive, not a design system: it captures a
+    // layer of the screen and re-draws it into a shape with a runtime shader
+    // (blur / lens refraction / vibrancy). It ships no components, so nothing
+    // here fights MaterialTheme or the paper card language — the bar keeps its
+    // 20dp corner, its 56dp height and the same four weighted cells; only the
+    // fill changes.
+    //
+    // Pinned to 1.0.0 on purpose:
+    //  - 1.0.0 is the newest release built against compose 1.9.4, the line the
+    //    2025.09.00 BOM pins. 1.0.2+ jump to compose 1.10, which would drag the
+    //    whole UI stack up with them.
+    //  - 1.0.5+ and all 2.0.x declare minCompileSdk 36/37; 2.0.2 needs 37.2 and
+    //    therefore AGP 9, the same wall this module already hit with
+    //    material3.adaptive 1.3.0 (see the note above).
+    //  - 1.0.0 needs Kotlin 2.2.21 — hence the compiler move in the root build.
+    //    Older releases do not exist; the library's first publication targets 2.2.
+    implementation("io.github.kyant0:backdrop:1.0.0")
+
     // Core
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")

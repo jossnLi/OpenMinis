@@ -14,6 +14,7 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.json.JSONArray
+import com.openminis.app.canonicalJson
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -166,7 +167,7 @@ class NestedToolSchemaTest {
         // (Android's does), so key order is covered by the golden test below,
         // which builds the old and new objects with the same put sequence.
         fun same(expected: String, actual: JSONObject) =
-            assertTrue("$actual", JSONObject(expected).similar(actual))
+            assertTrue("$actual", canonicalJson(JSONObject(expected)) == canonicalJson(actual))
         val flat = AgentToolParam("string", "Scroll direction", enumValues = listOf("up", "down"))
         same("""{"type":"string","description":"Scroll direction","enum":["up","down"]}""", flat.toJson())
         same("""{"type":"STRING","description":"Scroll direction","enum":["up","down"]}""", flat.toGeminiJson())
