@@ -583,9 +583,25 @@ internal fun SoulIconGlyph(
             bitmap = launcherIcon,
             contentDescription = null,
             contentScale = ContentScale.Crop,
+            // [UI-1211-paper-chat] The launcher tile is #EFF2F6 on a #F7F5F0
+            // page: at 18dp in the chat header it was a barely-there grey
+            // smudge with no edge of its own. Two paper-language moves fix
+            // that without touching the artwork — the adaptive icon's own 15%
+            // foreground inset is cropped back by 1.18x so the M fills more of
+            // the tile, and a 0.5dp 8% hairline gives the tile the same
+            // boundary every other surface on the page has.
             modifier = Modifier
                 .size(sizeDp)
-                .clip(RoundedCornerShape(sizeDp * SoulIcon.CORNER_RADIUS_FRACTION)),
+                .clip(RoundedCornerShape(sizeDp * SoulIcon.CORNER_RADIUS_FRACTION))
+                .graphicsLayer {
+                    scaleX = 1.18f
+                    scaleY = 1.18f
+                }
+                .border(
+                    0.5.dp,
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                    RoundedCornerShape(sizeDp * SoulIcon.CORNER_RADIUS_FRACTION),
+                ),
         )
         else -> Text(text = SoulMetadata.DISPLAY_EMOJI, fontSize = emojiSp)
     }

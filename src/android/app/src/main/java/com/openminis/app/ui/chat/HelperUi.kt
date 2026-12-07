@@ -1,5 +1,6 @@
 package com.openminis.app.ui.chat
 
+import com.openminis.app.ui.components.MinisTopBarIconButton
 import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.theme.AppIcons
 import android.graphics.BitmapFactory
@@ -1411,7 +1412,13 @@ fun AgentTranscriptScreen(sessionId: String, onBack: () -> Unit) {
             MinisTopBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = ChatColors.background),
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(AppIcons.ArrowLeft, contentDescription = stringResource(R.string.helper_close), tint = ChatColors.primaryText) }
+                    // [T-topbar-icon-scale] 顶部栏图标统一 20dp 字形 / 40dp 点击区。
+                    MinisTopBarIconButton(
+                        onClick = onBack,
+                        icon = AppIcons.ArrowLeft,
+                        contentDescription = stringResource(R.string.helper_close),
+                        tint = ChatColors.primaryText,
+                    )
                 },
                 title = {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
@@ -1431,16 +1438,19 @@ fun AgentTranscriptScreen(sessionId: String, onBack: () -> Unit) {
                 },
                 actions = {
                     if (isStreaming) {
-                        IconButton(onClick = {
-                            // [T-android-stop-sibling-subagent] Stop the whole
-                            // fan-out this run belongs to, matching the card's
-                            // Stop; a run with no delegating parent still stops
-                            // just itself.
-                            job?.let { AgentJobRegistry.cancelSiblings(sessionId, "user-stop-transcript") }
-                                ?: vm.cancelStream()
-                        }) {
-                            Icon(AppIcons.StopCircle, contentDescription = stringResource(R.string.helper_stop), tint = HelperStatusRed)
-                        }
+                        MinisTopBarIconButton(
+                            onClick = {
+                                // [T-android-stop-sibling-subagent] Stop the whole
+                                // fan-out this run belongs to, matching the card's
+                                // Stop; a run with no delegating parent still stops
+                                // just itself.
+                                job?.let { AgentJobRegistry.cancelSiblings(sessionId, "user-stop-transcript") }
+                                    ?: vm.cancelStream()
+                            },
+                            icon = AppIcons.StopCircle,
+                            contentDescription = stringResource(R.string.helper_stop),
+                            tint = HelperStatusRed,
+                        )
                     }
                 },
             )

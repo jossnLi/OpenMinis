@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.components.MinisTopBarIconButton
 import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -91,15 +92,15 @@ fun MCPIntegrationsScreen(
         title = stringResource(R.string.mcp_title),
         onBack = onBack,
         actions = {
-            IconButton(onClick = { showAddSheet = true }) {
-                Icon(
-                    AppIcons.Add,
-                    contentDescription = stringResource(R.string.mcp_add),
-                    // [T-paper-icons] Same ink as the glyphs inside the cards;
-                    // the default onSurfaceVariant read lighter than the rows.
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
-            }
+            // [T-topbar-icon-scale] 顶部栏图标统一 20dp 字形 / 40dp 点击区。
+            MinisTopBarIconButton(
+                onClick = { showAddSheet = true },
+                icon = AppIcons.Add,
+                contentDescription = stringResource(R.string.mcp_add),
+                // [T-paper-icons] Same ink as the glyphs inside the cards;
+                // the default onSurfaceVariant read lighter than the rows.
+                tint = MaterialTheme.colorScheme.onSurface,
+            )
         },
     ) {
         SettingsSection(

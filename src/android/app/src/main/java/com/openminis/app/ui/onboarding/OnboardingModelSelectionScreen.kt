@@ -1,5 +1,6 @@
 package com.openminis.app.ui.onboarding
 
+import com.openminis.app.ui.components.MinisTopBarIconButton
 import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.ui.components.MinisTopBar
@@ -167,9 +168,12 @@ fun OnboardingModelSelectionScreen(
             MinisTopBar(
                 title = { Text(stringResource(R.string.onboarding_select_models_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(AppIcons.ArrowLeft, contentDescription = stringResource(R.string.common_back))
-                    }
+                    // [T-topbar-icon-scale] 顶部栏图标统一 20dp 字形 / 40dp 点击区。
+                    MinisTopBarIconButton(
+                        onClick = onBack,
+                        icon = AppIcons.ArrowLeft,
+                        contentDescription = stringResource(R.string.common_back),
+                    )
                 },
                 actions = {
                     MinisTextButton(onClick = onBack) {

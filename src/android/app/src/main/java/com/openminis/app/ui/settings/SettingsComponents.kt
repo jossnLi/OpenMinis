@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import com.openminis.app.R
+import com.openminis.app.ui.components.MinisTopBarIconSize
 import com.openminis.app.ui.components.SectionDesign
 import com.openminis.app.i18n.uppercaseForDisplay
 
@@ -172,7 +173,8 @@ private fun SettingsTopBar(
                                 imageVector = AppIcons.ArrowLeft,
                                 contentDescription = stringResource(R.string.settings_back),
                                 tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(24.dp),
+                                // [T-topbar-icon-scale] 20dp，见 MinisTopBarIconSize。
+                                modifier = Modifier.size(MinisTopBarIconSize),
                             )
                         }
                     }

@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.components.MinisTopBarIconButton
 import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.ui.components.MinisTopBar
@@ -99,9 +100,11 @@ fun MinisSkillsBrowserScreen(
             MinisTopBar(
                 title = { Text(stringResource(R.string.skills_browser_title), fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
-                    IconButton(onClick = handleBack) {
-                        Icon(AppIcons.ArrowLeft, contentDescription = stringResource(R.string.common_back))
-                    }
+                    MinisTopBarIconButton(
+                        onClick = handleBack,
+                        icon = AppIcons.ArrowLeft,
+                        contentDescription = stringResource(R.string.common_back),
+                    )
                 },
                 actions = {
                     MinisTextButton(

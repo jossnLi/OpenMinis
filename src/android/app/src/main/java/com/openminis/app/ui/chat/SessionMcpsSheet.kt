@@ -1,5 +1,6 @@
 package com.openminis.app.ui.chat
 
+import com.openminis.app.ui.components.MinisTopBarIconButton
 import com.openminis.app.ui.theme.AppIcons
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -129,12 +130,11 @@ fun SessionMcpsSheet(
         },
         leadingAction = if (detailServer == null) null else {
             {
-                IconButton(onClick = { detailId = null }) {
-                    Icon(
-                        AppIcons.ArrowLeft,
-                        contentDescription = stringResource(R.string.common_back),
-                    )
-                }
+                MinisTopBarIconButton(
+                    onClick = { detailId = null },
+                    icon = AppIcons.ArrowLeft,
+                    contentDescription = stringResource(R.string.common_back),
+                )
             }
         },
     ) {

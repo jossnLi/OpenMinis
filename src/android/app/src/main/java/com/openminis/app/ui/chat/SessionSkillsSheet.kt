@@ -1,5 +1,6 @@
 package com.openminis.app.ui.chat
 
+import com.openminis.app.ui.components.MinisTopBarIconButton
 import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -139,12 +140,11 @@ fun SessionSkillsSheet(
         },
         leadingAction = if (currentPage == SessionSkillsPage.List) null else {
             {
-                IconButton(onClick = { page = currentPage.back() }) {
-                    Icon(
-                        AppIcons.ArrowLeft,
-                        contentDescription = stringResource(R.string.common_back),
-                    )
-                }
+                MinisTopBarIconButton(
+                    onClick = { page = currentPage.back() },
+                    icon = AppIcons.ArrowLeft,
+                    contentDescription = stringResource(R.string.common_back),
+                )
             }
         },
     ) {

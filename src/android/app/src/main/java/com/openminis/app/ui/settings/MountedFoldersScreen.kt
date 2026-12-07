@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.components.MinisTopBarIconButton
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -148,7 +149,7 @@ fun MountedFoldersScreen(
         title = stringResource(R.string.settings_mount_external_folders),
         onBack = onBack,
         actions = {
-            IconButton(
+            MinisTopBarIconButton(
                 onClick = {
                     // On Android 10, a folder can readdir but still EACCES on
                     // write unless WRITE_EXTERNAL_STORAGE is granted at runtime
@@ -170,10 +171,10 @@ fun MountedFoldersScreen(
                         showPickerIntro = true
                     }
                 },
+                icon = AppIcons.Add,
+                contentDescription = null,
                 enabled = !isAtCapacity,
-            ) {
-                Icon(AppIcons.Add, contentDescription = null)
-            }
+            )
         },
     ) {
         if (!hasAllFilesAccess) {

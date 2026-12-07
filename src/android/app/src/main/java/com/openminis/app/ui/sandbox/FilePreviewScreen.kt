@@ -1,5 +1,6 @@
 package com.openminis.app.ui.sandbox
 
+import com.openminis.app.ui.components.MinisTopBarIconButton
 import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.ui.components.MinisTopBar
@@ -273,16 +274,21 @@ private fun FilePreviewContent(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(AppIcons.ArrowLeft, contentDescription = stringResource(R.string.common_back))
-                    }
+                    // [T-topbar-icon-scale] 顶部栏图标统一 20dp 字形 / 40dp 点击区。
+                    MinisTopBarIconButton(
+                        onClick = onBack,
+                        icon = AppIcons.ArrowLeft,
+                        contentDescription = stringResource(R.string.common_back),
+                    )
                 },
                 actions = {
                     // T142: Share works for any file — FileProvider URI +
                     // ACTION_SEND + FLAG_GRANT_READ_URI_PERMISSION. iOS parity.
-                    IconButton(onClick = { shareFile(context, item) }) {
-                        Icon(AppIcons.Share, contentDescription = stringResource(R.string.filepreview_share))
-                    }
+                    MinisTopBarIconButton(
+                        onClick = { shareFile(context, item) },
+                        icon = AppIcons.Share,
+                        contentDescription = stringResource(R.string.filepreview_share),
+                    )
                     // Print: HTML renders via WebView; markdown / plain text /
                     // json / csv print their raw text wrapped in a WebView so we
                     // reuse the single createPrintDocumentAdapter path (Android
@@ -291,29 +297,35 @@ private fun FilePreviewContent(
                     if (item.isHtmlFile || item.isMarkdownFile || item.isTextFile ||
                         item.isJsonFile || item.isCsvFile
                     ) {
-                        IconButton(onClick = { printFile(context, item) }) {
-                            Icon(AppIcons.Print, contentDescription = stringResource(R.string.action_print))
-                        }
+                        MinisTopBarIconButton(
+                            onClick = { printFile(context, item) },
+                            icon = AppIcons.Print,
+                            contentDescription = stringResource(R.string.action_print),
+                        )
                     }
                     if (item.isImageFile) {
                         // T142 image → MediaStore Save to Gallery.
-                        IconButton(onClick = {
-                            scope.launch {
-                                val ok = saveImageToGallery(context, item.file)
-                                Toast.makeText(
-                                    context,
-                                    context.getString(if (ok) R.string.image_saved_to_album_toast else R.string.image_save_failed_toast),
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                            }
-                        }) {
-                            Icon(AppIcons.Download, contentDescription = stringResource(R.string.filepreview_save_to_gallery))
-                        }
+                        MinisTopBarIconButton(
+                            onClick = {
+                                scope.launch {
+                                    val ok = saveImageToGallery(context, item.file)
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(if (ok) R.string.image_saved_to_album_toast else R.string.image_save_failed_toast),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            },
+                            icon = AppIcons.Download,
+                            contentDescription = stringResource(R.string.filepreview_save_to_gallery),
+                        )
                     } else {
                         // T144 non-image → SAF Save-As (user picks location).
-                        IconButton(onClick = { saveAsLauncher.safeLaunchPicker(item.name, context, "FilePreview") }) {
-                            Icon(AppIcons.Download, contentDescription = stringResource(R.string.filepreview_save_as))
-                        }
+                        MinisTopBarIconButton(
+                            onClick = { saveAsLauncher.safeLaunchPicker(item.name, context, "FilePreview") },
+                            icon = AppIcons.Download,
+                            contentDescription = stringResource(R.string.filepreview_save_as),
+                        )
                     }
                 },
             )

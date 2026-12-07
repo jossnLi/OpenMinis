@@ -1,5 +1,6 @@
 package com.openminis.app.ui.sandbox
 
+import com.openminis.app.ui.components.MinisTopBarIconButton
 import com.openminis.app.R
 import com.openminis.app.ui.components.MinisTextButton
 import com.openminis.app.ui.components.MinisTopBar
@@ -75,9 +76,12 @@ fun RootfsManagementScreen(
             MinisTopBar(
                 title = { Text(stringResource(R.string.rootfs_management_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(AppIcons.ArrowLeft, contentDescription = stringResource(R.string.common_back))
-                    }
+                    // [T-topbar-icon-scale] 顶部栏图标统一 20dp 字形 / 40dp 点击区。
+                    MinisTopBarIconButton(
+                        onClick = onBack,
+                        icon = AppIcons.ArrowLeft,
+                        contentDescription = stringResource(R.string.common_back),
+                    )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = pageBg),
             )

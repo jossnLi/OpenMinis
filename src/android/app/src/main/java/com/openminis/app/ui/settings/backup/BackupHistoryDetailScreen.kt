@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings.backup
 
+import com.openminis.app.ui.components.MinisTopBarIconButton
 import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
@@ -98,13 +99,12 @@ fun BackupHistoryDetailScreen(
         title = formatTimestamp(record.startedAt),
         onBack = onBack,
         actions = {
-            IconButton(onClick = { confirmRemove = true }) {
-                Icon(
-                    AppIcons.Delete,
-                    contentDescription = stringResource(R.string.backup_history_remove),
-                    tint = MaterialTheme.colorScheme.error,
-                )
-            }
+            MinisTopBarIconButton(
+                onClick = { confirmRemove = true },
+                icon = AppIcons.Delete,
+                contentDescription = stringResource(R.string.backup_history_remove),
+                tint = MaterialTheme.colorScheme.error,
+            )
         },
     ) {
         // -- Summary --

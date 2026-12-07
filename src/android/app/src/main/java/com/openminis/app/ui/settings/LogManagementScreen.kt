@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.components.MinisTopBarIconButton
 import com.openminis.app.ui.components.MinisTopBar
 import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.ui.components.MinisTopBar
@@ -481,17 +482,22 @@ fun LogDetailScreen(
             MinisTopBar(
                 title = { Text(fileName) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(AppIcons.ArrowLeft, contentDescription = stringResource(R.string.common_back))
-                    }
+                    // [T-topbar-icon-scale] 顶部栏图标统一 20dp 字形 / 40dp 点击区。
+                    MinisTopBarIconButton(
+                        onClick = onBack,
+                        icon = AppIcons.ArrowLeft,
+                        contentDescription = stringResource(R.string.common_back),
+                    )
                 },
                 actions = {
-                    IconButton(onClick = {
-                        val file = File(File(context.filesDir, "logs"), fileName)
-                        if (file.exists()) shareLogFile(context, file)
-                    }) {
-                        Icon(AppIcons.Share, contentDescription = stringResource(R.string.common_share))
-                    }
+                    MinisTopBarIconButton(
+                        onClick = {
+                            val file = File(File(context.filesDir, "logs"), fileName)
+                            if (file.exists()) shareLogFile(context, file)
+                        },
+                        icon = AppIcons.Share,
+                        contentDescription = stringResource(R.string.common_share),
+                    )
                 },
             )
         },

@@ -34,6 +34,7 @@ import com.openminis.app.R
 import com.openminis.app.scheduled.ScheduledRepeatMode
 import com.openminis.app.scheduled.ScheduledTask
 import com.openminis.app.ui.components.MinisMenu
+import com.openminis.app.ui.components.MinisTopBarIconButton
 import com.openminis.app.ui.settings.SettingsScaffold
 import com.openminis.app.ui.settings.SettingsSection
 import com.openminis.app.ui.settings.SettingsSwitch
@@ -77,13 +78,13 @@ fun ScheduledTasksScreen(
         onBack = onBack,
         actions = {
             Box {
-                IconButton(onClick = { showMenu = true }) {
-                    Icon(
-                        AppIcons.MoreVert,
-                        contentDescription = stringResource(R.string.model_group_detail_more_options),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
+                // [T-topbar-icon-scale] 顶部栏图标统一 20dp 字形 / 40dp 点击区。
+                MinisTopBarIconButton(
+                    onClick = { showMenu = true },
+                    icon = AppIcons.MoreVert,
+                    contentDescription = stringResource(R.string.model_group_detail_more_options),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
                 MinisMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.scheduled_tasks_show_home_badge)) },

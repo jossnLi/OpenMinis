@@ -1,6 +1,7 @@
 package com.openminis.app.ui.settings
 
 import com.openminis.app.ui.components.MinisTopBar
+import com.openminis.app.ui.components.MinisTopBarIconButton
 import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.R
 import com.openminis.app.ui.components.MinisAlertDialog
@@ -335,9 +336,11 @@ fun MemoryFileEditScreen(
             MinisTopBar(
                 title = { Text(fileName) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(AppIcons.ArrowLeft, contentDescription = stringResource(R.string.common_back))
-                    }
+                    MinisTopBarIconButton(
+                        onClick = onBack,
+                        icon = AppIcons.ArrowLeft,
+                        contentDescription = stringResource(R.string.common_back),
+                    )
                 },
                 actions = {
                     // [T-global-memory-save-always-visible] Always render Save —

@@ -65,6 +65,7 @@ import com.openminis.app.ui.components.MinisButton
 import com.openminis.app.ui.components.MinisOutlinedButton
 import com.openminis.app.ui.components.MinisTextButton
 import com.openminis.app.ui.components.MinisTopBar
+import com.openminis.app.ui.components.MinisTopBarIconButton
 import com.openminis.app.ui.components.SectionCard
 import com.openminis.app.ui.components.SectionDesign
 import com.openminis.app.ui.components.cardRow
@@ -194,14 +195,19 @@ fun ModelGroupsScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(AppIcons.ArrowLeft, contentDescription = stringResource(R.string.model_group_detail_back))
-                    }
+                    // [T-topbar-icon-scale] 20dp 字形 / 40dp 点击区。
+                    MinisTopBarIconButton(
+                        onClick = onBack,
+                        icon = AppIcons.ArrowLeft,
+                        contentDescription = stringResource(R.string.model_group_detail_back),
+                    )
                 },
                 actions = {
-                    IconButton(onClick = { showNewGroupDialog = true }) {
-                        Icon(AppIcons.Add, contentDescription = stringResource(R.string.model_groups_new_group))
-                    }
+                    MinisTopBarIconButton(
+                        onClick = { showNewGroupDialog = true },
+                        icon = AppIcons.Add,
+                        contentDescription = stringResource(R.string.model_groups_new_group),
+                    )
                 },
             )
         },

@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.components.MinisTopBarIconButton
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
@@ -205,12 +206,14 @@ fun ProviderDetailScreen(
         // the double-line title duplicated the hero's job and put a left-aligned
         // block on a header that every other page centres.
         actions = {
-            IconButton(onClick = {
-                AppLogger.info(TAG, "Export instance ${instance.id} (${instance.label})")
-                exportProviderInstance(exportContext, providerRepository, instance)
-            }) {
-                Icon(AppIcons.IosShare, contentDescription = stringResource(R.string.provider_detail_export))
-            }
+            MinisTopBarIconButton(
+                onClick = {
+                    AppLogger.info(TAG, "Export instance ${instance.id} (${instance.label})")
+                    exportProviderInstance(exportContext, providerRepository, instance)
+                },
+                icon = AppIcons.IosShare,
+                contentDescription = stringResource(R.string.provider_detail_export),
+            )
         },
     ) {
         // [T-provider-detail-hero] 页面开头的概览块：一个 32dp 品牌标、

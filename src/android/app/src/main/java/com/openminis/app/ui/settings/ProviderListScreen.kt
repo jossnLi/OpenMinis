@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.components.MinisTopBarIconButton
 import com.openminis.app.ui.theme.AppIcons
 import android.content.Context
 import android.net.Uri
@@ -126,16 +127,15 @@ fun ProviderListScreen(
         title = stringResource(R.string.provider_list_providers),
         onBack = onBack,
         actions = {
-            IconButton(onClick = { showMenu = true }) {
-                Icon(
-                    AppIcons.Add,
-                    contentDescription = stringResource(R.string.provider_list_add_provider),
-                    // [T-provider-list-paper] Was iOS system blue (0A84FF) on a
-                    // page whose only accent is the warm ink. A single saturated
-                    // blue glyph in the top bar read as a different app's chrome.
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-                )
-            }
+            MinisTopBarIconButton(
+                onClick = { showMenu = true },
+                icon = AppIcons.Add,
+                contentDescription = stringResource(R.string.provider_list_add_provider),
+                // [T-provider-list-paper] Was iOS system blue (0A84FF) on a
+                // page whose only accent is the warm ink. A single saturated
+                // blue glyph in the top bar read as a different app's chrome.
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+            )
         },
     ) {
         if (instances.isEmpty()) {

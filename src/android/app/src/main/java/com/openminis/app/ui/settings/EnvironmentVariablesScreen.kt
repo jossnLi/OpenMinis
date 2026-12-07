@@ -4,6 +4,7 @@ import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.R
 import com.openminis.app.ui.components.DialogTextField
 import com.openminis.app.ui.components.MinisTextButton
+import com.openminis.app.ui.components.MinisTopBarIconButton
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -95,9 +96,12 @@ fun EnvironmentVariablesScreen(
         // T75-part1 moved Add off a FAB onto the top-bar action slot;
         // kept here for visual continuity.
         actions = {
-            IconButton(onClick = { showAddSheet = true }) {
-                Icon(AppIcons.Add, contentDescription = stringResource(R.string.env_var_add))
-            }
+            // [T-topbar-icon-scale] 20dp 字形 / 40dp 点击区，见 MinisTopBarIconButton。
+            MinisTopBarIconButton(
+                onClick = { showAddSheet = true },
+                icon = AppIcons.Add,
+                contentDescription = stringResource(R.string.env_var_add),
+            )
         },
     ) {
         SettingsSection(

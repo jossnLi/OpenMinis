@@ -56,6 +56,7 @@ import com.openminis.app.provider.effectiveMaxThinkingLevel
 import com.openminis.app.ui.components.MinisButton
 import com.openminis.app.ui.components.MinisTextButton
 import com.openminis.app.ui.components.MinisTopBar
+import com.openminis.app.ui.components.MinisTopBarIconButton
 import com.openminis.app.ui.components.SectionCard
 import com.openminis.app.ui.components.SectionDesign
 import com.openminis.app.ui.components.SectionDivider
@@ -162,12 +163,11 @@ fun ModelGroupDetailScreen(
             MinisTopBar(
                 title = { Text(group.name, fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            AppIcons.ArrowLeft,
-                            contentDescription = stringResource(R.string.model_group_detail_back),
-                        )
-                    }
+                    MinisTopBarIconButton(
+                        onClick = onBack,
+                        icon = AppIcons.ArrowLeft,
+                        contentDescription = stringResource(R.string.model_group_detail_back),
+                    )
                 },
             )
         },

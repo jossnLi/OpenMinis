@@ -44,6 +44,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import com.openminis.app.ui.components.MinisTextButton
+import com.openminis.app.ui.components.MinisTopBarIconButton
 
 /**
  * Bottom sheet showing memory state for the current session.
@@ -165,19 +166,19 @@ fun SessionMemorySheet(
         onDismiss = onDismiss,
         leadingAction = if (mode != MemorySheetMode.List) {
             {
-                IconButton(onClick = {
-                    if (isEditing) {
-                        // Cancel edit, stay on detail.
-                        isEditing = false
-                    } else {
-                        mode = MemorySheetMode.List
-                    }
-                }) {
-                    Icon(
-                        imageVector = AppIcons.ArrowLeft,
-                        contentDescription = stringResource(R.string.memory_action_back),
-                    )
-                }
+                // [T-topbar-icon-scale] 与 StandardChatSheet 的 20dp 关闭键同尺寸。
+                MinisTopBarIconButton(
+                    onClick = {
+                        if (isEditing) {
+                            // Cancel edit, stay on detail.
+                            isEditing = false
+                        } else {
+                            mode = MemorySheetMode.List
+                        }
+                    },
+                    icon = AppIcons.ArrowLeft,
+                    contentDescription = stringResource(R.string.memory_action_back),
+                )
             }
         } else null,
         actions = if (canEditCurrent) {
