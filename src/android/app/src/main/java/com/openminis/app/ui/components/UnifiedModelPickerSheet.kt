@@ -29,7 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.material3.ModalBottomSheet
+import com.openminis.app.ui.components.glass.MinisBottomSheet
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -162,7 +162,7 @@ fun UnifiedModelPickerSheet(
     val cardColor = MaterialTheme.colorScheme.surfaceContainerHigh
     val cardShape = RoundedCornerShape(14.dp)
 
-    ModalBottomSheet(
+    MinisBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         // Slim drag handle, same as the main picker / StandardChatSheet — the

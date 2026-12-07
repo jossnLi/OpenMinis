@@ -30,6 +30,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.openminis.app.R
 import com.openminis.app.ui.components.MinisTextButton
+import com.openminis.app.ui.components.glass.GlassTokens
+import com.openminis.app.ui.components.glass.GlassWindowEffect
 import com.openminis.app.ui.theme.AppIcons
 
 /**
@@ -81,9 +83,27 @@ fun MinisAlertDialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = true),
     ) {
+        // [T-glass-everywhere] The app's confirmation dialog is a liquid-glass
+        // card now. It is a `Dialog`, so it lives in its own Window: a Compose
+        // backdrop cannot sample the activity from there, and the platform's
+        // cross-window blur is the honest equivalent. On API < 31 there is
+        // nothing to blur behind, so the card stays the opaque paper surface
+        // it always was — a translucent card over an unblurred page reads as a
+        // washed-out grey rectangle, not as glass.
+        val glass = GlassTokens.windowBlurSupported
+        GlassWindowEffect(
+            enabled = glass,
+            blurRadius = GlassTokens.WindowBlur,
+            dimAmount = GlassTokens.DialogDim,
+        )
         Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(GlassTokens.DialogCorner),
+            color = if (glass) {
+                GlassTokens.glassFill()
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            },
+            border = if (glass) GlassTokens.rim() else null,
             shadowElevation = 14.dp,
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {

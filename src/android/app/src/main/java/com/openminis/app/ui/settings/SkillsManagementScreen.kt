@@ -42,7 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import com.openminis.app.ui.components.glass.MinisBottomSheet
 import com.openminis.app.ui.components.safeLaunchPicker
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -354,7 +354,7 @@ fun SkillsManagementScreen(
         // in settings: paper container, drag handle, 52dp rows on the hairline.
         // It used to be an M3 sheet (white, 32dp bottom pad) with 20dp rows and
         // a full-bleed divider.
-        ModalBottomSheet(
+        MinisBottomSheet(
             onDismissRequest = { showAddMenu = false },
             containerColor = MaterialTheme.colorScheme.surface,
             dragHandle = null,
@@ -519,7 +519,7 @@ private fun SkillImportSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    MinisBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

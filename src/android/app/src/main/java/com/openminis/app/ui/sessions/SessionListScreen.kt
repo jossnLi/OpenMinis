@@ -79,7 +79,7 @@ import com.openminis.app.ui.components.MinisMenuDivider
 import com.openminis.app.ui.components.SectionDesign
 import com.openminis.app.ui.components.SectionTextField
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
+import com.openminis.app.ui.components.glass.MinisBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Badge
 import androidx.compose.material3.FloatingActionButton
@@ -4134,7 +4134,7 @@ internal fun SessionEditSheet(
         selectedCategory = liveSession.category
     }
 
-    ModalBottomSheet(
+    MinisBottomSheet(
         onDismissRequest = { if (showingPicker) showingPicker = false else onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -4149,7 +4149,7 @@ internal fun SessionEditSheet(
                 onPick = { selectedCategory = it; showingPicker = false },
                 onBack = { showingPicker = false },
             )
-            return@ModalBottomSheet
+            return@MinisBottomSheet
         }
         Column(
             modifier = Modifier

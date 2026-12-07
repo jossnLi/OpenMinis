@@ -27,7 +27,7 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import com.openminis.app.ui.components.glass.MinisBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimeInput
 import androidx.compose.material3.rememberDatePickerState
@@ -641,7 +641,7 @@ private fun EditFormBody(
         // every level and letting `setThinkingLevel` clamp at run time — it
         // already silently no-ops on a model that cannot reason — keeps the
         // editor honest about what it can and cannot know in advance.
-        ModalBottomSheet(onDismissRequest = { showThinkingPicker = false }) {
+        MinisBottomSheet(onDismissRequest = { showThinkingPicker = false }) {
             Column(modifier = Modifier.padding(bottom = 24.dp)) {
                 Text(
                     stringResource(R.string.scheduled_task_field_thinking),
