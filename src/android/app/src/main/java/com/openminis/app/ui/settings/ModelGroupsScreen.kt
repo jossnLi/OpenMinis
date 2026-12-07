@@ -34,7 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
-import androidx.compose.material3.ModalBottomSheet
+import com.openminis.app.ui.components.glass.MinisBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -397,7 +397,7 @@ fun ModelGroupsScreen(
             DefaultSlot.VoiceOutput -> config.voiceOutputGroupId
             DefaultSlot.Vision -> config.visionGroupId
         }
-        ModalBottomSheet(
+        MinisBottomSheet(
             onDismissRequest = { pickerSlot = null },
             sheetState = sheetState,
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,

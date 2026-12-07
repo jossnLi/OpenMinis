@@ -105,7 +105,7 @@ import com.openminis.app.ui.components.MinisMenuDivider
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
+import com.openminis.app.ui.components.glass.MinisBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -7498,7 +7498,7 @@ fun ChatScreen(
                             // shape the design uses and the shape thumbs expect
                             // when the plus sits at the bottom edge.
                             if (showAttachMenu) {
-                                ModalBottomSheet(
+                                MinisBottomSheet(
                                     onDismissRequest = { showAttachMenu = false },
                                     containerColor = ChatColors.background,
                                     shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
