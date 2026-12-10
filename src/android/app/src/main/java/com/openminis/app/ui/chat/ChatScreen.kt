@@ -7354,7 +7354,11 @@ fun ChatScreen(
                                 .toSet()
                             val usableEntryIds = seatProviderConfig.modelEntries
                                 .asSequence()
-                                .filter { !it.isHidden && it.providerInstanceId in usableInstIds }
+                                .filter {
+                                    !it.isHidden &&
+                                        it.providerInstanceId in usableInstIds &&
+                                        !ModelProbeCache.isKnownUnreachable(it.id)
+                                }
                                 .map { it.id }
                                 .toSet()
                             val list = mutableListOf<QuickModelOption>()

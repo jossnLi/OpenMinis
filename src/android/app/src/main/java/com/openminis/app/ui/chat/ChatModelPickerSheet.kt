@@ -289,16 +289,78 @@ internal fun ModelPickerSheet(
     // and the empty-state icon; only the search itself trails it.
     val query = com.openminis.app.ui.components.rememberDebouncedQuery(searchText)
 
+    val pickerContext = androidx.compose.ui.platform.LocalContext.current
     val activeUsableInstanceIds = remember(config, providerRepository) {
         config.instances
             .filter { it.isEnabled && providerRepository.hasAnyCredential(it) }
             .map { it.id }
             .toSet()
     }
-    val usableEntryIds = remember(config, activeUsableInstanceIds) {
+    var unreachableEntryIds by remember {
+        mutableStateOf(
+            config.modelEntries
+                .asSequence()
+                .filter { ModelProbeCache.isKnownUnreachable(it.id) }
+                .map { it.id }
+                .toSet(),
+        )
+    }
+
+    // 对已启用且配置了凭证的实例下的模型在后台并发做轻量连通性检查：
+    // 仅隐藏明确不可达、401/403 密钥无效或模型不支持的单个型号（如 gpt-5.6），
+    // 同实例下其他可用型号继续正常展示。
+    LaunchedEffect(config, activeUsableInstanceIds) {
+        val instanceMap = config.instances
+            .filter { it.id in activeUsableInstanceIds }
+            .associateBy { it.id }
+        val candidates = config.modelEntries.filter { entry ->
+            !entry.isHidden &&
+                entry.providerInstanceId in instanceMap &&
+                !ModelProbeCache.isFresh(entry.id)
+        }
+        if (candidates.isEmpty()) return@LaunchedEffect
+
+        withContext(Dispatchers.IO) {
+            val gate = kotlinx.coroutines.sync.Semaphore(permits = 4)
+            coroutineScope {
+                candidates.map { entry ->
+                    async {
+                        val instance = instanceMap[entry.providerInstanceId] ?: return@async
+                        gate.acquire()
+                        val reachable = try {
+                            probeSingleModelReachable(
+                                context = pickerContext,
+                                providerRepository = providerRepository,
+                                instance = instance,
+                                entry = entry,
+                            )
+                        } finally {
+                            gate.release()
+                        }
+                        ModelProbeCache.record(entry.id, reachable)
+                        if (!reachable) {
+                            withContext(Dispatchers.Main) {
+                                unreachableEntryIds = unreachableEntryIds + entry.id
+                            }
+                        } else if (entry.id in unreachableEntryIds) {
+                            withContext(Dispatchers.Main) {
+                                unreachableEntryIds = unreachableEntryIds - entry.id
+                            }
+                        }
+                    }
+                }.forEach { it.await() }
+            }
+        }
+    }
+
+    val usableEntryIds = remember(config, activeUsableInstanceIds, unreachableEntryIds) {
         config.modelEntries
             .asSequence()
-            .filter { !it.isHidden && it.providerInstanceId in activeUsableInstanceIds }
+            .filter {
+                !it.isHidden &&
+                    it.providerInstanceId in activeUsableInstanceIds &&
+                    it.id !in unreachableEntryIds
+            }
             .map { it.id }
             .toSet()
     }
@@ -335,9 +397,9 @@ internal fun ModelPickerSheet(
     // grouping entries by instance. This used to re-filter the whole entry
     // list once per provider on every keystroke, in composition, and log a
     // line per provider each time.
-    val baseSections = remember(config, activeUsableInstanceIds) {
+    val baseSections = remember(config, activeUsableInstanceIds, unreachableEntryIds) {
         val byInstance = config.modelEntries.asSequence()
-            .filter { !it.isHidden }
+            .filter { !it.isHidden && it.id !in unreachableEntryIds }
             .groupBy { it.providerInstanceId }
         config.instances
             .filter { it.id in activeUsableInstanceIds }
@@ -1491,3 +1553,87 @@ private fun PickerScopePill(
  * 单独占一张卡，不属于「筛选」。
  */
 internal enum class PickerEntryScope { ALL, RECENT }
+
+internal object ModelProbeCache {
+    private const val TTL_MS = 5 * 60 * 1000L
+    private data class EntryState(val reachable: Boolean, val checkedAtMs: Long)
+    private val map = java.util.concurrent.ConcurrentHashMap<String, EntryState>()
+
+    fun isFresh(entryId: String): Boolean {
+        val state = map[entryId] ?: return false
+        return System.currentTimeMillis() - state.checkedAtMs < TTL_MS
+    }
+
+    fun isKnownUnreachable(entryId: String): Boolean {
+        val state = map[entryId] ?: return false
+        return System.currentTimeMillis() - state.checkedAtMs < TTL_MS && !state.reachable
+    }
+
+    fun record(entryId: String, reachable: Boolean) {
+        map[entryId] = EntryState(reachable = reachable, checkedAtMs = System.currentTimeMillis())
+    }
+}
+
+private suspend fun probeSingleModelReachable(
+    context: android.content.Context,
+    providerRepository: ProviderRepository,
+    instance: com.openminis.app.data.model.ProviderInstance,
+    entry: ModelEntry,
+): Boolean {
+    val apiKey = providerRepository.requestCredential(instance) ?: return false
+    val provider = runCatching {
+        com.openminis.app.provider.ProviderFactory.create(
+            instance = instance,
+            apiKey = apiKey,
+            model = entry.model,
+            context = context,
+            sessionId = com.openminis.app.provider.ProviderFactory.oneOffSessionId(),
+            overrides = entry.overrides,
+        )
+    }.getOrNull() ?: return false
+
+    return try {
+        val result = kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+            provider.sendMessage(
+                messages = listOf(
+                    com.openminis.app.data.model.LLMMessage(
+                        role = com.openminis.app.data.model.LLMMessage.Role.USER,
+                        content = "hi",
+                    ),
+                ),
+                systemPrompt = null,
+                maxTokens = 1,
+                temperature = null,
+                thinkingLevel = com.openminis.app.data.model.ThinkingLevel.OFF,
+            )
+        }
+        // 超时（null）视为不可达；有正常响应视为可联通
+        result != null
+    } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+        throw e
+    } catch (t: Throwable) {
+        val msg = (t.message ?: "").lowercase()
+        // 限流说明密钥与模型均可用，不应隐藏
+        if (msg.contains("429") || msg.contains("rate limit") || msg.contains("too many requests")) {
+            return true
+        }
+        val definiteFailure =
+            t is java.net.UnknownHostException ||
+                t is java.net.ConnectException ||
+                t is java.net.SocketTimeoutException ||
+                msg.contains("401") ||
+                msg.contains("403") ||
+                msg.contains("404") ||
+                msg.contains("invalid api key") ||
+                msg.contains("unauthorized") ||
+                msg.contains("forbidden") ||
+                msg.contains("model_not_found") ||
+                msg.contains("does not exist") ||
+                msg.contains("not found") ||
+                msg.contains("not supported") ||
+                msg.contains("unsupported") ||
+                msg.contains("no longer supported") ||
+                msg.contains("permission")
+        !definiteFailure
+    }
+}
