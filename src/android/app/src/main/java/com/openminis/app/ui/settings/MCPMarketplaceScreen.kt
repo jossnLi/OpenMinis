@@ -1019,33 +1019,23 @@ fun MCPMarketplaceScreen(
                                 )
                             }
 
-                            Box(
-                                contentAlignment = Alignment.Center,
+                            Text(
+                                text = if (isInstalled) "已添加" else "添加",
+                                fontSize = if (isInstalled) 12.5.sp else 13.5.sp,
+                                fontWeight = if (isInstalled) FontWeight.Medium else FontWeight.SemiBold,
+                                color = if (isInstalled) Color(0xFF2E8B57) else Color(0xFFC96442),
                                 modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (isInstalled) Color(0xFF2E8B57).copy(alpha = 0.12f) else ChatColors.primaryText,
-                                    )
+                                    .clip(RoundedCornerShape(8.dp))
                                     .clickable {
-                                        if (isInstalled) {
-                                            configValue = ""
-                                            detailEntry = entry
-                                        } else if (entry.needsConfig) {
+                                        if (isInstalled || entry.needsConfig) {
                                             configValue = ""
                                             detailEntry = entry
                                         } else {
                                             installEntry(entry)
                                         }
-                                    },
-                            ) {
-                                Icon(
-                                    imageVector = if (isInstalled) AppIcons.Check else AppIcons.Add,
-                                    contentDescription = if (isInstalled) "已添加" else "添加",
-                                    tint = if (isInstalled) Color(0xFF2E8B57) else ChatColors.background,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
+                                    }
+                                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                            )
                         }
 
                         Text(
