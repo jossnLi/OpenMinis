@@ -7397,8 +7397,14 @@ fun ChatScreen(
                         }
                         val supportsSeatThinking = viewModel.availableThinkingLevels.isNotEmpty() &&
                             (seatThinkingLevel.isEnabled || viewModel.currentModelSupportsReasoning)
+                        val activeSeatEntry = seatProviderConfig.modelEntries.firstOrNull { it.id == viewModel.activeEntryId }
+                        val activeSeatProviderType = activeSeatEntry?.let { entry ->
+                            seatProviderConfig.instances.firstOrNull { it.id == entry.providerInstanceId }?.providerType
+                        }
                         DshModelSeatButton(
                             modelLabel = seatModelLabel,
+                            modelIdHint = activeSeatEntry?.model?.id ?: modelName,
+                            activeProviderType = activeSeatProviderType,
                             currentThinkingLevel = seatThinkingLevel,
                             availableThinkingLevels = viewModel.availableThinkingLevels,
                             supportsThinking = supportsSeatThinking,

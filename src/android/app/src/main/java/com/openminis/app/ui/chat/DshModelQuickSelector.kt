@@ -61,7 +61,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import com.openminis.app.data.model.ProviderType
 import com.openminis.app.data.model.ThinkingLevel
+import com.openminis.app.ui.settings.providerBrandMark
 import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.ui.theme.ChatColors
 import kotlin.math.abs
@@ -102,8 +104,46 @@ private fun dshGradientEndColor(fraction: Float): Color {
 }
 
 @Composable
+internal fun ModelFamilyBrandIcon(
+    modelNameOrId: String,
+    fallbackProviderType: ProviderType? = null,
+    modifier: Modifier = Modifier,
+) {
+    val key = modelNameOrId.lowercase()
+    val brandIcon: androidx.compose.ui.graphics.vector.ImageVector? = when {
+        key.contains("claude") || key.contains("anthropic") -> AppIcons.BrandAnthropic
+        key.contains("gpt") || key.contains("o1") || key.contains("o3") || key.contains("o4") ||
+            key.contains("codex") || key.contains("openai") -> AppIcons.BrandOpenAI
+        key.contains("gemini") || key.contains("gemma") || key.contains("antigravity") -> AppIcons.BrandGemini
+        key.contains("kimi") || key.contains("moonshot") -> AppIcons.BrandKimi
+        key.contains("grok") || key.contains("xai") -> AppIcons.BrandXAI
+        key.contains("ollama") -> AppIcons.BrandOllama
+        key.contains("copilot") -> AppIcons.BrandCopilot
+        key.contains("openrouter") -> AppIcons.BrandOpenRouter
+        else -> fallbackProviderType?.let { providerBrandMark(it).first }
+    }
+    if (brandIcon != null) {
+        Icon(
+            imageVector = brandIcon,
+            contentDescription = null,
+            tint = if (brandIcon === AppIcons.Cloud) ChatColors.secondaryText else Color.Unspecified,
+            modifier = modifier.size(16.dp),
+        )
+    } else {
+        Icon(
+            imageVector = AppIcons.AutoAwesome,
+            contentDescription = null,
+            tint = EffortTerracotta,
+            modifier = modifier.size(15.dp),
+        )
+    }
+}
+
+@Composable
 internal fun DshModelSeatButton(
     modelLabel: String,
+    modelIdHint: String = modelLabel,
+    activeProviderType: ProviderType? = null,
     currentThinkingLevel: ThinkingLevel,
     availableThinkingLevels: List<ThinkingLevel>,
     supportsThinking: Boolean,
@@ -264,9 +304,10 @@ internal fun DshModelSeatButton(
                 }
                 .padding(horizontal = 10.dp),
         ) {
-            if (!isAuthed) {
-                statusDotContent()
-            }
+            ModelFamilyBrandIcon(
+                modelNameOrId = if (modelIdHint.isNotBlank()) modelIdHint else modelLabel,
+                fallbackProviderType = activeProviderType,
+            )
             Text(
                 text = modelLabel,
                 fontSize = 13.sp,
@@ -446,15 +487,18 @@ internal fun DshModelSeatButton(
                                 fontWeight = FontWeight.Medium,
                                 color = ChatColors.primaryText,
                             )
-                            Spacer(Modifier.width(12.dp))
+                            Spacer(Modifier.weight(1f))
+                            ModelFamilyBrandIcon(
+                                modelNameOrId = if (modelIdHint.isNotBlank()) modelIdHint else modelLabel,
+                                fallbackProviderType = activeProviderType,
+                            )
+                            Spacer(Modifier.width(6.dp))
                             Text(
                                 text = modelLabel,
                                 fontSize = 13.sp,
                                 color = ChatColors.secondaryText,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                                textAlign = androidx.compose.ui.text.style.TextAlign.End,
                             )
                             Spacer(Modifier.width(4.dp))
                             Icon(
