@@ -69,10 +69,30 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private const val GITHUB_OFFICIAL_MCP_URL =
-    "https://raw.githubusercontent.com/modelcontextprotocol/servers/main/README.md"
-private const val GITHUB_AWESOME_MCP_URL =
-    "https://raw.githubusercontent.com/punkpeye/awesome-mcp-servers/main/README.md"
+// 优先使用国内可直连的 Fastly/jsDelivr CDN 与中文 MCP 清单，并保留原始 GitHub 源兜底
+private val OFFICIAL_MCP_MIRRORS = listOf(
+    "https://fastly.jsdelivr.net/gh/modelcontextprotocol/servers@main/README.md",
+    "https://cdn.jsdelivr.net/gh/modelcontextprotocol/servers@main/README.md",
+    "https://ghfast.top/https://raw.githubusercontent.com/modelcontextprotocol/servers/main/README.md",
+    "https://raw.githubusercontent.com/modelcontextprotocol/servers/main/README.md",
+)
+
+private val COMMUNITY_MCP_ZH_MIRRORS = listOf(
+    "https://fastly.jsdelivr.net/gh/punkpeye/awesome-mcp-servers@main/README-zh.md",
+    "https://fastly.jsdelivr.net/gh/yzfly/awesome-mcp-zh@main/README.md",
+    "https://cdn.jsdelivr.net/gh/punkpeye/awesome-mcp-servers@main/README-zh.md",
+    "https://ghfast.top/https://raw.githubusercontent.com/punkpeye/awesome-mcp-servers/main/README-zh.md",
+    "https://raw.githubusercontent.com/punkpeye/awesome-mcp-servers/main/README-zh.md",
+)
+
+private val COMMUNITY_MCP_EN_MIRRORS = listOf(
+    "https://fastly.jsdelivr.net/gh/punkpeye/awesome-mcp-servers@main/README.md",
+    "https://cdn.jsdelivr.net/gh/punkpeye/awesome-mcp-servers@main/README.md",
+    "https://ghfast.top/https://raw.githubusercontent.com/punkpeye/awesome-mcp-servers/main/README.md",
+    "https://raw.githubusercontent.com/punkpeye/awesome-mcp-servers/main/README.md",
+)
+
+private val CJK_CHAR_REGEX = Regex("[\\u4E00-\\u9FFF]")
 
 private const val PREFS_NAME = "mcp_marketplace_cache_v3"
 private const val TRANSLATION_PREFS_NAME = "mcp_marketplace_i18n_cache_v2"
@@ -458,6 +478,14 @@ private fun parseCombinedGitHubCatalog(
     return entries
 }
 
+private suspend fun fetchFirstAvailableText(urls: List<String>): String? {
+    for (url in urls) {
+        val text = runCatching { fetchUrlText(url) }.getOrNull()
+        if (!text.isNullOrBlank()) return text
+    }
+    return null
+}
+
 private suspend fun fetchUrlText(url: String): String = withContext(Dispatchers.IO) {
     val request = Request.Builder()
         .url(url)
@@ -525,9 +553,14 @@ fun MCPMarketplaceScreen(
         isLoading = true
         errorMessage = null
         try {
+            val communityMirrors = if (targetLangTag.startsWith("zh", ignoreCase = true)) {
+                COMMUNITY_MCP_ZH_MIRRORS + COMMUNITY_MCP_EN_MIRRORS
+            } else {
+                COMMUNITY_MCP_EN_MIRRORS
+            }
             val (officialMd, awesomeMd) = coroutineScope {
-                val offJob = async { runCatching { fetchUrlText(GITHUB_OFFICIAL_MCP_URL) }.getOrNull() }
-                val aweJob = async { runCatching { fetchUrlText(GITHUB_AWESOME_MCP_URL) }.getOrNull() }
+                val offJob = async { fetchFirstAvailableText(OFFICIAL_MCP_MIRRORS) }
+                val aweJob = async { fetchFirstAvailableText(communityMirrors) }
                 offJob.await() to aweJob.await()
             }
             val parsed = parseCombinedGitHubCatalog(officialMd, awesomeMd)
@@ -541,10 +574,10 @@ fun MCPMarketplaceScreen(
                 catalog = parsed
                 lastUpdatedAt = now
             } else {
-                errorMessage = "GitHub 同步失败，请检查网络后重试"
+                errorMessage = "MCP 广场同步失败，请检查网络后重试"
             }
         } catch (e: Exception) {
-            errorMessage = "GitHub 同步失败：${e.message ?: "网络异常"}"
+            errorMessage = "MCP 广场同步失败：${e.message ?: "网络异常"}"
         } finally {
             isLoading = false
         }
@@ -581,6 +614,11 @@ fun MCPMarketplaceScreen(
         val missing = mutableListOf<MarketplaceMCPEntry>()
         displayedItems.forEach { entry ->
             if (translatedDescriptions.containsKey(entry.id)) return@forEach
+            if (targetLangTag.startsWith("zh", ignoreCase = true) &&
+                CJK_CHAR_REGEX.containsMatchIn(entry.description)
+            ) {
+                return@forEach
+            }
             val cacheKey = "${targetLangTag}_${entry.id}"
             val cached = translationPrefs.getString(cacheKey, null)
             if (!cached.isNullOrBlank()) {
