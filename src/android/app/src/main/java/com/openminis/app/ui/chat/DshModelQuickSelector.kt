@@ -54,7 +54,10 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -222,7 +225,7 @@ internal fun DshModelSeatButton(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier
-                .height(34.dp)
+                .height(36.dp)
                 .widthIn(max = 200.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(
@@ -307,9 +310,17 @@ internal fun DshModelSeatButton(
             )
             Text(
                 text = modelLabel,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = (-0.15).sp,
+                style = TextStyle(
+                    fontSize = 13.sp,
+                    lineHeight = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = (-0.15).sp,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    lineHeightStyle = LineHeightStyle(
+                        alignment = LineHeightStyle.Alignment.Center,
+                        trim = LineHeightStyle.Trim.Both,
+                    ),
+                ),
                 color = if (isAuthed) ChatColors.primaryText.copy(alpha = 0.86f) else ChatColors.tertiaryText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -317,15 +328,24 @@ internal fun DshModelSeatButton(
             )
             if (supportsThinking && currentThinkingLevel.isEnabled) {
                 Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
                         .background(effortColor.copy(alpha = 0.11f))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                        .padding(horizontal = 6.dp, vertical = 3.dp),
                 ) {
                     Text(
                         text = currentThinkingLevel.displayName,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        style = TextStyle(
+                            fontSize = 11.sp,
+                            lineHeight = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            lineHeightStyle = LineHeightStyle(
+                                alignment = LineHeightStyle.Alignment.Center,
+                                trim = LineHeightStyle.Trim.Both,
+                            ),
+                        ),
                         color = effortColor,
                         maxLines = 1,
                     )
