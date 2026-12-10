@@ -109,6 +109,7 @@ internal fun DshModelSeatButton(
     supportsThinking: Boolean,
     quickModels: List<QuickModelOption>,
     isAuthed: Boolean,
+    composerTopInWindow: Int? = null,
     statusDotContent: @Composable () -> Unit,
     onSelectThinkingLevel: (ThinkingLevel) -> Unit,
     onSelectQuickModel: (QuickModelOption) -> Unit,
@@ -144,11 +145,12 @@ internal fun DshModelSeatButton(
     var highlightedModelIdx by remember(currentSelectedModelIdx) { mutableIntStateOf(currentSelectedModelIdx) }
 
     val effortColor = dshEffortAccentColor(currentThinkingLevel, ChatColors.tertiaryText)
-    val clearComposerPx = with(density) { 64.dp.roundToPx() }
+    val fallbackClearPx = with(density) { 84.dp.roundToPx() }
+    val gapAboveComposerPx = with(density) { 8.dp.roundToPx() }
     val rowHeightPx = with(density) { 40.dp.toPx() }
     val slopPx = with(density) { 6.dp.toPx() }
     val stepWidthPx = with(density) { 44.dp.toPx() }
-    val aboveComposerProvider = remember(clearComposerPx) {
+    val aboveComposerProvider = remember(composerTopInWindow, fallbackClearPx, gapAboveComposerPx) {
         object : androidx.compose.ui.window.PopupPositionProvider {
             override fun calculatePosition(
                 anchorBounds: androidx.compose.ui.unit.IntRect,
@@ -158,8 +160,9 @@ internal fun DshModelSeatButton(
             ): IntOffset {
                 val x = (anchorBounds.right - popupContentSize.width)
                     .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
-                val y = (anchorBounds.top - clearComposerPx - popupContentSize.height)
-                    .coerceAtLeast(0)
+                val targetBottom = composerTopInWindow?.minus(gapAboveComposerPx)
+                    ?: (anchorBounds.top - fallbackClearPx)
+                val y = (targetBottom - popupContentSize.height).coerceAtLeast(0)
                 return IntOffset(x, y)
             }
         }

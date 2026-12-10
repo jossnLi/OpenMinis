@@ -6205,11 +6205,15 @@ fun ChatScreen(
                 ) {
                 // [Plan B - Claude Warm Paper Workbench] Outlined paper composer card
                 // with comfortable side/bottom breathing room and subtle hairline border.
+                var composerTopInWindow by remember { mutableStateOf<Int?>(null) }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
                         .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .onGloballyPositioned { coords ->
+                            composerTopInWindow = coords.positionInWindow().y.toInt()
+                        }
                         .then(
                             if (chatSearch.isActive) {
                                 Modifier
@@ -7396,6 +7400,7 @@ fun ChatScreen(
                             supportsThinking = supportsSeatThinking,
                             quickModels = seatQuickModels,
                             isAuthed = modelName.isNotEmpty(),
+                            composerTopInWindow = composerTopInWindow,
                             statusDotContent = {
                                 com.openminis.app.ui.quota.ModelQuotaStatusDot(
                                     isAuthed = modelName.isNotEmpty(),
