@@ -3378,20 +3378,12 @@ private fun SessionRow(
         Box(
             modifier = Modifier.size(36.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(style.color.copy(alpha = 0.11f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = style.icon,
-                    contentDescription = null,
-                    tint = style.color,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+            SessionCategoryBadge(
+                category = session.category,
+                boxSize = 36.dp,
+                iconSize = 20.dp,
+                cornerRadius = 11.dp,
+            )
             if (isActive) {
                 Box(
                     modifier = Modifier
@@ -3400,7 +3392,7 @@ private fun SessionRow(
                     contentAlignment = Alignment.Center,
                 ) {
                     SpinningRing(
-                        color = style.color,
+                        color = sessionCategoryAccentColor(session.category),
                         modifier = Modifier.size(30.dp),
                     )
                 }
@@ -4358,25 +4350,16 @@ private fun CategoryCell(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        val catStyle = categoryStyle(category.lowercase())
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(catStyle.color.copy(alpha = if (selected) 0.16f else 0.10f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = catStyle.icon,
-                    contentDescription = null,
-                    tint = if (selected) catStyle.color else catStyle.color.copy(alpha = 0.82f),
-                    modifier = Modifier.size(17.dp),
-                )
-            }
+            SessionCategoryBadge(
+                category = category,
+                boxSize = 32.dp,
+                iconSize = 18.dp,
+                cornerRadius = 9.dp,
+            )
             Spacer(Modifier.height(6.dp))
             Text(
                 text = categoryLabel(category),
