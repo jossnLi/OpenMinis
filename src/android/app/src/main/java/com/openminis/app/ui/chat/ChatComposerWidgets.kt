@@ -983,6 +983,7 @@ internal fun FloatingToolStatusBar(
     // [T-android-stop-late-write] Per-tool: called with the shown block's id.
     onStop: ((blockId: String) -> Unit)? = null,
     modifier: Modifier = Modifier,
+    attachedToComposer: Boolean = false,
     onOpenTerminalWithCommand: (String) -> Unit = {},
     // T261: detail open routes through ChatViewModel state so this bar
     // shares one always-mounted sheet with the in-list pills (no more
@@ -1072,7 +1073,7 @@ internal fun FloatingToolStatusBar(
             .padding(top = if (previewEnabled) thumbnailOverhang else 0.dp),  // reserve space for overhang
     ) {
         // Layer 1: Status bar (bottom layer, fills from bottom)
-        val barShape = RoundedCornerShape(16.dp)
+        val barShape = RoundedCornerShape(if (attachedToComposer) 0.dp else 16.dp)
         val progressFraction = ((currentIndex + 1).toFloat() / toolBlocks.size.coerceAtLeast(1).toFloat())
             .coerceIn(0f, 1f)
         Box(
@@ -1081,9 +1082,21 @@ internal fun FloatingToolStatusBar(
                 .height(barHeight)
                 .align(Alignment.BottomCenter)
                 .clip(barShape)
-                .background(ChatColors.inputBg)
-                .border(0.75.dp, ChatColors.inputBorder, barShape),
+                .background(if (attachedToComposer) Color(0xFFFAF8F4) else ChatColors.inputBg)
+                .then(
+                    if (attachedToComposer) Modifier
+                    else Modifier.border(0.75.dp, ChatColors.inputBorder, barShape),
+                ),
         ) {
+            if (attachedToComposer) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(0.5.dp)
+                        .background(Color(0xFFEFEAE0)),
+                )
+            }
             if (toolBlocks.size > 1) {
                 Box(
                     modifier = Modifier

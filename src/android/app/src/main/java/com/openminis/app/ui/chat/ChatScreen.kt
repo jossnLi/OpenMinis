@@ -3582,6 +3582,7 @@ fun ChatScreen(
             }
 
             // Messages + scroll-to-bottom button
+            var attachedToolBlocks by remember { mutableStateOf<List<AssistantBlock>>(emptyList()) }
             Box(modifier = Modifier.weight(1f)) {
                 var toolBarHeightPx by remember { mutableStateOf(0) }
                 // [T-p2-agent-callback] Synthetic delegate block behind a tapped
@@ -5269,57 +5270,14 @@ fun ChatScreen(
                     ) { msgs, stream ->
                         val merged = if (stream.isEmpty()) msgs else mergeStreamingOverlay(msgs, stream)
                         floatingToolBarBlocks(merged)
-                    }.collect { lastToolBlocks = it }
+                    }.collect {
+                        lastToolBlocks = it
+                        attachedToolBlocks = it
+                    }
                 }
                 val allToolBlocks = lastToolBlocks
-                // [T-p2-agent-series] The agent block is just another entry of
-                // the floating tool bar (its background block stays RUNNING);
-                // the standalone capsule is gone.
-                if (lastToolBlocks.isNotEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            // [T-android-chat-max-content-width] The tool status
-                            // bar is part of the conversation column, so it
-                            // takes the same cap as the message list and the
-                            // composer. Without it the bar alone spanned the
-                            // full pane while everything above and below it was
-                            // capped, so on a tablet it visibly overhung both.
-                            //
-                            // ORDER MATTERS: widthIn must come BEFORE
-                            // fillMaxWidth. fillMaxWidth pins the incoming
-                            // MIN width to the full pane as well as the max, so
-                            // a widthIn placed after it is raised back up by
-                            // that min and does nothing — which is exactly how
-                            // the first attempt at this failed. Declared first,
-                            // widthIn narrows the constraint and fillMaxWidth
-                            // then fills the already-narrowed one.
-                            //
-                            // BottomCenter on the parent centres the result, so
-                            // no extra alignment is needed.
-                            .widthIn(max = CHAT_MAX_CONTENT_WIDTH)
-                            .fillMaxWidth()
-                            .onGloballyPositioned { toolBarHeightPx = it.size.height }
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = FloatingToolBarMetrics.WRAPPER_BOTTOM_PADDING),
-                    ) {
-                        Column {
-                        FloatingToolStatusBar(
-                            toolBlocks = lastToolBlocks,
-                            // [T-android-stop-late-write] Same per-tool stop
-                            // as the message-list pill, for the shown block.
-                            onStop = { blockId -> viewModel.stopTool(blockId) },
-                            onOpenTerminalWithCommand = onOpenTerminalWithCommand,
-                            // T261: route detail open through the same VM
-                            // state as in-list pills so both surfaces share
-                            // one always-mounted sheet instance.
-                            onOpenDetail = { viewModel.openToolDetail(it) },
-                        )
-                        }
-                    }
-                } else {
-                    SideEffect { toolBarHeightPx = 0 }
-                }
+                // Tool bar is now seamlessly attached to the top of the composer dock shell.
+                SideEffect { toolBarHeightPx = 0 }
 
                 // [T-android-tts-capsule] Floating speech-player control for
                 // "Read replies" TTS — expand/compact capsule with mute, model
@@ -6245,8 +6203,20 @@ fun ChatScreen(
                             cornerRadius = 22.dp,
                             animate = !animationsDisabled(context),
                         )
-                        .padding(top = if (attachments.isNotEmpty()) 10.dp else 8.dp, bottom = 4.dp),
+                        .padding(top = 0.dp, bottom = 4.dp),
                 ) {
+                    if (attachedToolBlocks.isNotEmpty()) {
+                        FloatingToolStatusBar(
+                            toolBlocks = attachedToolBlocks,
+                            attachedToComposer = true,
+                            onStop = { blockId -> viewModel.stopTool(blockId) },
+                            onOpenTerminalWithCommand = onOpenTerminalWithCommand,
+                            onOpenDetail = { viewModel.openToolDetail(it) },
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    } else {
+                        Spacer(modifier = Modifier.height(if (attachments.isNotEmpty()) 10.dp else 8.dp))
+                    }
                     // T185: Move-to capsule lives INSIDE the composer card,
                     // pinned 8dp from the top-right corner, mirroring iOS
                     // AIChatView.swift:1816 (.overlay(alignment: .topTrailing)
