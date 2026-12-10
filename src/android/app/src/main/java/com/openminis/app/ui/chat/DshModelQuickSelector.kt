@@ -285,7 +285,7 @@ internal fun DshModelSeatButton(
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                 ) {
                     Text(
-                        text = currentThinkingLevel.localizedName(context),
+                        text = currentThinkingLevel.displayName,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = effortColor,
@@ -329,7 +329,7 @@ internal fun DshModelSeatButton(
                                 color = ChatColors.secondaryText,
                             )
                             Text(
-                                text = previewLevel.localizedName(context),
+                                text = previewLevel.displayName,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = previewColor,
@@ -491,7 +491,7 @@ internal fun DshModelSeatButton(
                                         modifier = Modifier.weight(1f),
                                     )
                                     Text(
-                                        text = currentThinkingLevel.localizedName(context),
+                                        text = currentThinkingLevel.displayName,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = activeEffortColor,
