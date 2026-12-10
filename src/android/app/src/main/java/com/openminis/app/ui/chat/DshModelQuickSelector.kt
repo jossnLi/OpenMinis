@@ -402,7 +402,7 @@ internal fun DshModelSeatButton(
                     Surface(
                         shape = RoundedCornerShape(22.dp),
                         color = ChatColors.inputBg,
-                        shadowElevation = 10.dp,
+                        shadowElevation = 0.dp,
                         border = BorderStroke(0.75.dp, previewColor.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -451,7 +451,7 @@ internal fun DshModelSeatButton(
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = ChatColors.inputBg,
-                    shadowElevation = 12.dp,
+                    shadowElevation = 0.dp,
                     border = BorderStroke(0.75.dp, ChatColors.inputBorder),
                 ) {
                     Column(
@@ -515,7 +515,7 @@ internal fun DshModelSeatButton(
                     Surface(
                         shape = RoundedCornerShape(22.dp),
                         color = ChatColors.inputBg,
-                        shadowElevation = 14.dp,
+                        shadowElevation = 0.dp,
                         border = BorderStroke(0.75.dp, borderGlowColor),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
