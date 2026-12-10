@@ -111,12 +111,18 @@ internal fun ModelFamilyBrandIcon(
 ) {
     val key = modelNameOrId.lowercase()
     val brandIcon: androidx.compose.ui.graphics.vector.ImageVector = when {
-        key.contains("claude") || key.contains("anthropic") -> AppIcons.BrandAnthropic
+        key.contains("claude") -> AppIcons.BrandClaude
+        key.contains("anthropic") -> AppIcons.BrandAnthropic
         key.contains("gpt") || key.contains("o1") || key.contains("o3") || key.contains("o4") ||
             key.contains("codex") || key.contains("openai") -> AppIcons.BrandOpenAI
         key.contains("gemini") || key.contains("gemma") || key.contains("antigravity") -> AppIcons.BrandGemini
+        key.contains("deepseek") -> AppIcons.BrandDeepSeek
+        key.contains("qwen") || key.contains("qwq") -> AppIcons.BrandQwen
+        key.contains("glm") || key.contains("zhipu") || key.contains("chatglm") -> AppIcons.BrandZhipu
+        key.contains("minimax") || key.contains("abab") -> AppIcons.BrandMiniMax
         key.contains("kimi") || key.contains("moonshot") -> AppIcons.BrandKimi
-        key.contains("grok") || key.contains("xai") -> AppIcons.BrandXAI
+        key.contains("grok") -> AppIcons.BrandGrok
+        key.contains("xai") -> AppIcons.BrandXAI
         key.contains("ollama") -> AppIcons.BrandOllama
         key.contains("copilot") -> AppIcons.BrandCopilot
         key.contains("openrouter") -> AppIcons.BrandOpenRouter
