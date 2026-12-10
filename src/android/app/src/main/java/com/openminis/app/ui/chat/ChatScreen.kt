@@ -7347,149 +7347,46 @@ fun ChatScreen(
                             }
                         }
 
-                        // [Cherry Studio Style] Inline Thinking pill + anchored Popover segmented switcher
+                        // [Cherry Studio 1:1] Inline Thinking pill triggering full EffortSlider overlay
                         val workbenchThinkingLevel by viewModel.thinkingLevel.collectAsState()
                         if (viewModel.availableThinkingLevels.isNotEmpty() &&
                             (workbenchThinkingLevel.isEnabled || viewModel.currentModelSupportsReasoning)
                         ) {
                             Spacer(modifier = Modifier.width(6.dp))
                             val isThinkOn = workbenchThinkingLevel.isEnabled
-                            Box {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    modifier = Modifier
-                                        .height(32.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(
-                                            if (isThinkOn) Color(0xFFC96442).copy(alpha = 0.12f)
-                                            else ChatColors.toolCapsuleBg,
-                                        )
-                                        .clickable { showThinkingLevelSheet = !showThinkingLevelSheet }
-                                        .padding(horizontal = 9.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = when (workbenchThinkingLevel) {
-                                            com.openminis.app.data.model.ThinkingLevel.OFF -> AppIcons.Block
-                                            com.openminis.app.data.model.ThinkingLevel.LOW -> AppIcons.ThinkingLow
-                                            com.openminis.app.data.model.ThinkingLevel.MEDIUM -> AppIcons.ThinkingMedium
-                                            com.openminis.app.data.model.ThinkingLevel.HIGH,
-                                            com.openminis.app.data.model.ThinkingLevel.XHIGH -> AppIcons.ThinkingHigh
-                                            else -> AppIcons.ThinkingUltra
-                                        },
-                                        contentDescription = null,
-                                        tint = if (isThinkOn) Color(0xFFC96442) else ChatColors.secondaryText,
-                                        modifier = Modifier.size(14.dp),
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier
+                                    .height(32.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(
+                                        if (isThinkOn) Color(0xFFC96442).copy(alpha = 0.12f)
+                                        else ChatColors.toolCapsuleBg,
                                     )
-                                    Text(
-                                        text = workbenchThinkingLevel.localizedName(context),
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = if (isThinkOn) Color(0xFFC96442) else ChatColors.secondaryText,
-                                        maxLines = 1,
-                                    )
-                                }
-
-                                if (showThinkingLevelSheet) {
-                                    val popDensity = LocalDensity.current
-                                    val yOffsetPx = with(popDensity) { (-42).dp.roundToPx() }
-                                    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-                                    val levels = remember(viewModel.availableThinkingLevels) {
-                                        listOf(com.openminis.app.data.model.ThinkingLevel.OFF) +
-                                            viewModel.availableThinkingLevels.filter {
-                                                it != com.openminis.app.data.model.ThinkingLevel.OFF
-                                            }
-                                    }
-                                    androidx.compose.ui.window.Popup(
-                                        alignment = Alignment.BottomStart,
-                                        offset = androidx.compose.ui.unit.IntOffset(0, yOffsetPx),
-                                        onDismissRequest = { showThinkingLevelSheet = false },
-                                        properties = androidx.compose.ui.window.PopupProperties(focusable = true),
-                                    ) {
-                                        Surface(
-                                            shape = RoundedCornerShape(16.dp),
-                                            color = ChatColors.inputBg,
-                                            shadowElevation = 10.dp,
-                                            border = androidx.compose.foundation.BorderStroke(
-                                                0.75.dp,
-                                                ChatColors.inputBorder,
-                                            ),
-                                        ) {
-                                            Column(
-                                                modifier = Modifier.padding(10.dp),
-                                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                            ) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                    modifier = Modifier.padding(horizontal = 2.dp),
-                                                ) {
-                                                    Text(
-                                                        text = stringResource(R.string.thinking_level_sheet_title),
-                                                        fontSize = 11.5.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        color = ChatColors.secondaryText,
-                                                    )
-                                                }
-                                                Row(
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(12.dp))
-                                                        .background(ChatColors.toolCapsuleBg)
-                                                        .padding(3.dp)
-                                                        .horizontalScroll(rememberScrollState()),
-                                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                                ) {
-                                                    levels.forEach { level ->
-                                                        val selected = if (level == com.openminis.app.data.model.ThinkingLevel.OFF) {
-                                                            !workbenchThinkingLevel.isEnabled
-                                                        } else {
-                                                            workbenchThinkingLevel == level
-                                                        }
-                                                        val itemAccent = if (level.isEnabled) Color(0xFFC96442) else ChatColors.primaryText
-                                                        Row(
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                                            modifier = Modifier
-                                                                .clip(RoundedCornerShape(9.dp))
-                                                                .background(
-                                                                    if (selected) ChatColors.inputBg else Color.Transparent,
-                                                                )
-                                                                .clickable {
-                                                                    haptics.performHapticFeedback(
-                                                                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
-                                                                    )
-                                                                    viewModel.setThinkingLevel(level)
-                                                                    showThinkingLevelSheet = false
-                                                                }
-                                                                .padding(horizontal = 10.dp, vertical = 7.dp),
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = when (level) {
-                                                                    com.openminis.app.data.model.ThinkingLevel.OFF -> AppIcons.Block
-                                                                    com.openminis.app.data.model.ThinkingLevel.LOW -> AppIcons.ThinkingLow
-                                                                    com.openminis.app.data.model.ThinkingLevel.MEDIUM -> AppIcons.ThinkingMedium
-                                                                    com.openminis.app.data.model.ThinkingLevel.HIGH,
-                                                                    com.openminis.app.data.model.ThinkingLevel.XHIGH -> AppIcons.ThinkingHigh
-                                                                    else -> AppIcons.ThinkingUltra
-                                                                },
-                                                                contentDescription = null,
-                                                                tint = if (selected) itemAccent else ChatColors.secondaryText,
-                                                                modifier = Modifier.size(14.dp),
-                                                            )
-                                                            Text(
-                                                                text = level.localizedName(context),
-                                                                fontSize = 12.sp,
-                                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                                                color = if (selected) itemAccent else ChatColors.secondaryText,
-                                                                maxLines = 1,
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
+                                    .clickable { showThinkingLevelSheet = true }
+                                    .padding(horizontal = 9.dp),
+                            ) {
+                                Icon(
+                                    imageVector = when (workbenchThinkingLevel) {
+                                        com.openminis.app.data.model.ThinkingLevel.OFF -> AppIcons.Block
+                                        com.openminis.app.data.model.ThinkingLevel.LOW -> AppIcons.ThinkingLow
+                                        com.openminis.app.data.model.ThinkingLevel.MEDIUM -> AppIcons.ThinkingMedium
+                                        com.openminis.app.data.model.ThinkingLevel.HIGH,
+                                        com.openminis.app.data.model.ThinkingLevel.XHIGH -> AppIcons.ThinkingHigh
+                                        else -> AppIcons.ThinkingUltra
+                                    },
+                                    contentDescription = null,
+                                    tint = if (isThinkOn) Color(0xFFC96442) else ChatColors.secondaryText,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = workbenchThinkingLevel.localizedName(context),
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (isThinkOn) Color(0xFFC96442) else ChatColors.secondaryText,
+                                    maxLines = 1,
+                                )
                             }
                         }
 
@@ -8398,7 +8295,17 @@ fun ChatScreen(
         )
     }
 
-    // Thinking level is now switched via the anchored Popover segmented bar above the composer pill.
+    if (showThinkingLevelSheet) {
+        val currentThinkingLevel by viewModel.thinkingLevel.collectAsState()
+        ThinkingLevelSheet(
+            currentLevel = currentThinkingLevel,
+            availableLevels = viewModel.availableThinkingLevels,
+            onSelect = { level ->
+                viewModel.setThinkingLevel(level)
+            },
+            onDismiss = { showThinkingLevelSheet = false },
+        )
+    }
 
     // Model Picker bottom sheet
     if (showModelPicker) {
@@ -8761,166 +8668,215 @@ private fun ThinkingLevelSheet(
     onSelect: (com.openminis.app.data.model.ThinkingLevel) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    // Off is always offered (turns thinking off); availableLevels already
-    // excludes Off, so prepend it. De-dup defensively in case a caller ever
-    // includes it.
     val rows = remember(availableLevels) {
         listOf(com.openminis.app.data.model.ThinkingLevel.OFF) +
             availableLevels.filter { it != com.openminis.app.data.model.ThinkingLevel.OFF }
     }
-    // [T-paper-chat-topbar] Same paper sheet the rest of the chat's "⋯" surfaces
-    // use: 19sp left title under a hand-drawn handle, 52dp rows on shared
-    // hairlines, 20dp ink glyphs. The old M3 sheet had a 16sp centred-ish title,
-    // a full-width divider and 14dp rows padded to 20 — a second, unrelated
-    // grammar sitting one tap away from the bar.
-    StandardChatSheet(
-        title = stringResource(R.string.thinking_level_sheet_title),
-        onDismiss = onDismiss,
-        heightFraction = 0.40f,
-    ) {
-        val context = LocalContext.current
-        val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-        val selectedIndex = remember(currentLevel, rows) {
-            if (!currentLevel.isEnabled) 0
-            else rows.indexOf(currentLevel).takeIf { it >= 0 } ?: 0
-        }
-        val activeLevel = rows.getOrElse(selectedIndex) { com.openminis.app.data.model.ThinkingLevel.OFF }
-        val activeAccent = if (activeLevel.isEnabled) Color(0xFFC96442) else ChatColors.secondaryText
-        val levelDescription = when (activeLevel) {
-            com.openminis.app.data.model.ThinkingLevel.OFF -> "直接输出回答，响应速度最快"
-            com.openminis.app.data.model.ThinkingLevel.LOW -> "轻量推理，适合简单问答与日常对话"
-            com.openminis.app.data.model.ThinkingLevel.MEDIUM -> "均衡思考深度与响应速度，推荐日常使用"
-            com.openminis.app.data.model.ThinkingLevel.HIGH -> "深度推演复杂问题、代码与长逻辑"
-            com.openminis.app.data.model.ThinkingLevel.XHIGH,
-            com.openminis.app.data.model.ThinkingLevel.MAX,
-            com.openminis.app.data.model.ThinkingLevel.ULTRA -> "极限推理预算，适合高难度架构与数学推导"
-        }
+    val context = LocalContext.current
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val density = LocalDensity.current
 
-        Column(
+    val initialIndex = remember(currentLevel, rows) {
+        if (!currentLevel.isEnabled) 0
+        else rows.indexOf(currentLevel).takeIf { it >= 0 } ?: 0
+    }
+    var previewIndex by remember(initialIndex) { mutableIntStateOf(initialIndex) }
+    var previousIndex by remember(initialIndex) { mutableIntStateOf(initialIndex) }
+    var dragFraction by remember(initialIndex, rows.size) {
+        mutableStateOf(
+            if (rows.size <= 1) 0f else initialIndex.toFloat() / (rows.size - 1).toFloat(),
+        )
+    }
+    val animatedFraction by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = dragFraction,
+        animationSpec = tween(durationMillis = 180, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "cherryEffortFraction",
+    )
+
+    // Cherry Studio effortSlider exact geometry (in dp):
+    // Track: 64dp outer capsule, 44dp progress pill, 36dp thumb, 15dp thumb inset, 10dp stop dots.
+    val trackHeightDp = 64.dp
+    val progressHeightDp = 44.dp
+    val thumbSizeDp = 36.dp
+    val thumbInsetDp = 15.dp
+    val tickSizeDp = 10.dp
+
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.28f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+            contentAlignment = Alignment.Center,
         ) {
-            // 当前档位实时说明卡
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(ChatColors.toolBg)
-                    .border(0.75.dp, ChatColors.toolBorder, RoundedCornerShape(16.dp))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = 28.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(activeAccent.copy(alpha = 0.12f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = when (activeLevel) {
-                            com.openminis.app.data.model.ThinkingLevel.OFF -> AppIcons.Block
-                            com.openminis.app.data.model.ThinkingLevel.LOW -> AppIcons.ThinkingLow
-                            com.openminis.app.data.model.ThinkingLevel.MEDIUM -> AppIcons.ThinkingMedium
-                            com.openminis.app.data.model.ThinkingLevel.HIGH,
-                            com.openminis.app.data.model.ThinkingLevel.XHIGH -> AppIcons.ThinkingHigh
-                            else -> AppIcons.ThinkingUltra
-                        },
-                        contentDescription = null,
-                        tint = activeAccent,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
+                val activeLevel = rows.getOrElse(previewIndex) { com.openminis.app.data.model.ThinkingLevel.OFF }
+                val direction = if (previewIndex >= previousIndex) 1 else -1
+                androidx.compose.animation.AnimatedContent(
+                    targetState = activeLevel.localizedName(context),
+                    transitionSpec = {
+                        androidx.compose.animation.ContentTransform(
+                            targetContentEnter = androidx.compose.animation.slideInVertically { h -> direction * h / 2 } + fadeIn(tween(150)),
+                            initialContentExit = androidx.compose.animation.slideOutVertically { h -> -direction * h / 2 } + fadeOut(tween(120)),
+                        )
+                    },
+                    label = "cherryEffortLabel",
+                ) { labelText ->
                     Text(
-                        text = activeLevel.localizedName(context),
-                        fontSize = 15.sp,
+                        text = labelText,
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = ChatColors.primaryText,
-                    )
-                    Text(
-                        text = levelDescription,
-                        fontSize = 12.sp,
-                        color = ChatColors.secondaryText,
-                        maxLines = 2,
+                        color = Color.White,
                     )
                 }
-            }
 
-            // ChatGPT 风格分档滑块
-            if (rows.size >= 2) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    androidx.compose.material3.Slider(
-                        value = selectedIndex.toFloat(),
-                        onValueChange = { raw ->
-                            val snapped = kotlin.math.round(raw).toInt().coerceIn(0, rows.lastIndex)
-                            if (snapped != selectedIndex) {
-                                haptics.performHapticFeedback(
-                                    androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
-                                )
+                Spacer(modifier = Modifier.height(16.dp))
+
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 328.dp)
+                        .height(trackHeightDp)
+                        .shadow(elevation = 16.dp, shape = CircleShape)
+                        .clip(CircleShape)
+                        .background(ChatColors.inputBg)
+                        .pointerInput(rows) {
+                            if (rows.size < 2) return@pointerInput
+                            val thumbInsetPx = with(density) { thumbInsetDp.toPx() }
+                            val thumbSizePx = with(density) { thumbSizeDp.toPx() }
+                            val startCenterPx = thumbInsetPx + thumbSizePx / 2f
+                            val travelPx = (size.width - 2f * startCenterPx).coerceAtLeast(1f)
+
+                            fun updateFromX(x: Float) {
+                                val raw = ((x - startCenterPx) / travelPx).coerceIn(0f, 1f)
+                                dragFraction = raw
+                                val nearest = kotlin.math.round(raw * (rows.size - 1)).toInt().coerceIn(0, rows.lastIndex)
+                                if (nearest != previewIndex) {
+                                    previousIndex = previewIndex
+                                    previewIndex = nearest
+                                    haptics.performHapticFeedback(
+                                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
+                                    )
+                                }
+                            }
+
+                            fun commitRelease() {
+                                val snapped = kotlin.math.round(dragFraction * (rows.size - 1)).toInt().coerceIn(0, rows.lastIndex)
+                                dragFraction = snapped.toFloat() / (rows.size - 1).toFloat()
+                                previousIndex = previewIndex
+                                previewIndex = snapped
                                 onSelect(rows[snapped])
                             }
-                        },
-                        valueRange = 0f..rows.lastIndex.toFloat(),
-                        steps = (rows.size - 2).coerceAtLeast(0),
-                        colors = androidx.compose.material3.SliderDefaults.colors(
-                            thumbColor = activeAccent,
-                            activeTrackColor = activeAccent,
-                            inactiveTrackColor = ChatColors.toolBorder,
-                            activeTickColor = Color.White.copy(alpha = 0.7f),
-                            inactiveTickColor = ChatColors.tertiaryText,
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        rows.forEachIndexed { idx, level ->
-                            val isCurrent = idx == selectedIndex
-                            Text(
-                                text = level.localizedName(context),
-                                fontSize = 11.5.sp,
-                                fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (isCurrent) activeAccent else ChatColors.secondaryText,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .clickable {
-                                        if (!isCurrent) {
-                                            haptics.performHapticFeedback(
-                                                androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
-                                            )
-                                            onSelect(level)
-                                        }
+
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                updateFromX(down.position.x)
+                                var dragged = false
+                                do {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (change.positionChange() != Offset.Zero) {
+                                        dragged = true
+                                        change.consume()
+                                        updateFromX(change.position.x)
                                     }
-                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                                } while (change.pressed)
+                                if (!dragged) {
+                                    updateFromX(down.position.x)
+                                }
+                                commitRelease()
+                            }
+                        },
+                ) {
+                    val widthPx = with(density) { maxWidth.toPx() }
+                    val thumbInsetPx = with(density) { thumbInsetDp.toPx() }
+                    val thumbSizePx = with(density) { thumbSizeDp.toPx() }
+                    val progressHeightPx = with(density) { progressHeightDp.toPx() }
+                    val startCenterPx = thumbInsetPx + thumbSizePx / 2f
+                    val travelPx = (widthPx - 2f * startCenterPx).coerceAtLeast(0f)
+                    val progressInsetPx = startCenterPx - progressHeightPx / 2f
+                    val currentFillWidthPx = progressHeightPx + travelPx * animatedFraction
+                    val currentThumbLeftPx = thumbInsetPx + travelPx * animatedFraction
+
+                    val progressColor = if (activeLevel.isEnabled) {
+                        Color(0xFFC96442)
+                    } else {
+                        ChatColors.primaryText.copy(alpha = 0.35f)
+                    }
+
+                    if (rows.size >= 2) {
+                        rows.forEachIndexed { idx, _ ->
+                            val frac = idx.toFloat() / (rows.size - 1).toFloat()
+                            val centerX = startCenterPx + travelPx * frac
+                            val dotLeftDp = with(density) { (centerX - with(density) { tickSizeDp.toPx() } / 2f).toDp() }
+                            Box(
+                                modifier = Modifier
+                                    .offset(x = dotLeftDp, y = (trackHeightDp - tickSizeDp) / 2)
+                                    .size(tickSizeDp)
+                                    .clip(CircleShape)
+                                    .background(ChatColors.primaryText.copy(alpha = 0.16f)),
                             )
                         }
                     }
-                }
-            }
 
-            // 完成按钮
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(ChatColors.primaryText)
-                    .clickable(onClick = onDismiss),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(android.R.string.ok),
-                    fontSize = 14.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = ChatColors.background,
-                )
+                    val progressLeftDp = with(density) { progressInsetPx.toDp() }
+                    val progressWidthDp = with(density) { currentFillWidthPx.toDp() }
+                    Box(
+                        modifier = Modifier
+                            .offset(x = progressLeftDp, y = (trackHeightDp - progressHeightDp) / 2)
+                            .width(progressWidthDp)
+                            .height(progressHeightDp)
+                            .clip(CircleShape)
+                            .background(progressColor),
+                    )
+
+                    if (rows.size >= 2) {
+                        rows.forEachIndexed { idx, _ ->
+                            val frac = idx.toFloat() / (rows.size - 1).toFloat()
+                            if (frac <= animatedFraction + 0.01f) {
+                                val centerX = startCenterPx + travelPx * frac
+                                val dotLeftDp = with(density) { (centerX - with(density) { tickSizeDp.toPx() } / 2f).toDp() }
+                                Box(
+                                    modifier = Modifier
+                                        .offset(x = dotLeftDp, y = (trackHeightDp - tickSizeDp) / 2)
+                                        .size(tickSizeDp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.22f)),
+                                )
+                            }
+                        }
+                    }
+
+                    val thumbLeftDp = with(density) { currentThumbLeftPx.toDp() }
+                    Box(
+                        modifier = Modifier
+                            .offset(x = thumbLeftDp, y = (trackHeightDp - thumbSizeDp) / 2)
+                            .size(thumbSizeDp)
+                            .shadow(elevation = 2.dp, shape = CircleShape)
+                            .clip(CircleShape)
+                            .background(Color.White),
+                    )
+                }
             }
         }
     }
