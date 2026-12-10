@@ -47,8 +47,8 @@ private val CategorySpecMap: Map<String, DuotoneCategorySpec> = mapOf(
         accentColor = Terracotta,
     ),
     "writing" to DuotoneCategorySpec(
-        primaryPath = "M16.5 3.5a2.5 2.5 0 0 1 3.5 3.5L7.5 19.5 3 21l1.5-4.5L16.5 3.5z",
-        accentPath = "M14 6l4 4M12 21h9",
+        primaryPath = "M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z",
+        accentPath = "M8 8h8M8 12h8M8 16h5M16 16l2 2",
         accentColor = Terracotta,
     ),
     "creative" to DuotoneCategorySpec(
