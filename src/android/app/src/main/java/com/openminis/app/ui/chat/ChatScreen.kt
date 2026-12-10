@@ -7363,6 +7363,7 @@ fun ChatScreen(
                         // Vertical drag -> Quick-Select Model list
                         val seatThinkingLevel by viewModel.thinkingLevel.collectAsState()
                         val seatProviderConfig by providerRepository.config.collectAsState()
+                        val activeSeatEntryId by viewModel.activeEntryId.collectAsState()
                         val seatModelLabel = remember(selectedGroupName, modelName, selectedGroupId) {
                             when {
                                 selectedGroupId != null && selectedGroupName.isNotEmpty() -> selectedGroupName
@@ -7372,9 +7373,9 @@ fun ChatScreen(
                         }
                         val seatQuickModels = remember(
                             availableGroups,
-                            seatProviderConfig.entries,
+                            seatProviderConfig.modelEntries,
                             selectedGroupId,
-                            viewModel.activeEntryId,
+                            activeSeatEntryId,
                         ) {
                             val list = mutableListOf<QuickModelOption>()
                             availableGroups.forEach { g ->
@@ -7385,19 +7386,19 @@ fun ChatScreen(
                                     isSelected = selectedGroupId == g.id,
                                 )
                             }
-                            seatProviderConfig.entries.take(8).forEach { e ->
+                            seatProviderConfig.modelEntries.take(8).forEach { e ->
                                 list += QuickModelOption(
                                     id = e.id,
                                     label = e.model.displayName,
                                     isGroup = false,
-                                    isSelected = selectedGroupId == null && viewModel.activeEntryId == e.id,
+                                    isSelected = selectedGroupId == null && activeSeatEntryId == e.id,
                                 )
                             }
                             list
                         }
                         val supportsSeatThinking = viewModel.availableThinkingLevels.isNotEmpty() &&
                             (seatThinkingLevel.isEnabled || viewModel.currentModelSupportsReasoning)
-                        val activeSeatEntry = seatProviderConfig.modelEntries.firstOrNull { it.id == viewModel.activeEntryId }
+                        val activeSeatEntry = seatProviderConfig.modelEntries.firstOrNull { it.id == activeSeatEntryId }
                         val activeSeatProviderType = activeSeatEntry?.let { entry ->
                             seatProviderConfig.instances.firstOrNull { it.id == entry.providerInstanceId }?.providerType
                         }

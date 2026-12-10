@@ -1,7 +1,7 @@
 package com.openminis.app.ui.theme
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Brush as ComposeBrush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -367,7 +367,7 @@ object AppIcons {
         scale: Float,
         tx: Float,
         ty: Float,
-        fill: Brush,
+        fill: ComposeBrush,
         vararg pathData: String,
     ): ImageVector {
         val builder = ImageVector.Builder(
@@ -414,7 +414,7 @@ object AppIcons {
             addPath(pathData = geminiNodes, fill = SolidColor(Color(0xFF3186FF)))
             addPath(
                 pathData = geminiNodes,
-                fill = Brush.linearGradient(
+                fill = ComposeBrush.linearGradient(
                     colors = listOf(Color(0xFF08B962), Color(0x0008B962)),
                     start = Offset(7f, 15.5f),
                     end = Offset(11f, 12f),
@@ -422,7 +422,7 @@ object AppIcons {
             )
             addPath(
                 pathData = geminiNodes,
-                fill = Brush.linearGradient(
+                fill = ComposeBrush.linearGradient(
                     colors = listOf(Color(0xFFF94543), Color(0x00F94543)),
                     start = Offset(8f, 5.5f),
                     end = Offset(11.5f, 11f),
@@ -430,7 +430,7 @@ object AppIcons {
             )
             addPath(
                 pathData = geminiNodes,
-                fill = Brush.linearGradient(
+                fill = ComposeBrush.linearGradient(
                     0.0f to Color(0xFFFABC12),
                     0.46f to Color(0x00FABC12),
                     start = Offset(3.5f, 13.5f),
@@ -464,7 +464,7 @@ object AppIcons {
             1f,
             0f,
             0f,
-            Brush.linearGradient(
+            ComposeBrush.linearGradient(
                 colors = listOf(Color(0xFFE2167E), Color(0xFFFE603C)),
                 start = Offset(0f, 12f),
                 end = Offset(24f, 12f),
@@ -531,7 +531,7 @@ object AppIcons {
             1f,
             0f,
             0f,
-            Brush.linearGradient(
+            ComposeBrush.linearGradient(
                 0f to Color(0xFF446EFF),
                 0.3666f to Color(0xFF2E96FF),
                 0.8322f to Color(0xFFB1C5FF),
