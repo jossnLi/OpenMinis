@@ -4023,23 +4023,29 @@ internal fun SessionEditSheet(
         selectedCategory = liveSession.category
     }
 
+    if (showingPicker) {
+        ModalBottomSheet(
+            onDismissRequest = { showingPicker = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            CategoryPickerSheet(
+                selected = selectedCategory,
+                onPick = { picked ->
+                    selectedCategory = picked
+                    showingPicker = false
+                },
+                onBack = { showingPicker = false },
+            )
+        }
+        return
+    }
+
     ModalBottomSheet(
-        onDismissRequest = { if (showingPicker) showingPicker = false else onDismiss() },
+        onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        // One sheet, two pages: the picker replaces the edit content in place
-        // rather than stacking a second ModalBottomSheet over the first — a
-        // nested sheet cannot be dismissed with the same back gesture and
-        // leaves two scrims behind it.
-        if (showingPicker) {
-            CategoryPickerSheet(
-                selected = selectedCategory,
-                onPick = { selectedCategory = it; showingPicker = false },
-                onBack = { showingPicker = false },
-            )
-            return@ModalBottomSheet
-        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -4140,11 +4146,11 @@ internal fun SessionEditSheet(
                         .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = categoryStyle(selectedCategory?.lowercase()).icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(20.dp),
+                    SessionCategoryBadge(
+                        category = selectedCategory,
+                        boxSize = 30.dp,
+                        iconSize = 17.dp,
+                        cornerRadius = 9.dp,
                     )
                     Spacer(Modifier.width(12.dp))
                     Text(
@@ -4336,20 +4342,38 @@ private fun CategoryCell(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(12.dp)
-    val ink = MaterialTheme.colorScheme.onSurface
+    val shape = RoundedCornerShape(14.dp)
+    val accent = sessionCategoryAccentColor(category)
     Box(
         modifier = modifier
-            .height(58.dp)
+            .height(64.dp)
             .clip(shape)
-            .background(if (selected) ink.copy(alpha = 0.05f) else Color.Transparent)
+            .background(if (selected) accent.copy(alpha = 0.12f) else Color.Transparent)
             .then(
-                if (selected) Modifier.border(0.9.dp, ink.copy(alpha = 0.3f), shape)
+                if (selected) Modifier.border(1.5.dp, accent, shape)
                 else Modifier,
             )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(4.dp)
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(accent),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = AppIcons.Check,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(9.dp),
+                )
+            }
+        }
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -4360,14 +4384,14 @@ private fun CategoryCell(
                 iconSize = 18.dp,
                 cornerRadius = 9.dp,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(5.dp))
             Text(
                 text = categoryLabel(category),
                 fontSize = 10.5.sp,
                 maxLines = 1,
-                color = if (selected) ink
+                color = if (selected) accent
                 else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             )
         }
     }
