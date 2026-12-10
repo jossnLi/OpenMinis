@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -20,14 +21,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,22 +53,34 @@ import com.openminis.app.ui.components.DialogTextField
 import com.openminis.app.ui.components.MinisTextButton
 import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.ui.theme.ChatColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.Request
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private const val GITHUB_MCP_README_URL =
+    "https://raw.githubusercontent.com/modelcontextprotocol/servers/main/README.md"
+private const val PREFS_NAME = "mcp_marketplace_cache"
+private const val KEY_CACHED_MD = "github_readme_md"
+private const val KEY_CACHED_AT = "github_cached_at"
 
 private enum class MarketplaceCategory(val label: String) {
     ALL("全部"),
+    OFFICIAL("官方参考"),
     NO_KEY("免Key即用"),
-    WEB("搜索网页"),
-    DEV("开发文档"),
-    PRODUCTIVITY("效率记忆"),
-    DATA("数据库"),
+    COMMUNITY("社区生态"),
 }
 
 private data class MarketplaceMCPEntry(
     val id: String,
     val title: String,
     val description: String,
-    val category: MarketplaceCategory,
+    val isOfficial: Boolean,
     val icon: ImageVector,
+    val sourceUrl: String,
     val url: String? = null,
     val command: String? = null,
     val args: List<String> = emptyList(),
@@ -76,126 +94,229 @@ private data class MarketplaceMCPEntry(
         get() = if (isStdio) {
             (listOfNotNull(command) + args).joinToString(" ")
         } else {
-            url.orEmpty()
+            url ?: sourceUrl
         }
 }
 
-private val CuratedMCPCatalog = listOf(
-    MarketplaceMCPEntry(
-        id = "context7",
-        title = "Context7 文档查询",
-        description = "实时检索最新主流开发框架与库的官方文档及代码示例。",
-        category = MarketplaceCategory.DEV,
-        icon = AppIcons.BookOpen,
-        url = "https://mcp.context7.com/mcp",
-    ),
-    MarketplaceMCPEntry(
+private data class KnownServerTemplate(
+    val id: String,
+    val url: String? = null,
+    val command: String? = null,
+    val args: List<String> = emptyList(),
+    val requiredEnvKey: String? = null,
+    val requiredEnvHint: String? = null,
+    val requiredArgHint: String? = null,
+    val icon: ImageVector = AppIcons.Hub,
+)
+
+private val KnownTemplates = mapOf(
+    "fetch" to KnownServerTemplate(
         id = "fetch",
-        title = "Fetch 网页抓取",
-        description = "官方网页抓取工具，将 HTML 网页内容转为干净的 Markdown 供分析。",
-        category = MarketplaceCategory.WEB,
-        icon = AppIcons.Web,
         command = "uvx",
         args = listOf("mcp-server-fetch"),
+        icon = AppIcons.Web,
     ),
-    MarketplaceMCPEntry(
-        id = "sequential-thinking",
-        title = "Sequential Thinking",
-        description = "官方结构化分步推理工具，适合复杂规划、架构设计与多步排错。",
-        category = MarketplaceCategory.DEV,
-        icon = AppIcons.Workflow,
-        command = "npx",
-        args = listOf("-y", "@modelcontextprotocol/server-sequential-thinking"),
-    ),
-    MarketplaceMCPEntry(
+    "filesystem" to KnownServerTemplate(
         id = "filesystem",
-        title = "Filesystem 沙盒文件",
-        description = "授权读写沙盒内指定目录文件（默认挂载 /root 目录）。",
-        category = MarketplaceCategory.PRODUCTIVITY,
-        icon = AppIcons.Folder,
         command = "npx",
         args = listOf("-y", "@modelcontextprotocol/server-filesystem", "/root"),
+        icon = AppIcons.Folder,
     ),
-    MarketplaceMCPEntry(
-        id = "memory",
-        title = "Memory 知识图谱",
-        description = "基于本地知识图谱的持久化记忆服务，跨会话保留实体与关系。",
-        category = MarketplaceCategory.PRODUCTIVITY,
-        icon = AppIcons.Hub,
-        command = "npx",
-        args = listOf("-y", "@modelcontextprotocol/server-memory"),
-    ),
-    MarketplaceMCPEntry(
-        id = "time",
-        title = "Time 时区转换",
-        description = "获取当前精准时间并支持全球 IANA 时区换算。",
-        category = MarketplaceCategory.PRODUCTIVITY,
-        icon = AppIcons.Schedule,
-        command = "uvx",
-        args = listOf("mcp-server-time"),
-    ),
-    MarketplaceMCPEntry(
+    "git" to KnownServerTemplate(
         id = "git",
-        title = "Git 仓库工具",
-        description = "读取本地 Git 提交历史、diff、分支状态与文件内容。",
-        category = MarketplaceCategory.DEV,
-        icon = AppIcons.Code,
         command = "uvx",
         args = listOf("mcp-server-git"),
+        icon = AppIcons.Code,
     ),
-    MarketplaceMCPEntry(
-        id = "sqlite",
-        title = "SQLite 本地数据库",
-        description = "连接沙盒内 SQLite 数据库，支持表结构探索与只读/读写 SQL 查询。",
-        category = MarketplaceCategory.DATA,
-        icon = AppIcons.Database,
+    "memory" to KnownServerTemplate(
+        id = "memory",
+        command = "npx",
+        args = listOf("-y", "@modelcontextprotocol/server-memory"),
+        icon = AppIcons.Hub,
+    ),
+    "sequentialthinking" to KnownServerTemplate(
+        id = "sequential-thinking",
+        command = "npx",
+        args = listOf("-y", "@modelcontextprotocol/server-sequential-thinking"),
+        icon = AppIcons.Workflow,
+    ),
+    "time" to KnownServerTemplate(
+        id = "time",
         command = "uvx",
-        args = listOf("mcp-server-sqlite", "--db-path", "/root/data.db"),
+        args = listOf("mcp-server-time"),
+        icon = AppIcons.Schedule,
     ),
-    MarketplaceMCPEntry(
+    "everything" to KnownServerTemplate(
+        id = "everything",
+        command = "npx",
+        args = listOf("-y", "@modelcontextprotocol/server-everything"),
+        icon = AppIcons.Apps,
+    ),
+    "context7" to KnownServerTemplate(
+        id = "context7",
+        url = "https://mcp.context7.com/mcp",
+        icon = AppIcons.BookOpen,
+    ),
+    "brave-search" to KnownServerTemplate(
         id = "brave-search",
-        title = "Brave Search 网页搜索",
-        description = "实时联网检索网页与新闻资讯，适合替代或增强搜索能力。",
-        category = MarketplaceCategory.WEB,
-        icon = AppIcons.Search,
         command = "npx",
         args = listOf("-y", "@modelcontextprotocol/server-brave-search"),
         requiredEnvKey = "BRAVE_API_KEY",
-        requiredEnvHint = "输入 Brave Search API Key（或填 \$\$BRAVE_API_KEY 引用环境变量）",
+        requiredEnvHint = "输入 Brave Search API Key（或填 \$\$BRAVE_API_KEY）",
+        icon = AppIcons.Search,
     ),
-    MarketplaceMCPEntry(
-        id = "exa",
-        title = "Exa AI 语义搜索",
-        description = "面向 AI Agent 的高精度语义网页检索与全文提取。",
-        category = MarketplaceCategory.WEB,
-        icon = AppIcons.Web,
-        command = "npx",
-        args = listOf("-y", "exa-mcp-server"),
-        requiredEnvKey = "EXA_API_KEY",
-        requiredEnvHint = "输入 Exa API Key（或填 \$\$EXA_API_KEY）",
-    ),
-    MarketplaceMCPEntry(
+    "github" to KnownServerTemplate(
         id = "github",
-        title = "GitHub 仓库集成",
-        description = "搜索代码、管理 Issue / PR、读取仓库文件与提交记录。",
-        category = MarketplaceCategory.DEV,
-        icon = AppIcons.Code,
         command = "npx",
         args = listOf("-y", "@modelcontextprotocol/server-github"),
         requiredEnvKey = "GITHUB_PERSONAL_ACCESS_TOKEN",
         requiredEnvHint = "输入 GitHub Personal Access Token（或填 \$\$GITHUB_TOKEN）",
+        icon = AppIcons.Code,
     ),
-    MarketplaceMCPEntry(
-        id = "postgres",
-        title = "PostgreSQL 数据库",
-        description = "连接远程 PostgreSQL 实例进行模式检查与只读 SQL 查询。",
-        category = MarketplaceCategory.DATA,
+    "exa" to KnownServerTemplate(
+        id = "exa",
+        command = "npx",
+        args = listOf("-y", "exa-mcp-server"),
+        requiredEnvKey = "EXA_API_KEY",
+        requiredEnvHint = "输入 Exa API Key（或填 \$\$EXA_API_KEY）",
+        icon = AppIcons.Web,
+    ),
+    "sqlite" to KnownServerTemplate(
+        id = "sqlite",
+        command = "uvx",
+        args = listOf("mcp-server-sqlite", "--db-path", "/root/data.db"),
         icon = AppIcons.Database,
+    ),
+    "postgres" to KnownServerTemplate(
+        id = "postgres",
         command = "npx",
         args = listOf("-y", "@modelcontextprotocol/server-postgres"),
         requiredArgHint = "postgres://user:password@host:5432/dbname",
+        icon = AppIcons.Database,
     ),
 )
+
+private val MarkdownBulletRegex = Regex(
+    """^\s*[-*]\s+(?:\*\*)?\[([^\]]+)]\(([^)]+)\)(?:\*\*)?\s*[-–—:]\s*(.+)$""",
+)
+
+private fun parseGitHubMcpReadme(markdown: String): List<MarketplaceMCPEntry> {
+    val entries = mutableListOf<MarketplaceMCPEntry>()
+    val seenIds = mutableSetOf<String>()
+    var inSdkSection = false
+    var isOfficialSection = false
+    var inServerSection = false
+
+    markdown.lineSequence().forEach { rawLine ->
+        val line = rawLine.trim()
+        if (line.startsWith("#")) {
+            val lower = line.lowercase()
+            inSdkSection = lower.contains("sdk")
+            isOfficialSection = lower.contains("reference servers") ||
+                lower.contains("official integrations")
+            inServerSection = !inSdkSection && (
+                isOfficialSection ||
+                    lower.contains("community") ||
+                    lower.contains("third-party") ||
+                    lower.contains("servers") ||
+                    lower.contains("archived")
+                )
+            return@forEach
+        }
+
+        if (!inServerSection || inSdkSection) return@forEach
+
+        val match = MarkdownBulletRegex.find(line) ?: return@forEach
+        val rawTitle = match.groupValues[1].trim()
+        val link = match.groupValues[2].trim()
+        val desc = match.groupValues[3]
+            .replace(Regex("""\[([^\]]+)]\([^)]+\)"""), "$1")
+            .trim()
+
+        if (rawTitle.contains("SDK", ignoreCase = true)) return@forEach
+
+        val slug = rawTitle.lowercase()
+            .replace(Regex("""[^a-z0-9]+"""), "-")
+            .trim('-')
+            .ifEmpty { return@forEach }
+
+        val templateKey = slug.replace("-", "")
+        val template = KnownTemplates[slug] ?: KnownTemplates[templateKey]
+        val finalId = template?.id ?: slug
+        if (!seenIds.add(finalId)) return@forEach
+
+        val inferredCommand: String?
+        val inferredArgs: List<String>
+        val inferredUrl: String?
+        if (template != null) {
+            inferredCommand = template.command
+            inferredArgs = template.args
+            inferredUrl = template.url
+        } else if (link.startsWith("src/")) {
+            val folderName = link.removePrefix("src/").substringBefore("/")
+            inferredCommand = "npx"
+            inferredArgs = listOf("-y", "@modelcontextprotocol/server-$folderName")
+            inferredUrl = null
+        } else if (link.startsWith("https://github.com/")) {
+            val repoPath = link.removePrefix("https://github.com/").trimEnd('/')
+            val repoName = repoPath.substringAfterLast('/')
+            inferredCommand = "npx"
+            inferredArgs = listOf("-y", repoName)
+            inferredUrl = null
+        } else {
+            inferredCommand = null
+            inferredArgs = emptyList()
+            inferredUrl = link
+        }
+
+        val icon = template?.icon ?: when {
+            desc.contains("database", ignoreCase = true) ||
+                desc.contains("sql", ignoreCase = true) -> AppIcons.Database
+            desc.contains("search", ignoreCase = true) ||
+                desc.contains("web", ignoreCase = true) ||
+                desc.contains("browser", ignoreCase = true) -> AppIcons.Web
+            desc.contains("git", ignoreCase = true) ||
+                desc.contains("code", ignoreCase = true) ||
+                desc.contains("github", ignoreCase = true) -> AppIcons.Code
+            desc.contains("file", ignoreCase = true) -> AppIcons.Folder
+            else -> AppIcons.Hub
+        }
+
+        entries += MarketplaceMCPEntry(
+            id = finalId,
+            title = rawTitle,
+            description = desc,
+            isOfficial = isOfficialSection || link.startsWith("src/"),
+            icon = icon,
+            sourceUrl = if (link.startsWith("src/")) {
+                "https://github.com/modelcontextprotocol/servers/tree/main/$link"
+            } else {
+                link
+            },
+            url = inferredUrl,
+            command = inferredCommand,
+            args = inferredArgs,
+            requiredEnvKey = template?.requiredEnvKey,
+            requiredEnvHint = template?.requiredEnvHint,
+            requiredArgHint = template?.requiredArgHint,
+        )
+    }
+    return entries
+}
+
+private suspend fun fetchGitHubMcpReadme(): String = withContext(Dispatchers.IO) {
+    val request = Request.Builder()
+        .url(GITHUB_MCP_README_URL)
+        .header("Cache-Control", "no-cache")
+        .build()
+    mcpOAuthHttp.newCall(request).execute().use { response ->
+        if (!response.isSuccessful) {
+            throw IllegalStateException("HTTP ${response.code}")
+        }
+        response.body?.string()?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("Empty response")
+    }
+}
 
 @Composable
 fun MCPMarketplaceScreen(
@@ -205,20 +326,61 @@ fun MCPMarketplaceScreen(
     BackHandler(onBack = onBack)
 
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val prefs = remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
+
     val existingServers by mcpRepository.servers.collectAsState()
     val installedIds = remember(existingServers) { existingServers.map { it.id }.toSet() }
+
+    var catalog by remember {
+        val cachedMd = prefs.getString(KEY_CACHED_MD, null)
+        mutableStateOf(
+            if (!cachedMd.isNullOrBlank()) parseGitHubMcpReadme(cachedMd) else emptyList(),
+        )
+    }
+    var lastUpdatedAt by remember {
+        mutableStateOf(prefs.getLong(KEY_CACHED_AT, 0L))
+    }
+    var isLoading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var refreshTrigger by remember { mutableIntStateOf(0) }
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf(MarketplaceCategory.ALL) }
     var pendingConfigEntry by remember { mutableStateOf<MarketplaceMCPEntry?>(null) }
     var configValue by remember { mutableStateOf("") }
 
-    val filteredCatalog = remember(searchQuery, selectedCategory) {
-        CuratedMCPCatalog.filter { entry ->
+    LaunchedEffect(refreshTrigger) {
+        isLoading = true
+        errorMessage = null
+        try {
+            val md = fetchGitHubMcpReadme()
+            val parsed = parseGitHubMcpReadme(md)
+            if (parsed.isNotEmpty()) {
+                val now = System.currentTimeMillis()
+                prefs.edit()
+                    .putString(KEY_CACHED_MD, md)
+                    .putLong(KEY_CACHED_AT, now)
+                    .apply()
+                catalog = parsed
+                lastUpdatedAt = now
+            } else {
+                errorMessage = "未解析到有效 MCP 列表"
+            }
+        } catch (e: Exception) {
+            errorMessage = "GitHub 同步失败：${e.message ?: "网络异常"}"
+        } finally {
+            isLoading = false
+        }
+    }
+
+    val filteredCatalog = remember(catalog, searchQuery, selectedCategory) {
+        catalog.filter { entry ->
             val matchesCat = when (selectedCategory) {
                 MarketplaceCategory.ALL -> true
+                MarketplaceCategory.OFFICIAL -> entry.isOfficial
                 MarketplaceCategory.NO_KEY -> !entry.needsConfig
-                else -> entry.category == selectedCategory
+                MarketplaceCategory.COMMUNITY -> !entry.isOfficial
             }
             val q = searchQuery.trim().lowercase()
             val matchesQuery = q.isEmpty() ||
@@ -257,13 +419,91 @@ fun MCPMarketplaceScreen(
     SettingsScaffold(
         title = "MCP 广场",
         onBack = onBack,
+        actions = {
+            IconButton(
+                onClick = { if (!isLoading) refreshTrigger++ },
+                enabled = !isLoading,
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                } else {
+                    Icon(
+                        AppIcons.Autorenew,
+                        contentDescription = "刷新 GitHub 源",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        },
     ) {
+        // GitHub 数据源状态条
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+        ) {
+            val timeLabel = remember(lastUpdatedAt) {
+                if (lastUpdatedAt > 0L) {
+                    SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(lastUpdatedAt))
+                } else {
+                    null
+                }
+            }
+            Text(
+                text = buildString {
+                    append("GitHub 实时源 · modelcontextprotocol/servers")
+                    if (catalog.isNotEmpty()) append(" (${catalog.size})")
+                    if (timeLabel != null) append(" · $timeLabel")
+                },
+                fontSize = 11.5.sp,
+                color = ChatColors.secondaryText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        if (errorMessage != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFFC96442).copy(alpha = 0.1f))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    text = errorMessage!!,
+                    fontSize = 12.sp,
+                    color = Color(0xFFC96442),
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = "重试",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFFC96442),
+                    modifier = Modifier
+                        .clickable { scope.launch { refreshTrigger++ } }
+                        .padding(start = 10.dp),
+                )
+            }
+        }
+
         // 搜索栏
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .padding(horizontal = 16.dp, vertical = 6.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(ChatColors.toolBg)
                 .border(0.75.dp, ChatColors.toolBorder, RoundedCornerShape(14.dp))
@@ -279,7 +519,7 @@ fun MCPMarketplaceScreen(
             Box(modifier = Modifier.weight(1f)) {
                 if (searchQuery.isEmpty()) {
                     Text(
-                        text = "搜索 MCP 服务（如 fetch、context7、github）",
+                        text = "搜索 GitHub MCP 服务（如 fetch、github、memory）",
                         fontSize = 13.5.sp,
                         color = ChatColors.tertiaryText,
                         maxLines = 1,
@@ -305,7 +545,7 @@ fun MCPMarketplaceScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             MarketplaceCategory.entries.forEach { cat ->
@@ -335,7 +575,26 @@ fun MCPMarketplaceScreen(
             }
         }
 
-        if (filteredCatalog.isEmpty()) {
+        if (isLoading && catalog.isEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 56.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(26.dp),
+                    strokeWidth = 2.5.dp,
+                    color = ChatColors.primaryText,
+                )
+                Text(
+                    text = "正在从 GitHub 同步最新 MCP 列表…",
+                    fontSize = 13.5.sp,
+                    color = ChatColors.secondaryText,
+                )
+            }
+        } else if (filteredCatalog.isEmpty()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -350,7 +609,7 @@ fun MCPMarketplaceScreen(
                     modifier = Modifier.size(32.dp),
                 )
                 Text(
-                    text = "没有匹配的 MCP 服务",
+                    text = if (catalog.isEmpty()) "暂未获取到 MCP 数据，请点击重试" else "没有匹配的 MCP 服务",
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.Medium,
                     color = ChatColors.primaryText,
@@ -394,19 +653,14 @@ fun MCPMarketplaceScreen(
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Text(
-                                        text = entry.title,
-                                        fontSize = 14.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = ChatColors.primaryText,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
+                                Text(
+                                    text = entry.title,
+                                    fontSize = 14.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = ChatColors.primaryText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -418,14 +672,21 @@ fun MCPMarketplaceScreen(
                                         bg = ChatColors.toolCapsuleBg,
                                     )
                                     MarketplaceBadge(
-                                        label = if (entry.needsConfig) "需填参数" else "免Key即用",
-                                        tint = if (entry.needsConfig) Color(0xFFC96442) else Color(0xFF0E9B78),
-                                        bg = if (entry.needsConfig) {
-                                            Color(0xFFC96442).copy(alpha = 0.11f)
+                                        label = if (entry.isOfficial) "官方" else "社区",
+                                        tint = if (entry.isOfficial) Color(0xFF528AD2) else ChatColors.secondaryText,
+                                        bg = if (entry.isOfficial) {
+                                            Color(0xFF528AD2).copy(alpha = 0.11f)
                                         } else {
-                                            Color(0xFF0E9B78).copy(alpha = 0.11f)
+                                            ChatColors.toolCapsuleBg
                                         },
                                     )
+                                    if (entry.needsConfig) {
+                                        MarketplaceBadge(
+                                            label = "需填参数",
+                                            tint = Color(0xFFC96442),
+                                            bg = Color(0xFFC96442).copy(alpha = 0.11f),
+                                        )
+                                    }
                                 }
                             }
 
