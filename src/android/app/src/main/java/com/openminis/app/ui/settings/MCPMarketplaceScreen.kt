@@ -27,7 +27,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -49,13 +48,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.google.android.gms.tasks.Task
-import com.google.mlkit.common.model.DownloadConditions
-import com.google.mlkit.nl.translate.TranslateLanguage
-import com.google.mlkit.nl.translate.Translation
-import com.google.mlkit.nl.translate.Translator
-import com.google.mlkit.nl.translate.TranslatorOptions
+import com.openminis.app.data.model.LLMMessage
+import com.openminis.app.data.model.ThinkingLevel
 import com.openminis.app.data.repository.MCPRepository
+import com.openminis.app.data.repository.ProviderRepository
+import com.openminis.app.ui.chat.TitleCandidates
 import com.openminis.app.ui.components.DialogTextField
 import com.openminis.app.ui.components.MinisTextButton
 import com.openminis.app.ui.theme.AppIcons
@@ -64,7 +61,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import org.json.JSONArray
@@ -72,8 +68,6 @@ import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 private const val GITHUB_OFFICIAL_MCP_URL =
     "https://raw.githubusercontent.com/modelcontextprotocol/servers/main/README.md"
@@ -81,7 +75,7 @@ private const val GITHUB_AWESOME_MCP_URL =
     "https://raw.githubusercontent.com/punkpeye/awesome-mcp-servers/main/README.md"
 
 private const val PREFS_NAME = "mcp_marketplace_cache_v3"
-private const val TRANSLATION_PREFS_NAME = "mcp_marketplace_i18n_cache"
+private const val TRANSLATION_PREFS_NAME = "mcp_marketplace_i18n_cache_v2"
 private const val KEY_CACHED_OFFICIAL_MD = "github_official_md"
 private const val KEY_CACHED_AWESOME_MD = "github_awesome_md"
 private const val KEY_CACHED_AT = "github_cached_at"
@@ -246,16 +240,59 @@ private fun resolveAppLanguageTag(context: Context): String {
     return sysLocale.toLanguageTag()
 }
 
-private suspend fun <T> Task<T>.awaitResult(): T = suspendCancellableCoroutine { cont ->
-    addOnSuccessListener { result ->
-        if (cont.isActive) cont.resume(result)
+private fun parseJsonStringArray(raw: String, expectedSize: Int): List<String>? {
+    val start = raw.indexOf('[')
+    val end = raw.lastIndexOf(']')
+    if (start < 0 || end <= start) return null
+    val arr = runCatching { JSONArray(raw.substring(start, end + 1)) }.getOrNull() ?: return null
+    if (arr.length() != expectedSize) return null
+    return List(expectedSize) { i -> stripEmojis(arr.optString(i, "")) }
+}
+
+private suspend fun translateBatchViaConfiguredLLM(
+    providerRepository: ProviderRepository?,
+    context: Context,
+    texts: List<String>,
+    targetLangTag: String,
+): List<String>? {
+    if (providerRepository == null || texts.isEmpty()) return null
+    val candidates = TitleCandidates.forSession(
+        repo = providerRepository,
+        sessionId = "mcp-marketplace-i18n",
+        primary = null,
+        sessionModelId = null,
+    )
+    if (candidates.isEmpty()) return null
+
+    val inputJson = JSONArray(texts).toString()
+    val prompt = buildString {
+        append("Translate every string in the JSON array below into language tag '$targetLangTag'. ")
+        append("Keep technical terms (e.g. GitHub, SQLite, MCP, STDIO, HTTP) accurate and natural. ")
+        append("Do NOT include any emojis. ")
+        append("Return ONLY a valid JSON array of strings with the exact same length (${texts.size}).\n\n")
+        append(inputJson)
     }
-    addOnFailureListener { e ->
-        if (cont.isActive) cont.resumeWithException(e)
+
+    return TitleCandidates.walk(candidates, origin = "mcp-marketplace-translate") { entry ->
+        val provider = TitleCandidates.providerFor(
+            repo = providerRepository,
+            context = context,
+            entry = entry,
+            sessionId = "mcp-marketplace-i18n",
+        ) ?: return@walk null
+        val maxTokens = if (entry.model.supportsReasoning == true) 4096 else 2048
+        val response = provider.sendMessage(
+            messages = listOf(LLMMessage(role = LLMMessage.Role.USER, content = prompt)),
+            systemPrompt = "You are a concise technical translator. Output only a valid JSON array of translated strings.",
+            maxTokens = maxTokens,
+            temperature = null,
+            thinkingLevel = ThinkingLevel.OFF,
+        )
+        parseJsonStringArray(response.text, texts.size)
     }
 }
 
-private suspend fun translateBatchViaGoogleGtx(
+private suspend fun translateBatchViaOnlineFallback(
     texts: List<String>,
     targetLangTag: String,
 ): List<String>? = withContext(Dispatchers.IO) {
@@ -279,7 +316,7 @@ private suspend fun translateBatchViaGoogleGtx(
                 sb.append(seg.optString(0, ""))
             }
             val lines = sb.toString().split("\n")
-            if (lines.size == texts.size) lines.map { it.trim() } else null
+            if (lines.size == texts.size) lines.map { stripEmojis(it) } else null
         }
     }.getOrNull()
 }
@@ -438,6 +475,7 @@ private suspend fun fetchUrlText(url: String): String = withContext(Dispatchers.
 @Composable
 fun MCPMarketplaceScreen(
     mcpRepository: MCPRepository,
+    providerRepository: ProviderRepository? = null,
     onBack: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
@@ -452,25 +490,6 @@ fun MCPMarketplaceScreen(
     val targetLangTag = remember { resolveAppLanguageTag(context) }
     val needsTranslation = remember(targetLangTag) {
         !targetLangTag.startsWith("en", ignoreCase = true)
-    }
-    val mlkitTargetLang = remember(targetLangTag) {
-        TranslateLanguage.fromLanguageTag(targetLangTag)
-            ?: TranslateLanguage.fromLanguageTag(targetLangTag.substringBefore('-'))
-    }
-    val mlkitTranslator: Translator? = remember(mlkitTargetLang, needsTranslation) {
-        if (needsTranslation && mlkitTargetLang != null) {
-            Translation.getClient(
-                TranslatorOptions.Builder()
-                    .setSourceLanguage(TranslateLanguage.ENGLISH)
-                    .setTargetLanguage(mlkitTargetLang)
-                    .build(),
-            )
-        } else {
-            null
-        }
-    }
-    DisposableEffect(mlkitTranslator) {
-        onDispose { mlkitTranslator?.close() }
     }
 
     val existingServers by mcpRepository.servers.collectAsState()
@@ -551,12 +570,13 @@ fun MCPMarketplaceScreen(
         filteredCatalog.take(visibleCount)
     }
 
-    // Dynamically translate displayed descriptions using ML Kit translation plugin
-    // (with Google Translate fallback) tailored to the active app language.
-    LaunchedEffect(displayedItems, targetLangTag, needsTranslation, mlkitTranslator) {
+    // Optimal adaptive translation pipeline:
+    // 1. Local cache per (targetLangTag, id)
+    // 2. Active configured LLM model batch translation (China-direct, high technical accuracy)
+    // 3. Lightweight online fallback when no LLM is configured yet
+    LaunchedEffect(displayedItems, targetLangTag, needsTranslation) {
         if (!needsTranslation || displayedItems.isEmpty()) return@LaunchedEffect
 
-        // 1. Load cached translations for current language
         val cachedUpdates = mutableMapOf<String, String>()
         val missing = mutableListOf<MarketplaceMCPEntry>()
         displayedItems.forEach { entry ->
@@ -576,46 +596,28 @@ fun MCPMarketplaceScreen(
 
         isTranslating = true
         try {
-            var mlkitReady = false
-            if (mlkitTranslator != null) {
-                mlkitReady = runCatching {
-                    mlkitTranslator.downloadModelIfNeeded(DownloadConditions.Builder().build()).awaitResult()
-                    true
-                }.getOrDefault(false)
-            }
+            missing.chunked(20).forEach { batch ->
+                val texts = batch.map { it.description }
+                val outs = translateBatchViaConfiguredLLM(
+                    providerRepository = providerRepository,
+                    context = context,
+                    texts = texts,
+                    targetLangTag = targetLangTag,
+                ) ?: translateBatchViaOnlineFallback(texts, targetLangTag)
 
-            if (mlkitReady && mlkitTranslator != null) {
-                val newlyTranslated = mutableMapOf<String, String>()
-                val editor = translationPrefs.edit()
-                for (entry in missing) {
-                    val out = runCatching { mlkitTranslator.translate(entry.description).awaitResult() }.getOrNull()
-                    if (!out.isNullOrBlank()) {
-                        newlyTranslated[entry.id] = out
-                        editor.putString("${targetLangTag}_${entry.id}", out)
+                if (outs != null && outs.size == batch.size) {
+                    val newlyTranslated = mutableMapOf<String, String>()
+                    val editor = translationPrefs.edit()
+                    batch.forEachIndexed { idx, entry ->
+                        val out = outs[idx]
+                        if (out.isNotBlank()) {
+                            newlyTranslated[entry.id] = out
+                            editor.putString("${targetLangTag}_${entry.id}", out)
+                        }
                     }
-                }
-                editor.apply()
-                if (newlyTranslated.isNotEmpty()) {
-                    translatedDescriptions = translatedDescriptions + newlyTranslated
-                }
-            } else {
-                // Fallback to online translation endpoint in batches of 15
-                missing.chunked(15).forEach { batch ->
-                    val outs = translateBatchViaGoogleGtx(batch.map { it.description }, targetLangTag)
-                    if (outs != null && outs.size == batch.size) {
-                        val newlyTranslated = mutableMapOf<String, String>()
-                        val editor = translationPrefs.edit()
-                        batch.forEachIndexed { idx, entry ->
-                            val out = outs[idx]
-                            if (out.isNotBlank()) {
-                                newlyTranslated[entry.id] = out
-                                editor.putString("${targetLangTag}_${entry.id}", out)
-                            }
-                        }
-                        editor.apply()
-                        if (newlyTranslated.isNotEmpty()) {
-                            translatedDescriptions = translatedDescriptions + newlyTranslated
-                        }
+                    editor.apply()
+                    if (newlyTranslated.isNotEmpty()) {
+                        translatedDescriptions = translatedDescriptions + newlyTranslated
                     }
                 }
             }

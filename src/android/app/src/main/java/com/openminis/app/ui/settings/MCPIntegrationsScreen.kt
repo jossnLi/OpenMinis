@@ -68,6 +68,7 @@ fun MCPIntegrationsScreen(
     // "insert app var" picker ($$VAR references resolve at runtime in PRoot).
     // Null when the caller hasn't wired it — the picker affordance hides.
     envVarRepository: com.openminis.app.data.repository.EnvVarRepository? = null,
+    providerRepository: com.openminis.app.data.repository.ProviderRepository? = null,
 ) {
     val servers by mcpRepository.servers.collectAsState()
     val screenContext = LocalContext.current
@@ -91,6 +92,7 @@ fun MCPIntegrationsScreen(
     if (showMarketplace) {
         MCPMarketplaceScreen(
             mcpRepository = mcpRepository,
+            providerRepository = providerRepository,
             onBack = { showMarketplace = false },
         )
         return

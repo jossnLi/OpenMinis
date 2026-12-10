@@ -1424,6 +1424,7 @@ fun AppNavigation(
                     mcpRepository = mcpRepository,
                     onBack = { navController.safePopBackStack() },
                     envVarRepository = envVarRepository,
+                    providerRepository = providerRepository,
                 )
             }
         }
