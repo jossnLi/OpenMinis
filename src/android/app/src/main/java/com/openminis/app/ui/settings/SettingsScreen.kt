@@ -121,6 +121,7 @@ fun SettingsScreen(
     // [T-mcp-integration-android] MCP Integrations page, listed directly below
     // Memory. Default no-op for callers that haven't wired the route yet.
     onMcpClick: () -> Unit = {},
+    onConnectorsClick: () -> Unit = {},
     // [T-soul-md] Soul settings page lives between Skills and Memory in the
     // Agent Runtime section; default no-op for callers that haven't wired
     // the route yet.
@@ -231,6 +232,13 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_memory),
                     subtitle = stringResource(R.string.settings_memory_subtitle),
                     onClick = onMemoryClick,
+                ),
+                SettingsEntry(
+                    glyph = SettingsGlyphs.Grid,
+                    tint = SettingsTints.teal,
+                    title = "连接器",
+                    subtitle = "一键授权 Notion、Figma、GitHub、高德等常用应用",
+                    onClick = onConnectorsClick,
                 ),
                 SettingsEntry(
                     glyph = SettingsGlyphs.Grid,

@@ -181,6 +181,7 @@ object Routes {
     const val AGENT_TOOLS = "agent_tools"
     /** [T-mcp-integration-android] MCP Integrations management screen. */
     const val MCP = "mcp"
+    const val CONNECTORS = "connectors"
     /** [T-soul-md] SOUL.md editor. */
     const val SOUL = "soul"
     const val MEMORY_FILE_EDIT = "memory_file/{fileName}/{isGlobal}"
@@ -661,6 +662,7 @@ fun AppNavigation(
                 onAgentsClick = { navController.safeNavigate(Routes.AGENTS) },
                 onAgentToolsClick = { navController.safeNavigate(Routes.AGENT_TOOLS) },
                 onMcpClick = { navController.safeNavigate(Routes.MCP) },
+                onConnectorsClick = { navController.safeNavigate(Routes.CONNECTORS) },
                 onSoulClick = { navController.safeNavigate(Routes.SOUL) },
                 onPermissionsClick = { navController.safeNavigate(Routes.PERMISSIONS) },
                 onUsageClick = { navController.safeNavigate(Routes.USAGE_STATS) },
@@ -1426,6 +1428,15 @@ fun AppNavigation(
                     onBack = { navController.safePopBackStack() },
                     envVarRepository = envVarRepository,
                     providerRepository = providerRepository,
+                )
+            }
+        }
+
+        composable(Routes.CONNECTORS) {
+            if (mcpRepository != null) {
+                com.openminis.app.ui.settings.ConnectorsScreen(
+                    mcpRepository = mcpRepository,
+                    onBack = { navController.safePopBackStack() },
                 )
             }
         }
