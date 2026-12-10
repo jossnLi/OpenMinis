@@ -966,10 +966,11 @@ fun MCPMarketplaceScreen(
                                 }
                             }
 
-                            val btnShape = RoundedCornerShape(10.dp)
                             Box(
+                                contentAlignment = Alignment.Center,
                                 modifier = Modifier
-                                    .clip(btnShape)
+                                    .size(32.dp)
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
                                     .background(
                                         if (isInstalled) ChatColors.toolCapsuleBg else ChatColors.primaryText,
                                     )
@@ -980,26 +981,14 @@ fun MCPMarketplaceScreen(
                                         } else {
                                             installEntry(entry)
                                         }
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                                    },
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = if (isInstalled) AppIcons.Check else AppIcons.Add,
-                                        contentDescription = null,
-                                        tint = if (isInstalled) ChatColors.secondaryText else ChatColors.background,
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                    Text(
-                                        text = if (isInstalled) "已添加" else "一键添加",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (isInstalled) ChatColors.secondaryText else ChatColors.background,
-                                    )
-                                }
+                                Icon(
+                                    imageVector = if (isInstalled) AppIcons.Check else AppIcons.Add,
+                                    contentDescription = if (isInstalled) "已添加" else "添加",
+                                    tint = if (isInstalled) ChatColors.secondaryText else ChatColors.background,
+                                    modifier = Modifier.size(16.dp),
+                                )
                             }
                         }
 
