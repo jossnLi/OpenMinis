@@ -1251,7 +1251,7 @@ fun MCPMarketplaceScreen(
                         )
                         .clickable {
                             if (isInstalled) {
-                                mcpRepository.remove(entry.id)
+                                mcpRepository.delete(entry.id)
                                 Toast.makeText(context, "已从 MCP 集成中移除 ${entry.id}", Toast.LENGTH_SHORT).show()
                                 detailEntry = null
                             } else {
