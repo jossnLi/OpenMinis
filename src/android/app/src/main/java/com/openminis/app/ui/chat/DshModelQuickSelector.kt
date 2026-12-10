@@ -144,10 +144,26 @@ internal fun DshModelSeatButton(
     var highlightedModelIdx by remember(currentSelectedModelIdx) { mutableIntStateOf(currentSelectedModelIdx) }
 
     val effortColor = dshEffortAccentColor(currentThinkingLevel, ChatColors.tertiaryText)
-    val yOffsetPx = with(density) { (-42).dp.roundToPx() }
+    val clearComposerPx = with(density) { 64.dp.roundToPx() }
     val rowHeightPx = with(density) { 40.dp.toPx() }
     val slopPx = with(density) { 6.dp.toPx() }
     val stepWidthPx = with(density) { 44.dp.toPx() }
+    val aboveComposerProvider = remember(clearComposerPx) {
+        object : androidx.compose.ui.window.PopupPositionProvider {
+            override fun calculatePosition(
+                anchorBounds: androidx.compose.ui.unit.IntRect,
+                windowSize: androidx.compose.ui.unit.IntSize,
+                layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                popupContentSize: androidx.compose.ui.unit.IntSize,
+            ): IntOffset {
+                val x = (anchorBounds.right - popupContentSize.width)
+                    .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+                val y = (anchorBounds.top - clearComposerPx - popupContentSize.height)
+                    .coerceAtLeast(0)
+                return IntOffset(x, y)
+            }
+        }
+    }
 
     Box {
         // Refined Model Seat pill: clean transparent surface (subtle tint when active),
@@ -273,13 +289,12 @@ internal fun DshModelSeatButton(
             )
         }
 
-        // 1. Horizontal Drag Overlay: compact floating Codex bar above seat
+        // 1. Horizontal Drag Overlay: compact floating Codex bar above composer
         if (horizontalDragging && hasSlider) {
             val previewLevel = effortLevels.getOrElse(dragEffortIdx) { currentThinkingLevel }
             val previewColor = dshEffortAccentColor(previewLevel, ChatColors.secondaryText)
             Popup(
-                alignment = Alignment.BottomEnd,
-                offset = IntOffset(0, yOffsetPx),
+                popupPositionProvider = aboveComposerProvider,
                 properties = PopupProperties(focusable = false),
             ) {
                 Surface(
@@ -323,11 +338,10 @@ internal fun DshModelSeatButton(
             }
         }
 
-        // 2. Vertical Drag Overlay: Quick-Select Model List
+        // 2. Vertical Drag Overlay: Quick-Select Model List above composer
         if (verticalDragging && quickModels.isNotEmpty()) {
             Popup(
-                alignment = Alignment.BottomEnd,
-                offset = IntOffset(0, yOffsetPx),
+                popupPositionProvider = aboveComposerProvider,
                 properties = PopupProperties(focusable = false),
             ) {
                 Surface(
@@ -389,8 +403,7 @@ internal fun DshModelSeatButton(
                 ChatColors.inputBorder
             }
             Popup(
-                alignment = Alignment.BottomEnd,
-                offset = IntOffset(0, yOffsetPx),
+                popupPositionProvider = aboveComposerProvider,
                 onDismissRequest = { showMenu = false },
                 properties = PopupProperties(focusable = true),
             ) {
