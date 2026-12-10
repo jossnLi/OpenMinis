@@ -1325,6 +1325,7 @@ fun AppNavigation(
             if (skillRepository != null) {
                 SkillsManagementScreen(
                     skillRepository = skillRepository,
+                    providerRepository = providerRepository,
                     onBack = { navController.safePopBackStack() },
                     onSkillClick = { skillId -> navController.safeNavigate(Routes.skillDetail(skillId)) },
                     onMinisSkillsClick = { navController.safeNavigate(Routes.MINIS_SKILLS_BROWSER) },

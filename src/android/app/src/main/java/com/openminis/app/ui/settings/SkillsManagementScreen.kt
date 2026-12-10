@@ -71,6 +71,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
+import com.openminis.app.data.repository.ProviderRepository
 import com.openminis.app.data.repository.SkillRepository
 import com.openminis.app.ui.markdown.MarkdownText
 import kotlinx.coroutines.Dispatchers
@@ -97,12 +98,14 @@ private sealed class UpdateStatus {
 @Composable
 fun SkillsManagementScreen(
     skillRepository: SkillRepository,
+    providerRepository: ProviderRepository? = null,
     onBack: () -> Unit,
     onSkillClick: (String) -> Unit = {},
     onMinisSkillsClick: () -> Unit = {},
 ) {
     val skills by skillRepository.skills.collectAsState()
     var showImportSheet by remember { mutableStateOf(false) }
+    var showMarketplace by remember { mutableStateOf(false) }
     var deleteSkillId by remember { mutableStateOf<String?>(null) }
     var showAddMenu by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
@@ -135,6 +138,15 @@ fun SkillsManagementScreen(
     // user opens this list, instead of requiring a process restart.
     LaunchedEffect(Unit) {
         skillRepository.reloadFromDisk()
+    }
+
+    if (showMarketplace) {
+        SkillMarketplaceScreen(
+            skillRepository = skillRepository,
+            providerRepository = providerRepository,
+            onBack = { showMarketplace = false },
+        )
+        return
     }
 
     SettingsScaffold(
@@ -206,6 +218,13 @@ fun SkillsManagementScreen(
                     )
                 }
             }
+            IconButton(onClick = { showMarketplace = true }) {
+                Icon(
+                    AppIcons.Apps,
+                    contentDescription = "技能广场",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
             IconButton(onClick = { showAddMenu = true }) {
                 Icon(
                     AppIcons.Add,
@@ -226,6 +245,17 @@ fun SkillsManagementScreen(
                 onValueChange = { searchQuery = it },
                 placeholder = stringResource(R.string.skills_search_placeholder),
                 modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+
+        SettingsSection {
+            SettingsRow(
+                title = "技能广场",
+                subtitle = "浏览国内外精选 Agent Skill，一键添加至本地技能",
+                icon = AppIcons.Apps,
+                showChevron = true,
+                showDivider = false,
+                onClick = { showMarketplace = true },
             )
         }
 
