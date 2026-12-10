@@ -39,6 +39,8 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -308,10 +310,10 @@ internal fun ModelPickerSheet(
                 .readTimeout(4, java.util.concurrent.TimeUnit.SECONDS)
                 .build()
             val results = java.util.Collections.synchronizedSet(mutableSetOf<String>())
-            kotlinx.coroutines.coroutineScope {
+            coroutineScope {
                 probeTargets.map { instance ->
-                    kotlinx.coroutines.async {
-                        val rawBase = instance.baseURL?.trim()?.trimEnd('/')
+                    async {
+                        val rawBase = instance.customBaseURL?.trim()?.trimEnd('/')
                             ?: when (instance.providerType) {
                                 com.openminis.app.data.model.ProviderType.openAI -> "https://api.openai.com"
                                 com.openminis.app.data.model.ProviderType.anthropic -> "https://api.anthropic.com"
