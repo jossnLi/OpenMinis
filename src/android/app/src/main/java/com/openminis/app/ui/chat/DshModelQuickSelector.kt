@@ -150,20 +150,19 @@ internal fun DshModelSeatButton(
     val stepWidthPx = with(density) { 44.dp.toPx() }
 
     Box {
-        // Unified Model Seat pill: [dot] ModelName [EffortLabel] [^]
+        // Refined Model Seat pill: clean transparent surface (subtle tint when active),
+        // crisp primary-ink model name, and a delicate effort badge without noisy dots.
+        val isSeatInteracting = showMenu || horizontalDragging || verticalDragging
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier
-                .height(32.dp)
-                .widthIn(max = 188.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .height(34.dp)
+                .widthIn(max = 200.dp)
+                .clip(RoundedCornerShape(12.dp))
                 .background(
-                    if (showMenu || horizontalDragging || verticalDragging) {
-                        ChatColors.toolCapsuleBg
-                    } else {
-                        Color.Transparent
-                    },
+                    if (isSeatInteracting) ChatColors.primaryText.copy(alpha = 0.05f)
+                    else Color.Transparent,
                 )
                 .pointerInput(hasSlider, effortLevels, quickModels, initialEffortIdx, currentSelectedModelIdx) {
                     awaitEachGesture {
@@ -231,37 +230,46 @@ internal fun DshModelSeatButton(
                                 onSelectQuickModel(chosenModel)
                             }
                         } else {
-                            // Tap within slop -> toggle menu popover
                             showMenu = !showMenu
                         }
                     }
                 }
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = 10.dp),
         ) {
-            statusDotContent()
+            if (!isAuthed) {
+                statusDotContent()
+            }
             Text(
                 text = modelLabel,
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
-                color = if (isAuthed) ChatColors.secondaryText else ChatColors.tertiaryText,
+                letterSpacing = (-0.15).sp,
+                color = if (isAuthed) ChatColors.primaryText.copy(alpha = 0.86f) else ChatColors.tertiaryText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
             if (supportsThinking && currentThinkingLevel.isEnabled) {
-                Text(
-                    text = currentThinkingLevel.localizedName(context),
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = effortColor,
-                    maxLines = 1,
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(effortColor.copy(alpha = 0.11f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = currentThinkingLevel.localizedName(context),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = effortColor,
+                        maxLines = 1,
+                    )
+                }
             }
             Icon(
                 imageVector = if (showMenu) AppIcons.KeyboardArrowDown else AppIcons.KeyboardArrowUp,
                 contentDescription = null,
-                tint = ChatColors.tertiaryText,
-                modifier = Modifier.size(13.dp),
+                tint = ChatColors.secondaryText.copy(alpha = 0.7f),
+                modifier = Modifier.size(14.dp),
             )
         }
 
