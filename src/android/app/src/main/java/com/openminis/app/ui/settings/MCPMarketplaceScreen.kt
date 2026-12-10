@@ -205,10 +205,17 @@ private val KnownTemplates = mapOf(
 
 // Matches both:
 //   - **[Fetch](src/fetch)** - Description
-//   - [owner/repo](https://github.com/owner/repo) [![badge](...)](...) 🐍 🏠 - Description
+//   - [owner/repo](https://github.com/owner/repo) [![badge](...)](...) - Description
 private val FlexBulletRegex = Regex(
     """^\s*[-*]\s+(?:\*\*)?\[([^\]]+)]\(([^)]+)\)(?:\*\*)?(.*)$""",
 )
+
+private val EmojiStripRegex = Regex(
+    """[\uD83C-\uDBFF\uDC00-\uDFFF\u2600-\u27BF\uFE00-\uFE0F\u200D\u20E3]+""",
+)
+
+private fun stripEmojis(text: String): String =
+    EmojiStripRegex.replace(text, "").replace(Regex("""\s{2,}"""), " ").trim()
 
 private fun parseCombinedGitHubCatalog(
     officialMd: String?,
@@ -249,11 +256,11 @@ private fun parseCombinedGitHubCatalog(
             if (!inServerSection || inSdkSection) return@forEach
 
             val match = FlexBulletRegex.find(line) ?: return@forEach
-            val rawTitle = match.groupValues[1].trim()
+            val rawTitle = stripEmojis(match.groupValues[1])
             val link = match.groupValues[2].trim()
             val tail = match.groupValues[3]
 
-            if (rawTitle.contains("SDK", ignoreCase = true)) return@forEach
+            if (rawTitle.isEmpty() || rawTitle.contains("SDK", ignoreCase = true)) return@forEach
             if (!link.startsWith("src/") && !link.startsWith("http")) return@forEach
 
             // Extract description after the separator " - " / " – " / ": "
@@ -263,9 +270,10 @@ private fun parseCombinedGitHubCatalog(
                 ?: tail.indexOf(": ").takeIf { it >= 0 }
                 ?: return@forEach
             val metaPrefix = tail.substring(0, sepIdx)
-            val desc = tail.substring(sepIdx + 3)
-                .replace(Regex("""\[([^\]]+)]\([^)]+\)"""), "$1")
-                .trim()
+            val desc = stripEmojis(
+                tail.substring(sepIdx + 3)
+                    .replace(Regex("""\[([^\]]+)]\([^)]+\)"""), "$1"),
+            )
             if (desc.isEmpty()) return@forEach
 
             val shortName = rawTitle.substringAfterLast('/').trim()
@@ -279,7 +287,7 @@ private fun parseCombinedGitHubCatalog(
             val finalId = template?.id ?: slug
             if (!seenIds.add(finalId)) return@forEach
 
-            val isPython = metaPrefix.contains("🐍")
+            val isPython = metaPrefix.contains("\uD83D\uDC0D")
             val inferredCommand: String?
             val inferredArgs: List<String>
             val inferredUrl: String?
