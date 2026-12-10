@@ -641,7 +641,8 @@ private fun parseModelScopeCatalog(rawJson: String?): List<MarketplaceMCPEntry> 
         val rawName = stripEmojis(item.optString("Name", "")).trim()
         val cnName = stripEmojis(item.optString("ChineseName", "")).trim()
         val path = item.optString("Path", "").trim()
-        val title = cnName.ifEmpty { rawName }.ifEmpty { continue }
+        val title = cnName.ifEmpty { rawName }
+        if (title.isEmpty()) continue
 
         val slug = (rawName.ifEmpty { title })
             .lowercase()
@@ -855,7 +856,8 @@ private fun parseMcpSoCatalog(rawJson: String?): List<MarketplaceMCPEntry> {
     val entries = mutableListOf<MarketplaceMCPEntry>()
     for (i in 0 until arr.length()) {
         val obj = arr.optJSONObject(i) ?: continue
-        val slug = obj.optString("slug", "").trim().ifEmpty { continue }
+        val slug = obj.optString("slug", "").trim()
+        if (slug.isEmpty()) continue
         val name = obj.optString("name", slug).trim().ifEmpty { slug }
         val desc = obj.optString("tagline", "").trim().ifBlank { "MCP.so 收录的开源 MCP 服务" }
         val author = obj.optString("authorName", "").trim()

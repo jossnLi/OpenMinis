@@ -254,7 +254,8 @@ private fun parseAnthropicSkillsCache(rawJson: String?): List<MarketplaceSkillEn
     val entries = mutableListOf<MarketplaceSkillEntry>()
     for (i in 0 until arr.length()) {
         val obj = arr.optJSONObject(i) ?: continue
-        val id = obj.optString("id", "").trim().ifEmpty { continue }
+        val id = obj.optString("id", "").trim()
+        if (id.isEmpty()) continue
         val title = obj.optString("title", id).trim().ifEmpty { id }
         val desc = obj.optString("description", "").trim().ifBlank { "Anthropic 官方参考技能" }
         val sourceUrl = obj.optString("sourceUrl", "")
