@@ -909,6 +909,10 @@ fun ChatScreen(
     val coroutineScope = rememberCoroutineScope()
 
     var showModelPicker by remember { mutableStateOf(false) }
+    var showPipelineSheet by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { MultiModelPipelineStore.ensureLoaded(context) }
+    val pipelineConfig by MultiModelPipelineStore.config.collectAsState()
+    val pipelineRunsByMessageId by viewModel.pipelineRunsByMessageId.collectAsState()
     // [T-android-picker-provider-edit] Reopen the picker after a hand-off to
     // a provider's settings or Model Groups (iOS shows those over the picker).
     val reopenModelPickerOnResume = com.openminis.app.ui.components.rememberReopenOnResume {
@@ -4771,7 +4775,21 @@ fun ChatScreen(
                                 },
                             )
                             } // close UserBubble SideEffect + UserMessageBubble block
-                            is FlatChatItem.AssistantHeader -> AssistantHeader()
+                            is FlatChatItem.AssistantHeader -> {
+                                AssistantHeader()
+                                val pState = pipelineRunsByMessageId[item.messageId]
+                                if (pState != null) {
+                                    val liveBlocks = streamingById[item.messageId]?.toolBlocks
+                                        ?: messages.firstOrNull { it.id == item.messageId }?.toolBlocks
+                                        ?: emptyList()
+                                    CollaborativePipelineCard(
+                                        state = pState,
+                                        toolBlocks = liveBlocks,
+                                        onConfirmExecute = { viewModel.confirmPipelineExecution() },
+                                        onCancelConfirm = { viewModel.cancelPipelineConfirmation() },
+                                    )
+                                }
+                            }
                             is FlatChatItem.AssistantText -> BoundsTrackedBlock(
                                 messageId = item.messageId,
                                 slotKey = "text:${item.block.id}",
@@ -4880,10 +4898,12 @@ fun ChatScreen(
                             // Replaces the bespoke one-line row, which read as a
                             // section divider and could not be opened.
                             // [T-port-fold-tools] A folded run; tap opens / closes it.
-                            is FlatChatItem.AssistantToolGroup -> ToolGroupRow(item) {
-                                // [T-user-ask-resolved-expand] Remember where the row is, then open / shut it.
-                                toggleAnchor.captureRow(item.key, flatItems)
-                                toolFold.toggle(item.runKey)
+                            is FlatChatItem.AssistantToolGroup -> if (!pipelineRunsByMessageId.containsKey(item.messageId)) {
+                                ToolGroupRow(item) {
+                                    // [T-user-ask-resolved-expand] Remember where the row is, then open / shut it.
+                                    toggleAnchor.captureRow(item.key, flatItems)
+                                    toolFold.toggle(item.runKey)
+                                }
                             }
                             is FlatChatItem.AssistantToolUse -> if (item.block.toolName == com.openminis.app.agent.userask.UserAskPromptText.TOOL_NAME) {
                                 // [T-port-user-ask] A question card; a call that
@@ -5008,7 +5028,7 @@ fun ChatScreen(
                                     { viewModel.revertCompact() }
                                 } else null,
                             )
-                            is FlatChatItem.AssistantTyping -> {
+                            is FlatChatItem.AssistantTyping -> if (!pipelineRunsByMessageId.containsKey(item.messageId)) {
                                 // [T-android-retry-badge] "↻ n/3" before "… is thinking"
                                 // while an automatic retry runs; tap lists the retries.
                                 val retryAttempt by viewModel.autoRetryAttempt.collectAsState()
@@ -7391,6 +7411,31 @@ fun ChatScreen(
                         val activeSeatProviderType = activeSeatEntry?.let { entry ->
                             seatProviderConfig.instances.firstOrNull { it.id == entry.providerInstanceId }?.providerType
                         }
+                        val seatPipelineLabel = if (pipelineConfig.enabled) {
+                            val pName = seatProviderConfig.modelEntries.firstOrNull { it.id == pipelineConfig.plannerEntryId }
+                                ?.let { it.model.displayName.ifBlank { it.model.id } }
+                            val eName = seatProviderConfig.modelEntries.firstOrNull { it.id == pipelineConfig.executorEntryId }
+                                ?.let { it.model.displayName.ifBlank { it.model.id } }
+                            if (pName != null && eName != null) {
+                                val shortP = when {
+                                    pName.contains("gpt", ignoreCase = true) -> "GPT"
+                                    pName.contains("deepseek", ignoreCase = true) -> "DeepSeek"
+                                    pName.contains("claude", ignoreCase = true) -> "Claude"
+                                    pName.contains("qwen", ignoreCase = true) -> "Qwen"
+                                    pName.contains("gemini", ignoreCase = true) -> "Gemini"
+                                    else -> pName.substringBefore(" ").take(8)
+                                }
+                                val shortE = when {
+                                    eName.contains("gpt", ignoreCase = true) -> "GPT"
+                                    eName.contains("deepseek", ignoreCase = true) -> "DeepSeek"
+                                    eName.contains("claude", ignoreCase = true) -> "Claude"
+                                    eName.contains("qwen", ignoreCase = true) -> "Qwen"
+                                    eName.contains("gemini", ignoreCase = true) -> "Gemini"
+                                    else -> eName.substringBefore(" ").take(8)
+                                }
+                                "$shortP → $shortE"
+                            } else null
+                        } else null
                         DshModelSeatButton(
                             modelLabel = seatModelLabel,
                             modelIdHint = activeSeatEntry?.model?.id ?: modelName,
@@ -7416,6 +7461,8 @@ fun ChatScreen(
                                 else viewModel.selectEntry(opt.id)
                             },
                             onOpenFullModelPicker = { showModelPicker = true },
+                            pipelineLabel = seatPipelineLabel,
+                            onOpenPipelineSheet = { showPipelineSheet = true },
                         )
                         Spacer(modifier = Modifier.width(4.dp))
 
@@ -8291,6 +8338,32 @@ fun ChatScreen(
     }
 
     // Model Picker bottom sheet
+    if (showPipelineSheet) {
+        val pConfig by providerRepository.config.collectAsState()
+        val pActiveEntryId by viewModel.activeEntryId.collectAsState()
+        val recentIds by produceState(initialValue = emptyList<String>(), key1 = pConfig) {
+            val rows = runCatching { chatRepository.recentModelAttributions(24) }.getOrDefault(emptyList())
+            value = rows.mapNotNull { row ->
+                pConfig.modelEntries.firstOrNull {
+                    it.providerInstanceId == row.instanceId && it.model.id == row.modelId
+                }?.id
+            }.distinct()
+        }
+        MultiModelPipelineSheet(
+            initialConfig = pipelineConfig,
+            activeEntryId = pActiveEntryId,
+            providerConfig = pConfig,
+            providerRepository = providerRepository,
+            availableGroups = availableGroups,
+            selectedGroupId = selectedGroupId,
+            recentEntryIds = recentIds,
+            onSave = { nextCfg ->
+                MultiModelPipelineStore.update(context) { nextCfg }
+            },
+            onDismiss = { showPipelineSheet = false },
+        )
+    }
+
     if (showModelPicker) {
         val config by providerRepository.config.collectAsState()
         val activeEntryId by viewModel.activeEntryId.collectAsState()

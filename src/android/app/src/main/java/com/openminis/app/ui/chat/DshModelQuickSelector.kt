@@ -193,6 +193,8 @@ internal fun DshModelSeatButton(
     onSelectThinkingLevel: (ThinkingLevel) -> Unit,
     onSelectQuickModel: (QuickModelOption) -> Unit,
     onOpenFullModelPicker: () -> Unit,
+    pipelineLabel: String? = null,
+    onOpenPipelineSheet: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -335,35 +337,66 @@ internal fun DshModelSeatButton(
                                 onSelectQuickModel(chosenModel)
                             }
                         } else {
-                            showMenu = !showMenu
+                            if (pipelineLabel != null && onOpenPipelineSheet != null) {
+                                onOpenPipelineSheet()
+                            } else {
+                                showMenu = !showMenu
+                            }
                         }
                     }
                 }
                 .padding(horizontal = 10.dp),
         ) {
-            ModelFamilyBrandIcon(
-                modelNameOrId = if (modelIdHint.isNotBlank()) modelIdHint else modelLabel,
-                fallbackProviderType = activeProviderType,
-            )
-            Text(
-                text = modelLabel,
-                style = TextStyle(
-                    fontSize = 13.sp,
-                    lineHeight = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = (-0.15).sp,
-                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    lineHeightStyle = LineHeightStyle(
-                        alignment = LineHeightStyle.Alignment.Center,
-                        trim = LineHeightStyle.Trim.Both,
+            if (pipelineLabel != null) {
+                Text(
+                    text = pipelineLabel,
+                    style = TextStyle(
+                        fontSize = 12.5.sp,
+                        lineHeight = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = (-0.15).sp,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        lineHeightStyle = LineHeightStyle(
+                            alignment = LineHeightStyle.Alignment.Center,
+                            trim = LineHeightStyle.Trim.Both,
+                        ),
                     ),
-                ),
-                color = if (isAuthed) ChatColors.primaryText.copy(alpha = 0.86f) else ChatColors.tertiaryText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            if (supportsThinking && currentThinkingLevel.isEnabled) {
+                    color = ChatColors.primaryText.copy(alpha = 0.88f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Icon(
+                    imageVector = AppIcons.KeyboardArrowDown,
+                    contentDescription = "工作模式",
+                    tint = ChatColors.secondaryText,
+                    modifier = Modifier.size(14.dp),
+                )
+            } else {
+                ModelFamilyBrandIcon(
+                    modelNameOrId = if (modelIdHint.isNotBlank()) modelIdHint else modelLabel,
+                    fallbackProviderType = activeProviderType,
+                )
+                Text(
+                    text = modelLabel,
+                    style = TextStyle(
+                        fontSize = 13.sp,
+                        lineHeight = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = (-0.15).sp,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        lineHeightStyle = LineHeightStyle(
+                            alignment = LineHeightStyle.Alignment.Center,
+                            trim = LineHeightStyle.Trim.Both,
+                        ),
+                    ),
+                    color = if (isAuthed) ChatColors.primaryText.copy(alpha = 0.86f) else ChatColors.tertiaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
+            if (pipelineLabel == null && supportsThinking && currentThinkingLevel.isEnabled) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
@@ -524,6 +557,43 @@ internal fun DshModelSeatButton(
                                 .fillMaxWidth()
                                 .padding(vertical = 4.dp),
                         ) {
+                        // Row 0: 工作模式（双模型接力协同入口）
+                        if (onOpenPipelineSheet != null) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        showMenu = false
+                                        onOpenPipelineSheet()
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                            ) {
+                                Text(
+                                    text = "工作模式",
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = ChatColors.primaryText,
+                                )
+                                Spacer(Modifier.weight(1f))
+                                Text(
+                                    text = pipelineLabel ?: "单模型直答",
+                                    fontSize = 12.5.sp,
+                                    color = if (pipelineLabel != null) Color(0xFFC85A32) else ChatColors.secondaryText,
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Icon(
+                                    AppIcons.ChevronRight,
+                                    contentDescription = null,
+                                    tint = ChatColors.tertiaryText,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 14.dp),
+                                color = ChatColors.subtleBorder.copy(alpha = 0.4f),
+                            )
+                        }
                         // Row 1: Model selector
                         Row(
                             verticalAlignment = Alignment.CenterVertically,

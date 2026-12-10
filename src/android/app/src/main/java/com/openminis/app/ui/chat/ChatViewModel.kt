@@ -100,7 +100,7 @@ import java.io.ByteArrayOutputStream
 class ChatViewModel(
     internal val sessionId: String,
     private val chatRepository: ChatRepository,
-    private val providerRepository: ProviderRepository,
+    internal val providerRepository: ProviderRepository,
     internal val context: Context,
     val memoryRepository: MemoryRepository? = null,
     val skillRepository: com.openminis.app.data.repository.SkillRepository? = null,
@@ -855,6 +855,35 @@ class ChatViewModel(
      */
     private val _streamingById = MutableStateFlow<Map<String, StreamingDelta>>(emptyMap())
     val streamingById: StateFlow<Map<String, StreamingDelta>> = _streamingById.asStateFlow()
+
+    internal val _pipelineRunsByMessageId = MutableStateFlow<Map<String, PipelineRunState>>(emptyMap())
+    val pipelineRunsByMessageId: StateFlow<Map<String, PipelineRunState>> = _pipelineRunsByMessageId.asStateFlow()
+
+    @Volatile
+    internal var pendingPipelineConfirm: kotlinx.coroutines.CompletableDeferred<Boolean>? = null
+
+    fun confirmPipelineExecution() {
+        pendingPipelineConfirm?.complete(true)
+    }
+
+    fun cancelPipelineConfirmation() {
+        pendingPipelineConfirm?.complete(false)
+    }
+
+    internal fun resolveProviderForEntryId(entryId: String): Pair<LLMProvider, ModelEntry>? {
+        if (entryId.isBlank()) return null
+        val config = providerRepository.config.value
+        val entry = config.modelEntries.find { it.id == entryId } ?: return null
+        val instance = config.instances.find { it.id == entry.providerInstanceId } ?: return null
+        if (!instance.isEnabled || !providerRepository.hasAnyCredential(instance)) return null
+        val apiKey = providerRepository.usableApiKey(instance) ?: ""
+        val p = try {
+            ProviderFactory.create(instance, apiKey, entry.model, context, sessionId = activeSessionId, overrides = entry.overrides)
+        } catch (_: Exception) {
+            return null
+        }
+        return p to entry
+    }
 
     /**
      * [T-android-stop-late-write] The turn [runAgentLoop] is running, if any.
@@ -2481,7 +2510,7 @@ class ChatViewModel(
     }
 
     /** Structured agent history for the agent loop (contentParts-based). */
-    private val agentHistory = mutableListOf<LLMMessage>()
+    internal val agentHistory = mutableListOf<LLMMessage>()
 
     /**
      * All agent tool definitions, recomputed on each read so the memory
@@ -7748,7 +7777,7 @@ class ChatViewModel(
         return !userSwitchedMidTurn
     }
 
-    private fun buildFallbackProviders(primaryProvider: LLMProvider): List<FallbackCandidate> {
+    internal fun buildFallbackProviders(primaryProvider: LLMProvider): List<FallbackCandidate> {
         // [T-android-compact-fallback] A session bound to a SINGLE entry (no
         // group) used to return an empty chain here, so "my model ran out of
         // quota" had no recovery at all — which is the exact situation users
@@ -9856,14 +9885,34 @@ class ChatViewModel(
                     val fallbackProviders = buildFallbackProviders(provider)
 
                     try {
-                        AppLogger.info(TAG_STREAM, "send runAgentLoop CALL")
-                        runAgentLoop(
-                            provider = provider,
-                            systemPrompt = systemPrompt,
-                            fallbackProviders = fallbackProviders,
-                            fallbackStrategy = activeFallbackStrategy,
-                            prefill = prefill,
-                        )
+                        MultiModelPipelineStore.ensureLoaded(context)
+                        val pipelineCfg = MultiModelPipelineStore.config.value
+                        val pipelinePair = if (pipelineCfg.enabled && prefill.isEmpty()) {
+                            val planner = resolveProviderForEntryId(pipelineCfg.plannerEntryId)
+                            val executor = resolveProviderForEntryId(pipelineCfg.executorEntryId)
+                            if (planner != null && executor != null) Triple(pipelineCfg, planner, executor) else null
+                        } else null
+
+                        if (pipelinePair != null) {
+                            AppLogger.info(TAG_STREAM, "send runCollaborativePipelineTurn CALL")
+                            runCollaborativePipelineTurn(
+                                pipelineConfig = pipelinePair.first,
+                                plannerPair = pipelinePair.second,
+                                executorPair = pipelinePair.third,
+                                baseSystemPrompt = systemPrompt,
+                                fallbackStrategy = activeFallbackStrategy,
+                                prefill = prefill,
+                            )
+                        } else {
+                            AppLogger.info(TAG_STREAM, "send runAgentLoop CALL")
+                            runAgentLoop(
+                                provider = provider,
+                                systemPrompt = systemPrompt,
+                                fallbackProviders = fallbackProviders,
+                                fallbackStrategy = activeFallbackStrategy,
+                                prefill = prefill,
+                            )
+                        }
                         AppLogger.info(TAG_STREAM, "send runAgentLoop RETURN normal")
                         // Drain any prompts the user queued while this loop was running.
                         // Skipped on cancel: cancelled job won't reach here.
@@ -10924,7 +10973,7 @@ class ChatViewModel(
         return turn
     }
 
-    private suspend fun runAgentLoop(
+    internal suspend fun runAgentLoop(
         provider: LLMProvider,
         systemPrompt: String?,
         fallbackProviders: List<FallbackCandidate> = emptyList(),
@@ -10932,6 +10981,7 @@ class ChatViewModel(
         // [T-scheduled-tool-prefill] Tool calls already decided for this
         // loop's first turn. See [pendingScriptedTurn] below.
         prefill: List<com.openminis.app.scheduled.PrefilledToolCall> = emptyList(),
+        precreatedAssistantId: String? = null,
     ) {
         // [T-android-stop-late-write] Bracket the loop with its turn token.
         // Stop bumps the token (cancelStream -> liveTurn.cancel), and the end
@@ -10939,7 +10989,7 @@ class ChatViewModel(
         // that already started the next turn keeps its token.
         val turnGen = liveTurn.begin()
         try {
-            runAgentLoopBody(provider, systemPrompt, fallbackProviders, fallbackStrategy, prefill, turnGen)
+            runAgentLoopBody(provider, systemPrompt, fallbackProviders, fallbackStrategy, prefill, turnGen, precreatedAssistantId)
         } catch (ce: kotlinx.coroutines.CancellationException) {
             // [stop-diag] Logged and rethrown; behaviour unchanged.
             AppLogger.info(TAG_STREAM, "[stop-diag] runAgentLoop EXIT reason=cancelled sid=$activeSessionId cause=${ce.message}")
@@ -10962,6 +11012,7 @@ class ChatViewModel(
         fallbackStrategy: com.openminis.app.data.model.FallbackStrategy,
         prefill: List<com.openminis.app.scheduled.PrefilledToolCall>,
         turnGen: Long,
+        precreatedAssistantId: String? = null,
     ) {
         AppLogger.info(TAG_STREAM, "runAgentLoop ENTER provider=${provider.javaClass.simpleName} historySize=${agentHistory.size}")
         // [T-android-mem-probe-trust] Send-path context shape. The existing
@@ -11021,7 +11072,7 @@ class ChatViewModel(
         // starts empty and `buildTurnParts(allToolBlocks, turnStartBlockIndex,
         // toolInputMap)` continues to slice only the current turn's blocks
         // (turnStartBlockIndex is captured at iteration start to 0 after reset).
-        var assistantId = "assistant_${System.currentTimeMillis()}"
+        var assistantId = precreatedAssistantId ?: "assistant_${System.currentTimeMillis()}"
         liveTurn.markAssistant(turnGen, assistantId)
         // [T-android-concurrent-tools] Synchronized because the tool-dispatch
         // loop now runs its calls concurrently on Dispatchers.IO, and each of
@@ -15777,7 +15828,7 @@ class ChatViewModel(
 
     internal fun clearDelegateOverride(toolId: String) { delegateBlockOverrides.remove(toolId) }
 
-    private fun updateAssistantMessage(
+    internal fun updateAssistantMessage(
         id: String,
         content: String,
         isStreaming: Boolean,
