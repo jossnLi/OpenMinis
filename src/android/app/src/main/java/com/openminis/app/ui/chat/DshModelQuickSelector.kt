@@ -591,7 +591,7 @@ internal fun DshModelSeatButton(
                             }
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 14.dp),
-                                color = ChatColors.subtleBorder.copy(alpha = 0.4f),
+                                color = ChatColors.inputBorder.copy(alpha = 0.6f),
                             )
                         }
                         // Row 1: Model selector

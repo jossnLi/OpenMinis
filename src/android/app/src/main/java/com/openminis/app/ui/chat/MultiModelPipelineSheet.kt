@@ -100,7 +100,7 @@ internal fun MultiModelPipelineSheet(
     val selectableEntries = remember(providerConfig, enabledInstanceIds) {
         providerConfig.modelEntries.filter { entry ->
             entry.providerInstanceId in enabledInstanceIds &&
-                ModelProbeCache.isReachableOrUnknown(entry.id)
+                !ModelProbeCache.isKnownUnreachable(entry.id)
         }
     }
 

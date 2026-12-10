@@ -1,10 +1,10 @@
 package com.openminis.app.ui.chat
 
 import com.openminis.app.data.model.FallbackStrategy
-import com.openminis.app.data.model.LLMProvider
 import com.openminis.app.data.model.LLMStreamChunk
 import com.openminis.app.data.model.ModelEntry
 import com.openminis.app.data.model.ThinkingLevel
+import com.openminis.app.provider.LLMProvider
 import com.openminis.app.scheduled.PrefilledToolCall
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred

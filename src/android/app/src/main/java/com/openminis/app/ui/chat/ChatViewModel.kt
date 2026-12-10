@@ -31,6 +31,7 @@ import com.openminis.app.data.model.LLMMessage
 import com.openminis.app.data.model.LLMModel
 import com.openminis.app.data.model.LLMStreamChunk
 import com.openminis.app.data.model.LLMUsage
+import com.openminis.app.data.model.ModelEntry
 import com.openminis.app.data.model.ModelGroup
 import com.openminis.app.data.model.RoutingStrategy
 import com.openminis.app.data.model.hasImageInput
@@ -7704,7 +7705,7 @@ class ChatViewModel(
      * come first in `modelEntries`, which is not necessarily the one that served
      * the request.
      */
-    private data class FallbackCandidate(
+    internal data class FallbackCandidate(
         val provider: LLMProvider,
         val entryId: String,
     )

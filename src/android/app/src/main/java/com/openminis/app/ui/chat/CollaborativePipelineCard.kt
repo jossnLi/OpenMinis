@@ -284,7 +284,9 @@ internal fun CollaborativePipelineCard(
                         toolCalls.forEach { block ->
                             val dotColor = when (block.toolStatus) {
                                 ToolBlockStatus.SUCCESS -> CardGreen
-                                ToolBlockStatus.ERROR -> CardRed
+                                ToolBlockStatus.FAILED,
+                                ToolBlockStatus.CANCELLED,
+                                ToolBlockStatus.TIMEOUT -> CardRed
                                 else -> CardOrange
                             }
                             val title = block.toolTitle.ifBlank {
