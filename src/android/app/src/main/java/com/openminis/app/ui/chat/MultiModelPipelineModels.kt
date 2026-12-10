@@ -2,6 +2,7 @@ package com.openminis.app.ui.chat
 
 import android.content.Context
 import com.openminis.app.data.model.ProviderType
+import com.openminis.app.data.model.ThinkingLevel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,6 +16,8 @@ data class MultiModelPipelineConfig(
     val plannerEntryId: String = "",
     val executorEntryId: String = "",
     val autoRelay: Boolean = true,
+    val plannerThinkingLevel: ThinkingLevel = ThinkingLevel.MEDIUM,
+    val executorThinkingLevel: ThinkingLevel = ThinkingLevel.MEDIUM,
 )
 
 /**
@@ -44,6 +47,8 @@ object MultiModelPipelineStore {
                         plannerEntryId = obj.optString("plannerEntryId", ""),
                         executorEntryId = obj.optString("executorEntryId", ""),
                         autoRelay = obj.optBoolean("autoRelay", true),
+                        plannerThinkingLevel = parseThinkingLevel(obj.optString("plannerThinkingLevel", "MEDIUM")),
+                        executorThinkingLevel = parseThinkingLevel(obj.optString("executorThinkingLevel", "MEDIUM")),
                     )
                 }
             }
@@ -61,9 +66,14 @@ object MultiModelPipelineStore {
             put("plannerEntryId", next.plannerEntryId)
             put("executorEntryId", next.executorEntryId)
             put("autoRelay", next.autoRelay)
+            put("plannerThinkingLevel", next.plannerThinkingLevel.name)
+            put("executorThinkingLevel", next.executorThinkingLevel.name)
         }
         prefs.edit().putString(KEY_JSON, obj.toString()).apply()
     }
+
+    private fun parseThinkingLevel(raw: String): ThinkingLevel =
+        ThinkingLevel.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: ThinkingLevel.MEDIUM
 }
 
 enum class PipelinePhase {

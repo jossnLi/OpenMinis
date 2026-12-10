@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -47,6 +48,7 @@ import com.openminis.app.data.model.ModelEntry
 import com.openminis.app.data.model.ModelGroup
 import com.openminis.app.data.model.ProviderConfig
 import com.openminis.app.data.model.ProviderType
+import com.openminis.app.data.model.ThinkingLevel
 import com.openminis.app.data.repository.ProviderRepository
 import com.openminis.app.ui.theme.AppIcons
 
@@ -126,6 +128,8 @@ internal fun MultiModelPipelineSheet(
         )
     }
     var draftAutoRelay by remember(initialConfig) { mutableStateOf(initialConfig.autoRelay) }
+    var draftPlannerThinking by remember(initialConfig) { mutableStateOf(initialConfig.plannerThinkingLevel) }
+    var draftExecutorThinking by remember(initialConfig) { mutableStateOf(initialConfig.executorThinkingLevel) }
     var editingRole by remember { mutableStateOf<EditingPipelineRole?>(null) }
 
     fun entryById(id: String): ModelEntry? = providerConfig.modelEntries.firstOrNull { it.id == id }
@@ -224,9 +228,12 @@ internal fun MultiModelPipelineSheet(
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
                             .clickable {
-                                val tmp = draftPlannerId
+                                val tmpId = draftPlannerId
                                 draftPlannerId = draftExecutorId
-                                draftExecutorId = tmp
+                                draftExecutorId = tmpId
+                                val tmpThink = draftPlannerThinking
+                                draftPlannerThinking = draftExecutorThinking
+                                draftExecutorThinking = tmpThink
                             }
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -284,6 +291,8 @@ internal fun MultiModelPipelineSheet(
                             roleLabel = "第 1 步 · 规划与推理",
                             entry = plannerEntry,
                             providerType = providerTypeFor(plannerEntry),
+                            thinkingLevel = draftPlannerThinking,
+                            onSelectThinking = { draftPlannerThinking = it },
                             onClick = { editingRole = EditingPipelineRole.PLANNER },
                         )
                         HorizontalDivider(
@@ -294,6 +303,8 @@ internal fun MultiModelPipelineSheet(
                             roleLabel = "第 2 步 · 工具执行与回复",
                             entry = executorEntry,
                             providerType = providerTypeFor(executorEntry),
+                            thinkingLevel = draftExecutorThinking,
+                            onSelectThinking = { draftExecutorThinking = it },
                             onClick = { editingRole = EditingPipelineRole.EXECUTOR },
                         )
                     }
@@ -344,7 +355,12 @@ internal fun MultiModelPipelineSheet(
                                                 fallbackProviderType = preset.plannerType,
                                                 modifier = Modifier.size(14.dp),
                                             )
-                                            Text("→", fontSize = 11.sp, color = SheetMuted)
+                                            Icon(
+                                                imageVector = AppIcons.ArrowForward,
+                                                contentDescription = null,
+                                                tint = SheetMuted,
+                                                modifier = Modifier.size(12.dp),
+                                            )
                                             ModelFamilyBrandIcon(
                                                 modelNameOrId = preset.executorEntry.model.id,
                                                 fallbackProviderType = preset.executorType,
@@ -434,6 +450,8 @@ internal fun MultiModelPipelineSheet(
                             plannerEntryId = draftPlannerId,
                             executorEntryId = draftExecutorId,
                             autoRelay = draftAutoRelay,
+                            plannerThinkingLevel = draftPlannerThinking,
+                            executorThinkingLevel = draftExecutorThinking,
                         ),
                     )
                     onDismiss()
@@ -534,71 +552,139 @@ private fun PipelineRoleRow(
     roleLabel: String,
     entry: ModelEntry?,
     providerType: ProviderType?,
+    thinkingLevel: ThinkingLevel,
+    onSelectThinking: (ThinkingLevel) -> Unit,
     onClick: () -> Unit,
 ) {
-    Row(
+    val supportsThinking = entry?.model?.supportsReasoning == true
+    val availableLevels = remember(supportsThinking) {
+        if (supportsThinking) {
+            listOf(
+                ThinkingLevel.OFF,
+                ThinkingLevel.LOW,
+                ThinkingLevel.MEDIUM,
+                ThinkingLevel.HIGH,
+                ThinkingLevel.XHIGH,
+            )
+        } else {
+            listOf(ThinkingLevel.OFF)
+        }
+    }
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = 16.dp, vertical = 13.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(SheetPaper),
-            contentAlignment = Alignment.Center,
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (entry != null) {
-                ModelFamilyBrandIcon(
-                    modelNameOrId = entry.model.id,
-                    fallbackProviderType = providerType,
-                    modifier = Modifier.size(18.dp),
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(SheetPaper),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (entry != null) {
+                    ModelFamilyBrandIcon(
+                        modelNameOrId = entry.model.id,
+                        fallbackProviderType = providerType,
+                        modifier = Modifier.size(18.dp),
+                    )
+                } else {
+                    Icon(
+                        imageVector = AppIcons.Cloud,
+                        contentDescription = null,
+                        tint = SheetMuted,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = roleLabel,
+                    fontSize = 12.sp,
+                    color = SheetMuted,
                 )
-            } else {
+                Text(
+                    text = entry?.model?.displayName?.ifBlank { entry.model.id } ?: "点击选择模型",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = SheetInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = "切换",
+                    fontSize = 13.sp,
+                    color = SheetMuted,
+                )
                 Icon(
-                    imageVector = AppIcons.Cloud,
+                    imageVector = AppIcons.ChevronRight,
                     contentDescription = null,
                     tint = SheetMuted,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(15.dp),
                 )
             }
         }
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = roleLabel,
-                fontSize = 12.sp,
-                color = SheetMuted,
-            )
-            Text(
-                text = entry?.model?.displayName?.ifBlank { entry.model.id } ?: "点击选择模型",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = SheetInk,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+
+        // 独立推理等级配置栏（英文等级名）
         Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
-                text = "切换",
-                fontSize = 13.sp,
+                text = "Reasoning",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
                 color = SheetMuted,
+                modifier = Modifier.padding(end = 2.dp),
             )
-            Icon(
-                imageVector = AppIcons.ChevronRight,
-                contentDescription = null,
-                tint = SheetMuted,
-                modifier = Modifier.size(15.dp),
-            )
+            availableLevels.forEach { level ->
+                val isSelected = if (supportsThinking) level == thinkingLevel else level == ThinkingLevel.OFF
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(
+                            if (isSelected) SheetAccent.copy(alpha = 0.13f)
+                            else SheetPaper,
+                        )
+                        .border(
+                            width = if (isSelected) 1.dp else 0.5.dp,
+                            color = if (isSelected) SheetAccent.copy(alpha = 0.5f)
+                            else SheetInk.copy(alpha = 0.08f),
+                            shape = RoundedCornerShape(999.dp),
+                        )
+                        .clickable(enabled = supportsThinking) { onSelectThinking(level) }
+                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = level.displayName,
+                        fontSize = 11.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = when {
+                            isSelected -> SheetAccent
+                            supportsThinking -> SheetInk.copy(alpha = 0.72f)
+                            else -> SheetMuted.copy(alpha = 0.65f)
+                        },
+                    )
+                }
+            }
         }
     }
 }

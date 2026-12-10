@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.openminis.app.ui.theme.AppIcons
 import kotlinx.coroutines.delay
 
 private val CardSurface = Color(0xFFFFFFFF)
@@ -102,7 +104,12 @@ internal fun CollaborativePipelineCard(
                         name = state.plannerName,
                         providerType = state.plannerProviderType,
                     )
-                    Text("→", fontSize = 11.sp, color = CardMuted)
+                    Icon(
+                        imageVector = AppIcons.ArrowForward,
+                        contentDescription = null,
+                        tint = CardMuted,
+                        modifier = Modifier.size(13.dp),
+                    )
                     PipelineNodePill(
                         name = state.executorName,
                         providerType = state.executorProviderType,

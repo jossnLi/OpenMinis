@@ -81,12 +81,17 @@ internal suspend fun ChatViewModel.runCollaborativePipelineTurn(
         """.trimIndent()
 
         val planContextMessages = agentHistory.takeLast(6)
+        val planThinking = if (plannerEntry.model.supportsReasoning == true) {
+            pipelineConfig.plannerThinkingLevel
+        } else {
+            ThinkingLevel.OFF
+        }
         val planFlow = plannerProvider.streamMessage(
             messages = planContextMessages,
             systemPrompt = planSystemPrompt,
             maxTokens = 2048,
             tools = emptyList(),
-            thinkingLevel = ThinkingLevel.OFF,
+            thinkingLevel = planThinking,
         )
 
         var lastUiUpdateMs = 0L
@@ -191,6 +196,7 @@ internal suspend fun ChatViewModel.runCollaborativePipelineTurn(
             fallbackStrategy = fallbackStrategy,
             prefill = prefill,
             precreatedAssistantId = assistantId,
+            thinkingLevelOverride = pipelineConfig.executorThinkingLevel,
         )
         updatePipelineState {
             it.copy(

@@ -10983,6 +10983,7 @@ class ChatViewModel(
         // loop's first turn. See [pendingScriptedTurn] below.
         prefill: List<com.openminis.app.scheduled.PrefilledToolCall> = emptyList(),
         precreatedAssistantId: String? = null,
+        thinkingLevelOverride: ThinkingLevel? = null,
     ) {
         // [T-android-stop-late-write] Bracket the loop with its turn token.
         // Stop bumps the token (cancelStream -> liveTurn.cancel), and the end
@@ -10990,7 +10991,7 @@ class ChatViewModel(
         // that already started the next turn keeps its token.
         val turnGen = liveTurn.begin()
         try {
-            runAgentLoopBody(provider, systemPrompt, fallbackProviders, fallbackStrategy, prefill, turnGen, precreatedAssistantId)
+            runAgentLoopBody(provider, systemPrompt, fallbackProviders, fallbackStrategy, prefill, turnGen, precreatedAssistantId, thinkingLevelOverride)
         } catch (ce: kotlinx.coroutines.CancellationException) {
             // [stop-diag] Logged and rethrown; behaviour unchanged.
             AppLogger.info(TAG_STREAM, "[stop-diag] runAgentLoop EXIT reason=cancelled sid=$activeSessionId cause=${ce.message}")
@@ -11014,6 +11015,7 @@ class ChatViewModel(
         prefill: List<com.openminis.app.scheduled.PrefilledToolCall>,
         turnGen: Long,
         precreatedAssistantId: String? = null,
+        thinkingLevelOverride: ThinkingLevel? = null,
     ) {
         AppLogger.info(TAG_STREAM, "runAgentLoop ENTER provider=${provider.javaClass.simpleName} historySize=${agentHistory.size}")
         // [T-android-mem-probe-trust] Send-path context shape. The existing
@@ -11224,13 +11226,15 @@ class ChatViewModel(
         // creation so the renderer can hide Deep Thinking blocks for
         // turns the user explicitly asked not to surface, even when a
         // forced-reasoning model still streams reasoning_content.
-        val turnThinkingLevel = _thinkingLevel.value
+        val turnThinkingLevel = thinkingLevelOverride ?: _thinkingLevel.value
         withContext(Dispatchers.Main) {
-            _messages.value = _messages.value + ChatMessage(
-                id = assistantId, role = "assistant", content = "", isStreaming = true,
-                isAwaitingModelResponse = true,
-                thinkingLevel = turnThinkingLevel,
-            )
+            if (_messages.value.none { it.id == assistantId }) {
+                _messages.value = _messages.value + ChatMessage(
+                    id = assistantId, role = "assistant", content = "", isStreaming = true,
+                    isAwaitingModelResponse = true,
+                    thinkingLevel = turnThinkingLevel,
+                )
+            }
         }
 
         // Tracks whether the loop was exited via a `break` (any reason — no
@@ -11968,7 +11972,11 @@ class ChatViewModel(
                             // currentModel mid-turn while the turn keeps its local
                             // provider, so reading the class-level model would send the
                             // NEW model's reasoning decision to the OLD model.
-                            thinkingLevel = if (currentProvider.model.supportsReasoning == true) _thinkingLevel.value else ThinkingLevel.OFF,
+                            thinkingLevel = if (currentProvider.model.supportsReasoning == true) {
+                                thinkingLevelOverride ?: _thinkingLevel.value
+                            } else {
+                                ThinkingLevel.OFF
+                            },
                         )
                     }
                     attemptUsage = null

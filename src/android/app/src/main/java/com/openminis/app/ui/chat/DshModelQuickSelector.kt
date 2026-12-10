@@ -348,24 +348,74 @@ internal fun DshModelSeatButton(
                 .padding(horizontal = 10.dp),
         ) {
             if (pipelineLabel != null) {
-                Text(
-                    text = pipelineLabel,
-                    style = TextStyle(
-                        fontSize = 12.5.sp,
-                        lineHeight = 12.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.15).sp,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        lineHeightStyle = LineHeightStyle(
-                            alignment = LineHeightStyle.Alignment.Center,
-                            trim = LineHeightStyle.Trim.Both,
+                val parts = pipelineLabel.split("→").map { it.trim() }
+                if (parts.size == 2) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.weight(1f, fill = false),
+                    ) {
+                        Text(
+                            text = parts[0],
+                            style = TextStyle(
+                                fontSize = 12.5.sp,
+                                lineHeight = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = (-0.15).sp,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                lineHeightStyle = LineHeightStyle(
+                                    alignment = LineHeightStyle.Alignment.Center,
+                                    trim = LineHeightStyle.Trim.Both,
+                                ),
+                            ),
+                            color = ChatColors.primaryText.copy(alpha = 0.88f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Icon(
+                            imageVector = AppIcons.ArrowForward,
+                            contentDescription = null,
+                            tint = Color(0xFFC85A32),
+                            modifier = Modifier.size(12.dp),
+                        )
+                        Text(
+                            text = parts[1],
+                            style = TextStyle(
+                                fontSize = 12.5.sp,
+                                lineHeight = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = (-0.15).sp,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                lineHeightStyle = LineHeightStyle(
+                                    alignment = LineHeightStyle.Alignment.Center,
+                                    trim = LineHeightStyle.Trim.Both,
+                                ),
+                            ),
+                            color = ChatColors.primaryText.copy(alpha = 0.88f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                } else {
+                    Text(
+                        text = pipelineLabel,
+                        style = TextStyle(
+                            fontSize = 12.5.sp,
+                            lineHeight = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.15).sp,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            lineHeightStyle = LineHeightStyle(
+                                alignment = LineHeightStyle.Alignment.Center,
+                                trim = LineHeightStyle.Trim.Both,
+                            ),
                         ),
-                    ),
-                    color = ChatColors.primaryText.copy(alpha = 0.88f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
+                        color = ChatColors.primaryText.copy(alpha = 0.88f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
                 Icon(
                     imageVector = AppIcons.KeyboardArrowDown,
                     contentDescription = "工作模式",
@@ -576,11 +626,36 @@ internal fun DshModelSeatButton(
                                     color = ChatColors.primaryText,
                                 )
                                 Spacer(Modifier.weight(1f))
-                                Text(
-                                    text = pipelineLabel ?: "单模型直答",
-                                    fontSize = 12.5.sp,
-                                    color = if (pipelineLabel != null) Color(0xFFC85A32) else ChatColors.secondaryText,
-                                )
+                                val menuParts = pipelineLabel?.split("→")?.map { it.trim() }
+                                if (menuParts != null && menuParts.size == 2) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Text(
+                                            text = menuParts[0],
+                                            fontSize = 12.5.sp,
+                                            color = Color(0xFFC85A32),
+                                        )
+                                        Icon(
+                                            imageVector = AppIcons.ArrowForward,
+                                            contentDescription = null,
+                                            tint = Color(0xFFC85A32),
+                                            modifier = Modifier.size(12.dp),
+                                        )
+                                        Text(
+                                            text = menuParts[1],
+                                            fontSize = 12.5.sp,
+                                            color = Color(0xFFC85A32),
+                                        )
+                                    }
+                                } else {
+                                    Text(
+                                        text = pipelineLabel ?: "单模型直答",
+                                        fontSize = 12.5.sp,
+                                        color = if (pipelineLabel != null) Color(0xFFC85A32) else ChatColors.secondaryText,
+                                    )
+                                }
                                 Spacer(Modifier.width(4.dp))
                                 Icon(
                                     AppIcons.ChevronRight,

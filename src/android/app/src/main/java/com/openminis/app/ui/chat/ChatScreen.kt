@@ -4776,18 +4776,21 @@ fun ChatScreen(
                             )
                             } // close UserBubble SideEffect + UserMessageBubble block
                             is FlatChatItem.AssistantHeader -> {
-                                AssistantHeader()
-                                val pState = pipelineRunsByMessageId[item.messageId]
-                                if (pState != null) {
-                                    val liveBlocks = streamingById[item.messageId]?.toolBlocks
-                                        ?: messages.firstOrNull { it.id == item.messageId }?.toolBlocks
-                                        ?: emptyList()
-                                    CollaborativePipelineCard(
-                                        state = pState,
-                                        toolBlocks = liveBlocks,
-                                        onConfirmExecute = { viewModel.confirmPipelineExecution() },
-                                        onCancelConfirm = { viewModel.cancelPipelineConfirmation() },
-                                    )
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    AssistantHeader()
+                                    val pState = pipelineRunsByMessageId[item.messageId]
+                                    if (pState != null) {
+                                        val liveBlocks = streamingById[item.messageId]?.toolBlocks
+                                            ?: messages.firstOrNull { it.id == item.messageId }?.toolBlocks
+                                            ?: emptyList()
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        CollaborativePipelineCard(
+                                            state = pState,
+                                            toolBlocks = liveBlocks,
+                                            onConfirmExecute = { viewModel.confirmPipelineExecution() },
+                                            onCancelConfirm = { viewModel.cancelPipelineConfirmation() },
+                                        )
+                                    }
                                 }
                             }
                             is FlatChatItem.AssistantText -> BoundsTrackedBlock(
