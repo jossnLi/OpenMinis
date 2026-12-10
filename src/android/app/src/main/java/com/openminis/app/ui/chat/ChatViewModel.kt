@@ -7830,7 +7830,7 @@ class ChatViewModel(
                 !providerRepository.hasAnyCredential(instance) -> "Not logged in"
                 else -> continue
             }
-            result.add("⚠️ ${entry.model.displayName} ($label): $reason")
+            result.add("${entry.model.displayName} ($label): $reason")
         }
         return result
     }
@@ -12695,7 +12695,7 @@ class ChatViewModel(
                         // resolved modelId ACTUALLY changes; an endpoint/instance-
                         // only change must not surface to the UI.
                         val isRealModelChange = next.model.id != currentProvider.model.id
-                        fallbackReasons.add("⚠️ ${currentProvider.model.displayName}: $reason")
+                        fallbackReasons.add("${currentProvider.model.displayName}: $reason")
                         Log.i(TAG, "🔀 $reason on ${currentProvider.model.displayName}, switching to ${next.model.displayName} (realModelChange=$isRealModelChange)")
                         currentProvider = next
                         currentIdentity = providerIdentity(nextCandidate.entryId)
@@ -12716,7 +12716,7 @@ class ChatViewModel(
                         if (adoptLoopFallbackBinding(nextCandidate, classProviderAtSend, isRealModelChange)) {
                             classProviderAtSend = next
                         }
-                        val infoText = fallbackReasons.joinToString("\n") + "\n🔄 Switched to ${currentProvider.model.displayName}"
+                        val infoText = fallbackReasons.joinToString("\n") + "\nSwitched to ${currentProvider.model.displayName}"
                         allToolBlocks.removeAll { it.kind == "info" }
                         allToolBlocks.add(0, AssistantBlock(
                             id = "fallback_info_$turn",
@@ -13177,7 +13177,7 @@ class ChatViewModel(
                         val reasoningOnly = !turnReasoningContent.isNullOrEmpty() || turnThinking.isNotEmpty()
                         val reason = EmptyTurnFallback.trailReason(reasoningOnly, afterReminder = reminderAlreadySent)
                         val isRealModelChange = next.model.id != currentProvider.model.id
-                        fallbackReasons.add("⚠️ ${currentProvider.model.displayName}: $reason")
+                        fallbackReasons.add("${currentProvider.model.displayName}: $reason")
                         AppLogger.warning(
                             TAG_STREAM,
                             "🔀 empty turn on ${currentProvider.model.displayName}, switching to ${next.model.displayName} " +
@@ -13192,7 +13192,7 @@ class ChatViewModel(
                         if (adoptLoopFallbackBinding(emptyNext, classProviderAtSend, isRealModelChange)) {
                             classProviderAtSend = next
                         }
-                        val infoText = fallbackReasons.joinToString("\n") + "\n🔄 Switched to ${next.model.displayName}"
+                        val infoText = fallbackReasons.joinToString("\n") + "\nSwitched to ${next.model.displayName}"
                         allToolBlocks.removeAll { it.kind == "info" }
                         allToolBlocks.add(0, AssistantBlock(
                             id = "fallback_info_$turn",

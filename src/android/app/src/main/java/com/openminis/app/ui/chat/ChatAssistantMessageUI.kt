@@ -537,6 +537,13 @@ internal fun BoundsTrackedBlock(
 @Composable
 internal fun InlineErrorBanner(error: String, onRetry: (() -> Unit)? = null) {
     val clipboard = LocalClipboardManager.current
+    val cleanError = remember(error) {
+        error.replace("⚠️", "")
+            .replace("⚠", "")
+            .replace("🔄", "")
+            .replace(Regex("""\s{2,}"""), " ")
+            .trim()
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -546,7 +553,7 @@ internal fun InlineErrorBanner(error: String, onRetry: (() -> Unit)? = null) {
             .combinedClickable(
                 onClick = {},
                 onLongClick = {
-                    clipboard.setText(androidx.compose.ui.text.AnnotatedString(error))
+                    clipboard.setText(androidx.compose.ui.text.AnnotatedString(cleanError))
                 },
             )
             .padding(horizontal = 10.dp, vertical = 6.dp),
@@ -561,7 +568,7 @@ internal fun InlineErrorBanner(error: String, onRetry: (() -> Unit)? = null) {
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             // [T-in-chat-search] matches painted in place
-            text = com.openminis.app.ui.chat.search.rememberChatSearchHighlighted(error, com.openminis.app.ui.chat.search.ChatSearchUnits.ERROR),
+            text = com.openminis.app.ui.chat.search.rememberChatSearchHighlighted(cleanError, com.openminis.app.ui.chat.search.ChatSearchUnits.ERROR),
             color = Color(0xFFFF3B30),
             fontSize = 12.sp,
             lineHeight = 16.sp,

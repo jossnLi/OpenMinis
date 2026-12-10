@@ -612,7 +612,8 @@ internal fun FallbackInfoBlock(block: AssistantBlock, onRevert: (() -> Unit)? = 
  */
 internal fun isModelSwitchNotice(block: AssistantBlock): Boolean =
     block.kind == "info" && block.toolName.isEmpty() &&
-        (block.toolTitle == "Switched model" || block.content.lineSequence().any { it.startsWith("⚠️") })
+        (block.toolTitle == "Switched model" ||
+            block.content.lineSequence().any { it.startsWith("⚠️") || it.startsWith("Switched to ") })
 
 /**
  * iOS `AssistantBlockView` `.info` case: the reason lines (middle elided past
@@ -626,14 +627,18 @@ internal fun isModelSwitchNotice(block: AssistantBlock): Boolean =
 private fun ModelSwitchNoticeCard(block: AssistantBlock) {
     val context = LocalContext.current
     val lines = remember(block.content) { block.content.lines().filter { it.isNotBlank() } }
+    val isSwitchedLine: (String) -> Boolean = { line ->
+        val stripped = line.removePrefix("🔄").trim()
+        stripped.startsWith("Switched to ")
+    }
     val reasons = remember(lines) {
-        val all = lines.filter { it.startsWith("⚠️") }
-            .map { it.removePrefix("⚠️").trim() }
+        val all = lines.filter { !isSwitchedLine(it) }
+            .map { it.removePrefix("⚠️").removePrefix("⚠").trim() }
+            .filter { it.isNotEmpty() }
         if (all.size <= 9) all else all.take(4) + "⋯ +${all.size - 8}" + all.takeLast(4)
     }
-    // Android writes "🔄 Switched to …"; the icon is drawn, so the emoji goes.
     val switched = remember(lines) {
-        lines.firstOrNull { !it.startsWith("⚠️") }?.removePrefix("🔄")?.trim()
+        lines.firstOrNull { isSwitchedLine(it) }?.removePrefix("🔄")?.trim()
     }
     val terracotta = Color(0xFFC96442)
     val amber = Color(0xFFD99B52)
