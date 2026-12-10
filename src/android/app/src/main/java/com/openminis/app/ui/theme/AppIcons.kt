@@ -734,6 +734,100 @@ object AppIcons {
         )
     }
 
+    val BrandLinear: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "BrandLinear",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            addPath(addPathNodes("M3.04 14.33a10 10 0 0 0 6.63 6.63L3.04 14.33Z"), fill = SolidColor(Color(0xFF5E6AD2)))
+            addPath(addPathNodes("M2.15 10.67a10.02 10.02 0 0 0 11.18 11.18L2.15 10.67Z"), fill = SolidColor(Color(0xFF5E6AD2)))
+            addPath(addPathNodes("M3.35 7.45L16.55 20.65a10.04 10.04 0 0 1-1.98 1.07L2.28 9.43a10.04 10.04 0 0 1 1.07-1.98Z"), fill = SolidColor(Color(0xFF5E6AD2)))
+            addPath(addPathNodes("M4.88 5.25a10 10 0 0 1 13.87 13.87L4.88 5.25Z"), fill = SolidColor(Color(0xFF5E6AD2)))
+        }.build()
+    }
+
+    val BrandSupabase: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "BrandSupabase",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            addPath(
+                addPathNodes("M13.35 21.38c-.57.72-1.72.33-1.74-.59l-.2-12.16h8.72c1.58 0 2.46 1.83 1.48 3.07l-8.26 9.68Z"),
+                fill = SolidColor(Color(0xFF3ECF8E)),
+            )
+            addPath(
+                addPathNodes("M10.65 2.62c.57-.72 1.72-.33 1.74.59l.08 12.16H3.87c-1.58 0-2.46-1.83-1.48-3.07l8.26-9.68Z"),
+                fill = SolidColor(Color(0xFF249361)),
+            )
+        }.build()
+    }
+
+    val BrandAmap: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "BrandAmap",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            addPath(
+                addPathNodes("M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z"),
+                fill = SolidColor(Color(0xFF0091FF)),
+            )
+            addPath(
+                addPathNodes("M12 6.2L17.4 17.4 12 14.7 6.6 17.4 12 6.2Z"),
+                fill = SolidColor(Color.White),
+            )
+        }.build()
+    }
+
+    val BrandBailian: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "BrandBailian",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            addPath(
+                addPathNodes("M12 2L14.8 9.2 22 12 14.8 14.8 12 22 9.2 14.8 2 12 9.2 9.2 12 2Z"),
+                fill = SolidColor(Color(0xFF615CED)),
+            )
+            addPath(
+                addPathNodes("M12 7.5L13.5 10.5 16.5 12 13.5 13.5 12 16.5 10.5 13.5 7.5 12 10.5 10.5 12 7.5Z"),
+                fill = SolidColor(Color.White),
+            )
+        }.build()
+    }
+
+    val BrandContext7: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "BrandContext7",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            addPath(
+                addPathNodes("M5 2h14a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Z"),
+                fill = SolidColor(Color(0xFF059669)),
+            )
+            addPath(
+                addPathNodes("M10.4 9.3a2.7 2.7 0 0 0-4.1 2.35v.7a2.7 2.7 0 0 0 4.1 2.35M12.5 8.5h5.2l-3.1 7.2"),
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+        }.build()
+    }
+
     // ─── Session-category glyphs (wider 32-scenario picker) ─────────────────
     // Added so the Edit Session sheet can offer the full scenario list from the
     // approved mock. Same 24 grid / 2.4 stroke as everything else.

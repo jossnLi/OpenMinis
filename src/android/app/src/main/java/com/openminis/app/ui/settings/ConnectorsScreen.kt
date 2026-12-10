@@ -131,6 +131,7 @@ private val CURATED_CONNECTORS = listOf(
         capabilityHint = "通过 Linear 官方 MCP OAuth 浏览器授权快速连接。",
         endpointUrl = "https://mcp.linear.app/mcp",
         authMode = ConnectorAuthMode.OAUTH,
+        brandIcon = AppIcons.BrandLinear,
     ),
     ConnectorSpec(
         id = "cloudflare",
@@ -150,6 +151,7 @@ private val CURATED_CONNECTORS = listOf(
         capabilityHint = "通过 Supabase 官方 MCP OAuth 浏览器授权连接。",
         endpointUrl = "https://mcp.supabase.com/mcp",
         authMode = ConnectorAuthMode.OAUTH,
+        brandIcon = AppIcons.BrandSupabase,
     ),
     ConnectorSpec(
         id = "amap-maps",
@@ -159,6 +161,7 @@ private val CURATED_CONNECTORS = listOf(
         capabilityHint = "免本地依赖，填入阿里云百炼 DASHSCOPE_API_KEY 即可云端调用。",
         endpointUrl = "https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/api/v1/mcps/AmapMaps/mcp",
         authMode = ConnectorAuthMode.TOKEN,
+        brandIcon = AppIcons.BrandAmap,
         tokenLabel = "DASHSCOPE_API_KEY",
         tokenPlaceholder = "sk-...",
         bailianWorkspaceSupported = true,
@@ -171,6 +174,7 @@ private val CURATED_CONNECTORS = listOf(
         capabilityHint = "云端托管 Streamable HTTP 网关，适合手机端稳定运行。",
         endpointUrl = "https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/api/v1/mcps/BailianAutoMcp/mcp",
         authMode = ConnectorAuthMode.TOKEN,
+        brandIcon = AppIcons.BrandBailian,
         tokenLabel = "DASHSCOPE_API_KEY",
         tokenPlaceholder = "sk-...",
         bailianWorkspaceSupported = true,
@@ -183,6 +187,7 @@ private val CURATED_CONNECTORS = listOf(
         capabilityHint = "免密钥免授权，点击即可一键连接并用于所有对话。",
         endpointUrl = "https://mcp.context7.com/mcp",
         authMode = ConnectorAuthMode.DIRECT,
+        brandIcon = AppIcons.BrandContext7,
     ),
     ConnectorSpec(
         id = "exa",
