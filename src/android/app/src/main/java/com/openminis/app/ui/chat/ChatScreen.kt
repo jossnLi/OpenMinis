@@ -3010,186 +3010,23 @@ fun ChatScreen(
                             }
                             Text(
                                 text = displayTitle,
-                                // [T-android-topbar-two-line] 17sp reads as a
-                                // header above the 11sp subtitle; 16sp was the
-                                // size of an ordinary list row and sat too close
-                                // to the subtitle's weight to look like a title.
-                                // [T-paper-chat-topbar] Same type as SettingsTopBar:
-                                // 18sp SemiBold at -0.22 tracking, so the chat header
-                                // and every settings header read as one family. 17sp
-                                // was iOS's nav-title size, one step under the rest of
-                                // the app.
-                                fontSize = 18.sp,
+                                fontSize = 16.5.sp,
                                 lineHeight = 22.sp,
-                                letterSpacing = (-0.22).sp,
+                                letterSpacing = (-0.2).sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = ChatColors.primaryText,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 style = noFontPad,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(RoundedCornerShape(8.dp))
                                     .clickable {
                                         coroutineScope.launch {
                                             editingSession = viewModel.loadSessionEntity()
                                         }
                                     }
-                                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
                             )
-                            // Model picker subtitle: green dot + group +
-                            // provider/model. Tap opens the model picker —
-                            // separated from the title above so tapping the
-                            // title rows opens the rename sheet instead.
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    // [T-android-modelpicker-stuck-ripple] Own the
-                                    // interaction source so the press can be
-                                    // released explicitly. Opening the picker
-                                    // sheet puts a modal window over this row, so
-                                    // the pointer's UP never reaches the clickable:
-                                    // Compose emits PressInteraction.Press with no
-                                    // matching Release and the ripple stays lit
-                                    // behind the sheet — still there after the
-                                    // sheet closes, reading as a permanent grey
-                                    // highlight on the title bar.
-                                    .clickable(
-                                        interactionSource = modelPickerInteraction,
-                                        indication = ripple(),
-                                    ) { showModelPicker = true }
-                                    .padding(horizontal = 4.dp, vertical = 1.dp),
-                            ) {
-                                // [T-android-topbar-two-line] Frame 04 of the entry-layer spec:
-                                // the title sits on top with ONE subtitle line beneath it. The
-                                // group used to own its own row above the provider·model row,
-                                // which made the bar three lines tall and read as a stack of
-                                // small labels rather than a header. It is folded into the
-                                // subtitle now: dot + group (only while a group is actually
-                                // bound) + "provider · model" + chevron, with the thinking
-                                // badge keeping its own tap target at the end.
-                                //
-                                // The group-vs-model fallback chain is unchanged from the old
-                                // line 1: a bound group is named, a direct-entry pick names the
-                                // model in effect, and an unresolved state still says so
-                                // instead of collapsing to a bare dot.
-                                val groupNameDisplay = selectedGroupName.ifEmpty {
-                                    if (selectedGroupId == null) {
-                                        modelName
-                                    } else {
-                                        val defaultGroupId = providerRepository.defaultPrimaryGroupId
-                                        availableGroups.firstOrNull { it.id == defaultGroupId }?.name
-                                            ?: stringResource(R.string.common_default)
-                                    }
-                                }.ifEmpty {
-                                    stringResource(R.string.model_picker_no_model_selected)
-                                }
-                                val isGroupBound = selectedGroupId != null
-                                val thinkingLevelBadgeState by viewModel.thinkingLevel.collectAsState()
-                                // The badge wears the dot's hue: both name the
-                                // same thing — which provider this session runs
-                                // on — so one resolution feeds the two ends of
-                                // the line and a provider switch cannot leave
-                                // them out of step.
-                                val providerAccent =
-                                    com.openminis.app.ui.quota.rememberProviderAccent(
-                                        viewModel.activeEntryId,
-                                        providerRepository,
-                                    )
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                ) {
-                                    // [T-quota-low-dot] green / yellow (quota or balance is low) /
-                                    // orange (signed out).
-                                    com.openminis.app.ui.quota.ModelQuotaStatusDot(
-                                        isAuthed = modelName.isNotEmpty(),
-                                        activeEntryId = viewModel.activeEntryId,
-                                        providerRepository = providerRepository,
-                                    )
-                                    if (isGroupBound && groupNameDisplay.isNotEmpty()) {
-                                        // Layers stands in for iOS's square.stack.3d.up, the same
-                                        // substitution the model pickers already use, so the group
-                                        // case stays distinguishable from a direct model pick now
-                                        // that both share one line.
-                                        Icon(
-                                            AppIcons.Layers,
-                                            contentDescription = null,
-                                            tint = ChatColors.tertiaryText,
-                                            modifier = Modifier.size(10.dp),
-                                        )
-                                        Text(
-                                            text = groupNameDisplay,
-                                            // [T-paper-chat-topbar] 11sp iOS caption → 12sp,
-                                            // the app's secondary-line size (settings row
-                                            // subtitles are 11.5, this line has to survive a
-                                            // 45%-opacity dot beside it). Ink at 72% instead of
-                                            // the salmon-grey tertiary so the line reads as
-                                            // information, not as a disabled control.
-                                            fontSize = 12.sp,
-                                            lineHeight = 14.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = ChatColors.primaryText.copy(alpha = 0.72f),
-                                            maxLines = 1,
-                                            style = noFontPad,
-                                        )
-                                        Text(
-                                            text = "·",
-                                            fontSize = 12.sp,
-                                            lineHeight = 14.sp,
-                                            color = ChatColors.primaryText.copy(alpha = 0.28f),
-                                            style = noFontPad,
-                                        )
-                                    }
-                                    if (providerName.isNotEmpty() || modelName.isNotEmpty()) {
-                                        // [T-codex-fast-mode] Speed badge ahead of the resolved
-                                        // model name, only while a faster tier is on AND the
-                                        // active model is eligible.
-                                        val navSpeedTier by viewModel.displayedSpeedTier.collectAsState()
-                                        SpeedTierNavBadge(navSpeedTier)
-                                        Text(
-                                            text = if (providerName.isNotEmpty() && modelName.isNotEmpty()) {
-                                                "$providerName · $modelName"
-                                            } else {
-                                                modelName.ifEmpty { providerName }
-                                            },
-                                            fontSize = 12.sp,
-                                            lineHeight = 14.sp,
-                                            color = ChatColors.primaryText.copy(alpha = 0.72f),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            style = noFontPad,
-                                            // Yield first when space is tight; the badge to the
-                                            // right stays intrinsic.
-                                            modifier = Modifier.weight(1f, fill = false),
-                                        )
-                                    }
-                                    Icon(
-                                        AppIcons.KeyboardArrowDown,
-                                        contentDescription = null,
-                                        // 14dp read as a button of its own beside a 12sp
-                                        // line; the chevron only has to say "this opens".
-                                        tint = ChatColors.primaryText.copy(alpha = 0.45f),
-                                        modifier = Modifier.size(12.dp),
-                                    )
-                                    // Show the badge whenever thinking is on, and ALSO when it is
-                                    // Off but the model supports deep thinking, so the Off pill
-                                    // stays a discoverable way in. Non-reasoning models get no
-                                    // dead toggle.
-                                    if (viewModel.availableThinkingLevels.isNotEmpty() &&
-                                        (
-                                            thinkingLevelBadgeState.isEnabled ||
-                                            viewModel.currentModelSupportsReasoning
-                                        )
-                                    ) {
-                                        ThinkingLevelBadge(
-                                            level = thinkingLevelBadgeState,
-                                            accent = providerAccent,
-                                            onClick = { showThinkingLevelSheet = true },
-                                        )
-                                    }
-                                }
-                            }
                         }
                     }
                 }
@@ -3277,19 +3114,25 @@ fun ChatScreen(
                     }
                 }
             val topBarActionsContent: @Composable () -> Unit = {
-                    // iOS: "..." circle button → dropdown menu
-                    Box {
-                        IconButton(onClick = { showChatMenu = true }) {
-                            // [T-paper-chat-topbar] Same 24dp pure-ink glyph as the
-                            // settings headers, so the two ends of the bar and the
-                            // page beneath it share one weight.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { chatSearch.activate() }) {
                             Icon(
-                                AppIcons.MoreVert,
-                                contentDescription = "More",
+                                AppIcons.Search,
+                                contentDescription = stringResource(R.string.chat_menu_search_in_chat),
                                 tint = ChatColors.primaryText,
-                                modifier = Modifier.size(24.dp),
+                                modifier = Modifier.size(21.dp),
                             )
                         }
+                        // iOS: "..." circle button → dropdown menu
+                        Box {
+                            IconButton(onClick = { showChatMenu = true }) {
+                                Icon(
+                                    AppIcons.MoreVert,
+                                    contentDescription = "More",
+                                    tint = ChatColors.primaryText,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
                         MinisMenu(
                             expanded = showChatMenu,
                             onDismissRequest = { showChatMenu = false },
@@ -3637,6 +3480,7 @@ fun ChatScreen(
                         }
                     }
                 }
+            }
             // [T-mainflow-topbar-rewrite] Fixed 56dp row. `statusBarsPadding`
             // via `windowInsetsPadding` replaces M3's `windowInsets`, so the
             // bar still sits under the status bar; the 0.5dp hairline is the
@@ -6359,12 +6203,13 @@ fun ChatScreen(
                         }
                     },
                 ) {
+                // [Plan B - Claude Warm Paper Workbench] Outlined paper composer card
+                // with comfortable side/bottom breathing room and subtle hairline border.
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        // [T-in-chat-search] Hidden while searching but kept in
-                        // the layout (iOS ChatSearchComposerHider), so the list's
-                        // bottom inset does not jump; no touches, no a11y.
+                        .navigationBarsPadding()
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
                         .then(
                             if (chatSearch.isActive) {
                                 Modifier
@@ -6380,57 +6225,19 @@ fun ChatScreen(
                                     }
                             } else Modifier,
                         )
-                        // [T-composer-dock] The composer is a bottom dock now,
-                        // not a floating card.
-                        //
-                        // It used to be 26dp on all four corners with a 0.5dp
-                        // border and two hand-painted shadows, sitting ~12dp
-                        // inside a white page. A white card on a white page has
-                        // no tonal contrast to lift it and no shared edge to sit
-                        // on, so its border was the only thing holding the shape
-                        // together — a rectangle pasted onto the layout, which is
-                        // exactly how it read.
-                        //
-                        // The dock owns the window's left, right and bottom
-                        // edges; only its two top corners are rounded, and the
-                        // separation from the message list is one hairline
-                        // instead of a full outline. There is nothing left to
-                        // float, so nothing reads as pasted on.
-                        .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                        .background(ChatColors.inputDockBg)
-                        .drawBehind {
-                            val h = 0.5.dp.toPx().coerceAtLeast(1f)
-                            drawRect(
-                                color = Color(hairlineArgb),
-                                topLeft = Offset(0f, 0f),
-                                size = Size(size.width, h),
-                            )
-                        }
-                        // [T-android-context-usage-hint] Ambient inner glow
-                        // along the composer's inside edge once the context
-                        // window is under pressure. Applied to the composer
-                        // (not the text field) so it reads as the whole input
-                        // glowing, and drawn as a paint pass only — no layout,
-                        // no touch interception, so the caret, the +/@/mic/send
-                        // buttons and every hit target are untouched.
-                        //
-                        // Reads `contextUsage`, which refreshes on every usage
-                        // chunk, so the colour tracks pressure live rather
-                        // than only at the end of a turn. Reduce-motion turns
-                        // off the critical breathing, same as the placeholder
-                        // crossfade honours it.
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(ChatColors.inputBg)
+                        .border(
+                            width = 0.75.dp,
+                            color = ChatColors.inputBorder,
+                            shape = RoundedCornerShape(22.dp),
+                        )
                         .contextUsageGlow(
                             tier = contextUsage?.tier ?: ContextUsage.Tier.NORMAL,
                             cornerRadius = 22.dp,
                             animate = !animationsDisabled(context),
                         )
-                        .padding(top = if (attachments.isNotEmpty()) 12.dp else 10.dp)
-                        // [T-composer-dock] The nav-bar inset belongs INSIDE the
-                        // dock: the dock's surface has to run all the way to the
-                        // bottom edge of the window, so the inset becomes content
-                        // padding at the very end of the chain (after the
-                        // background, which therefore still covers it).
-                        .navigationBarsPadding(),
+                        .padding(top = if (attachments.isNotEmpty()) 10.dp else 8.dp, bottom = 4.dp),
                 ) {
                     // T185: Move-to capsule lives INSIDE the composer card,
                     // pinned 8dp from the top-right corner, mirroring iOS
@@ -7595,7 +7402,93 @@ fun ChatScreen(
                             }
                         }
 
+                        // [Plan B] Inline Thinking pill in bottom thumb zone
+                        val workbenchThinkingLevel by viewModel.thinkingLevel.collectAsState()
+                        if (viewModel.availableThinkingLevels.isNotEmpty() &&
+                            (workbenchThinkingLevel.isEnabled || viewModel.currentModelSupportsReasoning)
+                        ) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            val isThinkOn = workbenchThinkingLevel.isEnabled
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier
+                                    .height(32.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(
+                                        if (isThinkOn) Color(0xFFC96442).copy(alpha = 0.12f)
+                                        else ChatColors.toolCapsuleBg,
+                                    )
+                                    .clickable { showThinkingLevelSheet = true }
+                                    .padding(horizontal = 9.dp),
+                            ) {
+                                Icon(
+                                    imageVector = when (workbenchThinkingLevel) {
+                                        com.openminis.app.data.model.ThinkingLevel.OFF -> AppIcons.Block
+                                        com.openminis.app.data.model.ThinkingLevel.LOW -> AppIcons.ThinkingLow
+                                        com.openminis.app.data.model.ThinkingLevel.MEDIUM -> AppIcons.ThinkingMedium
+                                        com.openminis.app.data.model.ThinkingLevel.HIGH,
+                                        com.openminis.app.data.model.ThinkingLevel.XHIGH -> AppIcons.ThinkingHigh
+                                    },
+                                    contentDescription = null,
+                                    tint = if (isThinkOn) Color(0xFFC96442) else ChatColors.secondaryText,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = thinkingLevelLocalizedLabel(workbenchThinkingLevel),
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (isThinkOn) Color(0xFFC96442) else ChatColors.secondaryText,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+
                         Spacer(modifier = Modifier.weight(1f))
+
+                        // [Plan B] Inline Model picker pill in bottom thumb zone
+                        val compactModelLabel = remember(selectedGroupName, modelName, selectedGroupId) {
+                            when {
+                                selectedGroupId != null && selectedGroupName.isNotEmpty() -> selectedGroupName
+                                modelName.isNotEmpty() -> modelName
+                                else -> "Model"
+                            }
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .height(32.dp)
+                                .widthIn(max = 128.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(
+                                    interactionSource = modelPickerInteraction,
+                                    indication = ripple(),
+                                ) { showModelPicker = true }
+                                .padding(horizontal = 8.dp),
+                        ) {
+                            com.openminis.app.ui.quota.ModelQuotaStatusDot(
+                                isAuthed = modelName.isNotEmpty(),
+                                activeEntryId = viewModel.activeEntryId,
+                                providerRepository = providerRepository,
+                            )
+                            Text(
+                                text = compactModelLabel,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = ChatColors.secondaryText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            Icon(
+                                AppIcons.KeyboardArrowDown,
+                                contentDescription = null,
+                                tint = ChatColors.tertiaryText,
+                                modifier = Modifier.size(13.dp),
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
 
                         // Right: Mic button — only renders when a speech engine
                         // is actually available on this device (handles the

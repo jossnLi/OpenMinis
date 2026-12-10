@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -22,36 +24,26 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openminis.app.R
 import com.openminis.app.ui.components.AppLauncherMark
 import com.openminis.app.ui.theme.AppIcons
+import com.openminis.app.ui.theme.ChatColors
 
 /**
- * [T-mainflow-p3] The empty-chat welcome block: brand mark, greeting, and four
- * starter cards. Shown only while a session has no rows yet, as an overlay
- * inside the message area's Box (the LazyColumn stays mounted underneath so
- * streaming can take over on the first send without a layout swap).
- *
- * A starter does not send anything by itself — it seeds the composer with the
- * text and leaves the cursor at the end, so the tap is a shortcut for typing,
- * not a commitment to a prompt the user has not read.
+ * [Plan B - Claude Warm Paper Workbench] Empty-chat welcome block:
+ * editorial serif greeting, subtle workspace badge, and 2x2 outlined
+ * paper capability cards matching SectionDesign's card language.
  */
 @Composable
 internal fun ChatEmptyWelcome(
     modifier: Modifier = Modifier,
     onPick: (String) -> Unit,
 ) {
-    // [UI-1210-starter-notes] Picked from a 20-option sheet: NOTES for the
-    // summarise tile — a sheet with a margin of bullet ticks plus a pen, i.e.
-    // "read it and write the takeaways down". Unlike the solid silhouettes the
-    // other three tiles used, this is the app's standard 2.4 monoline glyph, so
-    // ALL FOUR starters moved back to that family in their own hue: mixing one
-    // outline mark into a row of solid marks read as a mistake, not a choice.
     data class Starter(
         val labelRes: Int,
         val icon: ImageVector,
@@ -59,38 +51,56 @@ internal fun ChatEmptyWelcome(
     )
 
     val starters = listOf(
-        Starter(R.string.chat_empty_starter_1, AppIcons.Notes, Color(0xFF3B7BE8)),
-        Starter(R.string.chat_empty_starter_2, AppIcons.Code, Color(0xFF6C4FE0)),
-        Starter(R.string.chat_empty_starter_3, AppIcons.TableChart, Color(0xFFD9822B)),
-        Starter(R.string.chat_empty_starter_4, AppIcons.Folder, Color(0xFF0E9B78)),
+        Starter(R.string.chat_empty_starter_1, AppIcons.Notes, Color(0xFFC96442)),
+        Starter(R.string.chat_empty_starter_2, AppIcons.Code, Color(0xFF528AD2)),
+        Starter(R.string.chat_empty_starter_3, AppIcons.TableChart, Color(0xFF0E9B78)),
+        Starter(R.string.chat_empty_starter_4, AppIcons.Folder, Color(0xFFD9822B)),
     )
-    val tileShape = RoundedCornerShape(16.dp)
+    val tileShape = RoundedCornerShape(18.dp)
 
     Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp),
+        horizontalAlignment = Alignment.Start,
     ) {
-        // [T-brand-mark-is-the-launcher-icon] The app's own icon, not a
-        // hand-drawn gradient tile with a Material glyph in it.
-        AppLauncherMark(size = 56.dp, cornerRadius = 18.dp)
-        Spacer(Modifier.height(18.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            AppLauncherMark(size = 40.dp, cornerRadius = 12.dp)
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFFC96442).copy(alpha = 0.11f))
+                    .padding(horizontal = 9.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFFC96442),
+                )
+            }
+        }
+        Spacer(Modifier.height(16.dp))
         Text(
             text = stringResource(R.string.chat_empty_greeting),
-            fontSize = 21.sp,
+            fontFamily = FontFamily.Serif,
+            fontSize = 24.sp,
+            lineHeight = 30.sp,
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.2).sp,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurface,
+            letterSpacing = (-0.25).sp,
+            color = ChatColors.primaryText,
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
             text = stringResource(R.string.chat_empty_subtitle),
             fontSize = 13.5.sp,
             lineHeight = 19.sp,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+            color = ChatColors.secondaryText,
         )
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(24.dp))
         starters.chunked(2).forEachIndexed { index, pair ->
             if (index > 0) Spacer(Modifier.height(10.dp))
             Row(
@@ -99,39 +109,33 @@ internal fun ChatEmptyWelcome(
             ) {
                 pair.forEach { starter ->
                     val label = stringResource(starter.labelRes)
-                    Row(
+                    Column(
                         modifier = Modifier
                             .weight(1f)
-                            .height(60.dp)
+                            .height(86.dp)
                             .clip(tileShape)
-                            // Wash + hairline, the same two-layer surface as the
-                            // settings search field: the 4% fill alone is almost
-                            // invisible on this paper background, so the 0.5dp
-                            // edge is what makes the tile read as a card.
-                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f))
+                            .background(ChatColors.toolBg)
                             .border(
-                                width = 0.5.dp,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                                width = 0.75.dp,
+                                color = ChatColors.toolBorder,
                                 shape = tileShape,
                             )
                             .clickable { onPick(label) }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        // 24dp, the size the provider brand marks use in
-                        // Settings, and the glyph carries the hue itself.
                         Icon(
                             imageVector = starter.icon,
                             contentDescription = null,
                             tint = starter.tint,
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(20.dp),
                         )
-                        Spacer(modifier = Modifier.size(10.dp))
                         Text(
                             text = label,
-                            fontSize = 12.5.sp,
-                            lineHeight = 16.sp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
+                            fontSize = 13.sp,
+                            lineHeight = 17.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = ChatColors.primaryText,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )

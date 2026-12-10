@@ -73,22 +73,16 @@ internal fun ToolGroupRow(item: FlatChatItem.AssistantToolGroup, onToggle: () ->
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .height(32.dp)
-                .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f))
+                .height(36.dp)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                .background(ChatColors.toolBg)
                 .border(
-                    0.5.dp,
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                    androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                    0.75.dp,
+                    ChatColors.toolBorder,
+                    androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
                 )
-                // [ISS-017] Expand/collapse row: no ripple (expandToggleClickable).
                 .expandToggleClickable(onClick = onToggle)
-                // [UI-1211-paper-chat] Same surface as the tool row it folds:
-                // 32dp tall, 16dp corners, 4% ink wash and the 0.5dp 8%
-                // hairline. It used to be a 30dp/15dp chip filled with the
-                // beige toolCapsuleBg, which read as a second, older pill
-                // family sitting directly above the open ones.
-                .padding(start = 12.dp, end = 12.dp)
+                .padding(start = 14.dp, end = 14.dp)
                 .clearAndSetSemantics {
                     contentDescription = spoken
                     stateDescription = hint
