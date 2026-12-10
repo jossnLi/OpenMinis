@@ -1248,57 +1248,6 @@ fun MCPMarketplaceScreen(
             }
         }
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-        ) {
-            val timeLabel = remember(lastUpdatedAt) {
-                if (lastUpdatedAt > 0L) {
-                    SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(lastUpdatedAt))
-                } else {
-                    null
-                }
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .clip(CircleShape)
-                    .background(Color(0xFFEFECE5))
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(if (isLoading) Color(0xFFC96442) else Color(0xFF2E8B57)),
-                )
-                Text(
-                    text = buildString {
-                        append("${selectedSource.label} · ${catalog.size} 项")
-                        if (isLoading) append(" · 同步中")
-                        else if (needsTranslation && isTranslating) append(" · 翻译中")
-                    },
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = ChatColors.primaryText.copy(alpha = 0.78f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (timeLabel != null) {
-                Text(
-                    text = "$timeLabel 更新",
-                    fontSize = 11.sp,
-                    color = ChatColors.tertiaryText,
-                )
-            }
-        }
-
         if (errorMessage != null) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
