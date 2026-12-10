@@ -47,8 +47,8 @@ private val CategorySpecMap: Map<String, DuotoneCategorySpec> = mapOf(
         accentColor = Terracotta,
     ),
     "writing" to DuotoneCategorySpec(
-        primaryPath = "M5 3h10l4 4v14H5z",
-        accentPath = "M14 3v5h5M8 12h8M8 16h5",
+        primaryPath = "M16.5 3.5a2.5 2.5 0 0 1 3.5 3.5L7.5 19.5 3 21l1.5-4.5L16.5 3.5z",
+        accentPath = "M14 6l4 4M12 21h9",
         accentColor = Terracotta,
     ),
     "creative" to DuotoneCategorySpec(
@@ -109,8 +109,8 @@ private val CategorySpecMap: Map<String, DuotoneCategorySpec> = mapOf(
         accentColor = SlateBlue,
     ),
     "automation" to DuotoneCategorySpec(
-        primaryPath = "M13 2L4 14h7l-1 8 9-12h-7l1-8z",
-        accentPath = "M19 5l1.5 1.5",
+        primaryPath = "M3 6h5v5H3zM16 3h5v5h-5zM16 15h5v5h-5z",
+        accentPath = "M8 8.5h4V5.5h4M12 8.5v9h4",
         accentColor = SlateBlue,
     ),
     "education" to DuotoneCategorySpec(
@@ -203,8 +203,8 @@ private val CategorySpecMap: Map<String, DuotoneCategorySpec> = mapOf(
         accentColor = WarmAmber,
     ),
     "other" to DuotoneCategorySpec(
-        primaryPath = "M12 2l2.4 5.6L20 10l-5.6 2.4L12 18l-2.4-5.6L4 10l5.6-2.4L12 2z",
-        accentPath = "M18.5 16l.8 1.8 1.8.8-1.8.8-.8 1.8-.8-1.8-1.8-.8 1.8-.8.8-1.8z",
+        primaryPath = "M12 2l8.5 5v10L12 22l-8.5-5V7L12 2z",
+        accentPath = "M12 12l8.5-5M12 12v10M12 12L3.5 7",
         accentColor = Terracotta,
     ),
 )
