@@ -217,6 +217,118 @@ private val EmojiStripRegex = Regex(
 private fun stripEmojis(text: String): String =
     EmojiStripRegex.replace(text, "").replace(Regex("""\s{2,}"""), " ").trim()
 
+private val CuratedChineseDescriptions = mapOf(
+    "fetch" to "官方网页抓取与格式转换服务，将网页转为干净文本供大模型分析。",
+    "filesystem" to "沙盒本地文件系统读写服务，支持精细的目录访问权限控制。",
+    "git" to "本地 Git 仓库读取、检索与版本历史操作工具。",
+    "memory" to "基于本地知识图谱的持久化记忆服务，支持跨会话记住实体关系。",
+    "sequential-thinking" to "官方结构化分步推理工具，适合复杂问题拆解与深度推演。",
+    "time" to "精准获取当前时间并支持全球 IANA 时区自动换算。",
+    "everything" to "官方全功能测试与参考服务，完整演示提示词、资源与工具能力。",
+    "context7" to "实时检索主流开发框架与开源库的最新官方文档与代码示例。",
+    "brave-search" to "基于 Brave Search 的实时联网搜索服务，支持网页与新闻检索。",
+    "exa" to "面向 AI Agent 的高精度语义网页检索与全文内容提取工具。",
+    "github" to "GitHub 仓库管理、代码搜索、Issue 与 Pull Request 协作工具。",
+    "sqlite" to "本地 SQLite 数据库连接服务，支持表结构查看与 SQL 查询分析。",
+    "postgres" to "PostgreSQL 数据库集成，支持只读模式检查与结构化 SQL 查询。",
+    "puppeteer" to "基于无头浏览器的网页自动化、截图与页面交互工具。",
+    "playwright" to "基于 Playwright 的跨浏览器自动化测试与网页操作服务。",
+    "slack" to "连接 Slack 工作区，支持频道消息读取、检索与自动回复。",
+    "notion" to "接入 Notion 工作区，支持页面检索、知识库读写与内容整理。",
+    "docker" to "管理本地 Docker 容器、镜像与服务运行状态。",
+    "kubernetes" to "连接 Kubernetes 集群，支持 Pod 状态排查与资源查询。",
+    "linear" to "接入 Linear 项目管理系统，支持议题追踪与任务流转。",
+    "sentry" to "拉取 Sentry 错误堆栈与异常监控详情，辅助定位线上故障。",
+    "supabase" to "连接 Supabase 后端，支持数据库管理、鉴权与边缘函数调试。",
+    "cloudflare" to "管理 Cloudflare Workers、KV 存储与边缘网络资源。",
+    "redis" to "连接 Redis 缓存数据库，支持键值检索与状态排查。",
+    "mysql" to "连接 MySQL 数据库，支持库表元数据查看与安全查询。",
+    "mongodb" to "接入 MongoDB 文档数据库，支持集合检索与聚合分析。",
+    "obsidian" to "读取与检索本地 Obsidian 笔记库，辅助个人知识管理。",
+    "arxiv" to "检索 ArXiv 学术论文摘要与前沿研究文献。",
+    "youtube" to "提取 YouTube 视频字幕、元数据与内容摘要。",
+)
+
+private val PhraseReplacements = listOf(
+    "A Model Context Protocol server for" to "用于",
+    "A Model Context Protocol server that" to "支持",
+    "An MCP server for" to "用于",
+    "An MCP server that" to "支持",
+    "Model Context Protocol server for" to "用于",
+    "Model Context Protocol server" to "MCP 服务",
+    "MCP server for" to "用于",
+    "MCP server that" to "支持",
+    "MCP server" to "MCP 服务",
+    "Official" to "官方",
+    "Integration with" to "集成",
+    "Interact with" to "交互与操作",
+    "Connect to" to "连接",
+    "Provides access to" to "提供访问能力：",
+    "Enables AI assistants to" to "支持 AI 助手",
+    "Allow AI agents to" to "允许智能体",
+    "Allows LLMs to" to "支持大模型",
+    "Secure file operations" to "安全文件操作",
+    "Web content fetching and conversion" to "网页内容抓取与转换",
+    "Knowledge graph-based persistent memory" to "基于知识图谱的持久化记忆",
+    "Repository management" to "代码仓库管理",
+    "web search" to "网页搜索",
+    "semantic search" to "语义搜索",
+    "full-text search" to "全文检索",
+    "browser automation" to "浏览器自动化",
+    "database" to "数据库",
+    "databases" to "数据库",
+    "documentation" to "开发文档",
+    "file operations" to "文件操作",
+    "filesystem" to "文件系统",
+    "issue tracking" to "议题追踪",
+    "project management" to "项目管理",
+    "workflow automation" to "工作流自动化",
+    "real-time" to "实时",
+    "analytics" to "数据分析",
+    "monitoring" to "监控",
+    "deployment" to "部署",
+    "management" to "管理",
+    "integration" to "集成",
+    "search" to "检索",
+    "query" to "查询",
+    "tools" to "工具",
+    "API" to "接口",
+)
+
+private fun localizeMcpDescription(id: String, rawDesc: String): String {
+    CuratedChineseDescriptions[id]?.let { return it }
+    if (rawDesc.any { it in '\u4E00'..'\u9FFF' }) return rawDesc
+
+    var text = rawDesc.trim()
+    for ((en, zh) in PhraseReplacements) {
+        text = text.replace(Regex(Regex.escape(en), RegexOption.IGNORE_CASE), zh)
+    }
+
+    // 如果仍以纯英文单词为主，构建清晰的结构化中文能力描述
+    val chineseChars = text.count { it in '\u4E00'..'\u9FFF' }
+    val latinChars = text.count { it in 'a'..'z' || it in 'A'..'Z' }
+    if (chineseChars == 0 || latinChars > chineseChars * 3) {
+        val lower = rawDesc.lowercase()
+        val domainHints = buildList {
+            if (lower.contains("search") || lower.contains("google") || lower.contains("bing")) add("联网检索")
+            if (lower.contains("web") || lower.contains("scrape") || lower.contains("crawl") || lower.contains("fetch")) add("网页抓取")
+            if (lower.contains("browser") || lower.contains("playwright") || lower.contains("puppeteer")) add("浏览器自动化")
+            if (lower.contains("sql") || lower.contains("postgres") || lower.contains("mysql") || lower.contains("mongo") || lower.contains("redis") || lower.contains("database")) add("数据库查询")
+            if (lower.contains("git") || lower.contains("code") || lower.contains("lint") || lower.contains("test")) add("代码与开发辅助")
+            if (lower.contains("file") || lower.contains("drive") || lower.contains("storage") || lower.contains("s3")) add("文件与存储管理")
+            if (lower.contains("doc") || lower.contains("wiki") || lower.contains("notion") || lower.contains("note")) add("文档与知识库")
+            if (lower.contains("slack") || lower.contains("discord") || lower.contains("mail") || lower.contains("chat")) add("消息与沟通协作")
+            if (lower.contains("cloud") || lower.contains("aws") || lower.contains("docker") || lower.contains("k8s") || lower.contains("kubernetes")) add("云服务与运维")
+            if (lower.contains("image") || lower.contains("video") || lower.contains("audio") || lower.contains("media")) add("多媒体处理")
+            if (lower.contains("finance") || lower.contains("stock") || lower.contains("crypto") || lower.contains("pay")) add("金融与数据查询")
+        }
+        val capability = if (domainHints.isNotEmpty()) domainHints.distinct().joinToString("、") else "外部工具与接口调用"
+        return "提供「$id」相关的${capability}能力，接入后可在对话中直接调用。"
+    }
+
+    return text.replace(Regex("""\s{2,}"""), " ").trim()
+}
+
 private fun parseCombinedGitHubCatalog(
     officialMd: String?,
     awesomeMd: String?,
@@ -332,7 +444,7 @@ private fun parseCombinedGitHubCatalog(
             entries += MarketplaceMCPEntry(
                 id = finalId,
                 title = rawTitle,
-                description = desc,
+                description = localizeMcpDescription(finalId, desc),
                 isOfficial = isOfficialSource || link.startsWith("src/"),
                 icon = icon,
                 sourceUrl = if (link.startsWith("src/")) {
