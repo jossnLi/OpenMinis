@@ -56,7 +56,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.openminis.app.data.repository.ImportSource
 import com.openminis.app.data.repository.ProviderRepository
 import com.openminis.app.data.repository.SkillRepository
 import com.openminis.app.data.model.LLMMessage
@@ -675,7 +674,7 @@ fun SkillMarketplaceScreen(
                     if (!mdText.isNullOrBlank()) {
                         installed = skillRepository.importFromContent(
                             content = mdText,
-                            source = ImportSource.GITHUB,
+                            source = SkillRepository.ImportSource.URL,
                             sourceURL = entry.sourceUrl,
                         ) != null
                     }
@@ -699,7 +698,7 @@ fun SkillMarketplaceScreen(
                         name = entry.id,
                         description = localizedDesc,
                         body = body,
-                        source = ImportSource.GITHUB,
+                        source = SkillRepository.ImportSource.URL,
                         sourceURL = entry.sourceUrl,
                     )
                     installed = true

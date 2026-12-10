@@ -3,6 +3,7 @@ package com.openminis.app.ui.settings
 import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,7 +47,10 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import com.openminis.app.R
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -1446,22 +1450,14 @@ fun MCPMarketplaceScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Box(
+                            Image(
+                                painter = painterResource(id = R.mipmap.ic_launcher),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
                                 modifier = Modifier
-                                    .size(44.dp)
-                                    .shadow(if (isOfficialArtwork) 2.dp else 0.dp, RoundedCornerShape(13.dp), clip = false)
-                                    .clip(RoundedCornerShape(13.dp))
-                                    .background(iconBg)
-                                    .border(0.75.dp, Color(0xFFEAE4D8), RoundedCornerShape(13.dp)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = entry.icon,
-                                    contentDescription = null,
-                                    tint = iconTint,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(10.dp)),
+                            )
                             Column(
                                 modifier = Modifier.weight(1f),
                                 verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -1611,22 +1607,14 @@ fun MCPMarketplaceScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Box(
+                    Image(
+                        painter = painterResource(id = R.mipmap.ic_launcher),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(50.dp)
-                            .shadow(2.dp, RoundedCornerShape(15.dp), clip = false)
-                            .clip(RoundedCornerShape(15.dp))
-                            .background(iconBg)
-                            .border(0.75.dp, Color(0xFFEAE4D8), RoundedCornerShape(15.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = entry.icon,
-                            contentDescription = null,
-                            tint = iconTint,
-                            modifier = Modifier.size(26.dp),
-                        )
-                    }
+                            .size(46.dp)
+                            .clip(RoundedCornerShape(12.dp)),
+                    )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = entry.title,
