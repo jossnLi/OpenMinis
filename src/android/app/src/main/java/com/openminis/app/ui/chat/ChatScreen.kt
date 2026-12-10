@@ -7347,93 +7347,69 @@ fun ChatScreen(
                             }
                         }
 
-                        // [Cherry Studio 1:1] Inline Thinking pill triggering full EffortSlider overlay
-                        val workbenchThinkingLevel by viewModel.thinkingLevel.collectAsState()
-                        if (viewModel.availableThinkingLevels.isNotEmpty() &&
-                            (workbenchThinkingLevel.isEnabled || viewModel.currentModelSupportsReasoning)
-                        ) {
-                            Spacer(modifier = Modifier.width(6.dp))
-                            val isThinkOn = workbenchThinkingLevel.isEnabled
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = Modifier
-                                    .height(32.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        if (isThinkOn) Color(0xFFC96442).copy(alpha = 0.12f)
-                                        else ChatColors.toolCapsuleBg,
-                                    )
-                                    .clickable { showThinkingLevelSheet = true }
-                                    .padding(horizontal = 9.dp),
-                            ) {
-                                Icon(
-                                    imageVector = when (workbenchThinkingLevel) {
-                                        com.openminis.app.data.model.ThinkingLevel.OFF -> AppIcons.Block
-                                        com.openminis.app.data.model.ThinkingLevel.LOW -> AppIcons.ThinkingLow
-                                        com.openminis.app.data.model.ThinkingLevel.MEDIUM -> AppIcons.ThinkingMedium
-                                        com.openminis.app.data.model.ThinkingLevel.HIGH,
-                                        com.openminis.app.data.model.ThinkingLevel.XHIGH -> AppIcons.ThinkingHigh
-                                        else -> AppIcons.ThinkingUltra
-                                    },
-                                    contentDescription = null,
-                                    tint = if (isThinkOn) Color(0xFFC96442) else ChatColors.secondaryText,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                                Text(
-                                    text = workbenchThinkingLevel.localizedName(context),
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = if (isThinkOn) Color(0xFFC96442) else ChatColors.secondaryText,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-
                         Spacer(modifier = Modifier.weight(1f))
 
-                        // [Plan B] Inline Model picker pill in bottom thumb zone
-                        val compactModelLabel = remember(selectedGroupName, modelName, selectedGroupId) {
+                        // [Arrosam/dsh-model-quick-selector] Unified Model Seat:
+                        // Tap -> Model + Reasoning Effort Popover with Codex starfield slider
+                        // Horizontal drag -> Quick Reasoning Effort slider bar
+                        // Vertical drag -> Quick-Select Model list
+                        val seatThinkingLevel by viewModel.thinkingLevel.collectAsState()
+                        val seatProviderConfig by providerRepository.config.collectAsState()
+                        val seatModelLabel = remember(selectedGroupName, modelName, selectedGroupId) {
                             when {
                                 selectedGroupId != null && selectedGroupName.isNotEmpty() -> selectedGroupName
                                 modelName.isNotEmpty() -> modelName
                                 else -> "Model"
                             }
                         }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier
-                                .height(32.dp)
-                                .widthIn(max = 128.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable(
-                                    interactionSource = modelPickerInteraction,
-                                    indication = ripple(),
-                                ) { showModelPicker = true }
-                                .padding(horizontal = 8.dp),
+                        val seatQuickModels = remember(
+                            availableGroups,
+                            seatProviderConfig.entries,
+                            selectedGroupId,
+                            viewModel.activeEntryId,
                         ) {
-                            com.openminis.app.ui.quota.ModelQuotaStatusDot(
-                                isAuthed = modelName.isNotEmpty(),
-                                activeEntryId = viewModel.activeEntryId,
-                                providerRepository = providerRepository,
-                            )
-                            Text(
-                                text = compactModelLabel,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = ChatColors.secondaryText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            Icon(
-                                AppIcons.KeyboardArrowDown,
-                                contentDescription = null,
-                                tint = ChatColors.tertiaryText,
-                                modifier = Modifier.size(13.dp),
-                            )
+                            val list = mutableListOf<QuickModelOption>()
+                            availableGroups.forEach { g ->
+                                list += QuickModelOption(
+                                    id = g.id,
+                                    label = g.name,
+                                    isGroup = true,
+                                    isSelected = selectedGroupId == g.id,
+                                )
+                            }
+                            seatProviderConfig.entries.take(8).forEach { e ->
+                                list += QuickModelOption(
+                                    id = e.id,
+                                    label = e.model.displayName,
+                                    isGroup = false,
+                                    isSelected = selectedGroupId == null && viewModel.activeEntryId == e.id,
+                                )
+                            }
+                            list
                         }
+                        val supportsSeatThinking = viewModel.availableThinkingLevels.isNotEmpty() &&
+                            (seatThinkingLevel.isEnabled || viewModel.currentModelSupportsReasoning)
+                        DshModelSeatButton(
+                            modelLabel = seatModelLabel,
+                            currentThinkingLevel = seatThinkingLevel,
+                            availableThinkingLevels = viewModel.availableThinkingLevels,
+                            supportsThinking = supportsSeatThinking,
+                            quickModels = seatQuickModels,
+                            isAuthed = modelName.isNotEmpty(),
+                            statusDotContent = {
+                                com.openminis.app.ui.quota.ModelQuotaStatusDot(
+                                    isAuthed = modelName.isNotEmpty(),
+                                    activeEntryId = viewModel.activeEntryId,
+                                    providerRepository = providerRepository,
+                                )
+                            },
+                            onSelectThinkingLevel = { level -> viewModel.setThinkingLevel(level) },
+                            onSelectQuickModel = { opt ->
+                                if (opt.isGroup) viewModel.selectGroup(opt.id)
+                                else viewModel.selectEntry(opt.id)
+                            },
+                            onOpenFullModelPicker = { showModelPicker = true },
+                        )
                         Spacer(modifier = Modifier.width(4.dp))
 
                         // Right: Mic button — only renders when a speech engine
