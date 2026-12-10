@@ -356,7 +356,7 @@ internal fun MultiModelPipelineSheet(
                                                 modifier = Modifier.size(14.dp),
                                             )
                                             Icon(
-                                                imageVector = AppIcons.ArrowForward,
+                                                imageVector = AppIcons.Add,
                                                 contentDescription = null,
                                                 tint = SheetMuted,
                                                 modifier = Modifier.size(12.dp),

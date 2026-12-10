@@ -105,10 +105,10 @@ internal fun CollaborativePipelineCard(
                         providerType = state.plannerProviderType,
                     )
                     Icon(
-                        imageVector = AppIcons.ArrowForward,
+                        imageVector = AppIcons.Add,
                         contentDescription = null,
                         tint = CardMuted,
-                        modifier = Modifier.size(13.dp),
+                        modifier = Modifier.size(12.dp),
                     )
                     PipelineNodePill(
                         name = state.executorName,

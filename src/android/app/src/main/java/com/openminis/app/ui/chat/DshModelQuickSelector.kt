@@ -194,6 +194,10 @@ internal fun DshModelSeatButton(
     onSelectQuickModel: (QuickModelOption) -> Unit,
     onOpenFullModelPicker: () -> Unit,
     pipelineLabel: String? = null,
+    pipelinePlannerModelId: String? = null,
+    pipelinePlannerProviderType: ProviderType? = null,
+    pipelineExecutorModelId: String? = null,
+    pipelineExecutorProviderType: ProviderType? = null,
     onOpenPipelineSheet: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -267,7 +271,7 @@ internal fun DshModelSeatButton(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier
                 .height(36.dp)
-                .widthIn(max = 200.dp)
+                .widthIn(max = 220.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(
                     if (isSeatInteracting) ChatColors.primaryText.copy(alpha = 0.05f)
@@ -359,6 +363,11 @@ internal fun DshModelSeatButton(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         modifier = Modifier.weight(1f, fill = false),
                     ) {
+                        ModelFamilyBrandIcon(
+                            modelNameOrId = pipelinePlannerModelId ?: parts[0],
+                            fallbackProviderType = pipelinePlannerProviderType,
+                            modifier = Modifier.size(14.dp),
+                        )
                         Text(
                             text = parts[0],
                             style = TextStyle(
@@ -377,10 +386,15 @@ internal fun DshModelSeatButton(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Icon(
-                            imageVector = AppIcons.ArrowForward,
+                            imageVector = AppIcons.Add,
                             contentDescription = null,
                             tint = Color(0xFFC85A32),
                             modifier = Modifier.size(12.dp),
+                        )
+                        ModelFamilyBrandIcon(
+                            modelNameOrId = pipelineExecutorModelId ?: parts[1],
+                            fallbackProviderType = pipelineExecutorProviderType,
+                            modifier = Modifier.size(14.dp),
                         )
                         Text(
                             text = parts[1],
@@ -420,12 +434,6 @@ internal fun DshModelSeatButton(
                         modifier = Modifier.weight(1f, fill = false),
                     )
                 }
-                Icon(
-                    imageVector = AppIcons.KeyboardArrowDown,
-                    contentDescription = "工作模式",
-                    tint = ChatColors.secondaryText,
-                    modifier = Modifier.size(14.dp),
-                )
             } else {
                 ModelFamilyBrandIcon(
                     modelNameOrId = if (modelIdHint.isNotBlank()) modelIdHint else modelLabel,
@@ -636,16 +644,26 @@ internal fun DshModelSeatButton(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     ) {
+                                        ModelFamilyBrandIcon(
+                                            modelNameOrId = pipelinePlannerModelId ?: menuParts[0],
+                                            fallbackProviderType = pipelinePlannerProviderType,
+                                            modifier = Modifier.size(13.dp),
+                                        )
                                         Text(
                                             text = menuParts[0],
                                             fontSize = 12.5.sp,
                                             color = Color(0xFFC85A32),
                                         )
                                         Icon(
-                                            imageVector = AppIcons.ArrowForward,
+                                            imageVector = AppIcons.Add,
                                             contentDescription = null,
                                             tint = Color(0xFFC85A32),
                                             modifier = Modifier.size(12.dp),
+                                        )
+                                        ModelFamilyBrandIcon(
+                                            modelNameOrId = pipelineExecutorModelId ?: menuParts[1],
+                                            fallbackProviderType = pipelineExecutorProviderType,
+                                            modifier = Modifier.size(13.dp),
                                         )
                                         Text(
                                             text = menuParts[1],

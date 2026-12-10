@@ -7414,30 +7414,38 @@ fun ChatScreen(
                         val activeSeatProviderType = activeSeatEntry?.let { entry ->
                             seatProviderConfig.instances.firstOrNull { it.id == entry.providerInstanceId }?.providerType
                         }
-                        val seatPipelineLabel = if (pipelineConfig.enabled) {
-                            val pName = seatProviderConfig.modelEntries.firstOrNull { it.id == pipelineConfig.plannerEntryId }
-                                ?.let { it.model.displayName.ifBlank { it.model.id } }
-                            val eName = seatProviderConfig.modelEntries.firstOrNull { it.id == pipelineConfig.executorEntryId }
-                                ?.let { it.model.displayName.ifBlank { it.model.id } }
-                            if (pName != null && eName != null) {
-                                val shortP = when {
-                                    pName.contains("gpt", ignoreCase = true) -> "GPT"
-                                    pName.contains("deepseek", ignoreCase = true) -> "DeepSeek"
-                                    pName.contains("claude", ignoreCase = true) -> "Claude"
-                                    pName.contains("qwen", ignoreCase = true) -> "Qwen"
-                                    pName.contains("gemini", ignoreCase = true) -> "Gemini"
-                                    else -> pName.substringBefore(" ").take(8)
-                                }
-                                val shortE = when {
-                                    eName.contains("gpt", ignoreCase = true) -> "GPT"
-                                    eName.contains("deepseek", ignoreCase = true) -> "DeepSeek"
-                                    eName.contains("claude", ignoreCase = true) -> "Claude"
-                                    eName.contains("qwen", ignoreCase = true) -> "Qwen"
-                                    eName.contains("gemini", ignoreCase = true) -> "Gemini"
-                                    else -> eName.substringBefore(" ").take(8)
-                                }
-                                "$shortP → $shortE"
-                            } else null
+                        val seatPlannerEntry = if (pipelineConfig.enabled) {
+                            seatProviderConfig.modelEntries.firstOrNull { it.id == pipelineConfig.plannerEntryId }
+                        } else null
+                        val seatExecutorEntry = if (pipelineConfig.enabled) {
+                            seatProviderConfig.modelEntries.firstOrNull { it.id == pipelineConfig.executorEntryId }
+                        } else null
+                        val seatPlannerProviderType = seatPlannerEntry?.let { entry ->
+                            seatProviderConfig.instances.firstOrNull { it.id == entry.providerInstanceId }?.providerType
+                        }
+                        val seatExecutorProviderType = seatExecutorEntry?.let { entry ->
+                            seatProviderConfig.instances.firstOrNull { it.id == entry.providerInstanceId }?.providerType
+                        }
+                        val seatPipelineLabel = if (seatPlannerEntry != null && seatExecutorEntry != null) {
+                            val pName = seatPlannerEntry.model.displayName.ifBlank { seatPlannerEntry.model.id }
+                            val eName = seatExecutorEntry.model.displayName.ifBlank { seatExecutorEntry.model.id }
+                            val shortP = when {
+                                pName.contains("gpt", ignoreCase = true) -> "GPT"
+                                pName.contains("deepseek", ignoreCase = true) -> "DeepSeek"
+                                pName.contains("claude", ignoreCase = true) -> "Claude"
+                                pName.contains("qwen", ignoreCase = true) -> "Qwen"
+                                pName.contains("gemini", ignoreCase = true) -> "Gemini"
+                                else -> pName.substringBefore(" ").take(8)
+                            }
+                            val shortE = when {
+                                eName.contains("gpt", ignoreCase = true) -> "GPT"
+                                eName.contains("deepseek", ignoreCase = true) -> "DeepSeek"
+                                eName.contains("claude", ignoreCase = true) -> "Claude"
+                                eName.contains("qwen", ignoreCase = true) -> "Qwen"
+                                eName.contains("gemini", ignoreCase = true) -> "Gemini"
+                                else -> eName.substringBefore(" ").take(8)
+                            }
+                            "$shortP → $shortE"
                         } else null
                         DshModelSeatButton(
                             modelLabel = seatModelLabel,
@@ -7465,6 +7473,10 @@ fun ChatScreen(
                             },
                             onOpenFullModelPicker = { showModelPicker = true },
                             pipelineLabel = seatPipelineLabel,
+                            pipelinePlannerModelId = seatPlannerEntry?.model?.id,
+                            pipelinePlannerProviderType = seatPlannerProviderType,
+                            pipelineExecutorModelId = seatExecutorEntry?.model?.id,
+                            pipelineExecutorProviderType = seatExecutorProviderType,
                             onOpenPipelineSheet = { showPipelineSheet = true },
                         )
                         Spacer(modifier = Modifier.width(4.dp))
