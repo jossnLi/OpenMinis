@@ -7321,62 +7321,7 @@ fun ChatScreen(
                             }
                         }
 
-                        Spacer(modifier = Modifier.width(8.dp))
-
-                        // [T-composer-at-button] The tool row's second button is
-                        // "@" now, not "/". Tapping it drops an "@" at the caret
-                        // and opens the mention picker, so the single visible
-                        // affordance is the one that attaches context. Slash
-                        // commands still work when typed by hand (the field's
-                        // updateSlashMenuState path is untouched) — they simply
-                        // no longer claim a permanent button slot.
-                        val focusAndShowKeyboard: () -> Unit = {
-                            inputFocusRequester.requestFocus()
-                            keyboardController?.show()
-                        }
-                        InputCircleButton(onClick = {
-                            if (viewModel.showMentionMenu.value) {
-                                // Second tap closes the picker and takes the
-                                // just-inserted "@" back out, mirroring how the
-                                // old "/" toggle removed its prefix.
-                                viewModel.dismissMentionMenu()
-                                val caret = inputFieldValue.selection.end
-                                val text = inputFieldValue.text
-                                if (caret in 1..text.length && text[caret - 1] == '@') {
-                                    val newText = text.removeRange(caret - 1, caret)
-                                    inputFieldValue = androidx.compose.ui.text.input.TextFieldValue(
-                                        text = newText,
-                                        selection = androidx.compose.ui.text.TextRange(caret - 1),
-                                    )
-                                    viewModel.setInputText(newText)
-                                }
-                            } else {
-                                val text = inputFieldValue.text
-                                val caret = inputFieldValue.selection.end.coerceIn(0, text.length)
-                                // Whitespace-guard the insert so "@" never glues
-                                // itself onto the previous word and the picker's
-                                // own anchor rule (start-of-text or after
-                                // whitespace) accepts it.
-                                val needsSpace = caret > 0 && !text[caret - 1].isWhitespace()
-                                val insert = if (needsSpace) " @" else "@"
-                                val newText = text.substring(0, caret) + insert + text.substring(caret)
-                                val newCaret = caret + insert.length
-                                inputFieldValue = androidx.compose.ui.text.input.TextFieldValue(
-                                    text = newText,
-                                    selection = androidx.compose.ui.text.TextRange(newCaret),
-                                )
-                                viewModel.setInputText(newText)
-                                viewModel.updateMentionMenuState(newText, newCaret)
-                                focusAndShowKeyboard()
-                            }
-                        }) {
-                            Text(
-                                "@",
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        // [Removed @ button] Users type "@" directly in the composer to trigger file mentions.
 
                         // T187: Exit Edit Mode pill, only while editingMessageId
                         // is non-null. Tap clears the edit flag + composer text
@@ -8361,7 +8306,6 @@ fun ChatScreen(
             availableLevels = viewModel.availableThinkingLevels,
             onSelect = { level ->
                 viewModel.setThinkingLevel(level)
-                showThinkingLevelSheet = false
             },
             onDismiss = { showThinkingLevelSheet = false },
         )
@@ -8743,73 +8687,151 @@ private fun ThinkingLevelSheet(
     StandardChatSheet(
         title = stringResource(R.string.thinking_level_sheet_title),
         onDismiss = onDismiss,
-        // Four rows and a header; 0.9 would open a sheet that is two-thirds
-        // empty paper below the list.
-        heightFraction = 0.42f,
+        heightFraction = 0.40f,
     ) {
         val context = LocalContext.current
-        androidx.compose.foundation.layout.Column(Modifier.padding(bottom = 12.dp)) {
-            rows.forEachIndexed { index, level ->
-                // "Off selected" = the current level is disabled; otherwise an
-                // exact match.
-                val isSelected = if (level == com.openminis.app.data.model.ThinkingLevel.OFF) {
-                    !currentLevel.isEnabled
-                } else {
-                    currentLevel == level
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+        val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+        val selectedIndex = remember(currentLevel, rows) {
+            if (!currentLevel.isEnabled) 0
+            else rows.indexOf(currentLevel).takeIf { it >= 0 } ?: 0
+        }
+        val activeLevel = rows.getOrElse(selectedIndex) { com.openminis.app.data.model.ThinkingLevel.OFF }
+        val activeAccent = if (activeLevel.isEnabled) Color(0xFFC96442) else ChatColors.secondaryText
+        val levelDescription = when (activeLevel) {
+            com.openminis.app.data.model.ThinkingLevel.OFF -> "直接输出回答，响应速度最快"
+            com.openminis.app.data.model.ThinkingLevel.LOW -> "轻量推理，适合简单问答与日常对话"
+            com.openminis.app.data.model.ThinkingLevel.MEDIUM -> "均衡思考深度与响应速度，推荐日常使用"
+            com.openminis.app.data.model.ThinkingLevel.HIGH -> "深度推演复杂问题、代码与长逻辑"
+            com.openminis.app.data.model.ThinkingLevel.XHIGH,
+            com.openminis.app.data.model.ThinkingLevel.MAX,
+            com.openminis.app.data.model.ThinkingLevel.ULTRA -> "极限推理预算，适合高难度架构与数学推导"
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // 当前档位实时说明卡
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(ChatColors.toolBg)
+                    .border(0.75.dp, ChatColors.toolBorder, RoundedCornerShape(16.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            ) {
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSelect(level) }
-                        .heightIn(min = 52.dp)
-                        .padding(horizontal = 20.dp),
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(activeAccent.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    // [T-paper-thinking-icons] One glyph per level, in the settings
-                    // row's own texture: 22dp, 2.4 stroke, ink 72%, no container.
-                    // Off is the only non-bar mark (Block = "thinking is off");
-                    // Low/Medium/High climb one bar each, which is the only thing
-                    // those three rows actually differ by.
                     Icon(
-                        imageVector = when (level) {
+                        imageVector = when (activeLevel) {
                             com.openminis.app.data.model.ThinkingLevel.OFF -> AppIcons.Block
                             com.openminis.app.data.model.ThinkingLevel.LOW -> AppIcons.ThinkingLow
                             com.openminis.app.data.model.ThinkingLevel.MEDIUM -> AppIcons.ThinkingMedium
                             com.openminis.app.data.model.ThinkingLevel.HIGH,
                             com.openminis.app.data.model.ThinkingLevel.XHIGH -> AppIcons.ThinkingHigh
-                            // MAX and ULTRA are the same idea one step further; a
-                            // fourth bar is the end of this family's range.
                             else -> AppIcons.ThinkingUltra
                         },
                         contentDescription = null,
-                        tint = ChatColors.primaryText.copy(alpha = 0.72f),
-                        modifier = Modifier.size(22.dp),
+                        tint = activeAccent,
+                        modifier = Modifier.size(20.dp),
                     )
-                    Spacer(modifier = Modifier.width(12.dp))
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = level.localizedName(context),
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.Medium,
+                        text = activeLevel.localizedName(context),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
                         color = ChatColors.primaryText,
-                        modifier = Modifier.weight(1f),
                     )
-                    if (isSelected) {
-                        Icon(
-                            imageVector = AppIcons.CheckBox,
-                            contentDescription = null,
-                            tint = ChatColors.primaryText.copy(alpha = 0.82f),
-                            modifier = Modifier.size(18.dp),
-                        )
+                    Text(
+                        text = levelDescription,
+                        fontSize = 12.sp,
+                        color = ChatColors.secondaryText,
+                        maxLines = 2,
+                    )
+                }
+            }
+
+            // ChatGPT 风格分档滑块
+            if (rows.size >= 2) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    androidx.compose.material3.Slider(
+                        value = selectedIndex.toFloat(),
+                        onValueChange = { raw ->
+                            val snapped = kotlin.math.round(raw).toInt().coerceIn(0, rows.lastIndex)
+                            if (snapped != selectedIndex) {
+                                haptics.performHapticFeedback(
+                                    androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
+                                )
+                                onSelect(rows[snapped])
+                            }
+                        },
+                        valueRange = 0f..rows.lastIndex.toFloat(),
+                        steps = (rows.size - 2).coerceAtLeast(0),
+                        colors = androidx.compose.material3.SliderDefaults.colors(
+                            thumbColor = activeAccent,
+                            activeTrackColor = activeAccent,
+                            inactiveTrackColor = ChatColors.toolBorder,
+                            activeTickColor = Color.White.copy(alpha = 0.7f),
+                            inactiveTickColor = ChatColors.tertiaryText,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        rows.forEachIndexed { idx, level ->
+                            val isCurrent = idx == selectedIndex
+                            Text(
+                                text = level.localizedName(context),
+                                fontSize = 11.5.sp,
+                                fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (isCurrent) activeAccent else ChatColors.secondaryText,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable {
+                                        if (!isCurrent) {
+                                            haptics.performHapticFeedback(
+                                                androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
+                                            )
+                                            onSelect(level)
+                                        }
+                                    }
+                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                            )
+                        }
                     }
                 }
-                if (index != rows.lastIndex) {
-                    HorizontalDivider(
-                        color = ChatColors.primaryText.copy(alpha = 0.075f),
-                        thickness = 0.5.dp,
-                        // Starts where the labels start: 20 edge + 22 glyph + 12 gap.
-                        modifier = Modifier.padding(start = 54.dp),
-                    )
-                }
+            }
+
+            // 完成按钮
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(ChatColors.primaryText)
+                    .clickable(onClick = onDismiss),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(android.R.string.ok),
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ChatColors.background,
+                )
             }
         }
     }
