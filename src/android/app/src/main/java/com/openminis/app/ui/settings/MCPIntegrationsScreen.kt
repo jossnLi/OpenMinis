@@ -82,15 +82,31 @@ fun MCPIntegrationsScreen(
     }
 
     var showAddSheet by remember { mutableStateOf(false) }
+    var showMarketplace by remember { mutableStateOf(false) }
     // [T-mcp-review-fixes-android] FIX 1: tapping a row opens the form in EDIT
     // mode (matches iOS). null = the sheet is for adding a new server.
     var editServer by remember { mutableStateOf<MCPRepository.MCPServerConfig?>(null) }
     var deleteId by remember { mutableStateOf<String?>(null) }
 
+    if (showMarketplace) {
+        MCPMarketplaceScreen(
+            mcpRepository = mcpRepository,
+            onBack = { showMarketplace = false },
+        )
+        return
+    }
+
     SettingsScaffold(
         title = stringResource(R.string.mcp_title),
         onBack = onBack,
         actions = {
+            IconButton(onClick = { showMarketplace = true }) {
+                Icon(
+                    AppIcons.Apps,
+                    contentDescription = "MCP 广场",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
             IconButton(onClick = { showAddSheet = true }) {
                 Icon(
                     AppIcons.Add,
@@ -102,6 +118,17 @@ fun MCPIntegrationsScreen(
             }
         },
     ) {
+        SettingsSection {
+            SettingsRow(
+                title = "MCP 广场",
+                subtitle = "浏览官方与常用 MCP 服务，一键添加至集成",
+                icon = AppIcons.Apps,
+                showChevron = true,
+                showDivider = false,
+                onClick = { showMarketplace = true },
+            )
+        }
+        Spacer(Modifier.height(14.dp))
         SettingsSection(
             header = stringResource(R.string.mcp_section_servers),
             footer = stringResource(R.string.mcp_section_footer),
