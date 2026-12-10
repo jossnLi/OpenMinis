@@ -1,5 +1,6 @@
 package com.openminis.app.ui.theme
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -394,9 +395,80 @@ object AppIcons {
     }
 
     val BrandGemini: ImageVector by lazy {
-        brand("BrandGemini", 1f, 0f, 0f, SolidColor(Color(0xFF9B72CB)),
+        val sparklePath = addPathNodes(
             "M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81",
         )
+        val quadRect = addPathNodes("M0,0 H24 V24 H0 Z")
+        ImageVector.Builder(
+            name = "BrandGemini",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            addGroup(clipPathData = sparklePath)
+            // 主体底色：Google 蓝
+            addPath(
+                pathData = quadRect,
+                fill = Brush.linearGradient(
+                    colors = listOf(Color(0xFF4285F4), Color(0xFF1A73E8)),
+                    start = Offset(4f, 4f),
+                    end = Offset(22f, 20f),
+                ),
+            )
+            // 上尖角：Google 红
+            addPath(
+                pathData = quadRect,
+                fill = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFEA4335),
+                        Color(0xFFEA4335).copy(alpha = 0.78f),
+                        Color.Transparent,
+                    ),
+                    center = Offset(11.4f, 2.2f),
+                    radius = 11.2f,
+                ),
+            )
+            // 左尖角：Google 黄
+            addPath(
+                pathData = quadRect,
+                fill = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFFBBC04),
+                        Color(0xFFFBBC04).copy(alpha = 0.85f),
+                        Color.Transparent,
+                    ),
+                    center = Offset(2.0f, 12.0f),
+                    radius = 11.0f,
+                ),
+            )
+            // 下尖角：Google 绿
+            addPath(
+                pathData = quadRect,
+                fill = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFF34A853),
+                        Color(0xFF34A853).copy(alpha = 0.8f),
+                        Color.Transparent,
+                    ),
+                    center = Offset(11.4f, 21.8f),
+                    radius = 11.2f,
+                ),
+            )
+            // 右侧与中心补强：确保右尖角与中心呈现通透 Google 蓝
+            addPath(
+                pathData = quadRect,
+                fill = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFF2B7DE9).copy(alpha = 0.92f),
+                        Color(0xFF4285F4).copy(alpha = 0.55f),
+                        Color.Transparent,
+                    ),
+                    center = Offset(18.5f, 12.0f),
+                    radius = 11.5f,
+                ),
+            )
+        }.build()
     }
 
     val BrandXAI: ImageVector by lazy {
