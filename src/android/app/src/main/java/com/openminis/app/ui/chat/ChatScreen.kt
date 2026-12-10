@@ -3118,7 +3118,7 @@ fun ChatScreen(
                         IconButton(onClick = { chatSearch.activate() }) {
                             Icon(
                                 AppIcons.Search,
-                                contentDescription = stringResource(R.string.chat_menu_search_in_chat),
+                                contentDescription = stringResource(R.string.chat_search_in_chat),
                                 tint = ChatColors.primaryText,
                                 modifier = Modifier.size(21.dp),
                             )
@@ -7428,14 +7428,16 @@ fun ChatScreen(
                                         com.openminis.app.data.model.ThinkingLevel.LOW -> AppIcons.ThinkingLow
                                         com.openminis.app.data.model.ThinkingLevel.MEDIUM -> AppIcons.ThinkingMedium
                                         com.openminis.app.data.model.ThinkingLevel.HIGH,
-                                        com.openminis.app.data.model.ThinkingLevel.XHIGH -> AppIcons.ThinkingHigh
+                                        com.openminis.app.data.model.ThinkingLevel.XHIGH,
+                                        com.openminis.app.data.model.ThinkingLevel.MAX,
+                                        com.openminis.app.data.model.ThinkingLevel.ULTRA -> AppIcons.ThinkingHigh
                                     },
                                     contentDescription = null,
                                     tint = if (isThinkOn) Color(0xFFC96442) else ChatColors.secondaryText,
                                     modifier = Modifier.size(14.dp),
                                 )
                                 Text(
-                                    text = thinkingLevelLocalizedLabel(workbenchThinkingLevel),
+                                    text = workbenchThinkingLevel.localizedName(context),
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = if (isThinkOn) Color(0xFFC96442) else ChatColors.secondaryText,

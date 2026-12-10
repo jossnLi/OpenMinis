@@ -7,6 +7,7 @@ package com.openminis.app.ui.chat
 // Full import block copied (unused=warnings); externally-called ones internal.
 
 import com.openminis.app.ui.theme.AppIcons
+import com.openminis.app.ui.theme.ChatColors
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
