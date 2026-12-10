@@ -1451,7 +1451,7 @@ fun MCPMarketplaceScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Image(
-                                painter = painterResource(id = R.mipmap.ic_launcher),
+                                painter = painterResource(id = R.drawable.ic_app_launcher),
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
@@ -1608,7 +1608,7 @@ fun MCPMarketplaceScreen(
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Image(
-                        painter = painterResource(id = R.mipmap.ic_launcher),
+                        painter = painterResource(id = R.drawable.ic_app_launcher),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
