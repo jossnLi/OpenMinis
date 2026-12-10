@@ -54,6 +54,8 @@ import com.openminis.app.ui.components.MinisTextButton
 import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.ui.theme.ChatColors
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Request
@@ -61,11 +63,16 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private const val GITHUB_MCP_README_URL =
+private const val GITHUB_OFFICIAL_MCP_URL =
     "https://raw.githubusercontent.com/modelcontextprotocol/servers/main/README.md"
-private const val PREFS_NAME = "mcp_marketplace_cache"
-private const val KEY_CACHED_MD = "github_readme_md"
+private const val GITHUB_AWESOME_MCP_URL =
+    "https://raw.githubusercontent.com/punkpeye/awesome-mcp-servers/main/README.md"
+
+private const val PREFS_NAME = "mcp_marketplace_cache_v2"
+private const val KEY_CACHED_OFFICIAL_MD = "github_official_md"
+private const val KEY_CACHED_AWESOME_MD = "github_awesome_md"
 private const val KEY_CACHED_AT = "github_cached_at"
+private const val PAGE_SIZE = 50
 
 private enum class MarketplaceCategory(val label: String) {
     ALL("全部"),
@@ -196,117 +203,153 @@ private val KnownTemplates = mapOf(
     ),
 )
 
-private val MarkdownBulletRegex = Regex(
-    """^\s*[-*]\s+(?:\*\*)?\[([^\]]+)]\(([^)]+)\)(?:\*\*)?\s*[-–—:]\s*(.+)$""",
+// Matches both:
+//   - **[Fetch](src/fetch)** - Description
+//   - [owner/repo](https://github.com/owner/repo) [![badge](...)](...) 🐍 🏠 - Description
+private val FlexBulletRegex = Regex(
+    """^\s*[-*]\s+(?:\*\*)?\[([^\]]+)]\(([^)]+)\)(?:\*\*)?(.*)$""",
 )
 
-private fun parseGitHubMcpReadme(markdown: String): List<MarketplaceMCPEntry> {
+private fun parseCombinedGitHubCatalog(
+    officialMd: String?,
+    awesomeMd: String?,
+): List<MarketplaceMCPEntry> {
     val entries = mutableListOf<MarketplaceMCPEntry>()
     val seenIds = mutableSetOf<String>()
-    var inSdkSection = false
-    var isOfficialSection = false
-    var inServerSection = false
 
-    markdown.lineSequence().forEach { rawLine ->
-        val line = rawLine.trim()
-        if (line.startsWith("#")) {
-            val lower = line.lowercase()
-            inSdkSection = lower.contains("sdk")
-            isOfficialSection = lower.contains("reference servers") ||
-                lower.contains("official integrations")
-            inServerSection = !inSdkSection && (
-                isOfficialSection ||
-                    lower.contains("community") ||
-                    lower.contains("third-party") ||
-                    lower.contains("servers") ||
-                    lower.contains("archived")
-                )
-            return@forEach
-        }
+    fun parseMarkdown(markdown: String, isOfficialSource: Boolean) {
+        var inSdkSection = false
+        var inServerSection = !isOfficialSource
 
-        if (!inServerSection || inSdkSection) return@forEach
+        markdown.lineSequence().forEach { rawLine ->
+            val line = rawLine.trim()
+            if (line.startsWith("#")) {
+                val lower = line.lowercase()
+                inSdkSection = lower.contains("sdk") ||
+                    lower.contains("client") ||
+                    lower.contains("framework") ||
+                    lower.contains("legend") ||
+                    lower.contains("contributing") ||
+                    lower.contains("getting started") ||
+                    lower.contains("sponsors") ||
+                    lower.contains("star history")
+                if (isOfficialSource) {
+                    inServerSection = !inSdkSection && (
+                        lower.contains("reference servers") ||
+                            lower.contains("archived") ||
+                            lower.contains("official") ||
+                            lower.contains("community")
+                        )
+                } else {
+                    inServerSection = !inSdkSection
+                }
+                return@forEach
+            }
 
-        val match = MarkdownBulletRegex.find(line) ?: return@forEach
-        val rawTitle = match.groupValues[1].trim()
-        val link = match.groupValues[2].trim()
-        val desc = match.groupValues[3]
-            .replace(Regex("""\[([^\]]+)]\([^)]+\)"""), "$1")
-            .trim()
+            if (!inServerSection || inSdkSection) return@forEach
 
-        if (rawTitle.contains("SDK", ignoreCase = true)) return@forEach
+            val match = FlexBulletRegex.find(line) ?: return@forEach
+            val rawTitle = match.groupValues[1].trim()
+            val link = match.groupValues[2].trim()
+            val tail = match.groupValues[3]
 
-        val slug = rawTitle.lowercase()
-            .replace(Regex("""[^a-z0-9]+"""), "-")
-            .trim('-')
-            .ifEmpty { return@forEach }
+            if (rawTitle.contains("SDK", ignoreCase = true)) return@forEach
+            if (!link.startsWith("src/") && !link.startsWith("http")) return@forEach
 
-        val templateKey = slug.replace("-", "")
-        val template = KnownTemplates[slug] ?: KnownTemplates[templateKey]
-        val finalId = template?.id ?: slug
-        if (!seenIds.add(finalId)) return@forEach
+            // Extract description after the separator " - " / " – " / ": "
+            val sepIdx = tail.indexOf(" - ").takeIf { it >= 0 }
+                ?: tail.indexOf(" – ").takeIf { it >= 0 }
+                ?: tail.indexOf(" — ").takeIf { it >= 0 }
+                ?: tail.indexOf(": ").takeIf { it >= 0 }
+                ?: return@forEach
+            val metaPrefix = tail.substring(0, sepIdx)
+            val desc = tail.substring(sepIdx + 3)
+                .replace(Regex("""\[([^\]]+)]\([^)]+\)"""), "$1")
+                .trim()
+            if (desc.isEmpty()) return@forEach
 
-        val inferredCommand: String?
-        val inferredArgs: List<String>
-        val inferredUrl: String?
-        if (template != null) {
-            inferredCommand = template.command
-            inferredArgs = template.args
-            inferredUrl = template.url
-        } else if (link.startsWith("src/")) {
-            val folderName = link.removePrefix("src/").substringBefore("/")
-            inferredCommand = "npx"
-            inferredArgs = listOf("-y", "@modelcontextprotocol/server-$folderName")
-            inferredUrl = null
-        } else if (link.startsWith("https://github.com/")) {
-            val repoPath = link.removePrefix("https://github.com/").trimEnd('/')
-            val repoName = repoPath.substringAfterLast('/')
-            inferredCommand = "npx"
-            inferredArgs = listOf("-y", repoName)
-            inferredUrl = null
-        } else {
-            inferredCommand = null
-            inferredArgs = emptyList()
-            inferredUrl = link
-        }
+            val shortName = rawTitle.substringAfterLast('/').trim()
+            val slug = shortName.lowercase()
+                .replace(Regex("""[^a-z0-9]+"""), "-")
+                .trim('-')
+                .ifEmpty { return@forEach }
 
-        val icon = template?.icon ?: when {
-            desc.contains("database", ignoreCase = true) ||
-                desc.contains("sql", ignoreCase = true) -> AppIcons.Database
-            desc.contains("search", ignoreCase = true) ||
-                desc.contains("web", ignoreCase = true) ||
-                desc.contains("browser", ignoreCase = true) -> AppIcons.Web
-            desc.contains("git", ignoreCase = true) ||
-                desc.contains("code", ignoreCase = true) ||
-                desc.contains("github", ignoreCase = true) -> AppIcons.Code
-            desc.contains("file", ignoreCase = true) -> AppIcons.Folder
-            else -> AppIcons.Hub
-        }
+            val templateKey = slug.replace("-", "")
+            val template = KnownTemplates[slug] ?: KnownTemplates[templateKey]
+            val finalId = template?.id ?: slug
+            if (!seenIds.add(finalId)) return@forEach
 
-        entries += MarketplaceMCPEntry(
-            id = finalId,
-            title = rawTitle,
-            description = desc,
-            isOfficial = isOfficialSection || link.startsWith("src/"),
-            icon = icon,
-            sourceUrl = if (link.startsWith("src/")) {
-                "https://github.com/modelcontextprotocol/servers/tree/main/$link"
+            val isPython = metaPrefix.contains("🐍")
+            val inferredCommand: String?
+            val inferredArgs: List<String>
+            val inferredUrl: String?
+            if (template != null) {
+                inferredCommand = template.command
+                inferredArgs = template.args
+                inferredUrl = template.url
+            } else if (link.startsWith("src/")) {
+                val folderName = link.removePrefix("src/").substringBefore("/")
+                inferredCommand = "npx"
+                inferredArgs = listOf("-y", "@modelcontextprotocol/server-$folderName")
+                inferredUrl = null
+            } else if (link.startsWith("https://github.com/")) {
+                val repoName = link.removePrefix("https://github.com/").trimEnd('/').substringAfterLast('/')
+                if (isPython) {
+                    inferredCommand = "uvx"
+                    inferredArgs = listOf(repoName)
+                } else {
+                    inferredCommand = "npx"
+                    inferredArgs = listOf("-y", repoName)
+                }
+                inferredUrl = null
             } else {
-                link
-            },
-            url = inferredUrl,
-            command = inferredCommand,
-            args = inferredArgs,
-            requiredEnvKey = template?.requiredEnvKey,
-            requiredEnvHint = template?.requiredEnvHint,
-            requiredArgHint = template?.requiredArgHint,
-        )
+                inferredCommand = null
+                inferredArgs = emptyList()
+                inferredUrl = link
+            }
+
+            val icon = template?.icon ?: when {
+                desc.contains("database", ignoreCase = true) ||
+                    desc.contains("sql", ignoreCase = true) -> AppIcons.Database
+                desc.contains("search", ignoreCase = true) ||
+                    desc.contains("web", ignoreCase = true) ||
+                    desc.contains("browser", ignoreCase = true) -> AppIcons.Web
+                desc.contains("git", ignoreCase = true) ||
+                    desc.contains("code", ignoreCase = true) ||
+                    desc.contains("github", ignoreCase = true) -> AppIcons.Code
+                desc.contains("file", ignoreCase = true) -> AppIcons.Folder
+                else -> AppIcons.Hub
+            }
+
+            entries += MarketplaceMCPEntry(
+                id = finalId,
+                title = rawTitle,
+                description = desc,
+                isOfficial = isOfficialSource || link.startsWith("src/"),
+                icon = icon,
+                sourceUrl = if (link.startsWith("src/")) {
+                    "https://github.com/modelcontextprotocol/servers/tree/main/$link"
+                } else {
+                    link
+                },
+                url = inferredUrl,
+                command = inferredCommand,
+                args = inferredArgs,
+                requiredEnvKey = template?.requiredEnvKey,
+                requiredEnvHint = template?.requiredEnvHint,
+                requiredArgHint = template?.requiredArgHint,
+            )
+        }
     }
+
+    if (!officialMd.isNullOrBlank()) parseMarkdown(officialMd, isOfficialSource = true)
+    if (!awesomeMd.isNullOrBlank()) parseMarkdown(awesomeMd, isOfficialSource = false)
     return entries
 }
 
-private suspend fun fetchGitHubMcpReadme(): String = withContext(Dispatchers.IO) {
+private suspend fun fetchUrlText(url: String): String = withContext(Dispatchers.IO) {
     val request = Request.Builder()
-        .url(GITHUB_MCP_README_URL)
+        .url(url)
         .header("Cache-Control", "no-cache")
         .build()
     mcpOAuthHttp.newCall(request).execute().use { response ->
@@ -333,9 +376,14 @@ fun MCPMarketplaceScreen(
     val installedIds = remember(existingServers) { existingServers.map { it.id }.toSet() }
 
     var catalog by remember {
-        val cachedMd = prefs.getString(KEY_CACHED_MD, null)
+        val officialCached = prefs.getString(KEY_CACHED_OFFICIAL_MD, null)
+        val awesomeCached = prefs.getString(KEY_CACHED_AWESOME_MD, null)
         mutableStateOf(
-            if (!cachedMd.isNullOrBlank()) parseGitHubMcpReadme(cachedMd) else emptyList(),
+            if (!officialCached.isNullOrBlank() || !awesomeCached.isNullOrBlank()) {
+                parseCombinedGitHubCatalog(officialCached, awesomeCached)
+            } else {
+                emptyList()
+            },
         )
     }
     var lastUpdatedAt by remember {
@@ -347,6 +395,7 @@ fun MCPMarketplaceScreen(
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf(MarketplaceCategory.ALL) }
+    var visibleCount by remember(searchQuery, selectedCategory) { mutableIntStateOf(PAGE_SIZE) }
     var pendingConfigEntry by remember { mutableStateOf<MarketplaceMCPEntry?>(null) }
     var configValue by remember { mutableStateOf("") }
 
@@ -354,18 +403,23 @@ fun MCPMarketplaceScreen(
         isLoading = true
         errorMessage = null
         try {
-            val md = fetchGitHubMcpReadme()
-            val parsed = parseGitHubMcpReadme(md)
+            val (officialMd, awesomeMd) = coroutineScope {
+                val offJob = async { runCatching { fetchUrlText(GITHUB_OFFICIAL_MCP_URL) }.getOrNull() }
+                val aweJob = async { runCatching { fetchUrlText(GITHUB_AWESOME_MCP_URL) }.getOrNull() }
+                offJob.await() to aweJob.await()
+            }
+            val parsed = parseCombinedGitHubCatalog(officialMd, awesomeMd)
             if (parsed.isNotEmpty()) {
                 val now = System.currentTimeMillis()
-                prefs.edit()
-                    .putString(KEY_CACHED_MD, md)
-                    .putLong(KEY_CACHED_AT, now)
-                    .apply()
+                prefs.edit().apply {
+                    if (officialMd != null) putString(KEY_CACHED_OFFICIAL_MD, officialMd)
+                    if (awesomeMd != null) putString(KEY_CACHED_AWESOME_MD, awesomeMd)
+                    putLong(KEY_CACHED_AT, now)
+                }.apply()
                 catalog = parsed
                 lastUpdatedAt = now
             } else {
-                errorMessage = "未解析到有效 MCP 列表"
+                errorMessage = "GitHub 同步失败，请检查网络后重试"
             }
         } catch (e: Exception) {
             errorMessage = "GitHub 同步失败：${e.message ?: "网络异常"}"
@@ -389,6 +443,9 @@ fun MCPMarketplaceScreen(
                 entry.description.lowercase().contains(q)
             matchesCat && matchesQuery
         }
+    }
+    val displayedItems = remember(filteredCatalog, visibleCount) {
+        filteredCatalog.take(visibleCount)
     }
 
     fun installEntry(entry: MarketplaceMCPEntry, extraValue: String? = null) {
@@ -440,7 +497,6 @@ fun MCPMarketplaceScreen(
             }
         },
     ) {
-        // GitHub 数据源状态条
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -457,8 +513,7 @@ fun MCPMarketplaceScreen(
             }
             Text(
                 text = buildString {
-                    append("GitHub 实时源 · modelcontextprotocol/servers")
-                    if (catalog.isNotEmpty()) append(" (${catalog.size})")
+                    append("GitHub 实时源 · 共 ${catalog.size} 个服务")
                     if (timeLabel != null) append(" · $timeLabel")
                 },
                 fontSize = 11.5.sp,
@@ -519,7 +574,7 @@ fun MCPMarketplaceScreen(
             Box(modifier = Modifier.weight(1f)) {
                 if (searchQuery.isEmpty()) {
                     Text(
-                        text = "搜索 GitHub MCP 服务（如 fetch、github、memory）",
+                        text = "搜索 ${catalog.size} 个 GitHub MCP 服务...",
                         fontSize = 13.5.sp,
                         color = ChatColors.tertiaryText,
                         maxLines = 1,
@@ -589,7 +644,7 @@ fun MCPMarketplaceScreen(
                     color = ChatColors.primaryText,
                 )
                 Text(
-                    text = "正在从 GitHub 同步最新 MCP 列表…",
+                    text = "正在从 GitHub 同步海量 MCP 列表…",
                     fontSize = 13.5.sp,
                     color = ChatColors.secondaryText,
                 )
@@ -622,7 +677,7 @@ fun MCPMarketplaceScreen(
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                filteredCatalog.forEach { entry ->
+                displayedItems.forEach { entry ->
                     val isInstalled = entry.id in installedIds
                     val cardShape = RoundedCornerShape(16.dp)
                     Column(
@@ -741,6 +796,28 @@ fun MCPMarketplaceScreen(
                             color = ChatColors.tertiaryText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                if (displayedItems.size < filteredCatalog.size) {
+                    val remaining = filteredCatalog.size - displayedItems.size
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(ChatColors.toolBg)
+                            .border(0.75.dp, ChatColors.toolBorder, RoundedCornerShape(14.dp))
+                            .clickable { visibleCount += PAGE_SIZE }
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "加载更多（剩余 $remaining 个）",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ChatColors.primaryText,
                         )
                     }
                 }
