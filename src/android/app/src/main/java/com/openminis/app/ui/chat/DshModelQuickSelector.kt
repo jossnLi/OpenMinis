@@ -199,6 +199,8 @@ internal fun DshModelSeatButton(
     val context = LocalContext.current
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
+    val currentPipelineLabel by androidx.compose.runtime.rememberUpdatedState(pipelineLabel)
+    val currentOnOpenPipelineSheet by androidx.compose.runtime.rememberUpdatedState(onOpenPipelineSheet)
 
     val effortLevels = remember(availableThinkingLevels) {
         listOf(ThinkingLevel.OFF) + availableThinkingLevels.filter { it != ThinkingLevel.OFF }
@@ -271,7 +273,7 @@ internal fun DshModelSeatButton(
                     if (isSeatInteracting) ChatColors.primaryText.copy(alpha = 0.05f)
                     else Color.Transparent,
                 )
-                .pointerInput(hasSlider, effortLevels, quickModels, initialEffortIdx, currentSelectedModelIdx) {
+                .pointerInput(hasSlider, effortLevels, quickModels, initialEffortIdx, currentSelectedModelIdx, pipelineLabel) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         var totalDx = 0f
@@ -337,8 +339,10 @@ internal fun DshModelSeatButton(
                                 onSelectQuickModel(chosenModel)
                             }
                         } else {
-                            if (pipelineLabel != null && onOpenPipelineSheet != null) {
-                                onOpenPipelineSheet()
+                            val activePipeline = currentPipelineLabel
+                            val openPipeline = currentOnOpenPipelineSheet
+                            if (activePipeline != null && openPipeline != null) {
+                                openPipeline()
                             } else {
                                 showMenu = !showMenu
                             }
