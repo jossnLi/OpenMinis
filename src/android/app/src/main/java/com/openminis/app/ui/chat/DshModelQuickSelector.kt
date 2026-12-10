@@ -110,7 +110,7 @@ internal fun ModelFamilyBrandIcon(
     modifier: Modifier = Modifier,
 ) {
     val key = modelNameOrId.lowercase()
-    val brandIcon: androidx.compose.ui.graphics.vector.ImageVector? = when {
+    val brandIcon: androidx.compose.ui.graphics.vector.ImageVector = when {
         key.contains("claude") || key.contains("anthropic") -> AppIcons.BrandAnthropic
         key.contains("gpt") || key.contains("o1") || key.contains("o3") || key.contains("o4") ||
             key.contains("codex") || key.contains("openai") -> AppIcons.BrandOpenAI
@@ -120,23 +120,14 @@ internal fun ModelFamilyBrandIcon(
         key.contains("ollama") -> AppIcons.BrandOllama
         key.contains("copilot") -> AppIcons.BrandCopilot
         key.contains("openrouter") -> AppIcons.BrandOpenRouter
-        else -> fallbackProviderType?.let { providerBrandMark(it).first }
+        else -> fallbackProviderType?.let { providerBrandMark(it).first } ?: AppIcons.Cloud
     }
-    if (brandIcon != null) {
-        Icon(
-            imageVector = brandIcon,
-            contentDescription = null,
-            tint = if (brandIcon === AppIcons.Cloud) ChatColors.secondaryText else Color.Unspecified,
-            modifier = modifier.size(16.dp),
-        )
-    } else {
-        Icon(
-            imageVector = AppIcons.AutoAwesome,
-            contentDescription = null,
-            tint = EffortTerracotta,
-            modifier = modifier.size(15.dp),
-        )
-    }
+    Icon(
+        imageVector = brandIcon,
+        contentDescription = null,
+        tint = if (brandIcon === AppIcons.Cloud) ChatColors.secondaryText else Color.Unspecified,
+        modifier = modifier.size(16.dp),
+    )
 }
 
 @Composable
