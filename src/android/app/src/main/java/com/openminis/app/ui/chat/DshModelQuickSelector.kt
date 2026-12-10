@@ -248,7 +248,7 @@ internal fun DshModelSeatButton(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            if (supportsThinking) {
+            if (supportsThinking && currentThinkingLevel.isEnabled) {
                 Text(
                     text = currentThinkingLevel.localizedName(context),
                     fontSize = 11.5.sp,
