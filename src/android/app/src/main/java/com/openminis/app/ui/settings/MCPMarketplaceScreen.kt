@@ -27,6 +27,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -48,6 +49,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.android.gms.tasks.Task
+import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.nl.translate.TranslateLanguage
+import com.google.mlkit.nl.translate.Translation
+import com.google.mlkit.nl.translate.Translator
+import com.google.mlkit.nl.translate.TranslatorOptions
 import com.openminis.app.data.repository.MCPRepository
 import com.openminis.app.ui.components.DialogTextField
 import com.openminis.app.ui.components.MinisTextButton
@@ -57,18 +64,24 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.Request
+import org.json.JSONArray
+import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 private const val GITHUB_OFFICIAL_MCP_URL =
     "https://raw.githubusercontent.com/modelcontextprotocol/servers/main/README.md"
 private const val GITHUB_AWESOME_MCP_URL =
     "https://raw.githubusercontent.com/punkpeye/awesome-mcp-servers/main/README.md"
 
-private const val PREFS_NAME = "mcp_marketplace_cache_v2"
+private const val PREFS_NAME = "mcp_marketplace_cache_v3"
+private const val TRANSLATION_PREFS_NAME = "mcp_marketplace_i18n_cache"
 private const val KEY_CACHED_OFFICIAL_MD = "github_official_md"
 private const val KEY_CACHED_AWESOME_MD = "github_awesome_md"
 private const val KEY_CACHED_AT = "github_cached_at"
@@ -169,7 +182,7 @@ private val KnownTemplates = mapOf(
         command = "npx",
         args = listOf("-y", "@modelcontextprotocol/server-brave-search"),
         requiredEnvKey = "BRAVE_API_KEY",
-        requiredEnvHint = "输入 Brave Search API Key（或填 \$\$BRAVE_API_KEY）",
+        requiredEnvHint = "BRAVE_API_KEY / \$\$BRAVE_API_KEY",
         icon = AppIcons.Search,
     ),
     "github" to KnownServerTemplate(
@@ -177,7 +190,7 @@ private val KnownTemplates = mapOf(
         command = "npx",
         args = listOf("-y", "@modelcontextprotocol/server-github"),
         requiredEnvKey = "GITHUB_PERSONAL_ACCESS_TOKEN",
-        requiredEnvHint = "输入 GitHub Personal Access Token（或填 \$\$GITHUB_TOKEN）",
+        requiredEnvHint = "GITHUB_PERSONAL_ACCESS_TOKEN / \$\$GITHUB_TOKEN",
         icon = AppIcons.Code,
     ),
     "exa" to KnownServerTemplate(
@@ -185,7 +198,7 @@ private val KnownTemplates = mapOf(
         command = "npx",
         args = listOf("-y", "exa-mcp-server"),
         requiredEnvKey = "EXA_API_KEY",
-        requiredEnvHint = "输入 Exa API Key（或填 \$\$EXA_API_KEY）",
+        requiredEnvHint = "EXA_API_KEY / \$\$EXA_API_KEY",
         icon = AppIcons.Web,
     ),
     "sqlite" to KnownServerTemplate(
@@ -203,9 +216,6 @@ private val KnownTemplates = mapOf(
     ),
 )
 
-// Matches both:
-//   - **[Fetch](src/fetch)** - Description
-//   - [owner/repo](https://github.com/owner/repo) [![badge](...)](...) - Description
 private val FlexBulletRegex = Regex(
     """^\s*[-*]\s+(?:\*\*)?\[([^\]]+)]\(([^)]+)\)(?:\*\*)?(.*)$""",
 )
@@ -217,116 +227,61 @@ private val EmojiStripRegex = Regex(
 private fun stripEmojis(text: String): String =
     EmojiStripRegex.replace(text, "").replace(Regex("""\s{2,}"""), " ").trim()
 
-private val CuratedChineseDescriptions = mapOf(
-    "fetch" to "官方网页抓取与格式转换服务，将网页转为干净文本供大模型分析。",
-    "filesystem" to "沙盒本地文件系统读写服务，支持精细的目录访问权限控制。",
-    "git" to "本地 Git 仓库读取、检索与版本历史操作工具。",
-    "memory" to "基于本地知识图谱的持久化记忆服务，支持跨会话记住实体关系。",
-    "sequential-thinking" to "官方结构化分步推理工具，适合复杂问题拆解与深度推演。",
-    "time" to "精准获取当前时间并支持全球 IANA 时区自动换算。",
-    "everything" to "官方全功能测试与参考服务，完整演示提示词、资源与工具能力。",
-    "context7" to "实时检索主流开发框架与开源库的最新官方文档与代码示例。",
-    "brave-search" to "基于 Brave Search 的实时联网搜索服务，支持网页与新闻检索。",
-    "exa" to "面向 AI Agent 的高精度语义网页检索与全文内容提取工具。",
-    "github" to "GitHub 仓库管理、代码搜索、Issue 与 Pull Request 协作工具。",
-    "sqlite" to "本地 SQLite 数据库连接服务，支持表结构查看与 SQL 查询分析。",
-    "postgres" to "PostgreSQL 数据库集成，支持只读模式检查与结构化 SQL 查询。",
-    "puppeteer" to "基于无头浏览器的网页自动化、截图与页面交互工具。",
-    "playwright" to "基于 Playwright 的跨浏览器自动化测试与网页操作服务。",
-    "slack" to "连接 Slack 工作区，支持频道消息读取、检索与自动回复。",
-    "notion" to "接入 Notion 工作区，支持页面检索、知识库读写与内容整理。",
-    "docker" to "管理本地 Docker 容器、镜像与服务运行状态。",
-    "kubernetes" to "连接 Kubernetes 集群，支持 Pod 状态排查与资源查询。",
-    "linear" to "接入 Linear 项目管理系统，支持议题追踪与任务流转。",
-    "sentry" to "拉取 Sentry 错误堆栈与异常监控详情，辅助定位线上故障。",
-    "supabase" to "连接 Supabase 后端，支持数据库管理、鉴权与边缘函数调试。",
-    "cloudflare" to "管理 Cloudflare Workers、KV 存储与边缘网络资源。",
-    "redis" to "连接 Redis 缓存数据库，支持键值检索与状态排查。",
-    "mysql" to "连接 MySQL 数据库，支持库表元数据查看与安全查询。",
-    "mongodb" to "接入 MongoDB 文档数据库，支持集合检索与聚合分析。",
-    "obsidian" to "读取与检索本地 Obsidian 笔记库，辅助个人知识管理。",
-    "arxiv" to "检索 ArXiv 学术论文摘要与前沿研究文献。",
-    "youtube" to "提取 YouTube 视频字幕、元数据与内容摘要。",
-)
+/**
+ * Resolves the active app locale tag (e.g. "zh-CN", "ja", "en") from
+ * Appearance preferences or Configuration.locales.
+ */
+private fun resolveAppLanguageTag(context: Context): String {
+    val saved = context
+        .getSharedPreferences(PREF_APPEARANCE, Context.MODE_PRIVATE)
+        .getString(KEY_LANGUAGE, "")
+        .orEmpty()
+    if (saved.isNotBlank()) return saved
+    val sysLocale = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+        context.resources.configuration.locales[0]
+    } else {
+        @Suppress("DEPRECATION")
+        context.resources.configuration.locale
+    } ?: Locale.getDefault()
+    return sysLocale.toLanguageTag()
+}
 
-private val PhraseReplacements = listOf(
-    "A Model Context Protocol server for" to "用于",
-    "A Model Context Protocol server that" to "支持",
-    "An MCP server for" to "用于",
-    "An MCP server that" to "支持",
-    "Model Context Protocol server for" to "用于",
-    "Model Context Protocol server" to "MCP 服务",
-    "MCP server for" to "用于",
-    "MCP server that" to "支持",
-    "MCP server" to "MCP 服务",
-    "Official" to "官方",
-    "Integration with" to "集成",
-    "Interact with" to "交互与操作",
-    "Connect to" to "连接",
-    "Provides access to" to "提供访问能力：",
-    "Enables AI assistants to" to "支持 AI 助手",
-    "Allow AI agents to" to "允许智能体",
-    "Allows LLMs to" to "支持大模型",
-    "Secure file operations" to "安全文件操作",
-    "Web content fetching and conversion" to "网页内容抓取与转换",
-    "Knowledge graph-based persistent memory" to "基于知识图谱的持久化记忆",
-    "Repository management" to "代码仓库管理",
-    "web search" to "网页搜索",
-    "semantic search" to "语义搜索",
-    "full-text search" to "全文检索",
-    "browser automation" to "浏览器自动化",
-    "database" to "数据库",
-    "databases" to "数据库",
-    "documentation" to "开发文档",
-    "file operations" to "文件操作",
-    "filesystem" to "文件系统",
-    "issue tracking" to "议题追踪",
-    "project management" to "项目管理",
-    "workflow automation" to "工作流自动化",
-    "real-time" to "实时",
-    "analytics" to "数据分析",
-    "monitoring" to "监控",
-    "deployment" to "部署",
-    "management" to "管理",
-    "integration" to "集成",
-    "search" to "检索",
-    "query" to "查询",
-    "tools" to "工具",
-    "API" to "接口",
-)
-
-private fun localizeMcpDescription(id: String, rawDesc: String): String {
-    CuratedChineseDescriptions[id]?.let { return it }
-    if (rawDesc.any { it in '\u4E00'..'\u9FFF' }) return rawDesc
-
-    var text = rawDesc.trim()
-    for ((en, zh) in PhraseReplacements) {
-        text = text.replace(Regex(Regex.escape(en), RegexOption.IGNORE_CASE), zh)
+private suspend fun <T> Task<T>.awaitResult(): T = suspendCancellableCoroutine { cont ->
+    addOnSuccessListener { result ->
+        if (cont.isActive) cont.resume(result)
     }
+    addOnFailureListener { e ->
+        if (cont.isActive) cont.resumeWithException(e)
+    }
+}
 
-    // 如果仍以纯英文单词为主，构建清晰的结构化中文能力描述
-    val chineseChars = text.count { it in '\u4E00'..'\u9FFF' }
-    val latinChars = text.count { it in 'a'..'z' || it in 'A'..'Z' }
-    if (chineseChars == 0 || latinChars > chineseChars * 3) {
-        val lower = rawDesc.lowercase()
-        val domainHints = buildList {
-            if (lower.contains("search") || lower.contains("google") || lower.contains("bing")) add("联网检索")
-            if (lower.contains("web") || lower.contains("scrape") || lower.contains("crawl") || lower.contains("fetch")) add("网页抓取")
-            if (lower.contains("browser") || lower.contains("playwright") || lower.contains("puppeteer")) add("浏览器自动化")
-            if (lower.contains("sql") || lower.contains("postgres") || lower.contains("mysql") || lower.contains("mongo") || lower.contains("redis") || lower.contains("database")) add("数据库查询")
-            if (lower.contains("git") || lower.contains("code") || lower.contains("lint") || lower.contains("test")) add("代码与开发辅助")
-            if (lower.contains("file") || lower.contains("drive") || lower.contains("storage") || lower.contains("s3")) add("文件与存储管理")
-            if (lower.contains("doc") || lower.contains("wiki") || lower.contains("notion") || lower.contains("note")) add("文档与知识库")
-            if (lower.contains("slack") || lower.contains("discord") || lower.contains("mail") || lower.contains("chat")) add("消息与沟通协作")
-            if (lower.contains("cloud") || lower.contains("aws") || lower.contains("docker") || lower.contains("k8s") || lower.contains("kubernetes")) add("云服务与运维")
-            if (lower.contains("image") || lower.contains("video") || lower.contains("audio") || lower.contains("media")) add("多媒体处理")
-            if (lower.contains("finance") || lower.contains("stock") || lower.contains("crypto") || lower.contains("pay")) add("金融与数据查询")
+private suspend fun translateBatchViaGoogleGtx(
+    texts: List<String>,
+    targetLangTag: String,
+): List<String>? = withContext(Dispatchers.IO) {
+    if (texts.isEmpty()) return@withContext emptyList()
+    runCatching {
+        val joined = texts.joinToString("\n") { it.replace("\n", " ") }
+        val encoded = URLEncoder.encode(joined, "UTF-8")
+        val url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=$targetLangTag&dt=t&q=$encoded"
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", "Mozilla/5.0")
+            .build()
+        mcpOAuthHttp.newCall(request).execute().use { resp ->
+            if (!resp.isSuccessful) return@runCatching null
+            val body = resp.body?.string() ?: return@runCatching null
+            val root = JSONArray(body)
+            val segments = root.optJSONArray(0) ?: return@runCatching null
+            val sb = StringBuilder()
+            for (i in 0 until segments.length()) {
+                val seg = segments.optJSONArray(i) ?: continue
+                sb.append(seg.optString(0, ""))
+            }
+            val lines = sb.toString().split("\n")
+            if (lines.size == texts.size) lines.map { it.trim() } else null
         }
-        val capability = if (domainHints.isNotEmpty()) domainHints.distinct().joinToString("、") else "外部工具与接口调用"
-        return "提供「$id」相关的${capability}能力，接入后可在对话中直接调用。"
-    }
-
-    return text.replace(Regex("""\s{2,}"""), " ").trim()
+    }.getOrNull()
 }
 
 private fun parseCombinedGitHubCatalog(
@@ -375,7 +330,6 @@ private fun parseCombinedGitHubCatalog(
             if (rawTitle.isEmpty() || rawTitle.contains("SDK", ignoreCase = true)) return@forEach
             if (!link.startsWith("src/") && !link.startsWith("http")) return@forEach
 
-            // Extract description after the separator " - " / " – " / ": "
             val sepIdx = tail.indexOf(" - ").takeIf { it >= 0 }
                 ?: tail.indexOf(" – ").takeIf { it >= 0 }
                 ?: tail.indexOf(" — ").takeIf { it >= 0 }
@@ -444,7 +398,7 @@ private fun parseCombinedGitHubCatalog(
             entries += MarketplaceMCPEntry(
                 id = finalId,
                 title = rawTitle,
-                description = localizeMcpDescription(finalId, desc),
+                description = desc,
                 isOfficial = isOfficialSource || link.startsWith("src/"),
                 icon = icon,
                 sourceUrl = if (link.startsWith("src/")) {
@@ -491,6 +445,33 @@ fun MCPMarketplaceScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
+    val translationPrefs = remember {
+        context.getSharedPreferences(TRANSLATION_PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
+    val targetLangTag = remember { resolveAppLanguageTag(context) }
+    val needsTranslation = remember(targetLangTag) {
+        !targetLangTag.startsWith("en", ignoreCase = true)
+    }
+    val mlkitTargetLang = remember(targetLangTag) {
+        TranslateLanguage.fromLanguageTag(targetLangTag)
+            ?: TranslateLanguage.fromLanguageTag(targetLangTag.substringBefore('-'))
+    }
+    val mlkitTranslator: Translator? = remember(mlkitTargetLang, needsTranslation) {
+        if (needsTranslation && mlkitTargetLang != null) {
+            Translation.getClient(
+                TranslatorOptions.Builder()
+                    .setSourceLanguage(TranslateLanguage.ENGLISH)
+                    .setTargetLanguage(mlkitTargetLang)
+                    .build(),
+            )
+        } else {
+            null
+        }
+    }
+    DisposableEffect(mlkitTranslator) {
+        onDispose { mlkitTranslator?.close() }
+    }
 
     val existingServers by mcpRepository.servers.collectAsState()
     val installedIds = remember(existingServers) { existingServers.map { it.id }.toSet() }
@@ -510,6 +491,7 @@ fun MCPMarketplaceScreen(
         mutableStateOf(prefs.getLong(KEY_CACHED_AT, 0L))
     }
     var isLoading by remember { mutableStateOf(false) }
+    var isTranslating by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var refreshTrigger by remember { mutableIntStateOf(0) }
 
@@ -518,6 +500,7 @@ fun MCPMarketplaceScreen(
     var visibleCount by remember(searchQuery, selectedCategory) { mutableIntStateOf(PAGE_SIZE) }
     var pendingConfigEntry by remember { mutableStateOf<MarketplaceMCPEntry?>(null) }
     var configValue by remember { mutableStateOf("") }
+    var translatedDescriptions by remember(targetLangTag) { mutableStateOf<Map<String, String>>(emptyMap()) }
 
     LaunchedEffect(refreshTrigger) {
         isLoading = true
@@ -568,6 +551,79 @@ fun MCPMarketplaceScreen(
         filteredCatalog.take(visibleCount)
     }
 
+    // Dynamically translate displayed descriptions using ML Kit translation plugin
+    // (with Google Translate fallback) tailored to the active app language.
+    LaunchedEffect(displayedItems, targetLangTag, needsTranslation, mlkitTranslator) {
+        if (!needsTranslation || displayedItems.isEmpty()) return@LaunchedEffect
+
+        // 1. Load cached translations for current language
+        val cachedUpdates = mutableMapOf<String, String>()
+        val missing = mutableListOf<MarketplaceMCPEntry>()
+        displayedItems.forEach { entry ->
+            if (translatedDescriptions.containsKey(entry.id)) return@forEach
+            val cacheKey = "${targetLangTag}_${entry.id}"
+            val cached = translationPrefs.getString(cacheKey, null)
+            if (!cached.isNullOrBlank()) {
+                cachedUpdates[entry.id] = cached
+            } else {
+                missing += entry
+            }
+        }
+        if (cachedUpdates.isNotEmpty()) {
+            translatedDescriptions = translatedDescriptions + cachedUpdates
+        }
+        if (missing.isEmpty()) return@LaunchedEffect
+
+        isTranslating = true
+        try {
+            var mlkitReady = false
+            if (mlkitTranslator != null) {
+                mlkitReady = runCatching {
+                    mlkitTranslator.downloadModelIfNeeded(DownloadConditions.Builder().build()).awaitResult()
+                    true
+                }.getOrDefault(false)
+            }
+
+            if (mlkitReady && mlkitTranslator != null) {
+                val newlyTranslated = mutableMapOf<String, String>()
+                val editor = translationPrefs.edit()
+                for (entry in missing) {
+                    val out = runCatching { mlkitTranslator.translate(entry.description).awaitResult() }.getOrNull()
+                    if (!out.isNullOrBlank()) {
+                        newlyTranslated[entry.id] = out
+                        editor.putString("${targetLangTag}_${entry.id}", out)
+                    }
+                }
+                editor.apply()
+                if (newlyTranslated.isNotEmpty()) {
+                    translatedDescriptions = translatedDescriptions + newlyTranslated
+                }
+            } else {
+                // Fallback to online translation endpoint in batches of 15
+                missing.chunked(15).forEach { batch ->
+                    val outs = translateBatchViaGoogleGtx(batch.map { it.description }, targetLangTag)
+                    if (outs != null && outs.size == batch.size) {
+                        val newlyTranslated = mutableMapOf<String, String>()
+                        val editor = translationPrefs.edit()
+                        batch.forEachIndexed { idx, entry ->
+                            val out = outs[idx]
+                            if (out.isNotBlank()) {
+                                newlyTranslated[entry.id] = out
+                                editor.putString("${targetLangTag}_${entry.id}", out)
+                            }
+                        }
+                        editor.apply()
+                        if (newlyTranslated.isNotEmpty()) {
+                            translatedDescriptions = translatedDescriptions + newlyTranslated
+                        }
+                    }
+                }
+            }
+        } finally {
+            isTranslating = false
+        }
+    }
+
     fun installEntry(entry: MarketplaceMCPEntry, extraValue: String? = null) {
         val finalArgs = if (entry.requiredArgHint != null && !extraValue.isNullOrBlank()) {
             entry.args + extraValue.trim()
@@ -579,9 +635,10 @@ fun MCPMarketplaceScreen(
         } else {
             emptyMap()
         }
+        val localizedDesc = translatedDescriptions[entry.id] ?: entry.description
         val config = MCPRepository.MCPServerConfig(
             id = entry.id,
-            note = entry.description,
+            note = localizedDesc,
             enabled = true,
             url = entry.url,
             command = entry.command,
@@ -633,8 +690,11 @@ fun MCPMarketplaceScreen(
             }
             Text(
                 text = buildString {
-                    append("GitHub 实时源 · 共 ${catalog.size} 个服务")
+                    append("GitHub 实时源 · ${catalog.size} 个服务")
                     if (timeLabel != null) append(" · $timeLabel")
+                    if (needsTranslation) {
+                        append(if (isTranslating) " · 翻译中($targetLangTag)..." else " · 已适配($targetLangTag)")
+                    }
                 },
                 fontSize = 11.5.sp,
                 color = ChatColors.secondaryText,
@@ -799,6 +859,7 @@ fun MCPMarketplaceScreen(
             ) {
                 displayedItems.forEach { entry ->
                     val isInstalled = entry.id in installedIds
+                    val shownDesc = translatedDescriptions[entry.id] ?: entry.description
                     val cardShape = RoundedCornerShape(16.dp)
                     Column(
                         modifier = Modifier
@@ -903,7 +964,7 @@ fun MCPMarketplaceScreen(
                         }
 
                         Text(
-                            text = entry.description,
+                            text = shownDesc,
                             fontSize = 12.5.sp,
                             lineHeight = 18.sp,
                             color = ChatColors.secondaryText,

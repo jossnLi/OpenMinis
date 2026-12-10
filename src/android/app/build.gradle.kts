@@ -418,6 +418,9 @@ androidComponents {
 }
 
 dependencies {
+    // Google ML Kit on-device translation plugin
+    implementation("com.google.mlkit:translate:17.0.3")
+
     // Compose BOM
     val composeBom = platform("androidx.compose:compose-bom:2025.09.00")
     implementation(composeBom)
