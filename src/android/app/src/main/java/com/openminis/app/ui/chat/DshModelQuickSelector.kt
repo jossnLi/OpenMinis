@@ -110,6 +110,8 @@ internal fun DshModelSeatButton(
     quickModels: List<QuickModelOption>,
     isAuthed: Boolean,
     composerTopInWindow: Int? = null,
+    composerLeftInWindow: Int? = null,
+    composerWidthPx: Int? = null,
     statusDotContent: @Composable () -> Unit,
     onSelectThinkingLevel: (ThinkingLevel) -> Unit,
     onSelectQuickModel: (QuickModelOption) -> Unit,
@@ -150,7 +152,7 @@ internal fun DshModelSeatButton(
     val rowHeightPx = with(density) { 40.dp.toPx() }
     val slopPx = with(density) { 6.dp.toPx() }
     val stepWidthPx = with(density) { 44.dp.toPx() }
-    val aboveComposerProvider = remember(composerTopInWindow, fallbackClearPx, gapAboveComposerPx) {
+    val aboveComposerProvider = remember(composerTopInWindow, composerLeftInWindow, fallbackClearPx, gapAboveComposerPx) {
         object : androidx.compose.ui.window.PopupPositionProvider {
             override fun calculatePosition(
                 anchorBounds: androidx.compose.ui.unit.IntRect,
@@ -158,13 +160,20 @@ internal fun DshModelSeatButton(
                 layoutDirection: androidx.compose.ui.unit.LayoutDirection,
                 popupContentSize: androidx.compose.ui.unit.IntSize,
             ): IntOffset {
-                val x = (anchorBounds.right - popupContentSize.width)
+                val x = (composerLeftInWindow ?: (anchorBounds.right - popupContentSize.width))
                     .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
                 val targetBottom = composerTopInWindow?.minus(gapAboveComposerPx)
                     ?: (anchorBounds.top - fallbackClearPx)
                 val y = (targetBottom - popupContentSize.height).coerceAtLeast(0)
                 return IntOffset(x, y)
             }
+        }
+    }
+    val exactWidthModifier = remember(composerWidthPx, density) {
+        if (composerWidthPx != null && composerWidthPx > 0) {
+            Modifier.width(with(density) { composerWidthPx.toDp() })
+        } else {
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp)
         }
     }
 
@@ -300,13 +309,9 @@ internal fun DshModelSeatButton(
                 popupPositionProvider = aboveComposerProvider,
                 properties = PopupProperties(focusable = false),
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp),
-                ) {
+                Box(modifier = exactWidthModifier) {
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(22.dp),
                         color = ChatColors.inputBg,
                         shadowElevation = 10.dp,
                         border = BorderStroke(0.75.dp, previewColor.copy(alpha = 0.35f)),
@@ -417,13 +422,9 @@ internal fun DshModelSeatButton(
                 onDismissRequest = { showMenu = false },
                 properties = PopupProperties(focusable = true),
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp),
-                ) {
+                Box(modifier = exactWidthModifier) {
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(22.dp),
                         color = ChatColors.inputBg,
                         shadowElevation = 14.dp,
                         border = BorderStroke(0.75.dp, borderGlowColor),
