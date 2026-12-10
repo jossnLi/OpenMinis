@@ -79,25 +79,25 @@ internal data class QuickModelOption(
     val isSelected: Boolean,
 )
 
-private val EffortBlue = Color(0xFF3B82F6)
-private val EffortIndigo = Color(0xFF6366F1)
-private val EffortPurple = Color(0xFF8B5CF6)
-private val EffortMaxPurple = Color(0xFF7C3AED)
+private val EffortAmber = Color(0xFFD99B52)
+private val EffortOchre = Color(0xFFD9822B)
+private val EffortTerracotta = Color(0xFFC96442)
+private val EffortDeepRust = Color(0xFFA84A2A)
 
 internal fun dshEffortAccentColor(level: ThinkingLevel, fallback: Color): Color = when {
     !level.isEnabled -> fallback
-    level == ThinkingLevel.LOW -> EffortBlue
-    level == ThinkingLevel.MEDIUM -> EffortIndigo
-    level == ThinkingLevel.HIGH -> EffortPurple
-    else -> EffortMaxPurple
+    level == ThinkingLevel.LOW -> EffortAmber
+    level == ThinkingLevel.MEDIUM -> EffortOchre
+    level == ThinkingLevel.HIGH -> EffortTerracotta
+    else -> EffortDeepRust
 }
 
 private fun dshGradientEndColor(fraction: Float): Color {
     val t = fraction.coerceIn(0f, 1f)
     return when {
-        t < 0.45f -> lerp(EffortBlue, EffortIndigo, t / 0.45f)
-        t < 0.8f -> lerp(EffortIndigo, EffortPurple, (t - 0.45f) / 0.35f)
-        else -> lerp(EffortPurple, EffortMaxPurple, (t - 0.8f) / 0.2f)
+        t < 0.45f -> lerp(EffortAmber, EffortOchre, t / 0.45f)
+        t < 0.8f -> lerp(EffortOchre, EffortTerracotta, (t - 0.45f) / 0.35f)
+        else -> lerp(EffortTerracotta, EffortDeepRust, (t - 0.8f) / 0.2f)
     }
 }
 
@@ -293,12 +293,6 @@ internal fun DshModelSeatButton(
                     )
                 }
             }
-            Icon(
-                imageVector = if (showMenu) AppIcons.KeyboardArrowDown else AppIcons.KeyboardArrowUp,
-                contentDescription = null,
-                tint = ChatColors.secondaryText.copy(alpha = 0.7f),
-                modifier = Modifier.size(14.dp),
-            )
         }
 
         // 1. Horizontal Drag Overlay: compact floating Codex bar above composer
@@ -398,7 +392,7 @@ internal fun DshModelSeatButton(
                                     Icon(
                                         imageVector = AppIcons.Check,
                                         contentDescription = null,
-                                        tint = EffortIndigo,
+                                        tint = EffortTerracotta,
                                         modifier = Modifier.size(14.dp),
                                     )
                                 }
@@ -413,7 +407,7 @@ internal fun DshModelSeatButton(
         if (showMenu) {
             val activeEffortColor = dshEffortAccentColor(currentThinkingLevel, ChatColors.secondaryText)
             val borderGlowColor = if (currentThinkingLevel.isEnabled && initialEffortIdx >= effortLevels.lastIndex - 1) {
-                EffortPurple.copy(alpha = 0.45f)
+                EffortTerracotta.copy(alpha = 0.35f)
             } else {
                 ChatColors.inputBorder
             }
@@ -620,7 +614,7 @@ internal fun CodexStarfieldEffortSlider(
                     .width(fillWidthDp)
                     .height(trackHeightDp)
                     .clip(CircleShape)
-                    .background(Brush.horizontalGradient(listOf(EffortBlue, endColor))),
+                    .background(Brush.horizontalGradient(listOf(EffortAmber, endColor))),
             ) {
                 val energyAlpha = ((animatedFraction - 0.15f) / 0.85f).coerceIn(0f, 1f)
                 if (energyAlpha > 0.05f) {
