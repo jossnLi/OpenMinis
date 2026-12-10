@@ -7347,47 +7347,149 @@ fun ChatScreen(
                             }
                         }
 
-                        // [Plan B] Inline Thinking pill in bottom thumb zone
+                        // [Cherry Studio Style] Inline Thinking pill + anchored Popover segmented switcher
                         val workbenchThinkingLevel by viewModel.thinkingLevel.collectAsState()
                         if (viewModel.availableThinkingLevels.isNotEmpty() &&
                             (workbenchThinkingLevel.isEnabled || viewModel.currentModelSupportsReasoning)
                         ) {
                             Spacer(modifier = Modifier.width(6.dp))
                             val isThinkOn = workbenchThinkingLevel.isEnabled
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = Modifier
-                                    .height(32.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        if (isThinkOn) Color(0xFFC96442).copy(alpha = 0.12f)
-                                        else ChatColors.toolCapsuleBg,
+                            Box {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier
+                                        .height(32.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(
+                                            if (isThinkOn) Color(0xFFC96442).copy(alpha = 0.12f)
+                                            else ChatColors.toolCapsuleBg,
+                                        )
+                                        .clickable { showThinkingLevelSheet = !showThinkingLevelSheet }
+                                        .padding(horizontal = 9.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = when (workbenchThinkingLevel) {
+                                            com.openminis.app.data.model.ThinkingLevel.OFF -> AppIcons.Block
+                                            com.openminis.app.data.model.ThinkingLevel.LOW -> AppIcons.ThinkingLow
+                                            com.openminis.app.data.model.ThinkingLevel.MEDIUM -> AppIcons.ThinkingMedium
+                                            com.openminis.app.data.model.ThinkingLevel.HIGH,
+                                            com.openminis.app.data.model.ThinkingLevel.XHIGH -> AppIcons.ThinkingHigh
+                                            else -> AppIcons.ThinkingUltra
+                                        },
+                                        contentDescription = null,
+                                        tint = if (isThinkOn) Color(0xFFC96442) else ChatColors.secondaryText,
+                                        modifier = Modifier.size(14.dp),
                                     )
-                                    .clickable { showThinkingLevelSheet = true }
-                                    .padding(horizontal = 9.dp),
-                            ) {
-                                Icon(
-                                    imageVector = when (workbenchThinkingLevel) {
-                                        com.openminis.app.data.model.ThinkingLevel.OFF -> AppIcons.Block
-                                        com.openminis.app.data.model.ThinkingLevel.LOW -> AppIcons.ThinkingLow
-                                        com.openminis.app.data.model.ThinkingLevel.MEDIUM -> AppIcons.ThinkingMedium
-                                        com.openminis.app.data.model.ThinkingLevel.HIGH,
-                                        com.openminis.app.data.model.ThinkingLevel.XHIGH,
-                                        com.openminis.app.data.model.ThinkingLevel.MAX,
-                                        com.openminis.app.data.model.ThinkingLevel.ULTRA -> AppIcons.ThinkingHigh
-                                    },
-                                    contentDescription = null,
-                                    tint = if (isThinkOn) Color(0xFFC96442) else ChatColors.secondaryText,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                                Text(
-                                    text = workbenchThinkingLevel.localizedName(context),
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = if (isThinkOn) Color(0xFFC96442) else ChatColors.secondaryText,
-                                    maxLines = 1,
-                                )
+                                    Text(
+                                        text = workbenchThinkingLevel.localizedName(context),
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (isThinkOn) Color(0xFFC96442) else ChatColors.secondaryText,
+                                        maxLines = 1,
+                                    )
+                                }
+
+                                if (showThinkingLevelSheet) {
+                                    val popDensity = LocalDensity.current
+                                    val yOffsetPx = with(popDensity) { (-42).dp.roundToPx() }
+                                    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+                                    val levels = remember(viewModel.availableThinkingLevels) {
+                                        listOf(com.openminis.app.data.model.ThinkingLevel.OFF) +
+                                            viewModel.availableThinkingLevels.filter {
+                                                it != com.openminis.app.data.model.ThinkingLevel.OFF
+                                            }
+                                    }
+                                    androidx.compose.ui.window.Popup(
+                                        alignment = Alignment.BottomStart,
+                                        offset = androidx.compose.ui.unit.IntOffset(0, yOffsetPx),
+                                        onDismissRequest = { showThinkingLevelSheet = false },
+                                        properties = androidx.compose.ui.window.PopupProperties(focusable = true),
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(16.dp),
+                                            color = ChatColors.inputBg,
+                                            shadowElevation = 10.dp,
+                                            border = androidx.compose.foundation.BorderStroke(
+                                                0.75.dp,
+                                                ChatColors.inputBorder,
+                                            ),
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(10.dp),
+                                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    modifier = Modifier.padding(horizontal = 2.dp),
+                                                ) {
+                                                    Text(
+                                                        text = stringResource(R.string.thinking_level_sheet_title),
+                                                        fontSize = 11.5.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = ChatColors.secondaryText,
+                                                    )
+                                                }
+                                                Row(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(12.dp))
+                                                        .background(ChatColors.toolCapsuleBg)
+                                                        .padding(3.dp)
+                                                        .horizontalScroll(rememberScrollState()),
+                                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                                ) {
+                                                    levels.forEach { level ->
+                                                        val selected = if (level == com.openminis.app.data.model.ThinkingLevel.OFF) {
+                                                            !workbenchThinkingLevel.isEnabled
+                                                        } else {
+                                                            workbenchThinkingLevel == level
+                                                        }
+                                                        val itemAccent = if (level.isEnabled) Color(0xFFC96442) else ChatColors.primaryText
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                            modifier = Modifier
+                                                                .clip(RoundedCornerShape(9.dp))
+                                                                .background(
+                                                                    if (selected) ChatColors.inputBg else Color.Transparent,
+                                                                )
+                                                                .clickable {
+                                                                    haptics.performHapticFeedback(
+                                                                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
+                                                                    )
+                                                                    viewModel.setThinkingLevel(level)
+                                                                    showThinkingLevelSheet = false
+                                                                }
+                                                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = when (level) {
+                                                                    com.openminis.app.data.model.ThinkingLevel.OFF -> AppIcons.Block
+                                                                    com.openminis.app.data.model.ThinkingLevel.LOW -> AppIcons.ThinkingLow
+                                                                    com.openminis.app.data.model.ThinkingLevel.MEDIUM -> AppIcons.ThinkingMedium
+                                                                    com.openminis.app.data.model.ThinkingLevel.HIGH,
+                                                                    com.openminis.app.data.model.ThinkingLevel.XHIGH -> AppIcons.ThinkingHigh
+                                                                    else -> AppIcons.ThinkingUltra
+                                                                },
+                                                                contentDescription = null,
+                                                                tint = if (selected) itemAccent else ChatColors.secondaryText,
+                                                                modifier = Modifier.size(14.dp),
+                                                            )
+                                                            Text(
+                                                                text = level.localizedName(context),
+                                                                fontSize = 12.sp,
+                                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                                                color = if (selected) itemAccent else ChatColors.secondaryText,
+                                                                maxLines = 1,
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
 
@@ -8296,20 +8398,7 @@ fun ChatScreen(
         )
     }
 
-    // [T-android-thinking-badge-navbar] Thinking-level sheet opened by tapping
-    // the navbar thinking badge. Mirrors iOS ThinkingLevelSheetView: an Off row
-    // plus every level the current model supports, each selectable.
-    if (showThinkingLevelSheet) {
-        val currentThinkingLevel by viewModel.thinkingLevel.collectAsState()
-        ThinkingLevelSheet(
-            currentLevel = currentThinkingLevel,
-            availableLevels = viewModel.availableThinkingLevels,
-            onSelect = { level ->
-                viewModel.setThinkingLevel(level)
-            },
-            onDismiss = { showThinkingLevelSheet = false },
-        )
-    }
+    // Thinking level is now switched via the anchored Popover segmented bar above the composer pill.
 
     // Model Picker bottom sheet
     if (showModelPicker) {
