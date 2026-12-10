@@ -1072,28 +1072,33 @@ internal fun FloatingToolStatusBar(
             .padding(top = if (previewEnabled) thumbnailOverhang else 0.dp),  // reserve space for overhang
     ) {
         // Layer 1: Status bar (bottom layer, fills from bottom)
-        Row(
+        val barShape = RoundedCornerShape(16.dp)
+        val progressFraction = ((currentIndex + 1).toFloat() / toolBlocks.size.coerceAtLeast(1).toFloat())
+            .coerceIn(0f, 1f)
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(barHeight)
                 .align(Alignment.BottomCenter)
-                // [UI-1211-paper-chat] Paper strip, not a floating white bar:
-                // the dock it rides on is already the page colour, so an 8dp
-                // shadow was the only thing holding this 38dp band up. A 4%
-                // ink wash plus the 0.5dp hairline separates it from the list
-                // without lifting it off the page.
-                .background(
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f),
-                    RoundedCornerShape(16.dp),
-                )
-                .border(
-                    0.5.dp,
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                    RoundedCornerShape(16.dp),
-                )
-                .padding(start = barStartPadding, end = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .clip(barShape)
+                .background(ChatColors.inputBg)
+                .border(0.75.dp, ChatColors.inputBorder, barShape),
         ) {
+            if (toolBlocks.size > 1) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth(progressFraction)
+                        .height(2.dp)
+                        .background(Color(0xFFC96442).copy(alpha = 0.75f)),
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = barStartPadding, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
             // Status icon
             if (isRunning) {
                 // [T-android-decorative-anim-perf] Clock-driven arc, not
@@ -1226,6 +1231,7 @@ internal fun FloatingToolStatusBar(
             // T170: stop button removed from the floating bar — only the
             // in-list ToolCallPill keeps the red square. Two stop affordances
             // on the same active tool felt redundant on tight screens.
+            }
         }
 
         // Layer 2: Thumbnail floating above the bar (iOS: ZStack overlay)

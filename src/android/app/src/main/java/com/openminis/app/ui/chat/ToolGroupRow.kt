@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,11 +12,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -26,11 +31,13 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openminis.app.R
+import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.ui.theme.ChatColors
 import com.openminis.app.ui.util.expandToggleClickable
 
@@ -69,20 +76,22 @@ internal fun ToolGroupRow(item: FlatChatItem.AssistantToolGroup, onToggle: () ->
             append(cancelled)
         }
     }
+    val pillShape = RoundedCornerShape(13.dp)
+    val dotColor = when {
+        item.failedCount > 0 -> ToolErrorColor
+        item.cancelledCount > 0 -> ChatColors.secondaryText
+        else -> Color(0xFFC96442)
+    }
     Row(modifier = Modifier.fillMaxWidth()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .height(36.dp)
-                .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
-                .background(ChatColors.toolBg)
-                .border(
-                    0.75.dp,
-                    ChatColors.toolBorder,
-                    androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                )
+                .height(34.dp)
+                .clip(pillShape)
+                .background(ChatColors.inputBg)
+                .border(0.75.dp, ChatColors.inputBorder, pillShape)
                 .expandToggleClickable(onClick = onToggle)
-                .padding(start = 14.dp, end = 14.dp)
+                .padding(horizontal = 11.dp)
                 .clearAndSetSemantics {
                     contentDescription = spoken
                     stateDescription = hint
@@ -90,15 +99,30 @@ internal fun ToolGroupRow(item: FlatChatItem.AssistantToolGroup, onToggle: () ->
                     onClick(label = hint) { onToggle(); true }
                 },
         ) {
-            FoldChevron(angle = chevronAngle.value, color = ChatColors.secondaryText)
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(dotColor),
+            )
             Spacer(Modifier.width(7.dp))
+            Icon(
+                imageVector = AppIcons.Build,
+                contentDescription = null,
+                tint = ChatColors.secondaryText,
+                modifier = Modifier.size(13.dp),
+            )
+            Spacer(Modifier.width(6.dp))
             Text(
                 text = text,
-                fontSize = 13.sp,
-                color = ChatColors.secondaryText,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = ChatColors.primaryText.copy(alpha = 0.85f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            Spacer(Modifier.width(8.dp))
+            FoldChevron(angle = chevronAngle.value, color = ChatColors.secondaryText)
         }
     }
 }

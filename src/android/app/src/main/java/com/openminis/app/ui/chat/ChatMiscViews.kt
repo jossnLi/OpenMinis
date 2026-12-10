@@ -628,65 +628,132 @@ private fun ModelSwitchNoticeCard(block: AssistantBlock) {
     val lines = remember(block.content) { block.content.lines().filter { it.isNotBlank() } }
     val reasons = remember(lines) {
         val all = lines.filter { it.startsWith("⚠️") }
+            .map { it.removePrefix("⚠️").trim() }
         if (all.size <= 9) all else all.take(4) + "⋯ +${all.size - 8}" + all.takeLast(4)
     }
     // Android writes "🔄 Switched to …"; the icon is drawn, so the emoji goes.
     val switched = remember(lines) {
         lines.firstOrNull { !it.startsWith("⚠️") }?.removePrefix("🔄")?.trim()
     }
-    val orange = Color(0xFFFF9500)
-    // [UI-1211-paper-chat] 16dp, the smallest radius the paper language uses.
-    // An 8dp card was the only one on the transcript that did not match the
-    // settings cards or the user bubble.
-    val shape = RoundedCornerShape(16.dp)
+    val terracotta = Color(0xFFC96442)
+    val amber = Color(0xFFD99B52)
+    val copyNotice: () -> Unit = {
+        val cb = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+            as android.content.ClipboardManager
+        cb.setPrimaryClip(android.content.ClipData.newPlainText("error", block.content))
+        android.widget.Toast.makeText(
+            context,
+            context.getString(R.string.image_copied_toast),
+            android.widget.Toast.LENGTH_SHORT,
+        ).show()
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
-            .clip(shape)
-            .background(orange.copy(alpha = 0.08f))
-            .border(0.5.dp, orange.copy(alpha = 0.14f), shape)
-            .combinedClickable(
-                onClick = {},
-                onLongClick = {
-                    val cb = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
-                        as android.content.ClipboardManager
-                    cb.setPrimaryClip(android.content.ClipData.newPlainText("error", block.content))
-                    android.widget.Toast.makeText(
-                        context,
-                        context.getString(R.string.image_copied_toast),
-                        android.widget.Toast.LENGTH_SHORT,
-                    ).show()
-                },
-            )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+            .padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        for (line in reasons) {
-            Text(
-                text = line,
-                fontSize = 10.sp,
-                color = ChatColors.primaryText.copy(alpha = 0.45f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+        if (reasons.isNotEmpty()) {
+            val alertShape = RoundedCornerShape(14.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(alertShape)
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                terracotta.copy(alpha = 0.08f),
+                                amber.copy(alpha = 0.05f),
+                            ),
+                        ),
+                    )
+                    .border(0.75.dp, terracotta.copy(alpha = 0.16f), alertShape)
+                    .combinedClickable(onClick = {}, onLongClick = copyNotice)
+                    .padding(horizontal = 11.dp, vertical = 9.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                reasons.forEach { line ->
+                    val colonIdx = line.indexOf(':').takeIf { it in 1..48 }
+                    val nodeTitle = if (colonIdx != null) line.substring(0, colonIdx).trim() else line
+                    val nodeSub = if (colonIdx != null) line.substring(colonIdx + 1).trim() else null
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(terracotta.copy(alpha = 0.14f)),
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.Unplug,
+                                contentDescription = null,
+                                tint = terracotta,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(1.dp),
+                        ) {
+                            Text(
+                                text = nodeTitle,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF3D2B22),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (!nodeSub.isNullOrEmpty()) {
+                                Text(
+                                    text = nodeSub,
+                                    fontSize = 10.5.sp,
+                                    color = Color(0xFF8F6450),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
         if (!switched.isNullOrEmpty()) {
+            val isAsr = switched.contains("ASR", ignoreCase = true) ||
+                switched.contains("语音")
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color(0xFFEFECE5))
+                    .combinedClickable(onClick = {}, onLongClick = copyNotice)
+                    .padding(start = 5.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
             ) {
-                Icon(
-                    imageVector = AppIcons.Sync,
-                    contentDescription = null,
-                    tint = orange.copy(alpha = 0.8f),
-                    modifier = Modifier.size(11.dp),
-                )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(19.dp)
+                        .shadow(1.dp, CircleShape, clip = false)
+                        .clip(CircleShape)
+                        .background(Color.White),
+                ) {
+                    Icon(
+                        imageVector = if (isAsr) AppIcons.Mic else AppIcons.Sync,
+                        contentDescription = null,
+                        tint = terracotta,
+                        modifier = Modifier.size(11.dp),
+                    )
+                }
                 Text(
                     text = switched,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
-                    color = ChatColors.primaryText.copy(alpha = 0.75f),
+                    color = Color(0xFF4A453D),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
