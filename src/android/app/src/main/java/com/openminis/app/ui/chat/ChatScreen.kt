@@ -7344,26 +7344,41 @@ fun ChatScreen(
                         val seatQuickModels = remember(
                             availableGroups,
                             seatProviderConfig.modelEntries,
+                            seatProviderConfig.instances,
                             selectedGroupId,
                             activeSeatEntryId,
                         ) {
+                            val usableInstIds = seatProviderConfig.instances
+                                .filter { it.isEnabled && providerRepository.hasAnyCredential(it) }
+                                .map { it.id }
+                                .toSet()
+                            val usableEntryIds = seatProviderConfig.modelEntries
+                                .asSequence()
+                                .filter { !it.isHidden && it.providerInstanceId in usableInstIds }
+                                .map { it.id }
+                                .toSet()
                             val list = mutableListOf<QuickModelOption>()
-                            availableGroups.forEach { g ->
-                                list += QuickModelOption(
-                                    id = g.id,
-                                    label = g.name,
-                                    isGroup = true,
-                                    isSelected = selectedGroupId == g.id,
-                                )
-                            }
-                            seatProviderConfig.modelEntries.take(8).forEach { e ->
-                                list += QuickModelOption(
-                                    id = e.id,
-                                    label = e.model.displayName,
-                                    isGroup = false,
-                                    isSelected = selectedGroupId == null && activeSeatEntryId == e.id,
-                                )
-                            }
+                            availableGroups
+                                .filter { g -> g.memberEntryIds.any { it in usableEntryIds } }
+                                .forEach { g ->
+                                    list += QuickModelOption(
+                                        id = g.id,
+                                        label = g.name,
+                                        isGroup = true,
+                                        isSelected = selectedGroupId == g.id,
+                                    )
+                                }
+                            seatProviderConfig.modelEntries
+                                .filter { it.id in usableEntryIds }
+                                .take(8)
+                                .forEach { e ->
+                                    list += QuickModelOption(
+                                        id = e.id,
+                                        label = e.model.displayName,
+                                        isGroup = false,
+                                        isSelected = selectedGroupId == null && activeSeatEntryId == e.id,
+                                    )
+                                }
                             list
                         }
                         val supportsSeatThinking = viewModel.availableThinkingLevels.isNotEmpty() &&

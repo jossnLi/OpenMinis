@@ -287,10 +287,85 @@ internal fun ModelPickerSheet(
     // and the empty-state icon; only the search itself trails it.
     val query = com.openminis.app.ui.components.rememberDebouncedQuery(searchText)
 
-    // Filtered groups — cheap (a handful of groups), stays in composition.
-    val filteredGroups = remember(groups, query) {
-        if (query.isEmpty()) groups
-        else groups.filter { com.openminis.app.ui.components.ModelSearch.score(it.name, query) > 0 }
+    val usableInstanceIds = remember(config, providerRepository) {
+        config.instances
+            .filter { it.isEnabled && providerRepository.hasAnyCredential(it) }
+            .map { it.id }
+            .toSet()
+    }
+    var unreachableInstanceIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    // 对已启用且配置了凭证的实例在后台并发做轻量连通性检查（仅隐藏明确不可达或 401/403 密钥无效的实例）
+    LaunchedEffect(usableInstanceIds, config) {
+        val probeTargets = config.instances.filter { it.id in usableInstanceIds }
+        if (probeTargets.isEmpty()) {
+            unreachableInstanceIds = emptySet()
+            return@LaunchedEffect
+        }
+        val failed = withContext(Dispatchers.IO) {
+            val client = okhttp3.OkHttpClient.Builder()
+                .connectTimeout(4, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(4, java.util.concurrent.TimeUnit.SECONDS)
+                .build()
+            val results = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+            kotlinx.coroutines.coroutineScope {
+                probeTargets.map { instance ->
+                    kotlinx.coroutines.async {
+                        val rawBase = instance.baseURL?.trim()?.trimEnd('/')
+                            ?: when (instance.providerType) {
+                                com.openminis.app.data.model.ProviderType.openAI -> "https://api.openai.com"
+                                com.openminis.app.data.model.ProviderType.anthropic -> "https://api.anthropic.com"
+                                com.openminis.app.data.model.ProviderType.openRouter -> "https://openrouter.ai/api"
+                                com.openminis.app.data.model.ProviderType.xAI -> "https://api.x.ai"
+                                com.openminis.app.data.model.ProviderType.kimiCode -> "https://api.kimi.com/coding"
+                                else -> null
+                            }
+                            ?: return@async
+                        if (!rawBase.startsWith("http")) return@async
+                        val apiKey = providerRepository.usableApiKey(instance)
+                        val probeUrl = if (rawBase.endsWith("/v1") || rawBase.endsWith("/models")) {
+                            if (rawBase.endsWith("/models")) rawBase else "$rawBase/models"
+                        } else {
+                            "$rawBase/v1/models"
+                        }
+                        val reqBuilder = okhttp3.Request.Builder().url(probeUrl).get()
+                        if (!apiKey.isNullOrBlank()) {
+                            reqBuilder.header("Authorization", "Bearer $apiKey")
+                            reqBuilder.header("x-api-key", apiKey)
+                        }
+                        val ok = runCatching {
+                            client.newCall(reqBuilder.build()).execute().use { resp ->
+                                // 401/403 表示密钥无效；DNS/TCP 异常走 catch；其他 HTTP 响应视为端点可达
+                                resp.code != 401 && resp.code != 403
+                            }
+                        }.getOrDefault(false)
+                        if (!ok) results.add(instance.id)
+                    }
+                }.forEach { it.await() }
+            }
+            results.toSet()
+        }
+        unreachableInstanceIds = failed
+    }
+
+    val activeUsableInstanceIds = remember(usableInstanceIds, unreachableInstanceIds) {
+        usableInstanceIds - unreachableInstanceIds
+    }
+    val usableEntryIds = remember(config, activeUsableInstanceIds) {
+        config.modelEntries
+            .asSequence()
+            .filter { !it.isHidden && it.providerInstanceId in activeUsableInstanceIds }
+            .map { it.id }
+            .toSet()
+    }
+
+    // Filtered groups — 仅保留至少包含一个当前可用成员的分组
+    val filteredGroups = remember(groups, query, usableEntryIds) {
+        val availableGroups = groups.filter { group ->
+            group.memberEntryIds.any { it in usableEntryIds }
+        }
+        if (query.isEmpty()) availableGroups
+        else availableGroups.filter { com.openminis.app.ui.components.ModelSearch.score(it.name, query) > 0 }
     }
 
     // [T-picker-recent-models] 「全部 / 最近」作用域。
@@ -316,12 +391,12 @@ internal fun ModelPickerSheet(
     // grouping entries by instance. This used to re-filter the whole entry
     // list once per provider on every keystroke, in composition, and log a
     // line per provider each time.
-    val baseSections = remember(config) {
+    val baseSections = remember(config, activeUsableInstanceIds) {
         val byInstance = config.modelEntries.asSequence()
             .filter { !it.isHidden }
             .groupBy { it.providerInstanceId }
         config.instances
-            .filter { it.isEnabled }
+            .filter { it.id in activeUsableInstanceIds }
             .map { it to (byInstance[it.id] ?: emptyList()) }
             .filter { it.second.isNotEmpty() }
     }
@@ -427,7 +502,7 @@ internal fun ModelPickerSheet(
                 ) {
                     PickerScopePill(
                         label = stringResource(R.string.model_picker_scope_all),
-                        count = config.modelEntries.count { !it.isHidden },
+                        count = baseSections.sumOf { it.second.size },
                         selected = entryScope == PickerEntryScope.ALL,
                         onClick = { entryScope = PickerEntryScope.ALL },
                     )
