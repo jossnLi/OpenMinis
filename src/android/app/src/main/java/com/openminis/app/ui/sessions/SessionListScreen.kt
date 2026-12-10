@@ -182,44 +182,40 @@ private val iconGroups: List<Pair<Int, List<String>>> by lazy {
 
 private fun categoryStyle(category: String?): CategoryStyle {
     return when (category?.lowercase()) {
-        "code"         -> CategoryStyle(AppIcons.Code, Color(0xFFF09A37))
-        // [cat-icons] Writing is a page with a pen on it, not a bare nib. The
-        // nib read as "edit"/"underline" at 21dp and was the very glyph the
-        // row menu uses for "导出纯文本", so the category and the action wore
-        // the same face. PenLine now belongs to that menu item alone.
-        "writing"      -> CategoryStyle(AppIcons.Notes, Color(0xFF3478F6))
-        "research"     -> CategoryStyle(AppIcons.Search, Color(0xFF30B0C7))
-        "analysis"     -> CategoryStyle(AppIcons.BarChart, Color(0xFF5856D6))
-        "creative"     -> CategoryStyle(AppIcons.Palette, Color(0xFFFF2D55))
-        "chat"         -> CategoryStyle(AppIcons.Chat, Color(0xFF34C759))
-        "math"         -> CategoryStyle(AppIcons.Sigma, Color(0xFF9B59B6))
-        "translation"  -> CategoryStyle(AppIcons.Translate, Color(0xFF00BCD4))
-        "health"       -> CategoryStyle(AppIcons.Favorite, Color(0xFFFF3B30))
-        "finance"      -> CategoryStyle(AppIcons.CurrencyYen, Color(0xFF00C7BE))
-        "travel"       -> CategoryStyle(AppIcons.Send, Color(0xFFF09A37))
-        "education"    -> CategoryStyle(AppIcons.BookOpen, Color(0xFF3478F6))
-        "design"       -> CategoryStyle(AppIcons.Dashboard, Color(0xFFE0457B))
-        "productivity" -> CategoryStyle(AppIcons.Speed, Color(0xFFE0A800))
-        "support"      -> CategoryStyle(AppIcons.HelpCircle, Color(0xFFC08552))
-        "other"        -> CategoryStyle(AppIcons.MoreHoriz, Color(0xFFFF8A65))
+        "code"         -> CategoryStyle(AppIcons.Code, Color(0xFFD97736))
+        "writing"      -> CategoryStyle(AppIcons.Notes, Color(0xFF2F6FED))
+        "research"     -> CategoryStyle(AppIcons.Web, Color(0xFF1B98A6))
+        "analysis"     -> CategoryStyle(AppIcons.BarChart, Color(0xFF5B5CE6))
+        "creative"     -> CategoryStyle(AppIcons.Palette, Color(0xFFD64571))
+        "chat"         -> CategoryStyle(AppIcons.Chat, Color(0xFF2E8B57))
+        "math"         -> CategoryStyle(AppIcons.Sigma, Color(0xFF8B5CF6))
+        "translation"  -> CategoryStyle(AppIcons.Translate, Color(0xFF0D9488))
+        "health"       -> CategoryStyle(AppIcons.Favorite, Color(0xFFDC4C46))
+        "finance"      -> CategoryStyle(AppIcons.CurrencyYen, Color(0xFF0F9D8A))
+        "travel"       -> CategoryStyle(AppIcons.Send, Color(0xFFD9822B))
+        "education"    -> CategoryStyle(AppIcons.BookOpen, Color(0xFF3B76E1))
+        "design"       -> CategoryStyle(AppIcons.Dashboard, Color(0xFFC94A78))
+        "productivity" -> CategoryStyle(AppIcons.Speed, Color(0xFFB8860B))
+        "support"      -> CategoryStyle(AppIcons.Chat, Color(0xFF5B6AD0))
+        "other"        -> CategoryStyle(AppIcons.Hub, Color(0xFFC96442))
         // ── wider scenario set ──
-        "image"        -> CategoryStyle(AppIcons.Image, Color(0xFF7B74E4))
-        "video"        -> CategoryStyle(AppIcons.Film, Color(0xFFE5684F))
-        "audio"        -> CategoryStyle(AppIcons.GraphicEq, Color(0xFF12A594))
-        "data"         -> CategoryStyle(AppIcons.Database, Color(0xFF0C7BE8))
-        "automation"   -> CategoryStyle(AppIcons.Workflow, Color(0xFF7C4DFF))
-        "legal"        -> CategoryStyle(AppIcons.Scale, Color(0xFF8E6BC8))
-        "medical"      -> CategoryStyle(AppIcons.MedicalCross, Color(0xFF00897B))
-        "food"         -> CategoryStyle(AppIcons.Utensils, Color(0xFFE9772E))
-        "fitness"      -> CategoryStyle(AppIcons.Dumbbell, Color(0xFF2E9E5B))
-        "shopping"     -> CategoryStyle(AppIcons.ShoppingBag, Color(0xFFC2185B))
-        "home"         -> CategoryStyle(AppIcons.Armchair, Color(0xFFC97C5D))
-        "pet"          -> CategoryStyle(AppIcons.PawPrint, Color(0xFFF4A261))
-        "work"         -> CategoryStyle(AppIcons.Briefcase, Color(0xFF7A6FF0))
-        "mail"         -> CategoryStyle(AppIcons.Email, Color(0xFF1E88E5))
-        "social"       -> CategoryStyle(AppIcons.Groups, Color(0xFF00A0A0))
-        "checklist"    -> CategoryStyle(AppIcons.List, Color(0xFF8E7CC3))
-        else           -> CategoryStyle(AppIcons.Chat, Color(0xFF8E8E93))
+        "image"        -> CategoryStyle(AppIcons.Image, Color(0xFF6E65D8))
+        "video"        -> CategoryStyle(AppIcons.Film, Color(0xFFD9654C))
+        "audio"        -> CategoryStyle(AppIcons.GraphicEq, Color(0xFF129483))
+        "data"         -> CategoryStyle(AppIcons.Database, Color(0xFF1E78D6))
+        "automation"   -> CategoryStyle(AppIcons.Workflow, Color(0xFF744CE0))
+        "legal"        -> CategoryStyle(AppIcons.Scale, Color(0xFF7D62B8))
+        "medical"      -> CategoryStyle(AppIcons.MedicalCross, Color(0xFF0D8576))
+        "food"         -> CategoryStyle(AppIcons.Utensils, Color(0xFFD9722E))
+        "fitness"      -> CategoryStyle(AppIcons.Dumbbell, Color(0xFF2E8E57))
+        "shopping"     -> CategoryStyle(AppIcons.ShoppingBag, Color(0xFFB8326A))
+        "home"         -> CategoryStyle(AppIcons.Armchair, Color(0xFFB86E52))
+        "pet"          -> CategoryStyle(AppIcons.PawPrint, Color(0xFFD98B48))
+        "work"         -> CategoryStyle(AppIcons.Briefcase, Color(0xFF685EE0))
+        "mail"         -> CategoryStyle(AppIcons.Email, Color(0xFF2B7DE9))
+        "social"       -> CategoryStyle(AppIcons.Groups, Color(0xFF0E9090))
+        "checklist"    -> CategoryStyle(AppIcons.List, Color(0xFF7C6CB8))
+        else           -> CategoryStyle(AppIcons.Chat, Color(0xFF78736A))
     }
 }
 
@@ -3380,27 +3376,26 @@ private fun SessionRow(
         val badgeHead = badgeMap[session.id]?.firstOrNull()
         val unreadIds by com.openminis.app.service.SessionUnreadStore.ids.collectAsState()
         Box(
-            modifier = Modifier.size(28.dp),
+            modifier = Modifier.size(36.dp),
         ) {
-            // [T-mainflow-p1] Bare glyph, no 18%-tinted circle behind it: the
-            // category icon sits directly on the row surface in its semantic
-            // colour. The 44dp slot is kept so titles stay on one left column
-            // and the row height does not shift.
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(style.color.copy(alpha = 0.11f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = style.icon,
                     contentDescription = null,
                     tint = style.color,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
             if (isActive) {
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(36.dp)
                         .align(Alignment.Center),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -4363,16 +4358,25 @@ private fun CategoryCell(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
+        val catStyle = categoryStyle(category.lowercase())
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Icon(
-                imageVector = categoryStyle(category.lowercase()).icon,
-                contentDescription = null,
-                tint = if (selected) ink else ink.copy(alpha = 0.66f),
-                modifier = Modifier.size(21.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(catStyle.color.copy(alpha = if (selected) 0.16f else 0.10f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = catStyle.icon,
+                    contentDescription = null,
+                    tint = if (selected) catStyle.color else catStyle.color.copy(alpha = 0.82f),
+                    modifier = Modifier.size(17.dp),
+                )
+            }
             Spacer(Modifier.height(6.dp))
             Text(
                 text = categoryLabel(category),
