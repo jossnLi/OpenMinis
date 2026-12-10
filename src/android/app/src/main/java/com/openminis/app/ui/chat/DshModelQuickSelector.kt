@@ -300,18 +300,24 @@ internal fun DshModelSeatButton(
                 popupPositionProvider = aboveComposerProvider,
                 properties = PopupProperties(focusable = false),
             ) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = ChatColors.inputBg,
-                    shadowElevation = 10.dp,
-                    border = BorderStroke(0.75.dp, previewColor.copy(alpha = 0.35f)),
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp),
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .width(236.dp)
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = ChatColors.inputBg,
+                        shadowElevation = 10.dp,
+                        border = BorderStroke(0.75.dp, previewColor.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -336,6 +342,7 @@ internal fun DshModelSeatButton(
                             externalFraction = dragFraction,
                             onSelectLevel = onSelectThinkingLevel,
                         )
+                        }
                     }
                 }
             }
@@ -410,17 +417,23 @@ internal fun DshModelSeatButton(
                 onDismissRequest = { showMenu = false },
                 properties = PopupProperties(focusable = true),
             ) {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = ChatColors.inputBg,
-                    shadowElevation = 14.dp,
-                    border = BorderStroke(0.75.dp, borderGlowColor),
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp),
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .width(284.dp)
-                            .padding(vertical = 4.dp),
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = ChatColors.inputBg,
+                        shadowElevation = 14.dp,
+                        border = BorderStroke(0.75.dp, borderGlowColor),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                        ) {
                         // Row 1: Model selector
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -496,6 +509,7 @@ internal fun DshModelSeatButton(
                                     onSelectLevel = onSelectThinkingLevel,
                                 )
                             }
+                        }
                         }
                     }
                 }
