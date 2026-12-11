@@ -1,5 +1,8 @@
 package com.openminis.app.ui.chat
 
+import androidx.compose.ui.graphics.Color
+import com.openminis.app.ui.theme.ios26LiquidGlass
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -68,10 +71,22 @@ fun OffloadPermissionDialog() {
         },
         properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = true),
     ) {
+        val liquidGlass = com.openminis.app.ui.theme.rememberLiquidGlassConfig()
+        val glassShape = RoundedCornerShape(if (liquidGlass.enabled) 26.dp else 22.dp)
         Surface(
-            shape = shape,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            shadowElevation = 14.dp,
+            shape = glassShape,
+            color = if (liquidGlass.enabled) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow,
+            shadowElevation = if (liquidGlass.enabled) 0.dp else 14.dp,
+            modifier = if (liquidGlass.enabled) {
+                Modifier.ios26LiquidGlass(
+                    shape = glassShape,
+                    style = liquidGlass.style,
+                    elevation = 14.dp,
+                    cornerRadiusHint = 26.dp,
+                )
+            } else {
+                Modifier
+            },
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(22.dp)) {
                 Text(

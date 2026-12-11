@@ -31,6 +31,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.openminis.app.R
 import com.openminis.app.ui.components.MinisTextButton
 import com.openminis.app.ui.theme.AppIcons
+import com.openminis.app.ui.theme.ios26LiquidGlass
+import com.openminis.app.ui.theme.rememberLiquidGlassConfig
 
 /**
  * App-wide confirmation dialog.
@@ -81,10 +83,22 @@ fun MinisAlertDialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = true),
     ) {
+        val liquidGlass = rememberLiquidGlassConfig()
+        val dialogShape = RoundedCornerShape(if (liquidGlass.enabled) 26.dp else 22.dp)
         Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            shadowElevation = 14.dp,
+            shape = dialogShape,
+            color = if (liquidGlass.enabled) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow,
+            shadowElevation = if (liquidGlass.enabled) 0.dp else 14.dp,
+            modifier = if (liquidGlass.enabled) {
+                Modifier.ios26LiquidGlass(
+                    shape = dialogShape,
+                    style = liquidGlass.style,
+                    elevation = 14.dp,
+                    cornerRadiusHint = 26.dp,
+                )
+            } else {
+                Modifier
+            },
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 if (isDestructive) {

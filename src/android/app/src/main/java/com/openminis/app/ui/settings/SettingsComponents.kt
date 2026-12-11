@@ -1,6 +1,7 @@
 package com.openminis.app.ui.settings
 
 import com.openminis.app.ui.theme.AppIcons
+import com.openminis.app.ui.theme.GlobalWallpaperStore
 import androidx.compose.foundation.background
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.border
@@ -38,6 +39,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -92,6 +94,9 @@ fun SettingsScaffold(
     bottomBar: @Composable (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(Unit) { GlobalWallpaperStore.ensureLoaded(context) }
+    val wallpaperConfig by GlobalWallpaperStore.config.collectAsState()
     Scaffold(
         topBar = {
             SettingsTopBar(
@@ -105,7 +110,7 @@ fun SettingsScaffold(
         },
         floatingActionButton = { floatingActionButton?.invoke() },
         bottomBar = { bottomBar?.invoke() },
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = if (wallpaperConfig.isActive) Color.Transparent else MaterialTheme.colorScheme.background,
     ) { padding ->
         // T183: imePadding() shrinks the scroll container by the IME's height
         // while the keyboard is up, so Modifier.bringIntoView() has a meaningful
@@ -141,7 +146,10 @@ private fun SettingsTopBar(
     @Suppress("UNUSED_PARAMETER") centerTitle: Boolean,
     titleContent: (@Composable () -> Unit)?,
 ) {
-    Surface(color = MaterialTheme.colorScheme.background) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(Unit) { GlobalWallpaperStore.ensureLoaded(ctx) }
+    val wpConfig by GlobalWallpaperStore.config.collectAsState()
+    Surface(color = if (wpConfig.isActive) Color.Transparent else MaterialTheme.colorScheme.background) {
         Column(Modifier.statusBarsPadding()) {
             // [T-topbar-unify] Same geometry as MinisTopBar: 56dp tall, symmetric
             // side slots, title dead-centre. Settings used to left-align a 21sp

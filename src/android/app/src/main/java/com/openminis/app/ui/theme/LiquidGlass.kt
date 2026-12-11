@@ -3,10 +3,26 @@ package com.openminis.app.ui.theme
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
@@ -213,4 +229,77 @@ fun Modifier.ios26LiquidGlassBar(
                 strokeWidth = 1.dp.toPx(),
             )
         }
+}
+
+@Composable
+fun rememberLiquidGlassConfig(): LiquidGlassConfig {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { LiquidGlassStore.ensureLoaded(context) }
+    val config by LiquidGlassStore.config.collectAsState()
+    return config
+}
+
+/**
+ * 全局统一液态玻璃底部抽屉：
+ * - 开启 Liquid Glass 时呈现悬浮 28dp 圆角玻璃卡片 + 光学折射描边 + 透射底色
+ * - 关闭时自动回退标准 Material3 底部抽屉样式
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MinisModalBottomSheet(
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    fallbackContainerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    dragHandle: (@Composable () -> Unit)? = { BottomSheetDefaults.DragHandle() },
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val liquidGlass = rememberLiquidGlassConfig()
+    if (liquidGlass.enabled) {
+        val glassShape = RoundedCornerShape(28.dp)
+        ModalBottomSheet(
+            onDismissRequest = onDismissRequest,
+            modifier = modifier,
+            sheetState = sheetState,
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            tonalElevation = 0.dp,
+            dragHandle = null,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 10.dp, vertical = 10.dp)
+                    .ios26LiquidGlass(
+                        shape = glassShape,
+                        style = liquidGlass.style,
+                        elevation = 12.dp,
+                        cornerRadiusHint = 28.dp,
+                    ),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    if (dragHandle != null) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = androidx.compose.ui.Alignment.Center,
+                        ) {
+                            dragHandle()
+                        }
+                    }
+                    content()
+                }
+            }
+        }
+    } else {
+        ModalBottomSheet(
+            onDismissRequest = onDismissRequest,
+            modifier = modifier,
+            sheetState = sheetState,
+            containerColor = fallbackContainerColor,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            dragHandle = dragHandle,
+            content = content,
+        )
+    }
 }

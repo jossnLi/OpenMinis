@@ -63,7 +63,7 @@ fun BrowserDownloadsSheet(
     // actually looked at the panel.
     LaunchedEffect(Unit) { tabPool.markDownloadsSeen() }
 
-    ModalBottomSheet(
+    com.openminis.app.ui.theme.MinisModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
     ) {

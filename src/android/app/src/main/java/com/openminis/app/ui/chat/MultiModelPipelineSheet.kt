@@ -187,10 +187,10 @@ internal fun MultiModelPipelineSheet(
         list
     }
 
-    ModalBottomSheet(
+    com.openminis.app.ui.theme.MinisModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = SheetPaper,
+        fallbackContainerColor = SheetPaper,
         dragHandle = {
             Box(
                 modifier = Modifier

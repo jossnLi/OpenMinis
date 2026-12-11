@@ -60,7 +60,7 @@ fun BrowserHistorySheet(
         else mapOf("Results" to historyStore.search(searchQuery))
     }
 
-    ModalBottomSheet(
+    com.openminis.app.ui.theme.MinisModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
     ) {

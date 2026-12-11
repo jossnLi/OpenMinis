@@ -2921,8 +2921,11 @@ fun ChatScreen(
         // map (which is last-writer-wins across sessions).
         LocalMarkdownSessionId provides sessionId,
     ) {
+    val wallpaperCtx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { com.openminis.app.ui.theme.GlobalWallpaperStore.ensureLoaded(wallpaperCtx) }
+    val wallpaperConfig by com.openminis.app.ui.theme.GlobalWallpaperStore.config.collectAsState()
     Scaffold(
-        containerColor = ChatColors.background,
+        containerColor = if (wallpaperConfig.isActive) Color.Transparent else ChatColors.background,
         contentWindowInsets = WindowInsets(0),
         // [T-port-sched-pill] The top bar slot is the app bar plus, below it,
         // the scheduled-task pill, so the list (padded by the Scaffold) starts
@@ -7254,10 +7257,9 @@ fun ChatScreen(
                             // shape the design uses and the shape thumbs expect
                             // when the plus sits at the bottom edge.
                             if (showAttachMenu) {
-                                ModalBottomSheet(
+                                com.openminis.app.ui.theme.MinisModalBottomSheet(
                                     onDismissRequest = { showAttachMenu = false },
-                                    containerColor = ChatColors.background,
-                                    shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+                                    fallbackContainerColor = ChatColors.background,
                                 ) {
                                     Column(
                                         modifier = Modifier

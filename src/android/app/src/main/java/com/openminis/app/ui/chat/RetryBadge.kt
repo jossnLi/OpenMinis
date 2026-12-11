@@ -134,7 +134,7 @@ internal fun RetryLogSheet(records: List<RetryRecord>, onDismiss: () -> Unit) {
     val timeFormat = androidx.compose.runtime.remember {
         java.text.DateFormat.getTimeInstance(java.text.DateFormat.MEDIUM)
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    com.openminis.app.ui.theme.MinisModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
             Text(stringResource(R.string.retry_sheet_title), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))

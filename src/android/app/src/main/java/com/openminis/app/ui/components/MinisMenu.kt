@@ -44,6 +44,8 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.openminis.app.ui.theme.ChatColors
+import com.openminis.app.ui.theme.ios26LiquidGlass
+import com.openminis.app.ui.theme.rememberLiquidGlassConfig
 
 /**
  * App-wide popup menu with a unified look: softer rounded corners, a lifted
@@ -165,6 +167,7 @@ fun MinisMenu(
                 ) + fadeIn(animationSpec = tween(200)),
                 exit = scaleOut(animationSpec = tween(120)) + fadeOut(animationSpec = tween(120)),
             ) {
+                val liquidGlass = rememberLiquidGlassConfig()
                 Surface(
                     // [T-android-minis-menu-width] Size to the CONTENT's intrinsic
                     // width (the widest menu item), then clamp to [minWidth, 280dp].
@@ -177,14 +180,27 @@ fun MinisMenu(
                     modifier = modifier
                         .width(IntrinsicSize.Max)
                         .widthIn(min = minWidth, max = 280.dp)
-                        .heightIn(max = maxMenuHeight),
+                        .heightIn(max = maxMenuHeight)
+                        .then(
+                            if (liquidGlass.enabled) {
+                                Modifier.ios26LiquidGlass(
+                                    shape = shape,
+                                    style = liquidGlass.style,
+                                    elevation = shadowElevation.coerceAtMost(MinisMenuPosition.MAX_POPUP_SHADOW_ELEVATION),
+                                    cornerRadiusHint = 20.dp,
+                                )
+                            } else {
+                                Modifier
+                            },
+                        ),
                     shape = shape,
-                    color = containerColor,
-                    tonalElevation = tonalElevation,
+                    color = if (liquidGlass.enabled) Color.Transparent else containerColor,
+                    tonalElevation = if (liquidGlass.enabled) 0.dp else tonalElevation,
                     // Never past the Popup window's 8dp shadow reserve (see the
                     // shadowElevation parameter): anything larger is clipped.
-                    shadowElevation = shadowElevation.coerceAtMost(MinisMenuPosition.MAX_POPUP_SHADOW_ELEVATION),
-                    border = border,
+                    shadowElevation = if (liquidGlass.enabled) 0.dp
+                    else shadowElevation.coerceAtMost(MinisMenuPosition.MAX_POPUP_SHADOW_ELEVATION),
+                    border = if (liquidGlass.enabled) null else border,
                 ) {
                     // Mirrors DropdownMenu's content layout: a vertically-scrollable
                     // Column inside the surface (scrollState preserved from the old

@@ -130,7 +130,7 @@ fun BrowserSettingsSheet(
         value = withContext(Dispatchers.IO) { SiteCookieCleaner.loadSection(cookieHistory.uniqueDomains()) }
     }
 
-    ModalBottomSheet(
+    com.openminis.app.ui.theme.MinisModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
     ) {

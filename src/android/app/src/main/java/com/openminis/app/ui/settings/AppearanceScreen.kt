@@ -2,11 +2,21 @@ package com.openminis.app.ui.settings
 
 import com.openminis.app.ui.chat.ThinkingShimmerCard
 import com.openminis.app.ui.theme.AppIcons
+import com.openminis.app.ui.theme.GlobalWallpaperBackdrop
+import com.openminis.app.ui.theme.GlobalWallpaperStore
 import com.openminis.app.ui.theme.LiquidGlassStore
 import com.openminis.app.ui.theme.LiquidGlassStyle
 import com.openminis.app.ui.theme.TypingIndicatorStyle
 import com.openminis.app.ui.theme.TypingIndicatorStyleStore
+import com.openminis.app.ui.theme.WallpaperPreset
+import com.openminis.app.ui.theme.WallpaperArtworkLayer
 import com.openminis.app.ui.theme.ios26LiquidGlass
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.openminis.app.R
 import com.openminis.app.data.repository.AppIconRepository
 
@@ -32,6 +42,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
@@ -301,9 +312,21 @@ fun AppearanceScreen(
     LaunchedEffect(Unit) {
         LiquidGlassStore.ensureLoaded(context)
         TypingIndicatorStyleStore.ensureLoaded(context)
+        GlobalWallpaperStore.ensureLoaded(context)
     }
     val liquidGlassConfig by LiquidGlassStore.config.collectAsState()
     val typingIndicatorStyle by TypingIndicatorStyleStore.style.collectAsState()
+    val wallpaperConfig by GlobalWallpaperStore.config.collectAsState()
+    val wallpaperScope = rememberCoroutineScope()
+    val wallpaperPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri != null) {
+            wallpaperScope.launch {
+                GlobalWallpaperStore.saveCustomImage(context, uri)
+            }
+        }
+    }
 
     var themeMode by remember { mutableIntStateOf(prefs.getInt(KEY_THEME_MODE, 0)) }
     var launchSession by remember { mutableIntStateOf(prefs.getInt(KEY_LAUNCH_SESSION, 0)) }
@@ -548,6 +571,297 @@ fun AppearanceScreen(
                     TypingIndicatorStyleStore.setStyle(context, TypingIndicatorStyle.fromCode(idx))
                 },
             )
+        }
+
+        // -- Global Wallpaper --
+        SettingsSection(
+            header = "全局背景壁纸",
+            footer = "开启后将为聊天页、会话列表与设置页统一透出背景壁纸，并与液态玻璃材质联动。",
+        ) {
+            // 实时三层透射预览舞台
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+                    .height(136.dp)
+                    .clip(RoundedCornerShape(17.dp))
+                    .border(
+                        0.75.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                        RoundedCornerShape(17.dp),
+                    ),
+            ) {
+                GlobalWallpaperBackdrop(
+                    overrideConfig = wallpaperConfig,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.End)
+                            .clip(RoundedCornerShape(14.dp, 14.dp, 4.dp, 14.dp))
+                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            text = "帮我整理一份架构对比",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.Start)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.58f))
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            text = if (wallpaperConfig.isActive) "已应用 · ${wallpaperConfig.preset.labelZh}" else "经典纸感 · 未开启壁纸",
+                            fontSize = 10.5.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    val stageGlassModifier = if (liquidGlassConfig.enabled) {
+                        Modifier
+                            .fillMaxWidth()
+                            .ios26LiquidGlass(
+                                shape = RoundedCornerShape(999.dp),
+                                style = liquidGlassConfig.style,
+                                elevation = 4.dp,
+                                cornerRadiusHint = 999.dp,
+                            )
+                    } else {
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.88f))
+                    }
+                    Row(
+                        modifier = stageGlassModifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "液态玻璃悬浮栏透射效果",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                        )
+                        Text(
+                            text = if (wallpaperConfig.isActive) "恢复默认" else "预览",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFFC85A32),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable(enabled = wallpaperConfig.isActive) {
+                                    GlobalWallpaperStore.resetDefaults(context)
+                                }
+                                .padding(horizontal = 4.dp, vertical = 1.dp),
+                        )
+                    }
+                }
+            }
+
+            // 5 格紧凑壁纸画廊
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+                WallpaperPreset.entries.forEach { preset ->
+                    val isSelected = wallpaperConfig.preset == preset
+                    val hasCustom = !wallpaperConfig.customImagePath.isNullOrBlank()
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                if (preset == WallpaperPreset.CUSTOM) {
+                                    wallpaperPickerLauncher.launch("image/*")
+                                } else {
+                                    GlobalWallpaperStore.setPreset(context, preset)
+                                }
+                            }
+                            .padding(vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(58.dp)
+                                .clip(RoundedCornerShape(13.dp))
+                                .border(
+                                    width = if (isSelected) 2.dp else 1.dp,
+                                    color = if (isSelected) Color(0xFFC85A32)
+                                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                                    shape = RoundedCornerShape(13.dp),
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            when (preset) {
+                                WallpaperPreset.NONE -> {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = AppIcons.Cancel,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                                WallpaperPreset.CUSTOM -> {
+                                    if (hasCustom) {
+                                        WallpaperArtworkLayer(
+                                            preset = WallpaperPreset.CUSTOM,
+                                            customImagePath = wallpaperConfig.customImagePath,
+                                            isDark = isDarkTheme,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    } else {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                imageVector = AppIcons.AddPhotoAlternate,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                                else -> {
+                                    WallpaperArtworkLayer(
+                                        preset = preset,
+                                        customImagePath = null,
+                                        isDark = isDarkTheme,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+                            }
+                            if (isSelected) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(4.dp)
+                                        .size(16.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFC85A32)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = AppIcons.Check,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(10.dp),
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = preset.labelZh,
+                            fontSize = 10.5.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (isSelected) Color(0xFFC85A32) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+
+            if (wallpaperConfig.isActive) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "背景模糊度",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "${wallpaperConfig.blurDp} dp",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFC85A32),
+                        )
+                    }
+                    Slider(
+                        value = wallpaperConfig.blurDp.toFloat(),
+                        onValueChange = { GlobalWallpaperStore.setBlurDp(context, it.toInt()) },
+                        valueRange = 0f..24f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = Color(0xFFC85A32),
+                            activeTrackColor = Color(0xFFC85A32),
+                        ),
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "可读性遮罩浓度",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "${(wallpaperConfig.overlayAlpha * 100).toInt()}%",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFC85A32),
+                        )
+                    }
+                    Slider(
+                        value = wallpaperConfig.overlayAlpha,
+                        onValueChange = { GlobalWallpaperStore.setOverlayAlpha(context, it) },
+                        valueRange = 0f..0.80f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = Color(0xFFC85A32),
+                            activeTrackColor = Color(0xFFC85A32),
+                        ),
+                    )
+                }
+
+                SettingsSwitchRow(
+                    title = "深色模式自适应压暗",
+                    checked = wallpaperConfig.darkDimEnabled,
+                    onCheckedChange = { GlobalWallpaperStore.setDarkDimEnabled(context, it) },
+                    icon = AppIcons.DarkMode,
+                    iconColor = inkIcon,
+                    showDivider = false,
+                )
+            }
         }
 
         // -- Launch Session --
@@ -1164,9 +1478,9 @@ private fun LanguagePickerSheet(
         name.contains(query, ignoreCase = true) || option.code.contains(query, ignoreCase = true)
     }
 
-    ModalBottomSheet(
+    com.openminis.app.ui.theme.MinisModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
+        fallbackContainerColor = MaterialTheme.colorScheme.surface,
         dragHandle = null,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {

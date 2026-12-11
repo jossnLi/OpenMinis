@@ -1,5 +1,8 @@
 package com.openminis.app.ui.chat
 
+import androidx.compose.ui.graphics.Color
+import com.openminis.app.ui.theme.ios26LiquidGlass
+
 import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -462,10 +465,22 @@ private fun PastedTextPreviewDialog(
     onDismiss: () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss) {
+        val liquidGlass = com.openminis.app.ui.theme.rememberLiquidGlassConfig()
+        val glassShape = RoundedCornerShape(if (liquidGlass.enabled) 24.dp else 16.dp)
         Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
+            shape = glassShape,
+            color = if (liquidGlass.enabled) Color.Transparent else MaterialTheme.colorScheme.surface,
+            tonalElevation = if (liquidGlass.enabled) 0.dp else 6.dp,
+            modifier = if (liquidGlass.enabled) {
+                Modifier.ios26LiquidGlass(
+                    shape = glassShape,
+                    style = liquidGlass.style,
+                    elevation = 12.dp,
+                    cornerRadiusHint = 24.dp,
+                )
+            } else {
+                Modifier
+            },
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Text(

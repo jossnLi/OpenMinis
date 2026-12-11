@@ -985,12 +985,17 @@ fun SessionListScreen(
     val scheduledBadgeCount = com.openminis.app.scheduled.ScheduledTaskStore
         .homeBadgeCount(scheduledTaskCount, showScheduledBadge)
 
+    val wallpaperCtx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { com.openminis.app.ui.theme.GlobalWallpaperStore.ensureLoaded(wallpaperCtx) }
+    val wallpaperConfig by com.openminis.app.ui.theme.GlobalWallpaperStore.config.collectAsState()
+
     Scaffold(
+        containerColor = if (wallpaperConfig.isActive) Color.Transparent else MaterialTheme.colorScheme.background,
         topBar = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.background)
+                    .background(if (wallpaperConfig.isActive) Color.Transparent else MaterialTheme.colorScheme.background)
                     .statusBarsPadding(),
             ) {
                 if (isSelecting) {
@@ -4024,10 +4029,10 @@ internal fun SessionEditSheet(
     }
 
     if (showingPicker) {
-        ModalBottomSheet(
+        com.openminis.app.ui.theme.MinisModalBottomSheet(
             onDismissRequest = { showingPicker = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            fallbackContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ) {
             CategoryPickerSheet(
                 selected = selectedCategory,
@@ -4041,10 +4046,10 @@ internal fun SessionEditSheet(
         return
     }
 
-    ModalBottomSheet(
+    com.openminis.app.ui.theme.MinisModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        fallbackContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
             modifier = Modifier

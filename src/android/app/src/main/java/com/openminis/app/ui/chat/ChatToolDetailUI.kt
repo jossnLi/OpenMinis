@@ -1,5 +1,7 @@
 package com.openminis.app.ui.chat
 
+import com.openminis.app.ui.theme.ios26LiquidGlass
+
 // [T-android-split-chat] Tool-detail sheet + reveal/editor helpers extracted
 // verbatim from ChatScreen.kt: ToolDetailSheet, extractShellCommand,
 // extractPartialJsonString, chunkToolOutput, initialRevealChunks,
@@ -250,6 +252,9 @@ internal fun ToolDetailSheet(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        val liquidGlass = com.openminis.app.ui.theme.rememberLiquidGlassConfig()
+        val cardRadius = if (liquidGlass.enabled) 26.dp else 16.dp
+        val cardShape = RoundedCornerShape(cardRadius)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -257,15 +262,24 @@ internal fun ToolDetailSheet(
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(horizontal = 10.dp)
-                // [UI-1211-paper-chat] Paper panel: page colour, 16dp corners —
-                // the same corner every card in the app uses — and one hairline
-                // instead of a raised card floating on an unknown backdrop.
-                .clip(RoundedCornerShape(16.dp))
-                .background(ChatColors.background)
-                .border(
-                    0.5.dp,
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                    RoundedCornerShape(16.dp),
+                .then(
+                    if (liquidGlass.enabled) {
+                        Modifier.ios26LiquidGlass(
+                            shape = cardShape,
+                            style = liquidGlass.style,
+                            elevation = 14.dp,
+                            cornerRadiusHint = cardRadius,
+                        )
+                    } else {
+                        Modifier
+                            .clip(cardShape)
+                            .background(ChatColors.background)
+                            .border(
+                                0.5.dp,
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                                cardShape,
+                            )
+                    },
                 ),
         ) {
             // [T-mainflow-p4-header] Document-style header: close at the start,
