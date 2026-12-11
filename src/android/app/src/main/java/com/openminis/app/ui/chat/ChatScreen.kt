@@ -3569,7 +3569,8 @@ fun ChatScreen(
                 .imePadding()
                 .onGloballyPositioned { chatPaneWidthPx = it.size.width },
         ) {
-        Column(
+        var bottomDockHeightPx by remember { mutableStateOf(0) }
+        Box(
             modifier = Modifier.fillMaxSize(),
         ) {
             // Dismiss keyboard when the USER scrolls the messages. Gated on
@@ -3599,9 +3600,9 @@ fun ChatScreen(
                 }
             }
 
-            // Messages + scroll-to-bottom button
+            // Messages + scroll-to-bottom button (full-bleed so content passes beneath floating dock)
             var attachedToolBlocks by remember { mutableStateOf<List<AssistantBlock>>(emptyList()) }
-            Box(modifier = Modifier.weight(1f)) {
+            Box(modifier = Modifier.fillMaxSize()) {
                 var toolBarHeightPx by remember { mutableStateOf(0) }
                 // [T-p2-agent-callback] Synthetic delegate block behind a tapped
                 // callback card; hosted at this stable scope so the sheet survives
@@ -3723,10 +3724,13 @@ fun ChatScreen(
                 // is fed from, so the reserve and the bar change in the same
                 // frame; a toggle
                 // re-pins through LaunchedEffect(bottomReserve) below.
+                val bottomDockHeightDp = if (bottomDockHeightPx > 0) {
+                    with(LocalDensity.current) { bottomDockHeightPx.toDp() }
+                } else 104.dp
                 val bottomReserve =
-                    if (hasFloatingTools) {
-                        FloatingToolBarMetrics.visibleTop(toolPreviewEnabled) + FloatingToolBarMetrics.ROW_GAP
-                    } else 20.dp
+                    bottomDockHeightDp + if (hasFloatingTools && toolPreviewEnabled) {
+                        FloatingToolBarMetrics.THUMBNAIL_HEIGHT - FloatingToolBarMetrics.BAR_HEIGHT + FloatingToolBarMetrics.ROW_GAP
+                    } else 8.dp
                 // [T-android-reserve-anchor] The reserve is the reversed list's
                 // bottom contentPadding, which sits BEFORE every item: when it
                 // grows (the floating tool bar appears with a turn's first
@@ -6142,7 +6146,12 @@ fun ChatScreen(
                 // composer Column so the gesture + overlay live in the same
                 // coordinate space without disturbing the bar's own layout.
                 Box(modifier = Modifier
+                    .align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    .onGloballyPositioned { coords ->
+                        val h = coords.size.height
+                        if (h > 0 && h != bottomDockHeightPx) bottomDockHeightPx = h
+                    }
                     .pointerInput(Unit) {
                         val slop = viewConfiguration.touchSlop
                         awaitEachGesture {
