@@ -3,7 +3,9 @@ package com.openminis.app.ui.settings.backup
 import com.openminis.app.ui.theme.AppIcons
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -29,9 +31,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -49,9 +53,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.openminis.app.data.DeviceIdentity
 import com.openminis.app.ui.settings.SettingsSwitch
@@ -332,6 +338,113 @@ private fun BackupTab(
     // Footer changes with the Max Per-File Size selection, but only when a
     // file-carrying category is selected — otherwise the cap is meaningless
     // (mirrors iOS BackupSettingsView).
+    val enabledDestCount = destinations.count { it.enabled }
+    val latestRecord = historyRecords.firstOrNull()
+    val latestTimeLabel = latestRecord?.let { "最近备份 · ${formatTimestamp(it.startedAt)}" }
+        ?: "尚未创建备份"
+    val cats = BackupCategory.backupable
+
+    // -- 顶部状态概览英雄卡（无锁无盾牌，使用圆形对勾） --
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFF2E6F4E).copy(alpha = 0.11f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Check,
+                            contentDescription = null,
+                            tint = Color(0xFF2E6F4E),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = latestTimeLabel,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = if (enabledDestCount > 0) "已启用 $enabledDestCount 个存储目标"
+                            else "可导出至本机或远程存储目标",
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(
+                            if (latestRecord != null) Color(0xFF2E6F4E).copy(alpha = 0.11f)
+                            else Color(0xFFC85A32).copy(alpha = 0.11f),
+                        )
+                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = if (latestRecord != null) "已保护" else "待备份",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (latestRecord != null) Color(0xFF2E6F4E) else Color(0xFFC85A32),
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                BackupMetricTile(
+                    value = "${selected.size} / ${cats.size} 项",
+                    label = "备份范围",
+                    modifier = Modifier.weight(1f),
+                )
+                BackupMetricTile(
+                    value = if (encrypt) "AES-256" else "未加密",
+                    label = "加密状态",
+                    modifier = Modifier.weight(1f),
+                )
+                BackupMetricTile(
+                    value = "$enabledDestCount 个目标",
+                    label = "同步目标",
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+
+    // -- 2 列备份内容网格卡 --
     val includeFooter = when {
         !hasFileTree -> stringResource(R.string.backup_include_footer)
         maxFileSizeMB == MAX_FILE_NO_FILES ->
@@ -340,29 +453,149 @@ private fun BackupTab(
             stringResource(R.string.backup_file_footer_limited, maxFileSizeMB)
         else -> stringResource(R.string.backup_file_footer_unlimited)
     }
-    SettingsSection(
-        header = stringResource(R.string.backup_section_include),
-        footer = includeFooter,
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        val cats = BackupCategory.backupable
-        cats.forEachIndexed { i, cat ->
-            CategorySwitchRow(
-                title = stringResource(categoryNameRes(cat)),
-                icon = categoryIcon(cat),
-                checked = cat in selected,
-                onCheckedChange = { vm.toggleCategory(cat, it) },
-                enabled = !running,
-                showDivider = i < cats.lastIndex || hasFileTree,
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.backup_section_include),
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            val allSelected = cats.all { it in selected }
+            Text(
+                text = if (allSelected) "清空" else "全选",
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFFC85A32),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(enabled = !running) {
+                        cats.forEach { cat -> vm.toggleCategory(cat, !allSelected) }
+                    }
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
             )
         }
-        // Max Per-File Size picker — only when a file-carrying category is on.
+
+        cats.chunked(2).forEach { pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                pair.forEach { cat ->
+                    val isChecked = cat in selected
+                    val accent = Color(0xFFC85A32)
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            width = if (isChecked) 1.5.dp else 1.dp,
+                            color = if (isChecked) accent.copy(alpha = 0.45f)
+                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable(enabled = !running) { vm.toggleCategory(cat, !isChecked) },
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(30.dp)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(
+                                            if (isChecked) accent.copy(alpha = 0.12f)
+                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = categoryIcon(cat),
+                                        contentDescription = null,
+                                        tint = if (isChecked) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isChecked) accent else Color.Transparent)
+                                        .border(
+                                            width = 1.5.dp,
+                                            color = if (isChecked) accent
+                                            else MaterialTheme.colorScheme.outlineVariant,
+                                            shape = CircleShape,
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (isChecked) {
+                                        Icon(
+                                            imageVector = AppIcons.Check,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(11.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                text = stringResource(categoryNameRes(cat)),
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                if (pair.size == 1) {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+
         if (hasFileTree) {
-            MaxFileSizeRow(
-                current = maxFileSizeMB,
-                enabled = !running,
-                onSelect = { vm.setMaxFileSizeMB(it) },
-            )
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                MaxFileSizeRow(
+                    current = maxFileSizeMB,
+                    enabled = !running,
+                    onSelect = { vm.setMaxFileSizeMB(it) },
+                )
+            }
         }
+
+        Text(
+            text = includeFooter,
+            fontSize = 11.5.sp,
+            lineHeight = 16.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
     }
 
     // -- Encryption --
@@ -386,7 +619,7 @@ private fun BackupTab(
     ) {
         CategorySwitchRow(
             title = stringResource(R.string.backup_encrypt_backup),
-            icon = AppIcons.Lock,
+            icon = AppIcons.MoreHoriz,
             checked = encrypt,
             onCheckedChange = { vm.setEncrypt(it) },
             enabled = !running,
@@ -509,9 +742,15 @@ private fun BackupTab(
                     contentColor = MaterialTheme.colorScheme.onError,
                 )
             } else {
-                androidx.compose.material3.ButtonDefaults.buttonColors()
+                androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFC85A32),
+                    contentColor = Color.White,
+                )
             },
-            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(999.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp),
         ) {
             // Stop is the destructive counterpart, so it gets the stop glyph
             // on the red container rather than the same cloud-upload icon in a
@@ -987,6 +1226,66 @@ private fun RestoreTab(
         // covered, and better, by "Choose Backup File…" below: the system
         // picker reaches every folder on the device, not just the ones that
         // happen to be registered as backup destinations.
+        // -- 本地文件快速恢复卡片 --
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.25.dp, Color(0xFFC85A32).copy(alpha = 0.35f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .clickable(enabled = !running) {
+                    pickLauncher.safeLaunchPicker(arrayOf("*/*"), context, "Backup")
+                },
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(13.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFFC85A32).copy(alpha = 0.11f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Description,
+                        contentDescription = null,
+                        tint = Color(0xFFC85A32),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = if (running) status ?: stringResource(R.string.backup_reading)
+                        else stringResource(R.string.backup_choose_file),
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "选择设备中的 .minisbackup 备份包",
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Icon(
+                    imageVector = AppIcons.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+
         val serverDestinations = destinations.filterNot {
             com.openminis.app.backup.remote.RcloneRemoteStore.isLocalFolder(it.backend)
         }
@@ -2062,3 +2361,34 @@ private fun ReportLine(text: String, icon: ImageVector, tint: Color) {
  */
 @Composable
 private fun reportNoticeColor(): Color = MaterialTheme.colorScheme.error
+
+@Composable
+private fun BackupMetricTile(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(11.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = value,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = label,
+            fontSize = 10.5.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
