@@ -132,7 +132,7 @@ fun ModelEntryDetailScreen(
             ) { Text(stringResource(R.string.common_cancel)) }
         },
         actions = {
-            MinisButton(
+            MinisTextButton(
                 onClick = {
                     // No baseline is computed here any more. It used to be
                     // `baseModel.effective*Modalities`, and [T-android-modality-provider-fallback]
@@ -176,7 +176,15 @@ fun ModelEntryDetailScreen(
                     onBack()
                 },
                 modifier = Modifier.padding(end = 8.dp),
-            ) { Text(stringResource(R.string.common_save)) }
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.primary,
+                ),
+            ) {
+                Text(
+                    text = stringResource(R.string.common_save),
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                )
+            }
         },
     ) {
         // ── Identity ────────────────────────────────────────────────────
