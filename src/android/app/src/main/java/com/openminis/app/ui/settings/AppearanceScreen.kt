@@ -499,7 +499,7 @@ fun AppearanceScreen(
                 title = "开启液态玻璃（Liquid Glass）",
                 checked = liquidGlassConfig.enabled,
                 onCheckedChange = { LiquidGlassStore.setEnabled(context, it) },
-                icon = AppIcons.AutoAwesome,
+                icon = AppIcons.LiquidGlass,
                 iconColor = inkIcon,
                 showDivider = liquidGlassConfig.enabled,
             )
