@@ -2,6 +2,7 @@ package com.openminis.app.ui.chat
 
 import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.ui.theme.ios26LiquidGlass
+import com.openminis.app.ui.theme.ios26LiquidGlassBar
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
@@ -3501,14 +3502,7 @@ fun ChatScreen(
                     .fillMaxWidth()
                     .then(
                         if (liquidGlassConfig.enabled) {
-                            Modifier.background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        ChatColors.background.copy(alpha = 0.72f),
-                                        ChatColors.background.copy(alpha = 0.0f),
-                                    ),
-                                ),
-                            )
+                            Modifier.ios26LiquidGlassBar(style = liquidGlassConfig.style)
                         } else {
                             Modifier.background(ChatColors.background.copy(alpha = 0.92f))
                         },
@@ -3523,17 +3517,7 @@ fun ChatScreen(
                     Box(
                         modifier = Modifier
                             .align(Alignment.CenterStart)
-                            .padding(start = if (liquidGlassConfig.enabled) 12.dp else 4.dp)
-                            .then(
-                                if (liquidGlassConfig.enabled) {
-                                    Modifier.ios26LiquidGlass(
-                                        shape = CircleShape,
-                                        style = liquidGlassConfig.style,
-                                        elevation = 6.dp,
-                                        cornerRadiusHint = 20.dp,
-                                    )
-                                } else Modifier,
-                            ),
+                            .padding(start = 4.dp),
                     ) {
                         topBarNavContent()
                     }
@@ -3544,19 +3528,8 @@ fun ChatScreen(
                     Box(
                         modifier = Modifier
                             .align(Alignment.Center)
-                            .padding(horizontal = 64.dp)
-                            .then(
-                                if (liquidGlassConfig.enabled) {
-                                    Modifier
-                                        .ios26LiquidGlass(
-                                            shape = RoundedCornerShape(999.dp),
-                                            style = liquidGlassConfig.style,
-                                            elevation = 6.dp,
-                                            cornerRadiusHint = 20.dp,
-                                        )
-                                        .padding(vertical = 4.dp)
-                                } else Modifier.fillMaxWidth(),
-                            ),
+                            .fillMaxWidth()
+                            .padding(horizontal = 52.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         topBarTitleContent()
@@ -3564,17 +3537,7 @@ fun ChatScreen(
                     Box(
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
-                            .padding(end = if (liquidGlassConfig.enabled) 12.dp else 4.dp)
-                            .then(
-                                if (liquidGlassConfig.enabled) {
-                                    Modifier.ios26LiquidGlass(
-                                        shape = RoundedCornerShape(999.dp),
-                                        style = liquidGlassConfig.style,
-                                        elevation = 6.dp,
-                                        cornerRadiusHint = 20.dp,
-                                    )
-                                } else Modifier,
-                            ),
+                            .padding(end = 4.dp),
                     ) {
                         topBarActionsContent()
                     }

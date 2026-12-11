@@ -169,3 +169,49 @@ fun Modifier.ios26LiquidGlass(
             )
         }
 }
+
+/**
+ * 适用于顶部全宽导航栏的 iOS 26 液态玻璃表面：保留原全宽结构，提供流体透射底色与底部光学折射高光边。
+ */
+@Composable
+fun Modifier.ios26LiquidGlassBar(
+    style: LiquidGlassStyle = LiquidGlassStyle.LIQUID,
+    isDark: Boolean = isSystemInDarkTheme(),
+): Modifier {
+    val (topAlpha, botAlpha) = when (style) {
+        LiquidGlassStyle.CLEAR -> 0.62f to 0.44f
+        LiquidGlassStyle.LIQUID -> 0.78f to 0.60f
+        LiquidGlassStyle.TINTED -> 0.90f to 0.80f
+    }
+    val barColors = if (isDark) {
+        listOf(
+            Color(0xFF282623).copy(alpha = topAlpha),
+            Color(0xFF1E1D1B).copy(alpha = botAlpha),
+        )
+    } else {
+        listOf(
+            Color(0xFFFAF8F4).copy(alpha = topAlpha),
+            Color(0xFFF3EFE6).copy(alpha = botAlpha),
+        )
+    }
+    val bottomRimColor = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.85f)
+    val shadowAmbient = if (isDark) Color.Black.copy(alpha = 0.28f) else Color(0xFF1C1B18).copy(alpha = 0.06f)
+
+    return this
+        .shadow(
+            elevation = 4.dp,
+            ambientColor = shadowAmbient,
+            spotColor = shadowAmbient,
+            clip = false,
+        )
+        .background(brush = Brush.verticalGradient(colors = barColors))
+        .drawWithContent {
+            drawContent()
+            drawLine(
+                color = bottomRimColor,
+                start = Offset(0f, size.height - 0.75.dp.toPx()),
+                end = Offset(size.width, size.height - 0.75.dp.toPx()),
+                strokeWidth = 1.dp.toPx(),
+            )
+        }
+}
