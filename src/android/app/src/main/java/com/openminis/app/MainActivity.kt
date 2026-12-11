@@ -569,7 +569,7 @@ class MainActivity : ComponentActivity() {
                 Box(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
                     com.openminis.app.ui.theme.GlobalWallpaperBackdrop()
 
-                    val navController = rememberNavController().also { this.navController = it }
+                    val navController = rememberNavController().also { this@MainActivity.navController = it }
 
                 // T166: drive `SessionActivityTracker.setPresent` /
                 // `setAbsent` from the nav back-stack so the foreground
