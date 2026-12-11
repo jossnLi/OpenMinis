@@ -408,9 +408,10 @@ fun SettingsScreen(
         if (hits.isEmpty()) null else group.copy(entries = hits)
     }
 
+    val wallpaperActive = com.openminis.app.ui.theme.rememberGlobalWallpaperActive()
     Scaffold(
         topBar = { SettingsTitleBar(title = stringResource(R.string.settings_title), onBack = onBack) },
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = if (wallpaperActive) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.background,
     ) { padding ->
         Column(
             modifier = Modifier
@@ -855,7 +856,13 @@ private fun SettingsTitleBar(
     title: String,
     onBack: () -> Unit,
 ) {
-    Surface(color = MaterialTheme.colorScheme.background) {
+    Surface(
+        color = if (com.openminis.app.ui.theme.rememberGlobalWallpaperActive()) {
+            androidx.compose.ui.graphics.Color.Transparent
+        } else {
+            MaterialTheme.colorScheme.background
+        },
+    ) {
         Column(Modifier.statusBarsPadding()) {
             Box(
                 modifier = Modifier

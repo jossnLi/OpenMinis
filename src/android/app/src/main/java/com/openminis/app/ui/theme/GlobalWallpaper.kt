@@ -182,6 +182,14 @@ object GlobalWallpaperStore {
 }
 
 @Composable
+fun rememberGlobalWallpaperActive(): Boolean {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { GlobalWallpaperStore.ensureLoaded(context) }
+    val config by GlobalWallpaperStore.config.collectAsState()
+    return config.isActive
+}
+
+@Composable
 fun GlobalWallpaperBackdrop(
     modifier: Modifier = Modifier,
     overrideConfig: GlobalWallpaperConfig? = null,
