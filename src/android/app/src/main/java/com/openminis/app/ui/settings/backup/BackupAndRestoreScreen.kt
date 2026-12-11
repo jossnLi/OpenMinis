@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -331,24 +332,18 @@ private fun BackupTab(
     val passphraseValid = !encrypt || (passphrase.isNotEmpty() && passphrase == confirm)
     val hasFileTree = selected.any { it.carriesFileTree }
 
-    // -- Device Name --
-    DeviceNameSection(enabled = !running)
-
-    // -- Include --
-    // Footer changes with the Max Per-File Size selection, but only when a
-    // file-carrying category is selected — otherwise the cap is meaningless
-    // (mirrors iOS BackupSettingsView).
     val enabledDestCount = destinations.count { it.enabled }
     val latestRecord = historyRecords.firstOrNull()
     val latestTimeLabel = latestRecord?.let { "最近备份 · ${formatTimestamp(it.startedAt)}" }
         ?: "尚未创建备份"
     val cats = BackupCategory.backupable
+    val accent = Color(0xFFC85A32)
 
-    // -- 顶部状态概览英雄卡（无锁无盾牌，使用圆形对勾） --
+    // -- 顶部状态概览卡（柔和渐变云端徽章 + 分割统计条） --
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.50f)),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -357,7 +352,7 @@ private fun BackupTab(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(13.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -371,16 +366,23 @@ private fun BackupTab(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFF2E6F4E).copy(alpha = 0.11f)),
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                androidx.compose.ui.graphics.Brush.linearGradient(
+                                    colors = listOf(
+                                        accent.copy(alpha = 0.14f),
+                                        accent.copy(alpha = 0.06f),
+                                    ),
+                                ),
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = AppIcons.Check,
+                            imageVector = AppIcons.CloudUpload,
                             contentDescription = null,
-                            tint = Color(0xFF2E6F4E),
-                            modifier = Modifier.size(20.dp),
+                            tint = accent,
+                            modifier = Modifier.size(21.dp),
                         )
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -393,58 +395,84 @@ private fun BackupTab(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = if (enabledDestCount > 0) "已启用 $enabledDestCount 个存储目标"
-                            else "可导出至本机或远程存储目标",
+                            text = when {
+                                latestRecord != null -> "最近快照 ${humanBytes(latestRecord.totalBytes)} · 可导出或同步"
+                                enabledDestCount > 0 -> "已启用 $enabledDestCount 个远程存储目标"
+                                else -> "可随时导出至本机或远程存储目标"
+                            },
                             fontSize = 11.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
                 Spacer(Modifier.width(8.dp))
+                val statusBadgeText = when {
+                    encrypt -> "已加密"
+                    latestRecord != null -> "已存档"
+                    else -> "待备份"
+                }
+                val statusBadgeColor = when {
+                    encrypt || latestRecord != null -> Color(0xFF2E6F4E)
+                    else -> accent
+                }
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(
-                            if (latestRecord != null) Color(0xFF2E6F4E).copy(alpha = 0.11f)
-                            else Color(0xFFC85A32).copy(alpha = 0.11f),
-                        )
-                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                        .background(statusBadgeColor.copy(alpha = 0.11f))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
                 ) {
                     Text(
-                        text = if (latestRecord != null) "已保护" else "待备份",
+                        text = statusBadgeText,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (latestRecord != null) Color(0xFF2E6F4E) else Color(0xFFC85A32),
+                        color = statusBadgeColor,
                     )
                 }
             }
 
+            // 无嵌套边框的浅底分割统计条
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                    .padding(vertical = 10.dp, horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                BackupMetricTile(
+                BackupMetricCell(
                     value = "${selected.size} / ${cats.size} 项",
                     label = "备份范围",
                     modifier = Modifier.weight(1f),
                 )
-                BackupMetricTile(
-                    value = if (encrypt) "AES-256" else "未加密",
-                    label = "加密状态",
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(24.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                )
+                BackupMetricCell(
+                    value = if (encrypt) "AES-256" else "基础打包",
+                    label = "保护方式",
                     modifier = Modifier.weight(1f),
                 )
-                BackupMetricTile(
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(24.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                )
+                BackupMetricCell(
                     value = "$enabledDestCount 个目标",
-                    label = "同步目标",
+                    label = "远程同步",
                     modifier = Modifier.weight(1f),
                 )
             }
         }
     }
 
-    // -- 2 列备份内容网格卡 --
+    // -- 包含内容：对称 2 列矩阵 + 奇数末项全宽铺满（零留白） --
     val includeFooter = when {
         !hasFileTree -> stringResource(R.string.backup_include_footer)
         maxFileSizeMB == MAX_FILE_NO_FILES ->
@@ -457,7 +485,7 @@ private fun BackupTab(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
             modifier = Modifier
@@ -466,18 +494,36 @@ private fun BackupTab(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = stringResource(R.string.backup_section_include),
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.backup_section_include),
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+                        .padding(horizontal = 7.dp, vertical = 1.dp),
+                ) {
+                    Text(
+                        text = "${selected.size}/${cats.size}",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             val allSelected = cats.all { it in selected }
             Text(
                 text = if (allSelected) "清空" else "全选",
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color(0xFFC85A32),
+                color = accent,
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
                     .clickable(enabled = !running) {
@@ -487,89 +533,51 @@ private fun BackupTab(
             )
         }
 
-        cats.chunked(2).forEach { pair ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+        val gridCats = if (cats.size % 2 == 1) cats.dropLast(1) else cats
+        val trailingCat = if (cats.size % 2 == 1) cats.lastOrNull() else null
+
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.50f)),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                pair.forEach { cat ->
-                    val isChecked = cat in selected
-                    val accent = Color(0xFFC85A32)
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(
-                            width = if (isChecked) 1.5.dp else 1.dp,
-                            color = if (isChecked) accent.copy(alpha = 0.45f)
-                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable(enabled = !running) { vm.toggleCategory(cat, !isChecked) },
+                gridCats.chunked(2).forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(30.dp)
-                                        .clip(RoundedCornerShape(9.dp))
-                                        .background(
-                                            if (isChecked) accent.copy(alpha = 0.12f)
-                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                                        ),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = categoryIcon(cat),
-                                        contentDescription = null,
-                                        tint = if (isChecked) accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .size(18.dp)
-                                        .clip(CircleShape)
-                                        .background(if (isChecked) accent else Color.Transparent)
-                                        .border(
-                                            width = 1.5.dp,
-                                            color = if (isChecked) accent
-                                            else MaterialTheme.colorScheme.outlineVariant,
-                                            shape = CircleShape,
-                                        ),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    if (isChecked) {
-                                        Icon(
-                                            imageVector = AppIcons.Check,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(11.dp),
-                                        )
-                                    }
-                                }
-                            }
-                            Text(
-                                text = stringResource(categoryNameRes(cat)),
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                        pair.forEach { cat ->
+                            val isChecked = cat in selected
+                            BackupCategoryTile(
+                                cat = cat,
+                                isChecked = isChecked,
+                                accent = accent,
+                                enabled = !running,
+                                subtitle = null,
+                                onClick = { vm.toggleCategory(cat, !isChecked) },
+                                modifier = Modifier.weight(1f),
                             )
                         }
                     }
                 }
-                if (pair.size == 1) {
-                    Spacer(Modifier.weight(1f))
+                if (trailingCat != null) {
+                    val isChecked = trailingCat in selected
+                    BackupCategoryTile(
+                        cat = trailingCat,
+                        isChecked = isChecked,
+                        accent = accent,
+                        enabled = !running,
+                        subtitle = if (trailingCat == BackupCategory.ENVIRONMENT_VARIABLES) "含 API 密钥与 OAuth 凭证" else null,
+                        onClick = { vm.toggleCategory(trailingCat, !isChecked) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }
@@ -578,7 +586,7 @@ private fun BackupTab(
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.50f)),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 MaxFileSizeRow(
@@ -597,6 +605,9 @@ private fun BackupTab(
             modifier = Modifier.padding(horizontal = 4.dp),
         )
     }
+
+    // -- Device Name --
+    DeviceNameSection(enabled = !running)
 
     // -- Encryption --
     SettingsSection(
@@ -747,10 +758,10 @@ private fun BackupTab(
                     contentColor = Color.White,
                 )
             },
-            shape = RoundedCornerShape(999.dp),
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp),
+                .height(48.dp),
         ) {
             // Stop is the destructive counterpart, so it gets the stop glyph
             // on the red container rather than the same cloud-upload icon in a
@@ -868,6 +879,13 @@ private fun BackupTab(
     BackupHistorySection(
         records = historyRecords,
         onOpen = onOpenHistoryRecord,
+    )
+
+    Spacer(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .height(28.dp),
     )
 }
 
@@ -1805,26 +1823,84 @@ private fun LocalExportActions(
     onSave: () -> Unit,
     onShare: () -> Unit,
 ) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    val accent = Color(0xFFC85A32)
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.50f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        MinisOutlinedButton(
-            onClick = onSave,
-            enabled = !saving,
-            modifier = Modifier.weight(1f),
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
         ) {
-            Icon(AppIcons.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.backup_save_to_device))
-        }
-        MinisOutlinedButton(
-            onClick = onShare,
-            modifier = Modifier.weight(1f),
-        ) {
-            Icon(AppIcons.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.backup_share_package))
+            Surface(
+                onClick = onSave,
+                enabled = !saving,
+                shape = RoundedCornerShape(12.dp),
+                color = accent.copy(alpha = 0.08f),
+                border = BorderStroke(1.dp, accent.copy(alpha = 0.30f)),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(42.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        AppIcons.Download,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(17.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.backup_save_to_device),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Surface(
+                onClick = onShare,
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(42.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        AppIcons.Share,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(17.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.backup_share_package),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }
@@ -2363,16 +2439,14 @@ private fun ReportLine(text: String, icon: ImageVector, tint: Color) {
 private fun reportNoticeColor(): Color = MaterialTheme.colorScheme.error
 
 @Composable
-private fun BackupMetricTile(
+private fun BackupMetricCell(
     value: String,
     label: String,
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(11.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+        modifier = modifier.padding(horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
@@ -2390,5 +2464,104 @@ private fun BackupMetricTile(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+@Composable
+private fun BackupCategoryTile(
+    cat: BackupCategory,
+    isChecked: Boolean,
+    accent: Color,
+    enabled: Boolean,
+    subtitle: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val bgColor = if (isChecked) accent.copy(alpha = 0.055f)
+    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+    val borderColor = if (isChecked) accent.copy(alpha = 0.28f)
+    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = bgColor,
+        border = BorderStroke(1.dp, borderColor),
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 11.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            if (isChecked) accent.copy(alpha = 0.13f)
+                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = categoryIcon(cat),
+                        contentDescription = null,
+                        tint = if (isChecked) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        text = stringResource(categoryNameRes(cat)),
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isChecked) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(
+                            text = subtitle,
+                            fontSize = 10.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .size(17.dp)
+                    .clip(CircleShape)
+                    .background(if (isChecked) accent else Color.Transparent)
+                    .border(
+                        width = 1.5.dp,
+                        color = if (isChecked) accent else MaterialTheme.colorScheme.outlineVariant,
+                        shape = CircleShape,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (isChecked) {
+                    Icon(
+                        imageVector = AppIcons.Check,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(10.dp),
+                    )
+                }
+            }
+        }
     }
 }
