@@ -3572,6 +3572,7 @@ fun ChatScreen(
         var bottomDockHeightPx by remember { mutableStateOf(0) }
         Box(
             modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.BottomCenter,
         ) {
             // Dismiss keyboard when the USER scrolls the messages. Gated on
             // `isUserDragging` (a real finger drag) rather than
@@ -6146,7 +6147,6 @@ fun ChatScreen(
                 // composer Column so the gesture + overlay live in the same
                 // coordinate space without disturbing the bar's own layout.
                 Box(modifier = Modifier
-                    .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .onGloballyPositioned { coords ->
                         val h = coords.size.height
