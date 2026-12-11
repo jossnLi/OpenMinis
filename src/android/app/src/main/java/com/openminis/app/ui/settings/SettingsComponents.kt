@@ -95,23 +95,7 @@ fun SettingsScaffold(
     bottomBar: @Composable (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    androidx.compose.runtime.LaunchedEffect(Unit) { GlobalWallpaperStore.ensureLoaded(context) }
-    val wallpaperConfig by GlobalWallpaperStore.config.collectAsState()
-    Scaffold(
-        topBar = {
-            SettingsTopBar(
-                title = title,
-                onBack = onBack,
-                navigation = navigation,
-                actions = actions,
-                centerTitle = centerTitle,
-                titleContent = titleContent,
-            )
-        },
-        floatingActionButton = { floatingActionButton?.invoke() },
-        bottomBar = { bottomBar?.invoke() },
-        containerColor = if (wallpaperConfig.isActive) Color.Transparent else MaterialTheme.colorScheme.background,
+        containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
         // T183: imePadding() shrinks the scroll container by the IME's height
         // while the keyboard is up, so Modifier.bringIntoView() has a meaningful
@@ -147,10 +131,7 @@ private fun SettingsTopBar(
     @Suppress("UNUSED_PARAMETER") centerTitle: Boolean,
     titleContent: (@Composable () -> Unit)?,
 ) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    androidx.compose.runtime.LaunchedEffect(Unit) { GlobalWallpaperStore.ensureLoaded(ctx) }
-    val wpConfig by GlobalWallpaperStore.config.collectAsState()
-    Surface(color = if (wpConfig.isActive) Color.Transparent else MaterialTheme.colorScheme.background) {
+    Surface(color = MaterialTheme.colorScheme.background) {
         Column(Modifier.statusBarsPadding()) {
             // [T-topbar-unify] Same geometry as MinisTopBar: 56dp tall, symmetric
             // side slots, title dead-centre. Settings used to left-align a 21sp
@@ -307,39 +288,20 @@ fun SettingsSection(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val wallpaperActive = com.openminis.app.ui.theme.rememberGlobalWallpaperActive()
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(top = 16.dp),
     ) {
         if (header != null) {
-            if (wallpaperActive) {
-                Box(
-                    modifier = Modifier
-                        .padding(start = 18.dp, end = 18.dp, top = 3.dp, bottom = 6.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.82f))
-                        .padding(horizontal = 10.dp, vertical = 3.dp),
-                ) {
-                    Text(
-                        text = header.uppercaseForDisplay(),
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.6.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                    )
-                }
-            } else {
-                Text(
-                    text = header.uppercaseForDisplay(),
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 0.6.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.76f),
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 3.dp, bottom = 6.dp),
-                )
-            }
+            Text(
+                text = header.uppercaseForDisplay(),
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.6.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.76f),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 3.dp, bottom = 6.dp),
+            )
         }
 
         val shape = SectionDesign.CardShape
@@ -348,10 +310,7 @@ fun SettingsSection(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .clip(shape)
-                .background(
-                    if (wallpaperActive) MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)
-                    else MaterialTheme.colorScheme.surface,
-                )
+                .background(MaterialTheme.colorScheme.surface)
                 .border(
                     width = 0.5.dp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
@@ -361,30 +320,13 @@ fun SettingsSection(
         )
 
         if (footer != null) {
-            if (wallpaperActive) {
-                Box(
-                    modifier = Modifier
-                        .padding(start = 16.dp, end = 16.dp, top = 6.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.78f))
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                ) {
-                    Text(
-                        text = footer,
-                        fontSize = 11.5.sp,
-                        lineHeight = 16.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f),
-                    )
-                }
-            } else {
-                Text(
-                    text = footer,
-                    fontSize = 11.5.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
-                    lineHeight = 16.sp,
-                )
-            }
+            Text(
+                text = footer,
+                fontSize = 11.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                lineHeight = 16.sp,
+            )
         }
     }
 }

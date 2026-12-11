@@ -573,10 +573,10 @@ fun AppearanceScreen(
             )
         }
 
-        // -- Global Wallpaper --
+        // -- Chat Wallpaper --
         SettingsSection(
-            header = "全局背景壁纸",
-            footer = "开启后将为聊天页、会话列表与设置页统一透出背景壁纸，并与液态玻璃材质联动。",
+            header = "对话背景壁纸",
+            footer = "开启后仅在对话页面生效，并与液态玻璃材质与半透磨砂气泡联动。",
         ) {
             // 实时三层透射预览舞台
             Box(

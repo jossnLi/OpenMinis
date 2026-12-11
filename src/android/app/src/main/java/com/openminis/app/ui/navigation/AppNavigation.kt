@@ -551,7 +551,6 @@ fun AppNavigation(
         quickActionStart != null -> quickActionStart
         else -> Routes.SESSION_LIST
     }
-    val wallpaperActive = com.openminis.app.ui.theme.rememberGlobalWallpaperActive()
     NavHost(
         navController = navController,
         startDestination = startDestination,
@@ -564,10 +563,7 @@ fun AppNavigation(
         // correct on cold start.
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                if (wallpaperActive) androidx.compose.ui.graphics.Color.Transparent
-                else MaterialTheme.colorScheme.background,
-            ),
+            .background(MaterialTheme.colorScheme.background),
         // T342: Material 3 motion — shared-axis X transition.
         // Spec (m3.material.io/styles/motion/transitions):
         //   - enter uses EmphasizedDecelerate (cubic-bezier 0.05, 0.7, 0.1, 1.0)

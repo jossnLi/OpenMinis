@@ -566,10 +566,7 @@ class MainActivity : ComponentActivity() {
             }
 
             MinisTheme(darkTheme = darkTheme, fontScale = fontScale) {
-                Box(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
-                    com.openminis.app.ui.theme.GlobalWallpaperBackdrop()
-
-                    val navController = rememberNavController().also { this@MainActivity.navController = it }
+                val navController = rememberNavController().also { this.navController = it }
 
                 // T166: drive `SessionActivityTracker.setPresent` /
                 // `setAbsent` from the nav back-stack so the foreground
@@ -626,7 +623,6 @@ class MainActivity : ComponentActivity() {
                 // [FEAT-261021-05] A proxy or Tailscale that keeps failing:
                 // a floating banner over every screen (iOS ContentView).
                 com.openminis.app.ui.settings.NetworkAlertBannerHost(navController)
-                }
             }
         }
     }

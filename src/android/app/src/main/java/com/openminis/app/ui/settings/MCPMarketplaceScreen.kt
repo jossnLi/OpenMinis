@@ -1593,11 +1593,7 @@ fun MCPMarketplaceScreen(
         ModalBottomSheet(
             onDismissRequest = { detailEntry = null },
             sheetState = sheetState,
-            containerColor = if (com.openminis.app.ui.theme.rememberGlobalWallpaperActive()) {
-            androidx.compose.ui.graphics.Color.Transparent
-        } else {
-            ChatColors.background
-        },
+            containerColor = ChatColors.background,
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         ) {
             Column(

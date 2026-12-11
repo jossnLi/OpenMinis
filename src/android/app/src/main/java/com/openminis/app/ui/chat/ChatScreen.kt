@@ -2924,6 +2924,10 @@ fun ChatScreen(
     val wallpaperCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) { com.openminis.app.ui.theme.GlobalWallpaperStore.ensureLoaded(wallpaperCtx) }
     val wallpaperConfig by com.openminis.app.ui.theme.GlobalWallpaperStore.config.collectAsState()
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (wallpaperConfig.isActive) {
+            com.openminis.app.ui.theme.GlobalWallpaperBackdrop()
+        }
     Scaffold(
         containerColor = if (wallpaperConfig.isActive) Color.Transparent else ChatColors.background,
         contentWindowInsets = WindowInsets(0),
@@ -5360,7 +5364,8 @@ fun ChatScreen(
                     )
                 }
                 } // Box (selection scope)
-                } // CompositionLocalProvider
+                } // Box (ChatScreen root wallpaper container)
+    } // CompositionLocalProvider
 
                 // [T-android-session-entering-dots] Entry "…". Fades in after a
                 // short delay so a session that opens at once never flashes it.
@@ -8665,6 +8670,7 @@ fun ChatScreen(
             onDismiss = { webAppSheetTarget = null },
         )
     }
+    } // Box (ChatScreen root wallpaper container)
     } // CompositionLocalProvider
 }
 

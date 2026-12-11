@@ -985,17 +985,12 @@ fun SessionListScreen(
     val scheduledBadgeCount = com.openminis.app.scheduled.ScheduledTaskStore
         .homeBadgeCount(scheduledTaskCount, showScheduledBadge)
 
-    val wallpaperCtx = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(Unit) { com.openminis.app.ui.theme.GlobalWallpaperStore.ensureLoaded(wallpaperCtx) }
-    val wallpaperConfig by com.openminis.app.ui.theme.GlobalWallpaperStore.config.collectAsState()
-
     Scaffold(
-        containerColor = if (wallpaperConfig.isActive) Color.Transparent else MaterialTheme.colorScheme.background,
         topBar = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(if (wallpaperConfig.isActive) Color.Transparent else MaterialTheme.colorScheme.background)
+                    .background(MaterialTheme.colorScheme.background)
                     .statusBarsPadding(),
             ) {
                 if (isSelecting) {
@@ -2261,7 +2256,6 @@ private fun SectionHeader(title: String) {
     // T172: title may now be a localized string, so compare against the
     // localized "Pinned" rather than the hardcoded enum label.
     val isPinned = title == stringResource(R.string.sessionlist_section_pinned)
-    val wallpaperActive = com.openminis.app.ui.theme.rememberGlobalWallpaperActive()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -2269,38 +2263,24 @@ private fun SectionHeader(title: String) {
             .padding(horizontal = 20.dp)
             .padding(top = 14.dp, bottom = 6.dp),
     ) {
-        val pillMod = if (wallpaperActive) {
-            Modifier
-                .clip(RoundedCornerShape(999.dp))
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.82f))
-                .padding(horizontal = 10.dp, vertical = 3.dp)
-        } else {
-            Modifier
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = pillMod,
-        ) {
-            if (isPinned) {
-                Icon(
-                    imageVector = AppIcons.PushPin,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (wallpaperActive) 0.88f else 0.7f),
-                    modifier = Modifier
-                        .size(12.dp)
-                        .padding(end = 0.dp),
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-            }
-            Text(
-                text = title,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.03.sp,
-                color = if (wallpaperActive) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f)
-                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+        if (isPinned) {
+            Icon(
+                imageVector = AppIcons.PushPin,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                modifier = Modifier
+                    .size(12.dp)
+                    .padding(end = 0.dp),
             )
+            Spacer(modifier = Modifier.width(4.dp))
         }
+        Text(
+            text = title,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.03.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+        )
     }
 }
 
