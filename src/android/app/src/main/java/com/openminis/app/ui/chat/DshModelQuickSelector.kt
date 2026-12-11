@@ -249,6 +249,7 @@ internal fun DshModelSeatButton(
     pipelinePlannerProviderType: ProviderType? = null,
     pipelineExecutorModelId: String? = null,
     pipelineExecutorProviderType: ProviderType? = null,
+    liquidGlassEnabled: Boolean = false,
     onOpenPipelineSheet: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -326,6 +327,7 @@ internal fun DshModelSeatButton(
                 .clip(CircleShape)
                 .background(
                     when {
+                        liquidGlassEnabled -> Color.Transparent
                         pipelineLabel != null -> Color(0xFFF4F1EA)
                         isSeatInteracting -> ChatColors.primaryText.copy(alpha = 0.05f)
                         else -> Color.Transparent
@@ -422,7 +424,7 @@ internal fun DshModelSeatButton(
                             firstProviderType = pipelinePlannerProviderType,
                             secondModelId = pipelineExecutorModelId ?: parts[1],
                             secondProviderType = pipelineExecutorProviderType,
-                            cutoutColor = Color(0xFFF4F1EA),
+                            cutoutColor = if (liquidGlassEnabled) Color(0xFFF8F6F1) else Color(0xFFF4F1EA),
                         )
                         Text(
                             text = "${parts[0]} · ${parts[1]}",

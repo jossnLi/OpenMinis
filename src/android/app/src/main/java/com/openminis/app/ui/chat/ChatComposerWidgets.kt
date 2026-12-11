@@ -6,6 +6,7 @@ package com.openminis.app.ui.chat
 // Full import block copied (unused=warnings); externally-called ones internal.
 
 import com.openminis.app.ui.theme.AppIcons
+import com.openminis.app.ui.theme.ios26LiquidGlass
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
@@ -990,6 +991,7 @@ internal fun FloatingToolStatusBar(
     // dueling local-remember sheets, no LaunchedEffect(lastIndex) page
     // jumps when a new tool starts mid-view).
     onOpenDetail: (String) -> Unit = {},
+    liquidGlassConfig: com.openminis.app.ui.theme.LiquidGlassConfig? = null,
 ) {
     var currentIndex by remember { mutableStateOf(toolBlocks.lastIndex.coerceAtLeast(0)) }
     val lastIndex = toolBlocks.lastIndex
@@ -1076,16 +1078,29 @@ internal fun FloatingToolStatusBar(
         val barShape = if (attachedToComposer) RoundedCornerShape(0.dp)
         else if (previewEnabled) RoundedCornerShape(16.dp)
         else RoundedCornerShape(999.dp)
+        val useLiquidGlass = !attachedToComposer && liquidGlassConfig?.enabled == true
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(barHeight)
                 .align(Alignment.BottomCenter)
-                .clip(barShape)
-                .background(if (attachedToComposer) Color(0xFFFAF8F4) else Color.White.copy(alpha = 0.96f))
                 .then(
-                    if (attachedToComposer) Modifier
-                    else Modifier.border(0.75.dp, ChatColors.inputBorder, barShape),
+                    if (useLiquidGlass) {
+                        Modifier.ios26LiquidGlass(
+                            shape = barShape,
+                            style = liquidGlassConfig!!.style,
+                            elevation = 8.dp,
+                            cornerRadiusHint = if (previewEnabled) 16.dp else 999.dp,
+                        )
+                    } else {
+                        Modifier
+                            .clip(barShape)
+                            .background(if (attachedToComposer) Color(0xFFFAF8F4) else Color.White.copy(alpha = 0.96f))
+                            .then(
+                                if (attachedToComposer) Modifier
+                                else Modifier.border(0.75.dp, ChatColors.inputBorder, barShape),
+                            )
+                    },
                 ),
         ) {
             if (attachedToComposer) {

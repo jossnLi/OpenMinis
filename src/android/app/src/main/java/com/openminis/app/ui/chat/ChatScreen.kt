@@ -910,8 +910,12 @@ fun ChatScreen(
 
     var showModelPicker by remember { mutableStateOf(false) }
     var showPipelineSheet by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { MultiModelPipelineStore.ensureLoaded(context) }
+    LaunchedEffect(Unit) {
+        MultiModelPipelineStore.ensureLoaded(context)
+        com.openminis.app.ui.theme.LiquidGlassStore.ensureLoaded(context)
+    }
     val pipelineConfig by MultiModelPipelineStore.config.collectAsState()
+    val liquidGlassConfig by com.openminis.app.ui.theme.LiquidGlassStore.config.collectAsState()
     val pipelineRunsByMessageId by viewModel.pipelineRunsByMessageId.collectAsState()
     // [T-android-picker-provider-edit] Reopen the picker after a hand-off to
     // a provider's settings or Model Groups (iOS shows those over the picker).
@@ -3494,7 +3498,20 @@ fun ChatScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(ChatColors.background.copy(alpha = 0.92f))
+                    .then(
+                        if (liquidGlassConfig.enabled) {
+                            Modifier.background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        ChatColors.background.copy(alpha = 0.72f),
+                                        ChatColors.background.copy(alpha = 0.0f),
+                                    ),
+                                ),
+                            )
+                        } else {
+                            Modifier.background(ChatColors.background.copy(alpha = 0.92f))
+                        },
+                    )
                     .windowInsetsPadding(WindowInsets.statusBars),
             ) {
                 Box(
@@ -3505,7 +3522,17 @@ fun ChatScreen(
                     Box(
                         modifier = Modifier
                             .align(Alignment.CenterStart)
-                            .padding(start = 4.dp),
+                            .padding(start = if (liquidGlassConfig.enabled) 12.dp else 4.dp)
+                            .then(
+                                if (liquidGlassConfig.enabled) {
+                                    Modifier.ios26LiquidGlass(
+                                        shape = CircleShape,
+                                        style = liquidGlassConfig.style,
+                                        elevation = 6.dp,
+                                        cornerRadiusHint = 20.dp,
+                                    )
+                                } else Modifier,
+                            ),
                     ) {
                         topBarNavContent()
                     }
@@ -3516,8 +3543,19 @@ fun ChatScreen(
                     Box(
                         modifier = Modifier
                             .align(Alignment.Center)
-                            .fillMaxWidth()
-                            .padding(horizontal = 52.dp),
+                            .padding(horizontal = 64.dp)
+                            .then(
+                                if (liquidGlassConfig.enabled) {
+                                    Modifier
+                                        .ios26LiquidGlass(
+                                            shape = RoundedCornerShape(999.dp),
+                                            style = liquidGlassConfig.style,
+                                            elevation = 6.dp,
+                                            cornerRadiusHint = 20.dp,
+                                        )
+                                        .padding(vertical = 4.dp)
+                                } else Modifier.fillMaxWidth(),
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         topBarTitleContent()
@@ -3525,17 +3563,29 @@ fun ChatScreen(
                     Box(
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
-                            .padding(end = 4.dp),
+                            .padding(end = if (liquidGlassConfig.enabled) 12.dp else 4.dp)
+                            .then(
+                                if (liquidGlassConfig.enabled) {
+                                    Modifier.ios26LiquidGlass(
+                                        shape = RoundedCornerShape(999.dp),
+                                        style = liquidGlassConfig.style,
+                                        elevation = 6.dp,
+                                        cornerRadiusHint = 20.dp,
+                                    )
+                                } else Modifier,
+                            ),
                     ) {
                         topBarActionsContent()
                     }
                 }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(0.5.dp)
-                        .background(ChatColors.toolBorder),
-                )
+                if (!liquidGlassConfig.enabled) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(0.5.dp)
+                            .background(ChatColors.toolBorder),
+                    )
+                }
             }
             // [T-port-sched-pill-visible] The REAL session id, read when the
             // pill composes. A new chat opens as a "__new__…" draft and gets
@@ -6237,6 +6287,7 @@ fun ChatScreen(
                                 onStop = { blockId -> viewModel.stopTool(blockId) },
                                 onOpenTerminalWithCommand = onOpenTerminalWithCommand,
                                 onOpenDetail = { viewModel.openToolDetail(it) },
+                                liquidGlassConfig = liquidGlassConfig,
                             )
                         }
                         Spacer(modifier = Modifier.height(8.dp))
@@ -6264,16 +6315,28 @@ fun ChatScreen(
                                         }
                                 } else Modifier,
                             )
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(ChatColors.inputBg)
-                            .border(
-                                width = 0.75.dp,
-                                color = ChatColors.inputBorder,
-                                shape = RoundedCornerShape(24.dp),
+                            .then(
+                                if (liquidGlassConfig.enabled) {
+                                    Modifier.ios26LiquidGlass(
+                                        shape = RoundedCornerShape(28.dp),
+                                        style = liquidGlassConfig.style,
+                                        elevation = 10.dp,
+                                        cornerRadiusHint = 28.dp,
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(24.dp))
+                                        .background(ChatColors.inputBg)
+                                        .border(
+                                            width = 0.75.dp,
+                                            color = ChatColors.inputBorder,
+                                            shape = RoundedCornerShape(24.dp),
+                                        )
+                                },
                             )
                             .contextUsageGlow(
                                 tier = contextUsage?.tier ?: ContextUsage.Tier.NORMAL,
-                                cornerRadius = 24.dp,
+                                cornerRadius = if (liquidGlassConfig.enabled) 28.dp else 24.dp,
                                 animate = !animationsDisabled(context),
                             )
                             .padding(top = 0.dp, bottom = 4.dp),
@@ -7516,6 +7579,7 @@ fun ChatScreen(
                             pipelinePlannerProviderType = seatPlannerProviderType,
                             pipelineExecutorModelId = seatExecutorEntry?.model?.id,
                             pipelineExecutorProviderType = seatExecutorProviderType,
+                            liquidGlassEnabled = liquidGlassConfig.enabled,
                             onOpenPipelineSheet = { showPipelineSheet = true },
                         )
                         Spacer(modifier = Modifier.width(4.dp))

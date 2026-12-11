@@ -1,6 +1,9 @@
 package com.openminis.app.ui.settings
 
 import com.openminis.app.ui.theme.AppIcons
+import com.openminis.app.ui.theme.LiquidGlassStore
+import com.openminis.app.ui.theme.LiquidGlassStyle
+import com.openminis.app.ui.theme.ios26LiquidGlass
 import com.openminis.app.R
 import com.openminis.app.data.repository.AppIconRepository
 
@@ -22,6 +25,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
@@ -288,6 +292,8 @@ fun AppearanceScreen(
 ) {
     val context = LocalContext.current
     val prefs = remember { getAppearancePrefs(context) }
+    LaunchedEffect(Unit) { LiquidGlassStore.ensureLoaded(context) }
+    val liquidGlassConfig by LiquidGlassStore.config.collectAsState()
 
     var themeMode by remember { mutableIntStateOf(prefs.getInt(KEY_THEME_MODE, 0)) }
     var launchSession by remember { mutableIntStateOf(prefs.getInt(KEY_LAUNCH_SESSION, 0)) }
@@ -360,6 +366,143 @@ fun AppearanceScreen(
                     )
                 },
             )
+        }
+
+        // -- iOS 26 Liquid Glass --
+        SettingsSection(
+            header = "iOS 26 液态玻璃",
+            footer = "开启后将为聊天顶栏悬浮胶囊、输入栏与工具状态条提供光学折射高光边缘与高通透质感。",
+        ) {
+            // 实时效果预览舞台
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+                    .height(112.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                            ),
+                        ),
+                    )
+                    .border(
+                        0.75.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                        RoundedCornerShape(16.dp),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(start = 16.dp, top = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFD96B43)),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF4D6BFE)),
+                    )
+                    Text(
+                        text = "背景透射与高光边缘",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 14.dp, bottom = 12.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                ) {
+                    Text(
+                        text = "对话气泡实时从下方穿过",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                val previewShape = RoundedCornerShape(999.dp)
+                val previewModifier = if (liquidGlassConfig.enabled) {
+                    Modifier
+                        .fillMaxWidth(0.86f)
+                        .ios26LiquidGlass(
+                            shape = previewShape,
+                            style = liquidGlassConfig.style,
+                            elevation = 8.dp,
+                            cornerRadiusHint = 999.dp,
+                        )
+                } else {
+                    Modifier
+                        .fillMaxWidth(0.86f)
+                        .clip(previewShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, previewShape)
+                }
+                Row(
+                    modifier = previewModifier.padding(horizontal = 16.dp, vertical = 11.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column {
+                        Text(
+                            text = "Liquid Glass",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = if (liquidGlassConfig.enabled) "悬浮胶囊 · 边缘光学折射" else "已关闭 · 经典纸感卡片",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0xFFC85A32).copy(alpha = 0.14f))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            text = if (liquidGlassConfig.enabled) liquidGlassConfig.style.labelZh else "关闭",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFFC85A32),
+                        )
+                    }
+                }
+            }
+
+            SettingsSwitchRow(
+                title = "开启液态玻璃（Liquid Glass）",
+                checked = liquidGlassConfig.enabled,
+                onCheckedChange = { LiquidGlassStore.setEnabled(context, it) },
+                icon = AppIcons.AutoAwesome,
+                iconColor = inkIcon,
+                showDivider = liquidGlassConfig.enabled,
+            )
+
+            if (liquidGlassConfig.enabled) {
+                SettingsSegmented(
+                    items = LiquidGlassStyle.entries.map { it.labelZh },
+                    selectedIndex = liquidGlassConfig.style.code,
+                    onSelect = { idx ->
+                        LiquidGlassStore.setStyle(context, LiquidGlassStyle.fromCode(idx))
+                    },
+                )
+            }
         }
 
         // -- Launch Session --
