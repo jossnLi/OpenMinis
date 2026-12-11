@@ -1,6 +1,7 @@
 package com.openminis.app.ui.chat
 
 import com.openminis.app.ui.theme.AppIcons
+import com.openminis.app.ui.theme.ios26LiquidGlass
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
@@ -8173,6 +8174,7 @@ fun ChatScreen(
                         }
                     }
                 }
+                } // end outer dock Column
                 // [T-in-chat-search] The search bar, in the composer's place,
                 // over the hidden card (same Box, so the same height slot).
                 if (chatSearch.isActive) {
@@ -8182,7 +8184,6 @@ fun ChatScreen(
                     )
                 }
             }
-                } // end outer dock Column
                 // --- Swipe-to-send floating hint (extracted helper) ---
                 SwipeToSendHint(
                     progress = sendSwipeProgress,
