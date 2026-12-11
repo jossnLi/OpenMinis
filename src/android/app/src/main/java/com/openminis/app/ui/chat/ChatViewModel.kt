@@ -704,6 +704,22 @@ class ChatViewModel(
     private val _messages = MutableStateFlow<List<ChatMessage>>(emptyList())
     val messages: StateFlow<List<ChatMessage>> = _messages.asStateFlow()
 
+    internal fun insertAssistantPlaceholderIfAbsent(
+        id: String,
+        thinkingLevel: ThinkingLevel,
+    ) {
+        if (_messages.value.none { it.id == id }) {
+            _messages.value = _messages.value + ChatMessage(
+                id = id,
+                role = "assistant",
+                content = "",
+                isStreaming = true,
+                isAwaitingModelResponse = true,
+                thinkingLevel = thinkingLevel,
+            )
+        }
+    }
+
     // ── Long-session window cap ────────────────────────────────────────
     //
     // [T-android-larky-longsession-followup] On sessions with hundreds of

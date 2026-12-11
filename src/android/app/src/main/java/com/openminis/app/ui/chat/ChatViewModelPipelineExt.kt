@@ -44,16 +44,10 @@ internal suspend fun ChatViewModel.runCollaborativePipelineTurn(
     val startedAt = System.currentTimeMillis()
 
     withContext(Dispatchers.Main) {
-        if (_messages.value.none { it.id == assistantId }) {
-            _messages.value = _messages.value + ChatMessage(
-                id = assistantId,
-                role = "assistant",
-                content = "",
-                isStreaming = true,
-                isAwaitingModelResponse = true,
-                thinkingLevel = pipelineConfig.plannerThinkingLevel,
-            )
-        }
+        insertAssistantPlaceholderIfAbsent(
+            id = assistantId,
+            thinkingLevel = pipelineConfig.plannerThinkingLevel,
+        )
     }
 
     fun updatePipelineState(transform: (PipelineRunState) -> PipelineRunState) {
