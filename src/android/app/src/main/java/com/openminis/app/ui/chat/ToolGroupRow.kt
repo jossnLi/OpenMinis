@@ -93,7 +93,13 @@ internal fun ToolGroupRow(item: FlatChatItem.AssistantToolGroup, onToggle: () ->
             modifier = Modifier
                 .height(32.dp)
                 .clip(pillShape)
-                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f))
+                .background(
+                    if (com.openminis.app.ui.theme.rememberGlobalWallpaperActive()) {
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.84f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f)
+                    },
+                )
                 .border(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f), pillShape)
                 .expandToggleClickable(onClick = onToggle)
                 .padding(horizontal = 11.dp)

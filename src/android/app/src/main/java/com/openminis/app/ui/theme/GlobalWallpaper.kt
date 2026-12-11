@@ -61,8 +61,8 @@ enum class WallpaperPreset(
 data class GlobalWallpaperConfig(
     val preset: WallpaperPreset = WallpaperPreset.NONE,
     val customImagePath: String? = null,
-    val blurDp: Int = 12,
-    val overlayAlpha: Float = 0.28f,
+    val blurDp: Int = 18,
+    val overlayAlpha: Float = 0.52f,
     val darkDimEnabled: Boolean = true,
 ) {
     val isActive: Boolean
@@ -94,8 +94,8 @@ object GlobalWallpaperStore {
                     preset
                 },
                 customImagePath = savedPath,
-                blurDp = prefs.getInt(KEY_WALLPAPER_BLUR_DP, 12).coerceIn(0, 24),
-                overlayAlpha = prefs.getFloat(KEY_WALLPAPER_OVERLAY_ALPHA, 0.28f).coerceIn(0f, 0.85f),
+                blurDp = prefs.getInt(KEY_WALLPAPER_BLUR_DP, 18).coerceIn(0, 28),
+                overlayAlpha = prefs.getFloat(KEY_WALLPAPER_OVERLAY_ALPHA, 0.52f).coerceIn(0f, 0.88f),
                 darkDimEnabled = prefs.getBoolean(KEY_WALLPAPER_DARK_DIM, true),
             )
             loaded = true
@@ -110,14 +110,14 @@ object GlobalWallpaperStore {
 
     fun setBlurDp(context: Context, blurDp: Int) {
         ensureLoaded(context)
-        val clamped = blurDp.coerceIn(0, 24)
+        val clamped = blurDp.coerceIn(0, 28)
         getAppearancePrefs(context).edit().putInt(KEY_WALLPAPER_BLUR_DP, clamped).apply()
         _config.value = _config.value.copy(blurDp = clamped)
     }
 
     fun setOverlayAlpha(context: Context, alpha: Float) {
         ensureLoaded(context)
-        val clamped = alpha.coerceIn(0f, 0.85f)
+        val clamped = alpha.coerceIn(0f, 0.88f)
         getAppearancePrefs(context).edit().putFloat(KEY_WALLPAPER_OVERLAY_ALPHA, clamped).apply()
         _config.value = _config.value.copy(overlayAlpha = clamped)
     }
@@ -132,15 +132,15 @@ object GlobalWallpaperStore {
         ensureLoaded(context)
         getAppearancePrefs(context).edit()
             .putInt(KEY_WALLPAPER_PRESET, WallpaperPreset.NONE.code)
-            .putInt(KEY_WALLPAPER_BLUR_DP, 12)
-            .putFloat(KEY_WALLPAPER_OVERLAY_ALPHA, 0.28f)
+            .putInt(KEY_WALLPAPER_BLUR_DP, 18)
+            .putFloat(KEY_WALLPAPER_OVERLAY_ALPHA, 0.52f)
             .putBoolean(KEY_WALLPAPER_DARK_DIM, true)
             .apply()
         _config.value = GlobalWallpaperConfig(
             preset = WallpaperPreset.NONE,
             customImagePath = _config.value.customImagePath,
-            blurDp = 12,
-            overlayAlpha = 0.28f,
+            blurDp = 18,
+            overlayAlpha = 0.52f,
             darkDimEnabled = true,
         )
     }
@@ -168,13 +168,19 @@ object GlobalWallpaperStore {
             bitmap.recycle()
 
             val path = outFile.absolutePath
+            val safeAlpha = _config.value.overlayAlpha.coerceAtLeast(0.52f)
+            val safeBlur = _config.value.blurDp.coerceAtLeast(16)
             getAppearancePrefs(context).edit()
                 .putString(KEY_WALLPAPER_CUSTOM_PATH, path)
                 .putInt(KEY_WALLPAPER_PRESET, WallpaperPreset.CUSTOM.code)
+                .putFloat(KEY_WALLPAPER_OVERLAY_ALPHA, safeAlpha)
+                .putInt(KEY_WALLPAPER_BLUR_DP, safeBlur)
                 .apply()
             _config.value = _config.value.copy(
                 preset = WallpaperPreset.CUSTOM,
                 customImagePath = path,
+                overlayAlpha = safeAlpha,
+                blurDp = safeBlur,
             )
             true
         }.getOrDefault(false)

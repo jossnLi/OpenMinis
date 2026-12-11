@@ -817,7 +817,7 @@ fun AppearanceScreen(
                     Slider(
                         value = wallpaperConfig.blurDp.toFloat(),
                         onValueChange = { GlobalWallpaperStore.setBlurDp(context, it.toInt()) },
-                        valueRange = 0f..24f,
+                        valueRange = 0f..28f,
                         colors = SliderDefaults.colors(
                             thumbColor = Color(0xFFC85A32),
                             activeTrackColor = Color(0xFFC85A32),
@@ -845,7 +845,7 @@ fun AppearanceScreen(
                     Slider(
                         value = wallpaperConfig.overlayAlpha,
                         onValueChange = { GlobalWallpaperStore.setOverlayAlpha(context, it) },
-                        valueRange = 0f..0.80f,
+                        valueRange = 0f..0.88f,
                         colors = SliderDefaults.colors(
                             thumbColor = Color(0xFFC85A32),
                             activeTrackColor = Color(0xFFC85A32),

@@ -806,7 +806,11 @@ internal fun ToolCallPill(
                 // page rather than a coloured chip floating in the trans
                 // cript.
                 .background(
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f),
+                    if (com.openminis.app.ui.theme.rememberGlobalWallpaperActive()) {
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.84f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f)
+                    },
                     CircleShape,
                 )
                 .border(

@@ -307,40 +307,51 @@ fun SettingsSection(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val wallpaperActive = com.openminis.app.ui.theme.rememberGlobalWallpaperActive()
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(top = 16.dp),
     ) {
         if (header != null) {
-            Text(
-                text = header.uppercaseForDisplay(),
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.6.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.76f),
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 3.dp, bottom = 6.dp),
-            )
+            if (wallpaperActive) {
+                Box(
+                    modifier = Modifier
+                        .padding(start = 18.dp, end = 18.dp, top = 3.dp, bottom = 6.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.82f))
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = header.uppercaseForDisplay(),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.6.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                    )
+                }
+            } else {
+                Text(
+                    text = header.uppercaseForDisplay(),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.6.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.76f),
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 3.dp, bottom = 6.dp),
+                )
+            }
         }
 
-        // [T-appearance-paper-card] The card is a REGION OF THE PAPER, not a
-        // brighter panel on top of it: it fills with `surface` (the same tone as
-        // the page) and is separated only by a 0.5dp ink hairline. Filling it
-        // with `surfaceContainerLow` (#FFFFFF) is what made the old page read as
-        // white stickers on a warm ground.
-        //
-        // The radius comes from [SectionDesign.CardShape] rather than a literal:
-        // the Model Groups pages build their cards row-by-row and only that
-        // token can keep both shapes identical. This file used to hard-code
-        // 16dp while the token said 13dp, which is exactly how the two families
-        // drifted apart.
         val shape = SectionDesign.CardShape
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .clip(shape)
-                .background(MaterialTheme.colorScheme.surface)
+                .background(
+                    if (wallpaperActive) MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)
+                    else MaterialTheme.colorScheme.surface,
+                )
                 .border(
                     width = 0.5.dp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
@@ -350,13 +361,30 @@ fun SettingsSection(
         )
 
         if (footer != null) {
-            Text(
-                text = footer,
-                fontSize = 11.5.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
-                lineHeight = 16.sp,
-            )
+            if (wallpaperActive) {
+                Box(
+                    modifier = Modifier
+                        .padding(start = 16.dp, end = 16.dp, top = 6.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.78f))
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                ) {
+                    Text(
+                        text = footer,
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f),
+                    )
+                }
+            } else {
+                Text(
+                    text = footer,
+                    fontSize = 11.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                    lineHeight = 16.sp,
+                )
+            }
         }
     }
 }
