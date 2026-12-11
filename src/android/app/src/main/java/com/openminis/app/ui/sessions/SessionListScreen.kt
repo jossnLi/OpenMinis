@@ -3725,22 +3725,10 @@ private fun OnboardingLanding(
         // glyph floating on the page. The two screens greet the same user at
         // the same moment of first run, and they used to look like they
         // belonged to different apps.
-        Box(
-            modifier = Modifier
-                .size(64.dp)
-                .background(
-                    Brush.linearGradient(listOf(Color(0xFF0C7BE8), Color(0xFF54A8F5))),
-                    RoundedCornerShape(19.dp),
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = AppIcons.AutoAwesome,
-                contentDescription = null,
-                modifier = Modifier.size(30.dp),
-                tint = Color.White,
-            )
-        }
+        com.openminis.app.ui.components.AppLauncherMark(
+            size = 64.dp,
+            cornerRadius = 19.dp,
+        )
         Spacer(Modifier.height(18.dp))
 
         Text(
