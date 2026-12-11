@@ -3,7 +3,7 @@ package com.openminis.app.ui.theme
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.openminis.app.ui.settings.getAppearancePrefs
@@ -91,7 +92,7 @@ fun Modifier.ios26LiquidGlass(
     style: LiquidGlassStyle = LiquidGlassStyle.LIQUID,
     elevation: Dp = 8.dp,
     cornerRadiusHint: Dp = 24.dp,
-    isDark: Boolean = isSystemInDarkTheme(),
+    isDark: Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.5f,
 ): Modifier {
     val (topAlpha, midAlpha, botAlpha) = when (style) {
         LiquidGlassStyle.CLEAR -> Triple(0.58f, 0.36f, 0.50f)
@@ -144,10 +145,8 @@ fun Modifier.ios26LiquidGlass(
         )
         .clip(shape)
         .background(
-            brush = Brush.linearGradient(
+            brush = Brush.verticalGradient(
                 colors = surfaceColors,
-                start = Offset(0f, 0f),
-                end = Offset(600f, 400f),
             ),
         )
         .border(width = 1.dp, brush = outerRimBrush, shape = shape)
@@ -176,7 +175,7 @@ fun Modifier.ios26LiquidGlass(
 @Composable
 fun Modifier.ios26LiquidGlassBar(
     style: LiquidGlassStyle = LiquidGlassStyle.LIQUID,
-    isDark: Boolean = isSystemInDarkTheme(),
+    isDark: Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.5f,
 ): Modifier {
     val (topAlpha, botAlpha) = when (style) {
         LiquidGlassStyle.CLEAR -> 0.62f to 0.44f

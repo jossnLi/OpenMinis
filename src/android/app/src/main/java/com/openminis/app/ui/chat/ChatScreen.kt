@@ -7163,75 +7163,19 @@ fun ChatScreen(
                             ),
                             interactionSource = interactionSource,
                             decorationBox = { innerTextField ->
-                                // [T-composer-single-card] No surface here on
-                                // purpose. This Box used to paint its own 22dp
-                                // rounded background + 0.5dp border, sitting
-                                // inside the composer card that already has a
-                                // 26dp surface, a hairline and its own shadow —
-                                // two nested rectangles with mismatched radii,
-                                // which read as "an input box inside a dialog".
-                                // The card owns the edge now; the field is just
-                                // text on it.
+                                // [T-composer-single-card] 移除 OutlinedTextFieldDefaults.DecorationBox，
+                                // 避免其内置 Container 在 LiquidGlass 半透明卡片中间叠出一块矩形背景色；
+                                // 直接用纯透明 Box 叠加 placeholder 与 innerTextField，与上下两行完全融为一体。
                                 Box(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 10.dp),
                                 ) {
-                                OutlinedTextFieldDefaults.DecorationBox(
-                                    // [T-starter-seed-placeholder-overlap] The
-                                    // placeholder's visibility is decided by this
-                                    // value, and the text it must agree with is the
-                                    // one BasicTextField is drawing — the field's.
-                                    // Passing the ViewModel string here let the
-                                    // decoration believe the field was empty while
-                                    // it visibly held the seeded starter text, so
-                                    // the placeholder painted underneath it.
-                                    value = inputFieldValue.text,
-                                    innerTextField = innerTextField,
-                                    enabled = true,
-                                    singleLine = false,
-                                    visualTransformation = androidx.compose.ui.text.input.VisualTransformation.None,
-                                    interactionSource = interactionSource,
-                                    placeholder = {
-                                        // [T-android-placeholder-single-line, port iOS 19e1d61f]
-                                        // Single-line composer placeholder. The
-                                        // parenthetical "(@ to mention files)"
-                                        // is folded into the same line as
-                                        // "Message <SoulName>" at the same font
-                                        // size and color — iOS collapsed the
-                                        // two-line variant (#421/#425/#426) into
-                                        // a single hint because users read the
-                                        // smaller hint row as a separate UI
-                                        // element rather than placeholder text.
-                                        // SoulStore.cachedMetadata stays the
-                                        // source for the Soul-customized name
-                                        // so renames in Soul Settings reflect
-                                        // here live.
+                                    if (inputFieldValue.text.isEmpty()) {
                                         val soulName by com.openminis.app.agent.SoulStore
                                             .cachedMetadata.collectAsState()
-                                        // [T-android-composer-placeholder-rotation]
-                                        // Crossfade between hints. Reduce-motion
-                                        // (animator scale 0) skips the fade and
-                                        // swaps instantly — matching the iOS
-                                        // Reduce Motion branch.
                                         val fadeMs = if (animationsDisabled(context)) 0 else 220
-                                        // [T-android-context-usage-hint] While
-                                        // the usage line owns the label it
-                                        // replaces the rotation entry. Keyed
-                                        // on the generation (negated so it can
-                                        // never collide with a pool index), so
-                                        // the crossfade also animates the
-                                        // hand-back when the line retires.
                                         val shownHint = usageLifecycle.hint
-                                        // [T-port-composer-hint-carousel] One
-                                        // key per (generation, page), so each
-                                        // page turn cross-fades. Usage entries
-                                        // of the focus rotation draw the same
-                                        // way, from the latest figures.
-                                        // [T-slash-sheet-visual] The pool rotation is
-                                        // retired from the placeholder itself: the
-                                        // composer always reads "Message <soul>", and
-                                        // the rotating copy moved above the card. The
-                                        // usage line still borrows this slot — it is
-                                        // transient and about the same turn.
                                         Crossfade(
                                             targetState = shownHint?.let { -1 - (it.generation * 2 + usagePage) }
                                                 ?: ComposerPlaceholderRotation.DEFAULT_INDEX,
@@ -7267,24 +7211,8 @@ fun ChatScreen(
                                                 )
                                             }
                                         }
-                                    },
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = Color.Transparent,
-                                        unfocusedBorderColor = Color.Transparent,
-                                        focusedContainerColor = Color.Transparent,
-                                        unfocusedContainerColor = Color.Transparent,
-                                    ),
-                                    // T7: vertical 10dp → 7dp (≈ −15%) to slim the
-                                    // chat composer. Settings TextFields keep
-                                    // [T-composer-dock] 16dp matches the dock's
-                                    // tool row and the attachment chip row, so
-                                    // text, chips and icons all start on the
-                                    // same left edge.
-                                    contentPadding = PaddingValues(
-                                        horizontal = 16.dp,
-                                        vertical = 10.dp,
-                                    ),
-                                )
+                                    }
+                                    innerTextField()
                                 }
                             },
                         )
