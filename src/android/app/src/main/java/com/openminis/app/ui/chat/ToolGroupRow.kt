@@ -85,7 +85,7 @@ internal fun ToolGroupRow(item: FlatChatItem.AssistantToolGroup, onToggle: () ->
     val statusIcon = when {
         item.failedCount > 0 -> AppIcons.ErrorOutline
         item.cancelledCount > 0 -> AppIcons.Cancel
-        else -> AppIcons.Check
+        else -> AppIcons.LayersStack
     }
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
         Row(
