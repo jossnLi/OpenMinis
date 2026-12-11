@@ -7,40 +7,58 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openminis.app.R
+import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.ui.theme.ChatColors
 import com.openminis.app.ui.components.rememberDecorativeTick
 import com.openminis.app.ui.components.decorativePhase
 import com.openminis.app.ui.components.decorativePingPong
+import kotlinx.coroutines.delay
 
 // [T-android-split-chat] Self-contained "thinking / streaming" dot indicators
 // extracted verbatim from ChatScreen.kt. `internal` so the chat package can
@@ -199,45 +217,190 @@ internal fun TypingIndicator(
     retryAttempt: Int = 0,
     retryMax: Int = 0,
     onRetryBadgeClick: (() -> Unit)? = null,
+    modelName: String? = null,
+    thinkingPreview: String? = null,
+    label: String = "Thinking...",
 ) {
-    // [T-android-decorative-anim-perf] Shared 30 fps tick instead of a private
-    // 90 fps infinite transition; the layer-lambda read below was already right.
-    val tick = rememberDecorativeTick()
-    // Live Soul name → "<custom name> is thinking…" when the user renamed
-    // the assistant in Soul settings. SoulStore.cachedMetadata is a StateFlow
-    // that's updated on save (SoulSettingsScreen) and at app start
-    // (MinisApp.onCreate via refreshCache); collectAsState makes Compose
-    // recompose the indicator immediately when it changes.
-    val soulMeta by com.openminis.app.agent.SoulStore.cachedMetadata.collectAsState()
-    val soulName = soulMeta.name.trim().ifEmpty { "Minis" }
+    ThinkingShimmerCard(
+        label = label,
+        modelName = modelName,
+        thinkingPreview = thinkingPreview,
+        retryAttempt = retryAttempt,
+        retryMax = retryMax,
+        onRetryBadgeClick = onRetryBadgeClick,
+    )
+}
 
-    Row(
-        modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        if (retryAttempt > 0 && onRetryBadgeClick != null) {
-            androidx.compose.foundation.layout.Box(modifier = Modifier.align(Alignment.CenterVertically)) {
-                RetryBadge(attempt = retryAttempt, maxAttempts = retryMax, onClick = onRetryBadgeClick)
-            }
+/**
+ * 带浮光掠过（Shimmer）与折叠交互的待回复动态指示卡。
+ */
+@Composable
+internal fun ThinkingShimmerCard(
+    label: String = "Thinking...",
+    modelName: String? = null,
+    thinkingPreview: String? = null,
+    retryAttempt: Int = 0,
+    retryMax: Int = 0,
+    onRetryBadgeClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val tick = rememberDecorativeTick()
+    var expanded by remember(thinkingPreview.isNullOrBlank()) {
+        mutableStateOf(!thinkingPreview.isNullOrBlank())
+    }
+    var elapsedMs by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(Unit) {
+        val start = System.currentTimeMillis()
+        while (true) {
+            elapsedMs = (System.currentTimeMillis() - start).coerceAtLeast(0L)
+            delay(200L)
         }
-        Text(
-            text = stringResource(R.string.chat_typing_indicator, soulName),
-            fontSize = 15.sp,
-            color = ChatColors.tertiaryText,
-        )
-        // Animated bouncing dots
-        val dots = listOf(".", ".", ".")
-        dots.forEachIndexed { index, dot ->
-            Text(
-                text = dot,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = ChatColors.tertiaryText,
-                modifier = Modifier.graphicsLayer {
-                    val p = decorativePingPong(decorativePhase(tick.value, 800, index * 150))
-                    translationY = -6.dp.toPx() * p
-                },
-            )
+    }
+
+    val accentOrange = Color(0xFFC85A32)
+    val inkColor = Color(0xFF1C1B18)
+    val mutedColor = Color(0xFF8A8479)
+
+    Surface(
+        shape = RoundedCornerShape(15.dp),
+        color = Color.White.copy(alpha = 0.90f),
+        border = BorderStroke(0.75.dp, inkColor.copy(alpha = 0.07f)),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp, bottom = 6.dp)
+            .clip(RoundedCornerShape(15.dp))
+            .clickable { expanded = !expanded },
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .drawBehind {
+                    val p = decorativePhase(tick.value, 2200, 0)
+                    val bandWidth = size.width * 0.48f
+                    val startX = (size.width + bandWidth * 2f) * p - bandWidth
+                    drawRect(
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                accentOrange.copy(alpha = 0.08f),
+                                Color.Transparent,
+                            ),
+                            start = Offset(startX, 0f),
+                            end = Offset(startX + bandWidth, size.height),
+                        ),
+                    )
+                }
+                .padding(horizontal = 13.dp, vertical = 10.dp),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (retryAttempt > 0 && onRetryBadgeClick != null) {
+                            RetryBadge(attempt = retryAttempt, maxAttempts = retryMax, onClick = onRetryBadgeClick)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(15.dp)
+                                .clip(CircleShape)
+                                .background(accentOrange.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.5.dp)
+                                    .graphicsLayer {
+                                        val pulse = 0.82f + 0.28f * decorativePingPong(
+                                            decorativePhase(tick.value, 1100, 0),
+                                        )
+                                        scaleX = pulse
+                                        scaleY = pulse
+                                    }
+                                    .clip(CircleShape)
+                                    .background(accentOrange),
+                            )
+                        }
+                        val shimmerPhase = decorativePhase(tick.value, 2000, 0)
+                        val shiftX = -80f + shimmerPhase * 320f
+                        val textBrush = Brush.linearGradient(
+                            colors = listOf(
+                                inkColor,
+                                Color(0xFF5C574E),
+                                Color(0xFFE8825B),
+                                accentOrange,
+                                inkColor,
+                            ),
+                            start = Offset(shiftX, 0f),
+                            end = Offset(shiftX + 120f, 20f),
+                        )
+                        Text(
+                            text = label,
+                            style = TextStyle(
+                                brush = textBrush,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        val sec = elapsedMs / 1000.0
+                        val timeText = String.format(java.util.Locale.US, "%.1fs", sec)
+                        val rightMeta = if (!modelName.isNullOrBlank()) "$modelName · $timeText" else timeText
+                        Text(
+                            text = rightMeta,
+                            fontSize = 11.5.sp,
+                            color = mutedColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Icon(
+                            imageVector = if (expanded) AppIcons.KeyboardArrowUp else AppIcons.KeyboardArrowDown,
+                            contentDescription = if (expanded) "收起思考" else "展开思考",
+                            tint = mutedColor,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                }
+
+                AnimatedVisibility(visible = expanded) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(2.dp)
+                                .height(32.dp)
+                                .background(accentOrange.copy(alpha = 0.28f), RoundedCornerShape(1.dp)),
+                        )
+                        Text(
+                            text = thinkingPreview?.takeIf { it.isNotBlank() }
+                                ?: "正在深度理解问题并组织回复...",
+                            fontSize = 12.sp,
+                            lineHeight = 17.5.sp,
+                            color = Color(0xFF6B665D),
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
         }
     }
 }

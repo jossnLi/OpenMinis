@@ -4780,9 +4780,33 @@ fun ChatScreen(
                                     AssistantHeader()
                                     val pState = pipelineRunsByMessageId[item.messageId]
                                     if (pState != null) {
-                                        val liveBlocks = streamingById[item.messageId]?.toolBlocks
+                                        val delta = streamingById[item.messageId]
+                                        val liveBlocks = delta?.toolBlocks
                                             ?: messages.firstOrNull { it.id == item.messageId }?.toolBlocks
                                             ?: emptyList()
+                                        val hasTextYet = !delta?.content.isNullOrBlank() ||
+                                            liveBlocks.any { it.kind == "text" && it.content.isNotBlank() }
+                                        if ((pState.phase == PipelinePhase.PLANNING || pState.phase == PipelinePhase.EXECUTING) && !hasTextYet) {
+                                            val thinkSnippet = liveBlocks.lastOrNull { it.kind == "thinking" }?.content
+                                                ?.trim()
+                                                ?.takeLast(120)
+                                                ?: if (pState.phase == PipelinePhase.PLANNING) {
+                                                    "正在分析需求并拆解执行步骤..."
+                                                } else {
+                                                    "正在按执行计划调用工具并组织回复..."
+                                                }
+                                            val activeStageModel = if (pState.phase == PipelinePhase.PLANNING) {
+                                                pState.plannerName
+                                            } else {
+                                                pState.executorName
+                                            }
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            ThinkingShimmerCard(
+                                                label = "Thinking...",
+                                                modelName = activeStageModel,
+                                                thinkingPreview = thinkSnippet,
+                                            )
+                                        }
                                         Spacer(modifier = Modifier.height(4.dp))
                                         CollaborativePipelineCard(
                                             state = pState,
@@ -5035,10 +5059,17 @@ fun ChatScreen(
                                 // [T-android-retry-badge] "↻ n/3" before "… is thinking"
                                 // while an automatic retry runs; tap lists the retries.
                                 val retryAttempt by viewModel.autoRetryAttempt.collectAsState()
+                                val liveThink = streamingById[item.messageId]?.toolBlocks
+                                    ?.lastOrNull { it.kind == "thinking" }
+                                    ?.content
+                                    ?.trim()
+                                    ?.takeLast(120)
                                 TypingIndicator(
                                     retryAttempt = retryAttempt,
                                     retryMax = viewModel.autoRetryMax,
                                     onRetryBadgeClick = { retrySheetSnapshot = viewModel.retryLog.value },
+                                    modelName = modelName.takeIf { it.isNotBlank() },
+                                    thinkingPreview = liveThink,
                                 )
                             }
                             // [T-android-usage-capsule-time] Same composable the
@@ -6193,53 +6224,61 @@ fun ChatScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                        .onGloballyPositioned { coords ->
-                            composerTopInWindow = coords.positionInWindow().y.toInt()
-                            composerLeftInWindow = coords.positionInWindow().x.toInt()
-                            composerWidthPx = coords.size.width
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    if (attachedToolBlocks.isNotEmpty() && !chatSearch.isActive) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            FloatingToolStatusBar(
+                                toolBlocks = attachedToolBlocks,
+                                attachedToComposer = false,
+                                onStop = { blockId -> viewModel.stopTool(blockId) },
+                                onOpenTerminalWithCommand = onOpenTerminalWithCommand,
+                                onOpenDetail = { viewModel.openToolDetail(it) },
+                            )
                         }
-                        .then(
-                            if (chatSearch.isActive) {
-                                Modifier
-                                    .alpha(0f)
-                                    .clearAndSetSemantics { }
-                                    .pointerInput(Unit) {
-                                        awaitPointerEventScope {
-                                            while (true) {
-                                                awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                                                    .changes.forEach { it.consume() }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onGloballyPositioned { coords ->
+                                composerTopInWindow = coords.positionInWindow().y.toInt()
+                                composerLeftInWindow = coords.positionInWindow().x.toInt()
+                                composerWidthPx = coords.size.width
+                            }
+                            .then(
+                                if (chatSearch.isActive) {
+                                    Modifier
+                                        .alpha(0f)
+                                        .clearAndSetSemantics { }
+                                        .pointerInput(Unit) {
+                                            awaitPointerEventScope {
+                                                while (true) {
+                                                    awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                                        .changes.forEach { it.consume() }
+                                                }
                                             }
                                         }
-                                    }
-                            } else Modifier,
-                        )
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(ChatColors.inputBg)
-                        .border(
-                            width = 0.75.dp,
-                            color = ChatColors.inputBorder,
-                            shape = RoundedCornerShape(22.dp),
-                        )
-                        .contextUsageGlow(
-                            tier = contextUsage?.tier ?: ContextUsage.Tier.NORMAL,
-                            cornerRadius = 22.dp,
-                            animate = !animationsDisabled(context),
-                        )
-                        .padding(top = 0.dp, bottom = 4.dp),
-                ) {
-                    if (attachedToolBlocks.isNotEmpty()) {
-                        FloatingToolStatusBar(
-                            toolBlocks = attachedToolBlocks,
-                            attachedToComposer = true,
-                            onStop = { blockId -> viewModel.stopTool(blockId) },
-                            onOpenTerminalWithCommand = onOpenTerminalWithCommand,
-                            onOpenDetail = { viewModel.openToolDetail(it) },
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                    } else {
+                                } else Modifier,
+                            )
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(ChatColors.inputBg)
+                            .border(
+                                width = 0.75.dp,
+                                color = ChatColors.inputBorder,
+                                shape = RoundedCornerShape(24.dp),
+                            )
+                            .contextUsageGlow(
+                                tier = contextUsage?.tier ?: ContextUsage.Tier.NORMAL,
+                                cornerRadius = 24.dp,
+                                animate = !animationsDisabled(context),
+                            )
+                            .padding(top = 0.dp, bottom = 4.dp),
+                    ) {
                         Spacer(modifier = Modifier.height(if (attachments.isNotEmpty()) 10.dp else 8.dp))
-                    }
                     // T185: Move-to capsule lives INSIDE the composer card,
                     // pinned 8dp from the top-right corner, mirroring iOS
                     // AIChatView.swift:1816 (.overlay(alignment: .topTrailing)

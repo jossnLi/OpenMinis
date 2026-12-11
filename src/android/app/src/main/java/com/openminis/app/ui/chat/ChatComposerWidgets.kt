@@ -1072,17 +1072,17 @@ internal fun FloatingToolStatusBar(
             .fillMaxWidth()
             .padding(top = if (previewEnabled) thumbnailOverhang else 0.dp),  // reserve space for overhang
     ) {
-        // Layer 1: Status bar (bottom layer, fills from bottom)
-        val barShape = RoundedCornerShape(if (attachedToComposer) 0.dp else 16.dp)
-        val progressFraction = ((currentIndex + 1).toFloat() / toolBlocks.size.coerceAtLeast(1).toFloat())
-            .coerceIn(0f, 1f)
+        // Layer 1: Status bar (floating capsule when decoupled from composer)
+        val barShape = if (attachedToComposer) RoundedCornerShape(0.dp)
+        else if (previewEnabled) RoundedCornerShape(16.dp)
+        else RoundedCornerShape(999.dp)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(barHeight)
                 .align(Alignment.BottomCenter)
                 .clip(barShape)
-                .background(if (attachedToComposer) Color(0xFFFAF8F4) else ChatColors.inputBg)
+                .background(if (attachedToComposer) Color(0xFFFAF8F4) else Color.White.copy(alpha = 0.96f))
                 .then(
                     if (attachedToComposer) Modifier
                     else Modifier.border(0.75.dp, ChatColors.inputBorder, barShape),
@@ -1095,15 +1095,6 @@ internal fun FloatingToolStatusBar(
                         .fillMaxWidth()
                         .height(0.5.dp)
                         .background(Color(0xFFEFEAE0)),
-                )
-            }
-            if (toolBlocks.size > 1) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth(progressFraction)
-                        .height(2.dp)
-                        .background(Color(0xFFC96442).copy(alpha = 0.75f)),
                 )
             }
             Row(

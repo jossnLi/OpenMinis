@@ -347,25 +347,36 @@ internal fun MultiModelPipelineSheet(
                                         verticalArrangement = Arrangement.spacedBy(4.dp),
                                     ) {
                                         Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
                                         ) {
-                                            ModelFamilyBrandIcon(
-                                                modelNameOrId = preset.plannerEntry.model.id,
-                                                fallbackProviderType = preset.plannerType,
-                                                modifier = Modifier.size(14.dp),
+                                            OverlappingBrandIcons(
+                                                firstModelId = preset.plannerEntry.model.id,
+                                                firstProviderType = preset.plannerType,
+                                                secondModelId = preset.executorEntry.model.id,
+                                                secondProviderType = preset.executorType,
+                                                cutoutColor = SheetCardBg,
+                                                circleSize = 24.dp,
+                                                iconSize = 13.dp,
                                             )
-                                            Icon(
-                                                imageVector = AppIcons.Add,
-                                                contentDescription = null,
-                                                tint = SheetMuted,
-                                                modifier = Modifier.size(12.dp),
-                                            )
-                                            ModelFamilyBrandIcon(
-                                                modelNameOrId = preset.executorEntry.model.id,
-                                                fallbackProviderType = preset.executorType,
-                                                modifier = Modifier.size(14.dp),
-                                            )
+                                            val badgeText = if (selected) "当前" else if (preset.title.contains("长文")) "写作" else "推荐"
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(999.dp))
+                                                    .background(
+                                                        if (selected) SheetAccent.copy(alpha = 0.12f)
+                                                        else Color(0xFFF2EFE8),
+                                                    )
+                                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                                            ) {
+                                                Text(
+                                                    text = badgeText,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = if (selected) SheetAccent else SheetMuted,
+                                                )
+                                            }
                                         }
                                         Text(
                                             text = preset.title,
@@ -404,13 +415,22 @@ internal fun MultiModelPipelineSheet(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = "自动接力（无需确认计划）",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = SheetInk,
-                            modifier = Modifier.weight(1f),
-                        )
+                        Column(
+                            modifier = Modifier.weight(1f).padding(end = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = "自动接力（无需确认计划）",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = SheetInk,
+                            )
+                            Text(
+                                text = "开启后规划完成立即交由执行模型",
+                                fontSize = 11.5.sp,
+                                color = SheetMuted,
+                            )
+                        }
                         Switch(
                             checked = draftAutoRelay,
                             onCheckedChange = { draftAutoRelay = it },
@@ -425,19 +445,65 @@ internal fun MultiModelPipelineSheet(
                     }
                 }
             } else {
+                val activeSingleEntry = activeEntryId?.let { entryById(it) } ?: selectableEntries.firstOrNull()
+                val activeSingleType = providerTypeFor(activeSingleEntry)
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(18.dp),
                     color = SheetCardBg,
                     border = BorderStroke(1.dp, SheetInk.copy(alpha = 0.06f)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(
-                        text = "当前将使用单个主模型直接分析并完成工具调用与回复，适合日常快速问答。",
-                        fontSize = 13.5.sp,
-                        lineHeight = 20.sp,
-                        color = SheetMuted,
+                    Column(
                         modifier = Modifier.padding(16.dp),
-                    )
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(SheetPaper),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (activeSingleEntry != null) {
+                                    ModelFamilyBrandIcon(
+                                        modelNameOrId = activeSingleEntry.model.id,
+                                        fallbackProviderType = activeSingleType,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = AppIcons.Cloud,
+                                        contentDescription = null,
+                                        tint = SheetMuted,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "当前主模型",
+                                    fontSize = 11.5.sp,
+                                    color = SheetMuted,
+                                )
+                                Text(
+                                    text = activeSingleEntry?.model?.displayName?.ifBlank { activeSingleEntry.model.id } ?: "未选择模型",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = SheetInk,
+                                )
+                            }
+                        }
+                        Text(
+                            text = "使用单个主模型直接分析问题、调用工具并流式输出答复，可在底部胶囊左右滑动调节推理等级或上下滑动快切模型。",
+                            fontSize = 12.5.sp,
+                            lineHeight = 19.sp,
+                            color = SheetMuted,
+                        )
+                    }
                 }
             }
 
@@ -640,21 +706,15 @@ private fun PipelineRoleRow(
             }
         }
 
-        // 独立推理等级配置栏（英文等级名）
+        // 独立推理等级配置栏（与上方模型标题左对齐，英文等级名）
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(start = 48.dp)
                 .horizontalScroll(rememberScrollState()),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(
-                text = "Reasoning",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                color = SheetMuted,
-                modifier = Modifier.padding(end = 2.dp),
-            )
             availableLevels.forEach { level ->
                 val isSelected = if (supportsThinking) level == thinkingLevel else level == ThinkingLevel.OFF
                 Box(

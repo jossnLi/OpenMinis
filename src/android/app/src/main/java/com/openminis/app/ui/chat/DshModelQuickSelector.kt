@@ -176,6 +176,57 @@ internal fun ModelFamilyBrandIcon(
     )
 }
 
+/**
+ * 双圆叠放品牌徽章（Overlapping Avatar Stack），用于协同胶囊与推荐组合卡片。
+ */
+@Composable
+internal fun OverlappingBrandIcons(
+    firstModelId: String,
+    firstProviderType: ProviderType?,
+    secondModelId: String,
+    secondProviderType: ProviderType?,
+    cutoutColor: Color = Color.White,
+    circleSize: androidx.compose.ui.unit.Dp = 22.dp,
+    iconSize: androidx.compose.ui.unit.Dp = 12.dp,
+) {
+    val overlapOffset = circleSize * 0.68f
+    Box(
+        modifier = Modifier
+            .width(circleSize + overlapOffset)
+            .height(circleSize),
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = overlapOffset)
+                .size(circleSize)
+                .clip(CircleShape)
+                .background(Color.White)
+                .border(1.5.dp, cutoutColor, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            ModelFamilyBrandIcon(
+                modelNameOrId = secondModelId,
+                fallbackProviderType = secondProviderType,
+                modifier = Modifier.size(iconSize),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(circleSize)
+                .clip(CircleShape)
+                .background(Color(0xFFF4F1EA))
+                .border(1.5.dp, cutoutColor, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            ModelFamilyBrandIcon(
+                modelNameOrId = firstModelId,
+                fallbackProviderType = firstProviderType,
+                modifier = Modifier.size(iconSize),
+            )
+        }
+    }
+}
+
 @Composable
 internal fun DshModelSeatButton(
     modelLabel: String,
@@ -270,12 +321,15 @@ internal fun DshModelSeatButton(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier
-                .height(36.dp)
+                .height(34.dp)
                 .widthIn(max = 220.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(CircleShape)
                 .background(
-                    if (isSeatInteracting) ChatColors.primaryText.copy(alpha = 0.05f)
-                    else Color.Transparent,
+                    when {
+                        pipelineLabel != null -> Color(0xFFF4F1EA)
+                        isSeatInteracting -> ChatColors.primaryText.copy(alpha = 0.05f)
+                        else -> Color.Transparent
+                    },
                 )
                 .pointerInput(hasSlider, effortLevels, quickModels, initialEffortIdx, currentSelectedModelIdx, pipelineLabel) {
                     awaitEachGesture {
@@ -353,54 +407,28 @@ internal fun DshModelSeatButton(
                         }
                     }
                 }
-                .padding(horizontal = 10.dp),
+                .padding(start = if (pipelineLabel != null) 6.dp else 10.dp, end = 10.dp),
         ) {
             if (pipelineLabel != null) {
                 val parts = pipelineLabel.split("→").map { it.trim() }
                 if (parts.size == 2) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.weight(1f, fill = false),
                     ) {
-                        ModelFamilyBrandIcon(
-                            modelNameOrId = pipelinePlannerModelId ?: parts[0],
-                            fallbackProviderType = pipelinePlannerProviderType,
-                            modifier = Modifier.size(14.dp),
+                        OverlappingBrandIcons(
+                            firstModelId = pipelinePlannerModelId ?: parts[0],
+                            firstProviderType = pipelinePlannerProviderType,
+                            secondModelId = pipelineExecutorModelId ?: parts[1],
+                            secondProviderType = pipelineExecutorProviderType,
+                            cutoutColor = Color(0xFFF4F1EA),
                         )
                         Text(
-                            text = parts[0],
+                            text = "${parts[0]} · ${parts[1]}",
                             style = TextStyle(
-                                fontSize = 12.5.sp,
-                                lineHeight = 12.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = (-0.15).sp,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                lineHeightStyle = LineHeightStyle(
-                                    alignment = LineHeightStyle.Alignment.Center,
-                                    trim = LineHeightStyle.Trim.Both,
-                                ),
-                            ),
-                            color = ChatColors.primaryText.copy(alpha = 0.88f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Icon(
-                            imageVector = AppIcons.Add,
-                            contentDescription = null,
-                            tint = Color(0xFFC85A32),
-                            modifier = Modifier.size(12.dp),
-                        )
-                        ModelFamilyBrandIcon(
-                            modelNameOrId = pipelineExecutorModelId ?: parts[1],
-                            fallbackProviderType = pipelineExecutorProviderType,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Text(
-                            text = parts[1],
-                            style = TextStyle(
-                                fontSize = 12.5.sp,
-                                lineHeight = 12.5.sp,
+                                fontSize = 12.sp,
+                                lineHeight = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 letterSpacing = (-0.15).sp,
                                 platformStyle = PlatformTextStyle(includeFontPadding = false),
@@ -418,8 +446,8 @@ internal fun DshModelSeatButton(
                     Text(
                         text = pipelineLabel,
                         style = TextStyle(
-                            fontSize = 12.5.sp,
-                            lineHeight = 12.5.sp,
+                            fontSize = 12.sp,
+                            lineHeight = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = (-0.15).sp,
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
@@ -642,31 +670,17 @@ internal fun DshModelSeatButton(
                                 if (menuParts != null && menuParts.size == 2) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
-                                        ModelFamilyBrandIcon(
-                                            modelNameOrId = pipelinePlannerModelId ?: menuParts[0],
-                                            fallbackProviderType = pipelinePlannerProviderType,
-                                            modifier = Modifier.size(13.dp),
+                                        OverlappingBrandIcons(
+                                            firstModelId = pipelinePlannerModelId ?: menuParts[0],
+                                            firstProviderType = pipelinePlannerProviderType,
+                                            secondModelId = pipelineExecutorModelId ?: menuParts[1],
+                                            secondProviderType = pipelineExecutorProviderType,
+                                            cutoutColor = ChatColors.inputBg,
                                         )
                                         Text(
-                                            text = menuParts[0],
-                                            fontSize = 12.5.sp,
-                                            color = Color(0xFFC85A32),
-                                        )
-                                        Icon(
-                                            imageVector = AppIcons.Add,
-                                            contentDescription = null,
-                                            tint = Color(0xFFC85A32),
-                                            modifier = Modifier.size(12.dp),
-                                        )
-                                        ModelFamilyBrandIcon(
-                                            modelNameOrId = pipelineExecutorModelId ?: menuParts[1],
-                                            fallbackProviderType = pipelineExecutorProviderType,
-                                            modifier = Modifier.size(13.dp),
-                                        )
-                                        Text(
-                                            text = menuParts[1],
+                                            text = "${menuParts[0]} · ${menuParts[1]}",
                                             fontSize = 12.5.sp,
                                             color = Color(0xFFC85A32),
                                         )
