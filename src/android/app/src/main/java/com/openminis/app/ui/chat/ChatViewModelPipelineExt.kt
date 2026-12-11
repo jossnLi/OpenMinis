@@ -44,13 +44,16 @@ internal suspend fun ChatViewModel.runCollaborativePipelineTurn(
     val startedAt = System.currentTimeMillis()
 
     withContext(Dispatchers.Main) {
-        updateAssistantMessage(
-            id = assistantId,
-            content = "",
-            isStreaming = true,
-            toolBlocksIn = emptyList(),
-            isAwaitingModelResponse = true,
-        )
+        if (_messages.value.none { it.id == assistantId }) {
+            _messages.value = _messages.value + ChatMessage(
+                id = assistantId,
+                role = "assistant",
+                content = "",
+                isStreaming = true,
+                isAwaitingModelResponse = true,
+                thinkingLevel = pipelineConfig.plannerThinkingLevel,
+            )
+        }
     }
 
     fun updatePipelineState(transform: (PipelineRunState) -> PipelineRunState) {
@@ -116,8 +119,26 @@ internal suspend fun ChatViewModel.runCollaborativePipelineTurn(
             }
         }
     } catch (ce: CancellationException) {
+        withContext(Dispatchers.Main) {
+            updateAssistantMessage(
+                id = assistantId,
+                content = "",
+                isStreaming = false,
+                toolBlocksIn = emptyList(),
+                isAwaitingModelResponse = false,
+            )
+        }
         throw ce
     } catch (t: Throwable) {
+        withContext(Dispatchers.Main) {
+            updateAssistantMessage(
+                id = assistantId,
+                content = "",
+                isStreaming = false,
+                toolBlocksIn = emptyList(),
+                isAwaitingModelResponse = false,
+            )
+        }
         updatePipelineState {
             it.copy(
                 phase = PipelinePhase.ERROR,

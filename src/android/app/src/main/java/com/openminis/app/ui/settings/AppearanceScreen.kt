@@ -1,8 +1,11 @@
 package com.openminis.app.ui.settings
 
+import com.openminis.app.ui.chat.ThinkingShimmerCard
 import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.ui.theme.LiquidGlassStore
 import com.openminis.app.ui.theme.LiquidGlassStyle
+import com.openminis.app.ui.theme.TypingIndicatorStyle
+import com.openminis.app.ui.theme.TypingIndicatorStyleStore
 import com.openminis.app.ui.theme.ios26LiquidGlass
 import com.openminis.app.R
 import com.openminis.app.data.repository.AppIconRepository
@@ -295,8 +298,12 @@ fun AppearanceScreen(
 ) {
     val context = LocalContext.current
     val prefs = remember { getAppearancePrefs(context) }
-    LaunchedEffect(Unit) { LiquidGlassStore.ensureLoaded(context) }
+    LaunchedEffect(Unit) {
+        LiquidGlassStore.ensureLoaded(context)
+        TypingIndicatorStyleStore.ensureLoaded(context)
+    }
     val liquidGlassConfig by LiquidGlassStore.config.collectAsState()
+    val typingIndicatorStyle by TypingIndicatorStyleStore.style.collectAsState()
 
     var themeMode by remember { mutableIntStateOf(prefs.getInt(KEY_THEME_MODE, 0)) }
     var launchSession by remember { mutableIntStateOf(prefs.getInt(KEY_LAUNCH_SESSION, 0)) }
@@ -506,6 +513,41 @@ fun AppearanceScreen(
                     },
                 )
             }
+        }
+
+        // -- Pending Reply Indicator Style --
+        SettingsSection(
+            header = "待回复指示样式",
+            footer = "${typingIndicatorStyle.labelZh}：${typingIndicatorStyle.subtitleZh}。",
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
+                    .border(
+                        0.75.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                        RoundedCornerShape(16.dp),
+                    )
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            ) {
+                ThinkingShimmerCard(
+                    label = "Thinking...",
+                    modelName = "Minis",
+                    thinkingPreview = "正在深度梳理需求上下文，并规划最佳执行步骤...",
+                    styleOverride = typingIndicatorStyle,
+                )
+            }
+
+            SettingsSegmented(
+                items = TypingIndicatorStyle.entries.map { it.shortLabelZh },
+                selectedIndex = typingIndicatorStyle.code,
+                onSelect = { idx ->
+                    TypingIndicatorStyleStore.setStyle(context, TypingIndicatorStyle.fromCode(idx))
+                },
+            )
         }
 
         // -- Launch Session --
