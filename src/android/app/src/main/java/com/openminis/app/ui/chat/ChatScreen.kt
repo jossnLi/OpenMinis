@@ -5087,8 +5087,9 @@ fun ChatScreen(
                                     retryAttempt = retryAttempt,
                                     retryMax = viewModel.autoRetryMax,
                                     onRetryBadgeClick = { retrySheetSnapshot = viewModel.retryLog.value },
-                                    modelName = modelName.takeIf { it.isNotBlank() },
+                                    modelName = null,
                                     thinkingPreview = liveThink,
+                                    minimalMode = true,
                                 )
                             }
                             // [T-android-usage-capsule-time] Same composable the

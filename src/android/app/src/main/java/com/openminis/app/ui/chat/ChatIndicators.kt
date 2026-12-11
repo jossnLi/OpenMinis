@@ -228,6 +228,7 @@ internal fun TypingIndicator(
     modelName: String? = null,
     thinkingPreview: String? = null,
     label: String = "Thinking...",
+    minimalMode: Boolean = false,
 ) {
     ThinkingShimmerCard(
         label = label,
@@ -236,6 +237,7 @@ internal fun TypingIndicator(
         retryAttempt = retryAttempt,
         retryMax = retryMax,
         onRetryBadgeClick = onRetryBadgeClick,
+        minimalMode = minimalMode,
     )
 }
 
@@ -251,6 +253,7 @@ internal fun ThinkingShimmerCard(
     retryMax: Int = 0,
     onRetryBadgeClick: (() -> Unit)? = null,
     styleOverride: TypingIndicatorStyle? = null,
+    minimalMode: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -283,6 +286,7 @@ internal fun ThinkingShimmerCard(
             onToggleExpand = { expanded = !expanded },
             tickValue = tick.value,
             isDark = isDark,
+            minimalMode = minimalMode,
             retryAttempt = retryAttempt,
             retryMax = retryMax,
             onRetryBadgeClick = onRetryBadgeClick,
@@ -298,6 +302,7 @@ internal fun ThinkingShimmerCard(
             onToggleExpand = { expanded = !expanded },
             tickValue = tick.value,
             isDark = isDark,
+            minimalMode = minimalMode,
             retryAttempt = retryAttempt,
             retryMax = retryMax,
             onRetryBadgeClick = onRetryBadgeClick,
@@ -310,6 +315,7 @@ internal fun ThinkingShimmerCard(
             thinkingPreview = thinkingPreview,
             tickValue = tick.value,
             isDark = isDark,
+            minimalMode = minimalMode,
             retryAttempt = retryAttempt,
             retryMax = retryMax,
             onRetryBadgeClick = onRetryBadgeClick,
@@ -331,6 +337,7 @@ private fun ChatGptBreathingIndicator(
     onToggleExpand: () -> Unit,
     tickValue: Long,
     isDark: Boolean,
+    minimalMode: Boolean,
     retryAttempt: Int,
     retryMax: Int,
     onRetryBadgeClick: (() -> Unit)?,
@@ -340,6 +347,8 @@ private fun ChatGptBreathingIndicator(
     val mutedInk = if (isDark) Color(0xFF8C8880) else Color(0xFF7D786F)
     val orbCoreColor = if (isDark) Color(0xFFFFFFFF) else Color(0xFF1C1B18)
     val interactionSource = remember { MutableInteractionSource() }
+    val hasRealThink = !thinkingPreview.isNullOrBlank()
+    val canExpand = !minimalMode || hasRealThink
 
     Column(
         modifier = modifier
@@ -396,58 +405,64 @@ private fun ChatGptBreathingIndicator(
                     )
                 }
 
-                val shimmerPhase = decorativePhase(tickValue, 2100, 0)
-                val shiftX = -70f + shimmerPhase * 280f
-                val shimmerBrush = Brush.linearGradient(
-                    colors = if (isDark) {
-                        listOf(
-                            Color(0xFF8A8780),
-                            Color(0xFFD0CCC4),
-                            Color(0xFFFFFFFF),
-                            Color(0xFFD0CCC4),
-                            Color(0xFF8A8780),
+                if (!minimalMode || hasRealThink) {
+                    val shimmerPhase = decorativePhase(tickValue, 2100, 0)
+                    val shiftX = -70f + shimmerPhase * 280f
+                    val shimmerBrush = Brush.linearGradient(
+                        colors = if (isDark) {
+                            listOf(
+                                Color(0xFF8A8780),
+                                Color(0xFFD0CCC4),
+                                Color(0xFFFFFFFF),
+                                Color(0xFFD0CCC4),
+                                Color(0xFF8A8780),
+                            )
+                        } else {
+                            listOf(
+                                Color(0xFF6B675E),
+                                Color(0xFF1C1B18),
+                                Color(0xFF9C968A),
+                                Color(0xFF1C1B18),
+                                Color(0xFF6B675E),
+                            )
+                        },
+                        start = Offset(shiftX, 0f),
+                        end = Offset(shiftX + 110f, 18f),
+                    )
+                    Text(
+                        text = label,
+                        style = TextStyle(
+                            brush = shimmerBrush,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                    )
+                    if (canExpand) {
+                        Icon(
+                            imageVector = if (expanded) AppIcons.KeyboardArrowDown else AppIcons.ChevronRight,
+                            contentDescription = if (expanded) "收起思考" else "展开思考",
+                            tint = mutedInk.copy(alpha = 0.78f),
+                            modifier = Modifier.size(14.dp),
                         )
-                    } else {
-                        listOf(
-                            Color(0xFF6B675E),
-                            Color(0xFF1C1B18),
-                            Color(0xFF9C968A),
-                            Color(0xFF1C1B18),
-                            Color(0xFF6B675E),
-                        )
-                    },
-                    start = Offset(shiftX, 0f),
-                    end = Offset(shiftX + 110f, 18f),
-                )
-                Text(
-                    text = label,
-                    style = TextStyle(
-                        brush = shimmerBrush,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                )
-                Icon(
-                    imageVector = if (expanded) AppIcons.KeyboardArrowDown else AppIcons.ChevronRight,
-                    contentDescription = if (expanded) "收起思考" else "展开思考",
-                    tint = mutedInk.copy(alpha = 0.78f),
-                    modifier = Modifier.size(14.dp),
-                )
+                    }
+                }
             }
 
-            val sec = elapsedMs / 1000.0
-            val timeText = String.format(java.util.Locale.US, "%.1fs", sec)
-            val rightMeta = if (!modelName.isNullOrBlank()) "$modelName · $timeText" else timeText
-            Text(
-                text = rightMeta,
-                fontSize = 11.5.sp,
-                color = mutedInk.copy(alpha = 0.75f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (!minimalMode) {
+                val sec = elapsedMs / 1000.0
+                val timeText = String.format(java.util.Locale.US, "%.1fs", sec)
+                val rightMeta = if (!modelName.isNullOrBlank()) "$modelName · $timeText" else timeText
+                Text(
+                    text = rightMeta,
+                    fontSize = 11.5.sp,
+                    color = mutedInk.copy(alpha = 0.75f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
 
-        AnimatedVisibility(visible = expanded) {
+        AnimatedVisibility(visible = canExpand && expanded) {
             Text(
                 text = thinkingPreview?.takeIf { it.isNotBlank() }
                     ?: "正在深度理解问题并制定回复思路...",
@@ -475,6 +490,7 @@ private fun ClaudeSparkleIndicator(
     onToggleExpand: () -> Unit,
     tickValue: Long,
     isDark: Boolean,
+    minimalMode: Boolean,
     retryAttempt: Int,
     retryMax: Int,
     onRetryBadgeClick: (() -> Unit)?,
@@ -484,6 +500,8 @@ private fun ClaudeSparkleIndicator(
     val baseInk = if (isDark) Color(0xFFDDD8CE) else Color(0xFF2B2925)
     val mutedInk = if (isDark) Color(0xFF938E84) else Color(0xFF7D786E)
     val interactionSource = remember { MutableInteractionSource() }
+    val hasRealThink = !thinkingPreview.isNullOrBlank()
+    val canExpand = !minimalMode || hasRealThink
 
     Column(
         modifier = modifier
@@ -509,34 +527,49 @@ private fun ClaudeSparkleIndicator(
                     RetryBadge(attempt = retryAttempt, maxAttempts = retryMax, onClick = onRetryBadgeClick)
                 }
 
-                // Claude 官方标志性陶土橙 8 射线放射星芒
+                // Claude 官方标志性陶土橙 8 射线放射星芒（带柔和暖光晕）
                 val spinPhase = decorativePhase(tickValue, 5200, 0)
                 val pulse = 0.88f + 0.14f * decorativePingPong(decorativePhase(tickValue, 1600, 0))
-                Canvas(
+                Box(
                     modifier = Modifier
-                        .size(17.dp)
-                        .graphicsLayer {
-                            scaleX = pulse
-                            scaleY = pulse
-                        },
+                        .size(26.dp)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    claudeOrange.copy(alpha = if (isDark) 0.22f else 0.14f),
+                                    Color.Transparent,
+                                ),
+                            ),
+                            shape = CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    val cx = size.width / 2f
-                    val cy = size.height / 2f
-                    val outerR = size.minDimension * 0.46f
-                    val innerR = size.minDimension * 0.14f
-                    rotate(degrees = spinPhase * 360f, pivot = Offset(cx, cy)) {
-                        for (i in 0 until 8) {
-                            val angle = (i * 45.0) * PI / 180.0
-                            val cosA = cos(angle).toFloat()
-                            val sinA = sin(angle).toFloat()
-                            val rayOuter = if (i % 2 == 0) outerR else outerR * 0.82f
-                            drawLine(
-                                color = claudeOrange,
-                                start = Offset(cx + innerR * cosA, cy + innerR * sinA),
-                                end = Offset(cx + rayOuter * cosA, cy + rayOuter * sinA),
-                                strokeWidth = if (i % 2 == 0) 1.75.dp.toPx() else 1.4.dp.toPx(),
-                                cap = StrokeCap.Round,
-                            )
+                    Canvas(
+                        modifier = Modifier
+                            .size(17.dp)
+                            .graphicsLayer {
+                                scaleX = pulse
+                                scaleY = pulse
+                            },
+                    ) {
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        val outerR = size.minDimension * 0.46f
+                        val innerR = size.minDimension * 0.14f
+                        rotate(degrees = spinPhase * 360f, pivot = Offset(cx, cy)) {
+                            for (i in 0 until 8) {
+                                val angle = (i * 45.0) * PI / 180.0
+                                val cosA = cos(angle).toFloat()
+                                val sinA = sin(angle).toFloat()
+                                val rayOuter = if (i % 2 == 0) outerR else outerR * 0.82f
+                                drawLine(
+                                    color = claudeOrange,
+                                    start = Offset(cx + innerR * cosA, cy + innerR * sinA),
+                                    end = Offset(cx + rayOuter * cosA, cy + rayOuter * sinA),
+                                    strokeWidth = if (i % 2 == 0) 1.75.dp.toPx() else 1.4.dp.toPx(),
+                                    cap = StrokeCap.Round,
+                                )
+                            }
                         }
                     }
                 }
@@ -557,32 +590,36 @@ private fun ClaudeSparkleIndicator(
                     text = label,
                     style = TextStyle(
                         brush = textBrush,
-                        fontSize = 14.sp,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.Medium,
                     ),
                 )
 
-                Icon(
-                    imageVector = if (expanded) AppIcons.KeyboardArrowDown else AppIcons.ChevronRight,
-                    contentDescription = if (expanded) "收起思考" else "展开思考",
-                    tint = mutedInk.copy(alpha = 0.8f),
-                    modifier = Modifier.size(14.dp),
-                )
+                if (canExpand) {
+                    Icon(
+                        imageVector = if (expanded) AppIcons.KeyboardArrowDown else AppIcons.ChevronRight,
+                        contentDescription = if (expanded) "收起思考" else "展开思考",
+                        tint = mutedInk.copy(alpha = 0.8f),
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
             }
 
-            val sec = elapsedMs / 1000.0
-            val timeText = String.format(java.util.Locale.US, "%.1fs", sec)
-            val rightMeta = if (!modelName.isNullOrBlank()) "$modelName · $timeText" else timeText
-            Text(
-                text = rightMeta,
-                fontSize = 11.5.sp,
-                color = mutedInk.copy(alpha = 0.72f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (!minimalMode) {
+                val sec = elapsedMs / 1000.0
+                val timeText = String.format(java.util.Locale.US, "%.1fs", sec)
+                val rightMeta = if (!modelName.isNullOrBlank()) "$modelName · $timeText" else timeText
+                Text(
+                    text = rightMeta,
+                    fontSize = 11.5.sp,
+                    color = mutedInk.copy(alpha = 0.72f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
 
-        AnimatedVisibility(visible = expanded) {
+        AnimatedVisibility(visible = canExpand && expanded) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -623,6 +660,7 @@ private fun GeminiAuroraSkeletonIndicator(
     thinkingPreview: String?,
     tickValue: Long,
     isDark: Boolean,
+    minimalMode: Boolean,
     retryAttempt: Int,
     retryMax: Int,
     onRetryBadgeClick: (() -> Unit)?,
@@ -656,77 +694,115 @@ private fun GeminiAuroraSkeletonIndicator(
                 // Gemini 官方极光渐变四角星（Spark）
                 val breath = decorativePingPong(decorativePhase(tickValue, 1500, 0))
                 val rot = decorativePhase(tickValue, 7000, 0) * 180f
-                Canvas(
+                Box(
                     modifier = Modifier
-                        .size(18.dp)
-                        .graphicsLayer {
-                            val s = 0.9f + 0.16f * breath
-                            scaleX = s
-                            scaleY = s
-                        },
-                ) {
-                    val cx = size.width / 2f
-                    val cy = size.height / 2f
-                    val r = size.minDimension * 0.46f
-                    val path = Path().apply {
-                        moveTo(cx, cy - r)
-                        quadraticTo(cx, cy, cx + r, cy)
-                        quadraticTo(cx, cy, cx, cy + r)
-                        quadraticTo(cx, cy, cx - r, cy)
-                        quadraticTo(cx, cy, cx, cy - r)
-                        close()
-                    }
-                    rotate(degrees = rot, pivot = Offset(cx, cy)) {
-                        drawPath(
-                            path = path,
-                            brush = Brush.linearGradient(
-                                colors = listOf(geminiBlue, geminiViolet, geminiRose),
-                                start = Offset(0f, 0f),
-                                end = Offset(size.width, size.height),
+                        .size(26.dp)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    geminiBlue.copy(alpha = if (isDark) 0.24f else 0.14f),
+                                    geminiViolet.copy(alpha = if (isDark) 0.08f else 0.04f),
+                                    Color.Transparent,
+                                ),
                             ),
-                        )
+                            shape = CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Canvas(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .graphicsLayer {
+                                val s = 0.9f + 0.16f * breath
+                                scaleX = s
+                                scaleY = s
+                            },
+                    ) {
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        val r = size.minDimension * 0.46f
+                        val path = Path().apply {
+                            moveTo(cx, cy - r)
+                            quadraticTo(cx, cy, cx + r, cy)
+                            quadraticTo(cx, cy, cx, cy + r)
+                            quadraticTo(cx, cy, cx - r, cy)
+                            quadraticTo(cx, cy, cx, cy - r)
+                            close()
+                        }
+                        rotate(degrees = rot, pivot = Offset(cx, cy)) {
+                            drawPath(
+                                path = path,
+                                brush = Brush.linearGradient(
+                                    colors = listOf(geminiBlue, geminiViolet, geminiRose),
+                                    start = Offset(0f, 0f),
+                                    end = Offset(size.width, size.height),
+                                ),
+                            )
+                        }
                     }
                 }
 
-                val shimmerPhase = decorativePhase(tickValue, 2200, 0)
-                val shiftX = -80f + shimmerPhase * 340f
-                val statusText = thinkingPreview
-                    ?.takeIf { it.isNotBlank() }
-                    ?.let { "$label · $it" }
-                    ?: "$label · 正在规划处理步骤..."
-                val auroraBrush = Brush.linearGradient(
-                    colors = if (isDark) {
-                        listOf(
-                            Color(0xFF9AA7D8),
-                            Color(0xFFC4B0F9),
-                            Color(0xFFFFFFFF),
-                            Color(0xFF8EB8FF),
-                            Color(0xFF9AA7D8),
-                        )
-                    } else {
-                        listOf(
-                            Color(0xFF445588),
-                            geminiViolet,
-                            geminiBlue,
-                            Color(0xFF445588),
-                        )
-                    },
-                    start = Offset(shiftX, 0f),
-                    end = Offset(shiftX + 140f, 18f),
-                )
-                Text(
-                    text = statusText,
-                    style = TextStyle(
-                        brush = auroraBrush,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (minimalMode) {
+                    val dotColors = listOf(geminiBlue, geminiViolet, geminiRose)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        dotColors.forEachIndexed { idx, dotColor ->
+                            val phase = decorativePingPong(decorativePhase(tickValue, 900, idx * 180))
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .graphicsLayer {
+                                        translationY = (0.5f - phase) * 5.dp.toPx()
+                                        alpha = 0.45f + 0.55f * phase
+                                    }
+                                    .clip(CircleShape)
+                                    .background(dotColor),
+                            )
+                        }
+                    }
+                } else {
+                    val shimmerPhase = decorativePhase(tickValue, 2200, 0)
+                    val shiftX = -80f + shimmerPhase * 340f
+                    val statusText = thinkingPreview
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { "$label · $it" }
+                        ?: "$label · 正在规划处理步骤..."
+                    val auroraBrush = Brush.linearGradient(
+                        colors = if (isDark) {
+                            listOf(
+                                Color(0xFF9AA7D8),
+                                Color(0xFFC4B0F9),
+                                Color(0xFFFFFFFF),
+                                Color(0xFF8EB8FF),
+                                Color(0xFF9AA7D8),
+                            )
+                        } else {
+                            listOf(
+                                Color(0xFF445588),
+                                geminiViolet,
+                                geminiBlue,
+                                Color(0xFF445588),
+                            )
+                        },
+                        start = Offset(shiftX, 0f),
+                        end = Offset(shiftX + 140f, 18f),
+                    )
+                    Text(
+                        text = statusText,
+                        style = TextStyle(
+                            brush = auroraBrush,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
 
-            if (!modelName.isNullOrBlank()) {
+            if (!minimalMode && !modelName.isNullOrBlank()) {
                 Text(
                     text = modelName,
                     fontSize = 11.sp,
@@ -738,32 +814,34 @@ private fun GeminiAuroraSkeletonIndicator(
             }
         }
 
-        // 三条阶梯宽度流光骨架条
-        val barBase = if (isDark) Color.White.copy(alpha = 0.06f) else Color(0xFF1C1B18).copy(alpha = 0.06f)
-        val barHighlight = if (isDark) geminiBlue.copy(alpha = 0.20f) else geminiBlue.copy(alpha = 0.16f)
-        val skeletonWidths = listOf(0.92f, 0.76f, 0.54f)
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 27.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp),
-        ) {
-            skeletonWidths.forEachIndexed { idx, fraction ->
-                val phase = decorativePhase(tickValue, 1900, idx * 240)
-                val sx = -120f + phase * 520f
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(fraction)
-                        .height(9.dp)
-                        .clip(RoundedCornerShape(4.5.dp))
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(barBase, barHighlight, barBase),
-                                start = Offset(sx, 0f),
-                                end = Offset(sx + 160f, 0f),
+        if (!minimalMode) {
+            // 三条阶梯宽度流光骨架条
+            val barBase = if (isDark) Color.White.copy(alpha = 0.06f) else Color(0xFF1C1B18).copy(alpha = 0.06f)
+            val barHighlight = if (isDark) geminiBlue.copy(alpha = 0.20f) else geminiBlue.copy(alpha = 0.16f)
+            val skeletonWidths = listOf(0.92f, 0.76f, 0.54f)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 27.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                skeletonWidths.forEachIndexed { idx, fraction ->
+                    val phase = decorativePhase(tickValue, 1900, idx * 240)
+                    val sx = -120f + phase * 520f
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(fraction)
+                            .height(9.dp)
+                            .clip(RoundedCornerShape(4.5.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(barBase, barHighlight, barBase),
+                                    start = Offset(sx, 0f),
+                                    end = Offset(sx + 160f, 0f),
+                                ),
                             ),
-                        ),
-                )
+                    )
+                }
             }
         }
     }

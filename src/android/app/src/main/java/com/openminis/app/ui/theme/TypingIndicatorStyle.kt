@@ -35,12 +35,12 @@ enum class TypingIndicatorStyle(
 
     companion object {
         fun fromCode(code: Int): TypingIndicatorStyle =
-            entries.firstOrNull { it.code == code } ?: CHATGPT
+            entries.firstOrNull { it.code == code } ?: CLAUDE
     }
 }
 
 object TypingIndicatorStyleStore {
-    private val _style = MutableStateFlow(TypingIndicatorStyle.CHATGPT)
+    private val _style = MutableStateFlow(TypingIndicatorStyle.CLAUDE)
     val style: StateFlow<TypingIndicatorStyle> = _style.asStateFlow()
 
     @Volatile
@@ -52,7 +52,7 @@ object TypingIndicatorStyleStore {
             if (loaded) return
             val prefs = getAppearancePrefs(context)
             _style.value = TypingIndicatorStyle.fromCode(
-                prefs.getInt(KEY_TYPING_INDICATOR_STYLE, TypingIndicatorStyle.CHATGPT.code),
+                prefs.getInt(KEY_TYPING_INDICATOR_STYLE, TypingIndicatorStyle.CLAUDE.code),
             )
             loaded = true
         }
