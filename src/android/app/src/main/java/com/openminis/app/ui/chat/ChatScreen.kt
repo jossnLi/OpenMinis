@@ -5364,8 +5364,7 @@ fun ChatScreen(
                     )
                 }
                 } // Box (selection scope)
-                } // Box (ChatScreen root wallpaper container)
-    } // CompositionLocalProvider
+                } // CompositionLocalProvider
 
                 // [T-android-session-entering-dots] Entry "…". Fades in after a
                 // short delay so a session that opens at once never flashes it.

@@ -95,6 +95,19 @@ fun SettingsScaffold(
     bottomBar: @Composable (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    Scaffold(
+        topBar = {
+            SettingsTopBar(
+                title = title,
+                onBack = onBack,
+                navigation = navigation,
+                actions = actions,
+                centerTitle = centerTitle,
+                titleContent = titleContent,
+            )
+        },
+        floatingActionButton = { floatingActionButton?.invoke() },
+        bottomBar = { bottomBar?.invoke() },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
         // T183: imePadding() shrinks the scroll container by the IME's height
