@@ -76,20 +76,25 @@ internal fun ToolGroupRow(item: FlatChatItem.AssistantToolGroup, onToggle: () ->
             append(cancelled)
         }
     }
-    val pillShape = RoundedCornerShape(13.dp)
-    val dotColor = when {
+    val pillShape = CircleShape
+    val statusColor = when {
         item.failedCount > 0 -> ToolErrorColor
-        item.cancelledCount > 0 -> ChatColors.secondaryText
-        else -> Color(0xFFC96442)
+        item.cancelledCount > 0 -> ToolCancelColor
+        else -> ToolCheckColor
     }
-    Row(modifier = Modifier.fillMaxWidth()) {
+    val statusIcon = when {
+        item.failedCount > 0 -> AppIcons.ErrorOutline
+        item.cancelledCount > 0 -> AppIcons.Cancel
+        else -> AppIcons.Check
+    }
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .height(34.dp)
+                .height(32.dp)
                 .clip(pillShape)
-                .background(ChatColors.inputBg)
-                .border(0.75.dp, ChatColors.inputBorder, pillShape)
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f))
+                .border(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f), pillShape)
                 .expandToggleClickable(onClick = onToggle)
                 .padding(horizontal = 11.dp)
                 .clearAndSetSemantics {
@@ -99,30 +104,26 @@ internal fun ToolGroupRow(item: FlatChatItem.AssistantToolGroup, onToggle: () ->
                     onClick(label = hint) { onToggle(); true }
                 },
         ) {
-            Box(
-                modifier = Modifier
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(dotColor),
+            Icon(
+                imageVector = statusIcon,
+                contentDescription = null,
+                tint = statusColor,
+                modifier = Modifier.size(14.dp),
             )
             Spacer(Modifier.width(7.dp))
-            Icon(
-                imageVector = AppIcons.Build,
-                contentDescription = null,
-                tint = ChatColors.secondaryText,
-                modifier = Modifier.size(13.dp),
-            )
-            Spacer(Modifier.width(6.dp))
             Text(
                 text = text,
-                fontSize = 12.sp,
+                fontSize = 12.5.sp,
                 fontWeight = FontWeight.Medium,
-                color = ChatColors.primaryText.copy(alpha = 0.85f),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.width(8.dp))
-            FoldChevron(angle = chevronAngle.value, color = ChatColors.secondaryText)
+            Spacer(Modifier.width(7.dp))
+            FoldChevron(
+                angle = chevronAngle.value,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+            )
         }
     }
 }
