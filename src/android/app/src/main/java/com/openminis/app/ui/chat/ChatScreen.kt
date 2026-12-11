@@ -8118,6 +8118,7 @@ fun ChatScreen(
                     )
                 }
             }
+                } // end outer dock Column
                 // --- Swipe-to-send floating hint (extracted helper) ---
                 SwipeToSendHint(
                     progress = sendSwipeProgress,
