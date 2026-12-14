@@ -315,9 +315,12 @@ fun RootfsManagementScreen(
                 }
             }
 
-            SettingsSection(header = stringResource(R.string.rootfs_network_section)) {
-                ContainerNetworkSection()
-            }
+            SectionHeaderLabel(
+                title = stringResource(R.string.rootfs_network_section),
+                trailing = "DNS 解析",
+            )
+            ContainerNetworkSection()
+            Spacer(modifier = Modifier.height(6.dp))
 
             // --- 6. Compact About / Info Accordion ---
             Surface(
