@@ -889,12 +889,19 @@ object PRootKernel {
      * Always rewritten so improvements ship with each app update.
      */
     private fun installShellWrappers(binDir: File) {
+        val hasBusybox = File(rootfsManager.rootfsDir, "bin/busybox").exists()
+        val topWrapper = File(binDir, "top")
+        if (!hasBusybox) {
+            if (topWrapper.exists() && topWrapper.readText().contains("/bin/busybox")) {
+                topWrapper.delete()
+            }
+            return
+        }
         // busybox `top` walks all of /proc and aborts on the first unreadable
         // /proc/<pid>/stat (Android sandbox blocks reads of other UIDs' procfs).
         // busybox in this rootfs doesn't accept `-p PIDS` either. Workaround:
         // simulate `top` with `ps` in a refresh loop, scoped to our session
         // (only PIDs whose /proc/<pid>/stat is actually readable by us).
-        val topWrapper = File(binDir, "top")
         topWrapper.writeText(
             """#!/bin/sh
             |# Auto-installed by MinisApp PRootKernel.
@@ -1056,7 +1063,13 @@ object PRootKernel {
                 |        done < "${'$'}cfg"
                 |    done
                 |fi
-                |exec /bin/busybox $name "${'$'}@"
+                |if [ -x /bin/busybox ]; then
+                |    exec /bin/busybox $name "${'$'}@"
+                |elif [ -x /bin/$name ]; then
+                |    exec /bin/$name "${'$'}@"
+                |else
+                |    exec /usr/bin/$name "${'$'}@"
+                |fi
                 |""".trimMargin(),
             )
             wrapper.setExecutable(true, false)

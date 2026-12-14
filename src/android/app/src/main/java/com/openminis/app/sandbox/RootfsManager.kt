@@ -3,16 +3,22 @@ package com.openminis.app.sandbox
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.LinkProperties
+import android.net.Uri
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.tukaani.xz.XZInputStream
+import java.io.BufferedInputStream
 import java.io.File
 import java.io.FilterInputStream
 import java.io.InputStream
 import java.nio.charset.Charset
+import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
 
 /**
@@ -39,14 +45,79 @@ sealed class RootfsInstallState {
  */
 class RootfsManager private constructor(private val context: Context) {
 
-    val rootfsDir: File = File(context.filesDir, "alpine-rootfs")
+    private val distroPrefs by lazy {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
+    private val downloadHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(120, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .build()
+    }
+
+    private val _activeDistroFlow = MutableStateFlow(loadActiveDistro())
+    val activeDistroFlow: StateFlow<LinuxDistro> = _activeDistroFlow.asStateFlow()
+
+    var activeDistro: LinuxDistro
+        get() = _activeDistroFlow.value
+        private set(value) {
+            distroPrefs.edit().putString(KEY_ACTIVE_DISTRO, value.id).apply()
+            _activeDistroFlow.value = value
+            _installState.value = if (isInstalled) RootfsInstallState.Installed else RootfsInstallState.Idle
+        }
+
+    var activeMirror: DistroMirror
+        get() = DistroMirror.fromId(distroPrefs.getString(KEY_APT_MIRROR, DistroMirror.TUNA.id))
+        set(value) {
+            distroPrefs.edit().putString(KEY_APT_MIRROR, value.id).apply()
+        }
+
+    var customDistroLabel: String?
+        get() = distroPrefs.getString(KEY_CUSTOM_DISTRO_LABEL, null)
+        private set(value) {
+            distroPrefs.edit().putString(KEY_CUSTOM_DISTRO_LABEL, value).apply()
+        }
+
+    private fun loadActiveDistro(): LinuxDistro {
+        val saved = distroPrefs.getString(KEY_ACTIVE_DISTRO, LinuxDistro.ALPINE.id)
+        val distro = LinuxDistro.fromId(saved)
+        // Guard against stale selection if the non-builtin distro directory was deleted
+        return if (distro == LinuxDistro.ALPINE || isDistroDirValid(distro.rootfsDir(context.filesDir))) {
+            distro
+        } else {
+            LinuxDistro.ALPINE
+        }
+    }
+
+    val rootfsDir: File
+        get() = activeDistro.rootfsDir(context.filesDir)
+
     val prootBinary: File = File(context.applicationInfo.nativeLibraryDir, "libproot.so")
 
     private val archFile: File get() = File(rootfsDir, ".arch")
 
     val isInstalled: Boolean
-        get() = rootfsDir.exists() && archFile.exists() &&
-                archFile.readText().trim() == ARCH
+        get() = isDistroDirValid(rootfsDir)
+
+    fun isDistroInstalled(distro: LinuxDistro): Boolean =
+        isDistroDirValid(distro.rootfsDir(context.filesDir))
+
+    private fun isDistroDirValid(dir: File): Boolean {
+        if (!dir.exists()) return false
+        val arch = File(dir, ".arch")
+        if (arch.exists() && arch.readText().trim() == ARCH) return true
+        // Backward compatibility: accept existing rootfs if bin/sh exists
+        return File(dir, "bin/sh").exists() || File(dir, "usr/bin/sh").exists()
+    }
+
+    suspend fun getDistroSize(distro: LinuxDistro): Long = withContext(Dispatchers.IO) {
+        val dir = distro.rootfsDir(context.filesDir)
+        if (!dir.exists()) return@withContext 0L
+        calculateDirSize(dir)
+    }
 
     /**
      * Observable install progress. UI layers (OnboardingScreen,
@@ -67,23 +138,34 @@ class RootfsManager private constructor(private val context: Context) {
      */
     suspend fun installIfNeeded() = withContext(Dispatchers.IO) {
         if (isInstalled) {
-            Log.d(TAG, "Rootfs already installed at $rootfsDir")
+            Log.d(TAG, "Rootfs already installed at $rootfsDir (${activeDistro.id})")
             _installState.value = RootfsInstallState.Installed
             return@withContext
         }
 
+        // Fall back to built-in Alpine if the selected non-builtin distro directory disappeared
+        if (activeDistro != LinuxDistro.ALPINE) {
+            activeDistro = LinuxDistro.ALPINE
+            if (isInstalled) {
+                _installState.value = RootfsInstallState.Installed
+                return@withContext
+            }
+        }
+
+        installAlpineFromAssets()
+    }
+
+    suspend fun installAlpineFromAssets() = withContext(Dispatchers.IO) {
+        val alpineDir = LinuxDistro.ALPINE.rootfsDir(context.filesDir)
         try {
             _installState.value = RootfsInstallState.Preparing
             Log.i(TAG, "Installing Alpine rootfs...")
 
-            // Clean up any partial install
-            if (rootfsDir.exists()) {
-                rootfsDir.deleteRecursively()
+            if (alpineDir.exists()) {
+                alpineDir.deleteRecursively()
             }
-            rootfsDir.mkdirs()
+            alpineDir.mkdirs()
 
-            // Extract rootfs from assets.
-            // AAPT may decompress .tar.gz → .tar automatically, so try both names.
             val assetName = try {
                 context.assets.open(ROOTFS_ASSET).close()
                 ROOTFS_ASSET
@@ -91,68 +173,381 @@ class RootfsManager private constructor(private val context: Context) {
                 ROOTFS_ASSET_TAR
             }
 
-            // Asset size for progress calculation — compressed length (for .gz)
-            // or uncompressed length (for .tar). openFd() fails for 0-length
-            // assets on some devices; fall back to 0 which disables progress.
             val assetTotal: Long = try {
                 context.assets.openFd(assetName).use { it.length }
             } catch (_: Exception) { 0L }
 
-            // Emit an initial 0% so the UI flips from Preparing → progress bar.
             _installState.value = RootfsInstallState.Extracting(0f)
 
             context.assets.open(assetName).use { rawAsset ->
-                // Wrap the ASSET stream (not the gzip stream) so progress tracks
-                // compressed bytes consumed — monotonic and matches the size we
-                // have a total for. Throttle updates to avoid flooding the StateFlow.
                 val progressStream = ProgressInputStream(rawAsset, assetTotal) { fraction ->
                     _installState.value = RootfsInstallState.Extracting(fraction)
                 }
                 if (assetName.endsWith(".gz")) {
                     GZIPInputStream(progressStream).use { gzipStream ->
-                        extractTar(gzipStream, rootfsDir)
+                        extractTar(gzipStream, alpineDir)
                     }
                 } else {
-                    extractTar(progressStream, rootfsDir)
+                    extractTar(progressStream, alpineDir)
                 }
             }
 
             _installState.value = RootfsInstallState.Finalizing
+            prepareRootfsDir(alpineDir, LinuxDistro.ALPINE, activeMirror)
 
-            // Write arch marker
-            archFile.writeText(ARCH)
-
-            // Pre-create /var/minis directories. Mirrors iOS
-            // RootfsManager.swift:76-80 (attachments/offloads/workspace/skills/
-            // shared) plus Android-specific `memory` kept from prior parity work.
-            // T219-6: also pre-create `mounts/` so PRoot's `-b host:/var/minis/mounts/<name>`
-            // has the parent directory to bind into; without this, PRoot silently
-            // skips bind mounts whose target path doesn't exist.
-            val minisSubdirs = listOf("attachments", "offloads", "workspace", "skills", "memory", "shared", "mounts")
-            for (subdir in minisSubdirs) {
-                File(rootfsDir, "var/minis/$subdir").mkdirs()
-            }
-
-            // Pre-create /opt/bin — appears in PATH so users can drop third-party
-            // binaries here without first `mkdir -p`. Matches iOS PATH layout.
-            File(rootfsDir, "opt/bin").mkdirs()
-
-            // Write resolv.conf from system DNS (fallback to 8.8.8.8)
-            refreshDns()
-
-            // Flag a fresh install so MirrorSpeedTestViewModel.autoDetectOnceIfNeeded()
-            // picks the fastest mirror for each category on first boot.
             context.getSharedPreferences("mirror_settings", Context.MODE_PRIVATE)
                 .edit()
                 .putBoolean("rootfs.freshInstall", true)
                 .apply()
 
-            Log.i(TAG, "Rootfs installation complete")
+            Log.i(TAG, "Alpine rootfs installation complete")
             _installState.value = RootfsInstallState.Installed
         } catch (t: Throwable) {
             Log.e(TAG, "Rootfs installation failed", t)
             _installState.value = RootfsInstallState.Failed(t.message ?: t.javaClass.simpleName)
             throw t
+        }
+    }
+
+    /**
+     * Download and install [distro] (Ubuntu 24.04 / Debian 12) from mirrors with progress callbacks.
+     */
+    suspend fun installDistroOnline(
+        distro: LinuxDistro,
+        mirror: DistroMirror = activeMirror,
+        onProgress: (phase: String, progress: Float?) -> Unit = { _, _ -> },
+    ) = withContext(Dispatchers.IO) {
+        if (distro == LinuxDistro.ALPINE) {
+            installAlpineFromAssets()
+            return@withContext
+        }
+        require(distro == LinuxDistro.UBUNTU || distro == LinuxDistro.DEBIAN) {
+            "Online download is not supported for ${distro.displayName}"
+        }
+
+        val tmpArchive = File(context.cacheDir, "distro-download-${distro.id}.tmp")
+        val stagingDir = File(context.cacheDir, "distro-staging-${distro.id}")
+        try {
+            onProgress("正在解析镜像地址...", null)
+            val urls = resolveDownloadUrls(distro, mirror)
+            var downloaded = false
+            var lastError: Throwable? = null
+
+            for (url in urls) {
+                try {
+                    Log.i(TAG, "Trying distro download: $url")
+                    onProgress("正在下载 ${distro.displayName}...", 0f)
+                    downloadFileWithProgress(url, tmpArchive) { frac ->
+                        onProgress("正在下载 ${distro.displayName}...", frac * 0.6f)
+                    }
+                    downloaded = true
+                    break
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Download failed from $url: ${t.message}")
+                    lastError = t
+                    tmpArchive.delete()
+                }
+            }
+
+            if (!downloaded || !tmpArchive.exists() || tmpArchive.length() == 0L) {
+                throw IllegalStateException(
+                    "无法从镜像站拉取 ${distro.displayName}：${lastError?.message ?: "网络请求失败"}。也可点击「导入本地归档」安装。"
+                )
+            }
+
+            onProgress("正在解压 ${distro.displayName} 根文件系统...", 0.6f)
+            if (stagingDir.exists()) stagingDir.deleteRecursively()
+            stagingDir.mkdirs()
+
+            val archiveTotal = tmpArchive.length()
+            tmpArchive.inputStream().use { fileIn ->
+                val progressStream = ProgressInputStream(fileIn, archiveTotal) { frac ->
+                    onProgress("正在解压 ${distro.displayName}...", 0.6f + frac * 0.38f)
+                }
+                extractArchiveAuto(progressStream, stagingDir)
+            }
+
+            onProgress("正在初始化环境与软件源...", 0.99f)
+            validateExtractedRootfs(stagingDir)
+
+            val targetDir = distro.rootfsDir(context.filesDir)
+            targetDir.parentFile?.mkdirs()
+            if (targetDir.exists()) targetDir.deleteRecursively()
+            if (!stagingDir.renameTo(targetDir)) {
+                stagingDir.copyRecursively(targetDir, overwrite = true)
+                stagingDir.deleteRecursively()
+            }
+
+            prepareRootfsDir(targetDir, distro, mirror)
+            activeMirror = mirror
+            activeDistro = distro
+            applyDefaultMountOverlay()
+            Log.i(TAG, "Installed ${distro.displayName} at $targetDir")
+        } finally {
+            tmpArchive.delete()
+            if (stagingDir.exists()) stagingDir.deleteRecursively()
+        }
+    }
+
+    /**
+     * Import a local .tar.gz / .tar.xz / .tar rootfs archive for [distro].
+     */
+    suspend fun importLocalRootfs(
+        distro: LinuxDistro,
+        uri: Uri,
+        displayFileName: String? = null,
+        mirror: DistroMirror = activeMirror,
+        onProgress: (phase: String, progress: Float?) -> Unit = { _, _ -> },
+    ) = withContext(Dispatchers.IO) {
+        val stagingDir = File(context.cacheDir, "distro-import-${distro.id}")
+        try {
+            onProgress("正在读取本地归档...", null)
+            if (stagingDir.exists()) stagingDir.deleteRecursively()
+            stagingDir.mkdirs()
+
+            val totalSize = try {
+                context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: 0L
+            } catch (_: Exception) { 0L }
+
+            val rawStream = context.contentResolver.openInputStream(uri)
+                ?: throw IllegalStateException("无法打开所选归档文件")
+            rawStream.use { input ->
+                val progressStream = ProgressInputStream(input, totalSize.coerceAtLeast(0L)) { frac ->
+                    onProgress("正在解压本地归档...", frac)
+                }
+                extractArchiveAuto(progressStream, stagingDir)
+            }
+
+            onProgress("正在校验并写入配置...", 0.99f)
+            validateExtractedRootfs(stagingDir)
+
+            val targetDir = distro.rootfsDir(context.filesDir)
+            targetDir.parentFile?.mkdirs()
+            if (targetDir.exists()) targetDir.deleteRecursively()
+            if (!stagingDir.renameTo(targetDir)) {
+                stagingDir.copyRecursively(targetDir, overwrite = true)
+                stagingDir.deleteRecursively()
+            }
+
+            if (distro == LinuxDistro.CUSTOM && !displayFileName.isNullOrBlank()) {
+                customDistroLabel = displayFileName
+            }
+            prepareRootfsDir(targetDir, distro, mirror)
+            activeDistro = distro
+            applyDefaultMountOverlay()
+            Log.i(TAG, "Imported local rootfs into ${distro.id} ($targetDir)")
+        } finally {
+            if (stagingDir.exists()) stagingDir.deleteRecursively()
+        }
+    }
+
+    /**
+     * Switch the active Linux distribution. Target distro must already be installed.
+     */
+    suspend fun switchDistro(distro: LinuxDistro) = withContext(Dispatchers.IO) {
+        if (!isDistroInstalled(distro)) {
+            if (distro == LinuxDistro.ALPINE) {
+                installAlpineFromAssets()
+            } else {
+                throw IllegalStateException("${distro.displayName} 尚未安装")
+            }
+        }
+        activeDistro = distro
+        refreshDns()
+        applyDefaultMountOverlay()
+        Log.i(TAG, "Switched active distro to ${distro.id}")
+    }
+
+    /**
+     * Uninstall a non-built-in Linux distribution and reclaim its storage.
+     */
+    suspend fun uninstallDistro(distro: LinuxDistro) = withContext(Dispatchers.IO) {
+        require(!distro.isBuiltIn) { "内置 ${distro.displayName} 不可卸载，请使用重置功能" }
+        val dir = distro.rootfsDir(context.filesDir)
+        if (activeDistro == distro) {
+            activeDistro = LinuxDistro.ALPINE
+            if (!isDistroInstalled(LinuxDistro.ALPINE)) {
+                installAlpineFromAssets()
+            }
+        }
+        if (dir.exists()) {
+            dir.deleteRecursively()
+        }
+        if (distro == LinuxDistro.CUSTOM) {
+            customDistroLabel = null
+        }
+        Log.i(TAG, "Uninstalled distro ${distro.id}")
+    }
+
+    /**
+     * Update apt mirror preference and rewrite sources for installed Ubuntu / Debian distros.
+     */
+    suspend fun applyAptMirror(mirror: DistroMirror) = withContext(Dispatchers.IO) {
+        activeMirror = mirror
+        listOf(LinuxDistro.UBUNTU, LinuxDistro.DEBIAN).forEach { distro ->
+            val dir = distro.rootfsDir(context.filesDir)
+            if (isDistroDirValid(dir)) {
+                writeAptConfigAndMirrors(dir, distro, mirror)
+            }
+        }
+    }
+
+    private fun prepareRootfsDir(targetDir: File, distro: LinuxDistro, mirror: DistroMirror) {
+        File(targetDir, ".arch").writeText(ARCH)
+        val minisSubdirs = listOf("attachments", "offloads", "workspace", "skills", "memory", "shared", "mounts")
+        for (subdir in minisSubdirs) {
+            File(targetDir, "var/minis/$subdir").mkdirs()
+        }
+        File(targetDir, "opt/bin").mkdirs()
+        writeResolvConfInto(targetDir)
+
+        if (distro == LinuxDistro.UBUNTU || distro == LinuxDistro.DEBIAN) {
+            writeAptConfigAndMirrors(targetDir, distro, mirror)
+        }
+    }
+
+    private fun writeAptConfigAndMirrors(targetDir: File, distro: LinuxDistro, mirror: DistroMirror) {
+        // Required under PRoot so apt does not drop privileges to _apt user (fails on Android untrusted_app)
+        val aptConfDir = File(targetDir, "etc/apt/apt.conf.d").apply { mkdirs() }
+        File(aptConfDir, "99proot-sandbox").writeText(
+            "APT::Sandbox::User \"root\";\n"
+        )
+
+        val etcApt = File(targetDir, "etc/apt").apply { mkdirs() }
+        when (distro) {
+            LinuxDistro.UBUNTU -> {
+                val sourcesList = """
+                    deb ${mirror.ubuntuPortsUrl} noble main restricted universe multiverse
+                    deb ${mirror.ubuntuPortsUrl} noble-updates main restricted universe multiverse
+                    deb ${mirror.ubuntuPortsUrl} noble-backports main restricted universe multiverse
+                    deb ${mirror.ubuntuPortsUrl} noble-security main restricted universe multiverse
+                """.trimIndent() + "\n"
+                File(etcApt, "sources.list").writeText(sourcesList)
+                // Ubuntu 24.04 ships DEB822 ubuntu.sources; remove/disable it so sources.list takes effect cleanly
+                val deb822 = File(etcApt, "sources.list.d/ubuntu.sources")
+                if (deb822.exists()) deb822.delete()
+            }
+            LinuxDistro.DEBIAN -> {
+                val sourcesList = """
+                    deb ${mirror.debianArchiveUrl} bookworm main contrib non-free non-free-firmware
+                    deb ${mirror.debianArchiveUrl} bookworm-updates main contrib non-free non-free-firmware
+                    deb ${mirror.debianSecurityUrl} bookworm-security main contrib non-free non-free-firmware
+                """.trimIndent() + "\n"
+                File(etcApt, "sources.list").writeText(sourcesList)
+                val deb822 = File(etcApt, "sources.list.d/debian.sources")
+                if (deb822.exists()) deb822.delete()
+            }
+            else -> Unit
+        }
+    }
+
+    private fun validateExtractedRootfs(dir: File) {
+        val hasShell = File(dir, "bin/sh").exists() ||
+            File(dir, "usr/bin/sh").exists() ||
+            File(dir, "bin/bash").exists() ||
+            File(dir, "usr/bin/bash").exists()
+        if (!hasShell) {
+            throw IllegalStateException("归档中未检测到有效的 Linux 根目录（缺少 /bin/sh 或 /usr/bin/sh）")
+        }
+    }
+
+    private fun resolveDownloadUrls(distro: LinuxDistro, mirror: DistroMirror): List<String> {
+        val result = mutableListOf<String>()
+        if (distro == LinuxDistro.UBUNTU) {
+            for (indexUrl in DistroDownloadCatalog.ubuntuIndexUrls(mirror)) {
+                val discovered = tryDiscoverHref(
+                    indexUrl,
+                    Regex("""href="(ubuntu-base-24\.04[^"]*-base-arm64\.tar\.gz)"""")
+                )
+                if (discovered != null) {
+                    result.add(indexUrl + discovered)
+                }
+            }
+        } else if (distro == LinuxDistro.DEBIAN) {
+            for (indexUrl in DistroDownloadCatalog.lxcDebianIndexUrls(mirror)) {
+                val buildTag = tryDiscoverLatestDir(indexUrl)
+                if (buildTag != null) {
+                    result.add("${indexUrl}${buildTag}rootfs.tar.xz")
+                }
+            }
+        }
+        result.addAll(DistroDownloadCatalog.candidateUrls(distro, mirror))
+        return result.distinct()
+    }
+
+    private fun tryDiscoverHref(indexUrl: String, pattern: Regex): String? = runCatching {
+        val req = Request.Builder().url(indexUrl).build()
+        downloadHttpClient.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return null
+            val body = resp.body?.string() ?: return null
+            pattern.findAll(body).map { it.groupValues[1] }.lastOrNull()
+        }
+    }.getOrNull()
+
+    private fun tryDiscoverLatestDir(indexUrl: String): String? = runCatching {
+        val req = Request.Builder().url(indexUrl).build()
+        downloadHttpClient.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return null
+            val body = resp.body?.string() ?: return null
+            Regex("""href="(\d{8}_\d{2}:\d{2}/)"""")
+                .findAll(body)
+                .map { it.groupValues[1] }
+                .lastOrNull()
+        }
+    }.getOrNull()
+
+    private fun downloadFileWithProgress(
+        url: String,
+        dest: File,
+        onProgress: (Float) -> Unit,
+    ) {
+        val req = Request.Builder().url(url).build()
+        downloadHttpClient.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) {
+                throw IllegalStateException("HTTP ${resp.code}")
+            }
+            val body = resp.body ?: throw IllegalStateException("Empty response body")
+            val total = body.contentLength()
+            var read = 0L
+            var lastPct = -1
+            dest.outputStream().use { out ->
+                body.byteStream().use { input ->
+                    val buf = ByteArray(16384)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        read += n
+                        if (total > 0) {
+                            val pct = ((read * 100) / total).toInt().coerceIn(0, 99)
+                            if (pct != lastPct) {
+                                lastPct = pct
+                                onProgress(pct / 100f)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun extractArchiveAuto(input: InputStream, targetDir: File) {
+        val buffered = BufferedInputStream(input, 65536)
+        buffered.mark(16)
+        val magic = ByteArray(6)
+        val n = buffered.read(magic)
+        buffered.reset()
+
+        val isGzip = n >= 2 && magic[0] == 0x1f.toByte() && magic[1] == 0x8b.toByte()
+        val isXz = n >= 6 &&
+            magic[0] == 0xfd.toByte() && magic[1] == 0x37.toByte() &&
+            magic[2] == 0x7a.toByte() && magic[3] == 0x58.toByte() &&
+            magic[4] == 0x5a.toByte() && magic[5] == 0x00.toByte()
+
+        when {
+            isGzip -> GZIPInputStream(buffered).use { extractTar(it, targetDir) }
+            isXz -> XZInputStream(buffered).use { extractTar(it, targetDir) }
+            else -> extractTar(buffered, targetDir)
         }
     }
 
@@ -268,17 +663,16 @@ class RootfsManager private constructor(private val context: Context) {
      */
     fun refreshDns() {
         if (!rootfsDir.exists()) return
+        writeResolvConfInto(rootfsDir)
+    }
 
-        // [T-container-network-dns] (OpenMinis#396) Custom mode: the user's
-        // servers, verbatim, on every call — install, boot and each network
-        // change all land here, so a network switch can no longer wash them
-        // out. Custom with no usable server resolves to System (see
-        // ContainerDns.plan), so this can never write a resolv.conf with no
-        // nameserver. Auto (the default) is the code below, unchanged.
+    private fun writeResolvConfInto(targetDir: File) {
+        if (!targetDir.exists()) return
+
         val plan = ContainerDns.plan(context)
         if (plan is ContainerDns.Plan.Custom) {
             Log.i(TAG, "[DNS] custom mode: ${plan.servers.joinToString(", ")}")
-            writeResolvConf(ContainerDns.customResolvConf(plan.servers))
+            writeResolvConfFile(targetDir, ContainerDns.customResolvConf(plan.servers))
             return
         }
 
@@ -290,14 +684,12 @@ class RootfsManager private constructor(private val context: Context) {
             val linkProps: LinkProperties? = if (network != null) cm.getLinkProperties(network) else null
 
             if (linkProps != null) {
-                // Search domains
                 val domains = linkProps.domains
                 if (!domains.isNullOrBlank()) {
                     resolvConf.append("search $domains\n")
                     Log.i(TAG, "[DNS] search domains: $domains")
                 }
 
-                // Nameservers
                 val dnsServers = linkProps.dnsServers
                 if (dnsServers.isNotEmpty()) {
                     for (server in dnsServers) {
@@ -311,22 +703,21 @@ class RootfsManager private constructor(private val context: Context) {
             Log.w(TAG, "[DNS] Failed to read system DNS: ${e.message}")
         }
 
-        // Fallback to public DNS if no system servers were found
         if (!resolvConf.contains("nameserver")) {
             Log.i(TAG, "[DNS] no system DNS — using fallback: 8.8.8.8, 8.8.4.4")
             resolvConf.append("nameserver 8.8.8.8\n")
             resolvConf.append("nameserver 8.8.4.4\n")
         }
 
-        writeResolvConf(resolvConf.toString())
+        writeResolvConfFile(targetDir, resolvConf.toString())
     }
 
-    private fun writeResolvConf(content: String) {
+    private fun writeResolvConfFile(targetDir: File, content: String) {
         try {
-            val file = File(rootfsDir, "etc/resolv.conf")
+            val file = File(targetDir, "etc/resolv.conf")
             file.parentFile?.mkdirs()
             file.writeText(content)
-            Log.i(TAG, "[DNS] resolv.conf updated:\n$content")
+            Log.i(TAG, "[DNS] resolv.conf updated in ${targetDir.name}:\n$content")
         } catch (e: Exception) {
             Log.e(TAG, "[DNS] Failed to write resolv.conf: ${e.message}")
         }
@@ -504,6 +895,10 @@ class RootfsManager private constructor(private val context: Context) {
      */
     internal fun extractTar(input: InputStream, targetDir: File) {
         val header = ByteArray(512)
+        var pendingLongName: String? = null
+        var pendingLongLink: String? = null
+        var paxPath: String? = null
+        var paxLinkPath: String? = null
 
         while (true) {
             val bytesRead = readFully(input, header)
@@ -512,43 +907,80 @@ class RootfsManager private constructor(private val context: Context) {
             // Check for end-of-archive (two consecutive zero blocks)
             if (header.all { it == 0.toByte() }) break
 
-            val name = extractString(header, 0, 100)
+            val rawName = extractString(header, 0, 100)
             val modeOctal = extractString(header, 100, 8)
             val sizeOctal = extractString(header, 124, 12)
             val typeFlag = header[156].toInt().toChar()
-            val linkName = extractString(header, 157, 100)
+            val rawLinkName = extractString(header, 157, 100)
             val mode = modeOctal.trim().toIntOrNull(8) ?: 0
-
-            // Handle GNU/POSIX long names via prefix field (bytes 345-500)
-            val prefix = extractString(header, 345, 155)
-            val fullName = if (prefix.isNotEmpty()) "$prefix/$name" else name
-
-            if (fullName.isEmpty()) break
-
             val size = sizeOctal.trim().toLongOrNull(8) ?: 0L
+
+            // Handle GNU long name ('L'), GNU long link ('K'), and PAX extended header ('x')
+            if (typeFlag == 'L' || typeFlag == 'K' || typeFlag == 'x') {
+                val payload = readEntryBytes(input, size)
+                val text = String(payload, Charsets.UTF_8).trimEnd('\u0000', '\n')
+                when (typeFlag) {
+                    'L' -> pendingLongName = text
+                    'K' -> pendingLongLink = text
+                    'x' -> {
+                        val (pPath, pLink) = parsePaxHeader(payload)
+                        if (pPath != null) paxPath = pPath
+                        if (pLink != null) paxLinkPath = pLink
+                    }
+                }
+                continue
+            }
+
+            // Skip global PAX header ('g')
+            if (typeFlag == 'g') {
+                if (size > 0) {
+                    val blocks = (size + 511) / 512 * 512
+                    skipFully(input, blocks)
+                }
+                continue
+            }
+
+            val prefix = extractString(header, 345, 155)
+            val ustarName = if (prefix.isNotEmpty()) "$prefix/$rawName" else rawName
+            val fullName = (paxPath ?: pendingLongName ?: ustarName).trimStart('/')
+            val linkName = paxLinkPath ?: pendingLongLink ?: rawLinkName
+
+            pendingLongName = null
+            pendingLongLink = null
+            paxPath = null
+            paxLinkPath = null
+
+            if (fullName.isEmpty() || fullName == ".") {
+                if (size > 0 && typeFlag != '0' && typeFlag != '\u0000') {
+                    val blocks = (size + 511) / 512 * 512
+                    skipFully(input, blocks)
+                }
+                continue
+            }
+
             val outFile = File(targetDir, fullName)
 
             when (typeFlag) {
                 '5', 'D' -> {
-                    // Directory
                     outFile.mkdirs()
                 }
                 '2' -> {
-                    // Symbolic link
                     outFile.parentFile?.mkdirs()
                     try {
+                        java.nio.file.Files.deleteIfExists(outFile.toPath())
                         java.nio.file.Files.createSymbolicLink(
                             outFile.toPath(),
                             java.nio.file.Paths.get(linkName)
                         )
                     } catch (_: Exception) {
-                        // Symlinks may fail on some Android versions; skip
                         Log.w(TAG, "Failed to create symlink: $fullName -> $linkName")
                     }
                 }
                 '0', '\u0000' -> {
-                    // Regular file (type '0' or null/legacy)
                     outFile.parentFile?.mkdirs()
+                    if (outFile.exists() && java.nio.file.Files.isSymbolicLink(outFile.toPath())) {
+                        outFile.delete()
+                    }
                     outFile.outputStream().use { output ->
                         var remaining = size
                         val buf = ByteArray(8192)
@@ -560,21 +992,18 @@ class RootfsManager private constructor(private val context: Context) {
                             remaining -= n
                         }
                     }
-                    // Preserve executable permission from tar header
                     if (mode and 0b001_001_001 != 0) {
                         outFile.setExecutable(true, false)
                     }
-                    // Skip padding to next 512-byte boundary
                     val remainder = (size % 512).toInt()
                     if (remainder != 0) {
                         skipFully(input, (512 - remainder).toLong())
                     }
-                    continue // Already consumed data + padding
+                    continue
                 }
                 '1' -> {
-                    // Hard link — create a copy
                     outFile.parentFile?.mkdirs()
-                    val linkTarget = File(targetDir, linkName)
+                    val linkTarget = File(targetDir, linkName.trimStart('/'))
                     if (linkTarget.exists()) {
                         linkTarget.copyTo(outFile, overwrite = true)
                     }
@@ -584,12 +1013,45 @@ class RootfsManager private constructor(private val context: Context) {
                 }
             }
 
-            // Skip data blocks for non-file entries that we didn't consume above
             if (typeFlag != '0' && typeFlag != '\u0000' && size > 0) {
                 val blocks = (size + 511) / 512 * 512
                 skipFully(input, blocks)
             }
         }
+    }
+
+    private fun readEntryBytes(input: InputStream, size: Long): ByteArray {
+        if (size <= 0L || size > 1024 * 1024) {
+            if (size > 0) skipFully(input, (size + 511) / 512 * 512)
+            return ByteArray(0)
+        }
+        val data = ByteArray(size.toInt())
+        readFully(input, data)
+        val remainder = (size % 512).toInt()
+        if (remainder != 0) {
+            skipFully(input, (512 - remainder).toLong())
+        }
+        return data
+    }
+
+    private fun parsePaxHeader(payload: ByteArray): Pair<String?, String?> {
+        var path: String? = null
+        var linkPath: String? = null
+        val text = String(payload, Charsets.UTF_8)
+        for (line in text.lineSequence()) {
+            val spaceIdx = line.indexOf(' ')
+            if (spaceIdx <= 0) continue
+            val kv = line.substring(spaceIdx + 1)
+            val eqIdx = kv.indexOf('=')
+            if (eqIdx <= 0) continue
+            val key = kv.substring(0, eqIdx)
+            val value = kv.substring(eqIdx + 1)
+            when (key) {
+                "path" -> path = value
+                "linkpath" -> linkPath = value
+            }
+        }
+        return path to linkPath
     }
 
     internal fun extractString(header: ByteArray, offset: Int, length: Int): String {
@@ -749,6 +1211,10 @@ class RootfsManager private constructor(private val context: Context) {
             return sb.toString().trim()
         }
         private const val ARCH = "aarch64"
+        private const val PREFS_NAME = "sandbox_distro_prefs"
+        private const val KEY_ACTIVE_DISTRO = "active_distro"
+        private const val KEY_APT_MIRROR = "apt_mirror"
+        private const val KEY_CUSTOM_DISTRO_LABEL = "custom_distro_label"
         private const val ROOTFS_ASSET = "alpine-minirootfs.tar.gz"
         private const val ROOTFS_ASSET_TAR = "alpine-minirootfs.tar"
         private const val PROOT_ASSET = "proot-aarch64"

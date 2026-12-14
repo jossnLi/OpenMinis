@@ -494,7 +494,13 @@ class TerminalSession(private val context: Context) {
         cmd.addAll(com.openminis.app.network.ShellTransparentNet.prootArgs(rootfsManager.prootBinary))
 
         // Login + interactive so /etc/profile is sourced (readline, history, color aliases).
-        cmd.add("/bin/sh")
+        val rootDir = rootfsManager.rootfsDir
+        val interactiveShell = when {
+            rootfsManager.activeDistro != LinuxDistro.ALPINE && File(rootDir, "bin/bash").exists() -> "/bin/bash"
+            rootfsManager.activeDistro != LinuxDistro.ALPINE && File(rootDir, "usr/bin/bash").exists() -> "/usr/bin/bash"
+            else -> "/bin/sh"
+        }
+        cmd.add(interactiveShell)
         cmd.add("-l")
         cmd.add("-i")
         return cmd

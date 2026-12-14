@@ -221,7 +221,7 @@ class PersistentShell(
         com.openminis.app.logging.AppLogger.info(
             TAG,
             "spawn ctx: proot=${rootfsManager.prootBinary.exists()} " +
-                "rootfs=${File(rootfsManager.rootfsDir, "bin/busybox").exists()} " +
+                "rootfs=${rootfsManager.isInstalled} distro=${rootfsManager.activeDistro.id} " +
                 "loader64=${PRootKernel.prootLoaderPath.isNotEmpty()} " +
                 "loader32=${PRootKernel.prootLoader32Path.isNotEmpty()}",
         )
