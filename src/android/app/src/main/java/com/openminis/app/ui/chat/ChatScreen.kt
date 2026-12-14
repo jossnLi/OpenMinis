@@ -5530,8 +5530,12 @@ fun ChatScreen(
                 // anchor, extra bottom padding = down-button height 32dp + 10dp
                 // spacing). Tapping walks BACK one user turn at a time rather
                 // than jumping to the oldest message.
+                val fabBottomBase = with(LocalDensity.current) {
+                    if (bottomDockHeightPx > 0) bottomDockHeightPx.toDp() + 8.dp
+                    else if (lastToolBlocks.isNotEmpty()) 176.dp else 124.dp
+                }
+
                 if (messages.isNotEmpty() && !isNearBottom.value) {
-                    val upBaseBottom = if (lastToolBlocks.isNotEmpty()) 80.dp else 8.dp
                     androidx.compose.material3.FilledIconButton(
                         onClick = {
                             // [T-android-updown-fab-asymmetry] Arm the same flag a
@@ -5552,7 +5556,7 @@ fun ChatScreen(
                         },
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .padding(end = 12.dp + fabEndInset, bottom = upBaseBottom + 42.dp)
+                            .padding(end = 12.dp + fabEndInset, bottom = fabBottomBase + 42.dp)
                             // [UI-1211-paper-chat] Flat paper chip: no drop shadow, 32dp, and
                             // the boundary is a 0.5dp hairline on the page colour instead of a
                             // white disc floating above it — the last "elevated card" in chat.
@@ -5580,7 +5584,6 @@ fun ChatScreen(
                 }
 
                 if (userScrolledAway && contentOverflows.value && messages.isNotEmpty()) {
-                    val fabBottomPadding = if (lastToolBlocks.isNotEmpty()) 80.dp else 8.dp
                     androidx.compose.material3.FilledIconButton(
                         onClick = {
                             // [T-android-scroll-fab-down-stuck] Clear the
@@ -5611,7 +5614,7 @@ fun ChatScreen(
                         },
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .padding(end = 12.dp + fabEndInset, bottom = fabBottomPadding)
+                            .padding(end = 12.dp + fabEndInset, bottom = fabBottomBase)
                             // [UI-1211-paper-chat] Flat paper chip: no drop shadow, 32dp, and
                             // the boundary is a 0.5dp hairline on the page colour instead of a
                             // white disc floating above it — the last "elevated card" in chat.
@@ -6300,6 +6303,7 @@ fun ChatScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .onGloballyPositioned { bottomDockHeightPx = it.size.height }
                         .navigationBarsPadding()
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
