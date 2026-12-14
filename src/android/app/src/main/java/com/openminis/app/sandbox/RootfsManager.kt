@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Uri
+import android.util.Base64
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,8 +19,11 @@ import java.io.File
 import java.io.FilterInputStream
 import java.io.InputStream
 import java.nio.charset.Charset
+import java.security.KeyStore
 import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
+import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509TrustManager
 
 /**
  * Observable state for rootfs installation. Mirrors the conceptual iOS
@@ -406,12 +410,65 @@ class RootfsManager private constructor(private val context: Context) {
         }
     }
 
+    /**
+     * Export Android system trusted X.509 root CA certificates into the guest rootfs
+     * (/etc/ssl/certs/ca-certificates.crt and /etc/ssl/cert.pem) when missing or empty.
+     * Minimal base images such as Ubuntu Base do not ship `ca-certificates` pre-installed,
+     * which would otherwise prevent `apt`, `curl`, and `git` from verifying HTTPS mirrors.
+     */
+    private fun ensureCaCertificatesInto(targetDir: File) {
+        val caBundle = File(targetDir, "etc/ssl/certs/ca-certificates.crt")
+        if (caBundle.exists() && caBundle.length() > 10_000L) return
+
+        runCatching {
+            val tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
+            tmf.init(null as KeyStore?)
+            val x509Tm = tmf.trustManagers.filterIsInstance<X509TrustManager>().firstOrNull()
+                ?: return
+            val issuers = x509Tm.acceptedIssuers
+            if (issuers.isEmpty()) return
+
+            val pem = buildString {
+                for (cert in issuers) {
+                    val encoded = Base64.encodeToString(cert.encoded, Base64.NO_WRAP)
+                    appendLine("-----BEGIN CERTIFICATE-----")
+                    var i = 0
+                    while (i < encoded.length) {
+                        val end = minOf(i + 64, encoded.length)
+                        appendLine(encoded.substring(i, end))
+                        i = end
+                    }
+                    appendLine("-----END CERTIFICATE-----")
+                }
+            }
+
+            caBundle.parentFile?.mkdirs()
+            caBundle.writeText(pem)
+
+            val certPem = File(targetDir, "etc/ssl/cert.pem")
+            if (!certPem.exists() || certPem.length() == 0L) {
+                certPem.parentFile?.mkdirs()
+                certPem.writeText(pem)
+            }
+            Log.i(TAG, "[CA] Exported ${issuers.size} system CA certificates to ${caBundle.absolutePath}")
+        }.onFailure { t ->
+            Log.w(TAG, "[CA] Failed to export system CA certificates: ${t.message}")
+        }
+    }
+
     private fun writeAptConfigAndMirrors(targetDir: File, distro: LinuxDistro, mirror: DistroMirror) {
+        ensureCaCertificatesInto(targetDir)
+
         // Required under PRoot so apt does not drop privileges to _apt user (fails on Android untrusted_app)
         val aptConfDir = File(targetDir, "etc/apt/apt.conf.d").apply { mkdirs() }
         File(aptConfDir, "99proot-sandbox").writeText(
-            "APT::Sandbox::User \"root\";\n"
+            buildString {
+                appendLine("APT::Sandbox::User \"root\";")
+                appendLine("Acquire::https::CaInfo \"/etc/ssl/certs/ca-certificates.crt\";")
+            }
         )
+        File(targetDir, "var/lib/apt/lists/partial").mkdirs()
+        File(targetDir, "var/cache/apt/archives/partial").mkdirs()
 
         val etcApt = File(targetDir, "etc/apt").apply { mkdirs() }
         when (distro) {
@@ -742,6 +799,21 @@ class RootfsManager private constructor(private val context: Context) {
         if (!rootfsDir.exists()) {
             Log.d(TAG, "[DefaultMount] rootfs missing, skipping overlay")
             return@withContext
+        }
+
+        // Ensure CA certificates and PRoot apt sandbox config exist for Ubuntu / Debian
+        if (activeDistro == LinuxDistro.UBUNTU || activeDistro == LinuxDistro.DEBIAN) {
+            ensureCaCertificatesInto(rootfsDir)
+            val aptConf = File(rootfsDir, "etc/apt/apt.conf.d/99proot-sandbox")
+            if (!aptConf.exists()) {
+                aptConf.parentFile?.mkdirs()
+                aptConf.writeText(
+                    buildString {
+                        appendLine("APT::Sandbox::User \"root\";")
+                        appendLine("Acquire::https::CaInfo \"/etc/ssl/certs/ca-certificates.crt\";")
+                    }
+                )
+            }
         }
 
         // [T-git-createobject-rename] #409: before any shell can run git,
