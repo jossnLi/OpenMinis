@@ -69,6 +69,9 @@ import com.openminis.app.data.model.ThinkingLevel
 import com.openminis.app.ui.settings.providerBrandMark
 import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.ui.theme.ChatColors
+import com.openminis.app.ui.theme.LiquidGlassStyle
+import com.openminis.app.ui.theme.ios26LiquidGlass
+import com.openminis.app.ui.theme.rememberLiquidGlassConfig
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -255,6 +258,10 @@ internal fun DshModelSeatButton(
     val context = LocalContext.current
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
+    // [T-android-dsh-popover-glass] 弹层材质开关：跟随外观设置的液态玻璃配置，
+    // 关闭时完整回退到原先的白色卡片，保证旧观感不丢。
+    val liquidGlassConfig = rememberLiquidGlassConfig()
+    val glassPopover = liquidGlassEnabled && liquidGlassConfig.enabled
     val currentPipelineLabel by androidx.compose.runtime.rememberUpdatedState(pipelineLabel)
     val currentOnOpenPipelineSheet by androidx.compose.runtime.rememberUpdatedState(onOpenPipelineSheet)
 
@@ -524,11 +531,12 @@ internal fun DshModelSeatButton(
                 properties = PopupProperties(focusable = false),
             ) {
                 Box(modifier = exactWidthModifier) {
-                    Surface(
+                    DshModelPopoverSurface(
+                        glass = glassPopover,
+                        glassStyle = liquidGlassConfig.style,
                         shape = RoundedCornerShape(22.dp),
-                        color = ChatColors.inputBg,
-                        shadowElevation = 0.dp,
-                        border = BorderStroke(0.75.dp, previewColor.copy(alpha = 0.35f)),
+                        fallbackColor = ChatColors.inputBg,
+                        fallbackBorder = BorderStroke(0.75.dp, previewColor.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(
@@ -559,6 +567,7 @@ internal fun DshModelSeatButton(
                             levels = effortLevels,
                             selectedIndex = dragEffortIdx,
                             externalFraction = dragFraction,
+                            glassTrack = glassPopover,
                             onSelectLevel = onSelectThinkingLevel,
                         )
                         }
@@ -573,11 +582,13 @@ internal fun DshModelSeatButton(
                 popupPositionProvider = aboveComposerProvider,
                 properties = PopupProperties(focusable = false),
             ) {
-                Surface(
+                DshModelPopoverSurface(
+                    glass = glassPopover,
+                    glassStyle = liquidGlassConfig.style,
                     shape = RoundedCornerShape(16.dp),
-                    color = ChatColors.inputBg,
-                    shadowElevation = 0.dp,
-                    border = BorderStroke(0.75.dp, ChatColors.inputBorder),
+                    fallbackColor = ChatColors.inputBg,
+                    fallbackBorder = BorderStroke(0.75.dp, ChatColors.inputBorder),
+                    cornerRadiusHint = 16.dp,
                 ) {
                     Column(
                         modifier = Modifier
@@ -595,7 +606,11 @@ internal fun DshModelSeatButton(
                                     .height(38.dp)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(
-                                        if (highlighted) ChatColors.toolCapsuleBg else Color.Transparent,
+                                        if (highlighted) {
+                                            if (glassPopover) Color.White.copy(alpha = 0.58f) else ChatColors.toolCapsuleBg
+                                        } else {
+                                            Color.Transparent
+                                        },
                                     )
                                     .padding(horizontal = 10.dp),
                             ) {
@@ -637,11 +652,12 @@ internal fun DshModelSeatButton(
                 properties = PopupProperties(focusable = true),
             ) {
                 Box(modifier = exactWidthModifier) {
-                    Surface(
+                    DshModelPopoverSurface(
+                        glass = glassPopover,
+                        glassStyle = liquidGlassConfig.style,
                         shape = RoundedCornerShape(22.dp),
-                        color = ChatColors.inputBg,
-                        shadowElevation = 0.dp,
-                        border = BorderStroke(0.75.dp, borderGlowColor),
+                        fallbackColor = ChatColors.inputBg,
+                        fallbackBorder = BorderStroke(0.75.dp, borderGlowColor),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(
@@ -702,9 +718,10 @@ internal fun DshModelSeatButton(
                                     modifier = Modifier.size(16.dp),
                                 )
                             }
-                            HorizontalDivider(
+                            DshPopoverDivider(
+                                glass = glassPopover,
+                                fallbackColor = ChatColors.inputBorder.copy(alpha = 0.6f),
                                 modifier = Modifier.padding(horizontal = 14.dp),
-                                color = ChatColors.inputBorder.copy(alpha = 0.6f),
                             )
                         }
                         // Row 1: Model selector
@@ -747,9 +764,10 @@ internal fun DshModelSeatButton(
                         }
 
                         if (hasSlider) {
-                            HorizontalDivider(
+                            DshPopoverDivider(
+                                glass = glassPopover,
+                                fallbackColor = ChatColors.separator,
                                 thickness = 0.5.dp,
-                                color = ChatColors.separator,
                                 modifier = Modifier.padding(horizontal = 14.dp),
                             )
 
@@ -782,6 +800,7 @@ internal fun DshModelSeatButton(
                                 CodexStarfieldEffortSlider(
                                     levels = effortLevels,
                                     selectedIndex = initialEffortIdx,
+                                    glassTrack = glassPopover,
                                     onSelectLevel = onSelectThinkingLevel,
                                 )
                             }
@@ -795,6 +814,65 @@ internal fun DshModelSeatButton(
 }
 
 /**
+ * [T-android-dsh-popover-glass] 模型快捷弹层的统一外壳。
+ *
+ * 液态玻璃开启时套用 iOS 26 光学材质（多段渐变透射底色 + 左上镜面高光描边 +
+ * 内侧折射暗边 + 柔和景深投影），让弹层像一块悬浮的玻璃；关闭时完整回退到
+ * 原来的不透明白色卡片与细描边。
+ *
+ * 投影固定 6dp：Compose Popup 是独立窗口，AndroidPopup 只为 ≤8dp 预留阴影空间，
+ * 更大的投影会被窗口边界裁成一条直线（与 MinisMenu 同一约束）。
+ */
+@Composable
+private fun DshModelPopoverSurface(
+    glass: Boolean,
+    glassStyle: LiquidGlassStyle,
+    shape: RoundedCornerShape,
+    fallbackColor: Color,
+    fallbackBorder: BorderStroke,
+    modifier: Modifier = Modifier,
+    cornerRadiusHint: androidx.compose.ui.unit.Dp = 22.dp,
+    content: @Composable () -> Unit,
+) {
+    if (glass) {
+        Box(
+            modifier = modifier.ios26LiquidGlass(
+                shape = shape,
+                style = glassStyle,
+                elevation = 6.dp,
+                cornerRadiusHint = cornerRadiusHint,
+            ),
+        ) { content() }
+    } else {
+        Surface(
+            shape = shape,
+            color = fallbackColor,
+            shadowElevation = 0.dp,
+            border = fallbackBorder,
+            modifier = modifier,
+        ) { content() }
+    }
+}
+
+/**
+ * [T-android-dsh-popover-glass] 弹层内分隔线：玻璃上是细腻的白色高光线
+ * （与截图中行间那道浅白细线一致），回退样式保留原有暖灰细线。
+ */
+@Composable
+private fun DshPopoverDivider(
+    glass: Boolean,
+    fallbackColor: Color,
+    thickness: androidx.compose.ui.unit.Dp = 0.5.dp,
+    modifier: Modifier = Modifier,
+) {
+    HorizontalDivider(
+        modifier = modifier,
+        thickness = thickness,
+        color = if (glass) Color.White.copy(alpha = 0.62f) else fallbackColor,
+    )
+}
+
+/**
  * [Arrosam/dsh-model-quick-selector] Codex-style 28dp track & 28dp circular knob
  * with continuous blue-to-purple gradient fill and deterministic starfield particles.
  */
@@ -803,6 +881,9 @@ internal fun CodexStarfieldEffortSlider(
     levels: List<ThinkingLevel>,
     selectedIndex: Int,
     externalFraction: Float? = null,
+    // [T-android-dsh-popover-glass] 玻璃弹层里轨道改用半透明白色玻璃槽 + 高光细边，
+    // 白底弹层保持原来的暖米色胶囊底。
+    glassTrack: Boolean = false,
     onSelectLevel: (ThinkingLevel) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -848,7 +929,14 @@ internal fun CodexStarfieldEffortSlider(
             .fillMaxWidth()
             .height(trackHeightDp)
             .clip(CircleShape)
-            .background(ChatColors.toolCapsuleBg)
+            .background(if (glassTrack) Color.White.copy(alpha = 0.50f) else ChatColors.toolCapsuleBg)
+            .then(
+                if (glassTrack) {
+                    Modifier.border(0.5.dp, Color.White.copy(alpha = 0.58f), CircleShape)
+                } else {
+                    Modifier
+                },
+            )
             .pointerInput(levels) {
                 if (levels.size < 2) return@pointerInput
                 val knobRadiusPx = with(density) { (knobSizeDp / 2).toPx() }
