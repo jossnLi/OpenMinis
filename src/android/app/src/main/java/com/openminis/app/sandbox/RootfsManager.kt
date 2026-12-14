@@ -485,11 +485,14 @@ class RootfsManager private constructor(private val context: Context) {
     }.getOrNull()
 
     private fun tryDiscoverLatestDir(indexUrl: String): String? = runCatching {
-        val req = Request.Builder().url(indexUrl).build()
+        val req = Request.Builder()
+            .url(indexUrl)
+            .header("User-Agent", "OpenMinis-Android/1.0")
+            .build()
         downloadHttpClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) return null
             val body = resp.body?.string() ?: return null
-            Regex("""href="(\d{8}_\d{2}:\d{2}/)"""")
+            Regex("""href="(\d{8}_\d{2}(?::|%3A|%3a)\d{2}/)"""")
                 .findAll(body)
                 .map { it.groupValues[1] }
                 .lastOrNull()

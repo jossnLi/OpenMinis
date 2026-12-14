@@ -38,7 +38,7 @@ enum class LinuxDistro(
         versionLabel = "Bookworm · arm64",
         packageManager = "apt / glibc",
         description = "稳定可靠的通用 Linux 基础环境",
-        estimatedSizeLabel = "约 28 MB",
+        estimatedSizeLabel = "约 90 MB",
         isBuiltIn = false,
     ),
     CUSTOM(
@@ -125,9 +125,9 @@ internal object DistroDownloadCatalog {
             add("https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.1-base-arm64.tar.gz")
         }
         LinuxDistro.DEBIAN -> buildList {
-            // Docker official Debian Bookworm slim rootfs (arm64v8) & LXC images fallback
-            add("https://github.com/debuerreotype/docker-debian-artifacts/raw/dist-arm64v8/bookworm/slim/rootfs.tar.xz")
-            add("https://github.com/debuerreotype/docker-debian-artifacts/raw/dist-arm64v8/bookworm/rootfs.tar.xz")
+            // Static snapshot fallbacks if directory listing is temporarily unavailable
+            add("https://mirrors.tuna.tsinghua.edu.cn/lxc-images/images/debian/bookworm/arm64/default/20261213_05%3A24/rootfs.tar.xz")
+            add("https://images.linuxcontainers.org/images/debian/bookworm/arm64/default/20261213_05%3A24/rootfs.tar.xz")
         }
         LinuxDistro.ALPINE, LinuxDistro.CUSTOM -> emptyList()
     }
@@ -144,7 +144,10 @@ internal object DistroDownloadCatalog {
     fun lxcDebianIndexUrls(mirror: DistroMirror): List<String> = buildList {
         when (mirror) {
             DistroMirror.TUNA -> add("https://mirrors.tuna.tsinghua.edu.cn/lxc-images/images/debian/bookworm/arm64/default/")
-            DistroMirror.USTC -> add("https://mirrors.ustc.edu.cn/lxc-images/images/debian/bookworm/arm64/default/")
+            DistroMirror.USTC -> {
+                add("https://mirrors.tuna.tsinghua.edu.cn/lxc-images/images/debian/bookworm/arm64/default/")
+                add("https://mirrors.ustc.edu.cn/lxc-images/images/debian/bookworm/arm64/default/")
+            }
             DistroMirror.OFFICIAL -> Unit
         }
         add("https://images.linuxcontainers.org/images/debian/bookworm/arm64/default/")
