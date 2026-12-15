@@ -125,16 +125,16 @@ internal fun ModelFamilyBrandIcon(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        modifier = modifier.size(22.dp),
-        shape = RoundedCornerShape(6.dp),
-        color = Color.White.copy(alpha = 0.92f),
+        modifier = modifier.size(24.dp),
+        shape = RoundedCornerShape(7.dp),
+        color = Color.White.copy(alpha = 0.96f),
         border = androidx.compose.foundation.BorderStroke(0.5.dp, Color.Black.copy(alpha = 0.08f)),
     ) {
         Box(contentAlignment = Alignment.Center) {
             com.openminis.app.ui.theme.ModelVariantIcon(
                 modelIdOrName = modelNameOrId,
                 fallbackProviderType = fallbackProviderType,
-                size = 16.dp,
+                size = 20.dp,
             )
         }
     }
