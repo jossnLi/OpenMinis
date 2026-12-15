@@ -36,6 +36,31 @@ object ModelBrandIconRegistry {
     private fun boundaryRegex(pattern: String): Regex =
         Regex("(?:^|[^a-z0-9])(?:$pattern)", RegexOption.IGNORE_CASE)
 
+    // Official @lobehub/icons Z.ai / GLM sharp geometric Z emblem (replaces tiny dotted Zhipu mark at small sizes)
+    private val brandGlmZai: ImageVector by lazy {
+        ImageVector.Builder("BrandGlmZai", 24.dp, 24.dp, 24f, 24f).apply {
+            addPath(
+                pathData = addPathNodes("M12.105 2L9.927 4.953H.653L2.83 2h9.276zM23.254 19.048L21.078 22h-9.242l2.174-2.952h9.244zM24 2L9.264 22H0L14.736 2H24z"),
+                fill = SolidColor(Color(0xFF2563EB)),
+                pathFillType = PathFillType.EvenOdd,
+            )
+        }.build()
+    }
+
+    // Official @lobehub/icons MiniMax gradient wave emblem (sharp at 20-24dp)
+    private val brandMiniMaxClear: ImageVector by lazy {
+        ImageVector.Builder("BrandMiniMaxClear", 24.dp, 24.dp, 24f, 24f).apply {
+            addPath(
+                pathData = addPathNodes("M16.278 2c1.156 0 2.093.927 2.093 2.07v12.501a.74.74 0 00.744.709.74.74 0 00.743-.709V9.099a2.06 2.06 0 012.071-2.049A2.06 2.06 0 0124 9.1v6.561a.649.649 0 01-.652.645.649.649 0 01-.653-.645V9.1a.762.762 0 00-.766-.758.762.762 0 00-.766.758v7.472a2.037 2.037 0 01-2.048 2.026 2.037 2.037 0 01-2.048-2.026v-12.5a.785.785 0 00-.788-.753.785.785 0 00-.789.752l-.001 15.904A2.037 2.037 0 0113.441 22a2.037 2.037 0 01-2.048-2.026V18.04c0-.356.292-.645.652-.645.36 0 .652.289.652.645v1.934c0 .263.142.506.372.638.23.131.514.131.744 0a.734.734 0 00.372-.638V4.07c0-1.143.937-2.07 2.093-2.07zm-5.674 0c1.156 0 2.093.927 2.093 2.07v11.523a.648.648 0 01-.652.645.648.648 0 01-.652-.645V4.07a.785.785 0 00-.789-.78.785.785 0 00-.789.78v14.013a2.06 2.06 0 01-2.07 2.048 2.06 2.06 0 01-2.071-2.048V9.1a.762.762 0 00-.766-.758.762.762 0 00-.766.758v3.8a2.06 2.06 0 01-2.071 2.049A2.06 2.06 0 010 12.9v-1.378c0-.357.292-.646.652-.646.36 0 .653.29.653.646V12.9c0 .418.343.757.766.757s.766-.339.766-.757V9.099a2.06 2.06 0 012.07-2.048 2.06 2.06 0 012.071 2.048v8.984c0 .419.343.758.767.758.423 0 .766-.339.766-.758V4.07c0-1.143.937-2.07 2.093-2.07z"),
+                fill = Brush.linearGradient(
+                    colors = listOf(Color(0xFFE2167E), Color(0xFFFE603C)),
+                    start = Offset(0f, 12f),
+                    end = Offset(24f, 12f),
+                ),
+            )
+        }.build()
+    }
+
     // Official @lobehub/icons SVG vectors for models outside AppIcons' built-in 21 brands
     private val brandHunyuan: ImageVector by lazy {
         ImageVector.Builder("BrandHunyuan", 24.dp, 24.dp, 24f, 24f).apply {
@@ -161,8 +186,8 @@ object ModelBrandIconRegistry {
             BrandRule(boundaryRegex("(?:code)?qwen|qwq|qvq|wanx"), AppIcons.BrandQwen),
             BrandRule(boundaryRegex("bailian|dashscope"), AppIcons.BrandBailian),
             BrandRule(boundaryRegex("doubao|豆包|seed(?:ance|ream|uplex|asr|tts)?(?=$|[^a-z0-9]|\\d)"), AppIcons.BrandDoubao),
-            BrandRule(boundaryRegex("(?:chat)?glm|cogview|zhipu|智谱"), AppIcons.BrandZhipu),
-            BrandRule(boundaryRegex("minimax|hailuo|abab"), AppIcons.BrandMiniMax),
+            BrandRule(boundaryRegex("(?:chat)?glm|cogview|zhipu|智谱|z\\.ai"), brandGlmZai),
+            BrandRule(boundaryRegex("minimax|hailuo|abab"), brandMiniMaxClear),
             BrandRule(boundaryRegex("grok"), AppIcons.BrandGrok),
             BrandRule(boundaryRegex("xai"), AppIcons.BrandXAI),
             BrandRule(boundaryRegex("mistral|mixtral|magistral|ministral|devstral|codestral|pixtral|voxtral"), AppIcons.BrandMistral),
@@ -259,6 +284,7 @@ fun ModelVariantIcon(
     val resolved = remember(modelIdOrName, fallbackProviderType) {
         ModelBrandIconRegistry.resolveIconWithTint(modelIdOrName, fallbackProviderType)
     }
+    val visualSize = if (resolved.icon === AppIcons.BrandDeepSeek) size * 1.15f else size
     Icon(
         imageVector = resolved.icon,
         contentDescription = null,
@@ -267,6 +293,6 @@ fun ModelVariantIcon(
         } else {
             resolved.tint
         },
-        modifier = modifier.size(size),
+        modifier = modifier.size(visualSize),
     )
 }
