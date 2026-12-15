@@ -8142,7 +8142,7 @@ fun ChatScreen(
                                 },
                             )
                             if (confirmStop) {
-                                androidx.compose.material3.AlertDialog(
+                                MinisAlertDialog(
                                     onDismissRequest = { confirmStop = false },
                                     title = stringResource(R.string.chat_stop_confirm_title),
                                     text = stringResource(R.string.chat_stop_confirm_message),
