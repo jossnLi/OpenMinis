@@ -58,6 +58,28 @@ data class MemorySearchResult(
     val score: Double,
 )
 
+enum class GraphNodeType { CORE, CATEGORY, MEMORY }
+
+data class MemoryGraphNode(
+    val id: String,
+    val label: String,
+    val type: GraphNodeType,
+    val category: MemoryCategory?,
+    val memoryItem: MemoryItem? = null,
+)
+
+data class MemoryGraphEdge(
+    val fromId: String,
+    val toId: String,
+    val isCrossLink: Boolean = false,
+    val relationLabel: String? = null,
+)
+
+data class MemoryGraphData(
+    val nodes: List<MemoryGraphNode>,
+    val edges: List<MemoryGraphEdge>,
+)
+
 /**
  * On-device structured long-term memory store backed by SQLite.
  * Supports hybrid lexical (BM25 + CJK bigram) and optional vector cosine similarity search.
@@ -363,6 +385,94 @@ class StructuredMemoryStore(context: Context) : SQLiteOpenHelper(
         }
         Log.i(TAG, "Imported $imported memory item(s) from ${memoryDir.absolutePath}")
         return imported
+    }
+
+    /**
+     * Build a knowledge graph connecting the central hub, category hubs,
+     * individual memory nodes, and cross-memory semantic keyword edges.
+     */
+    fun buildMemoryGraph(
+        categoryFilter: MemoryCategory? = null,
+        maxMemoryNodes: Int = 36,
+    ): MemoryGraphData {
+        val items = listAll(category = categoryFilter, limit = maxMemoryNodes)
+        val nodes = mutableListOf<MemoryGraphNode>()
+        val edges = mutableListOf<MemoryGraphEdge>()
+
+        val coreId = "hub_core"
+        nodes.add(
+            MemoryGraphNode(
+                id = coreId,
+                label = "记忆核心",
+                type = GraphNodeType.CORE,
+                category = null,
+            )
+        )
+
+        val categories = if (categoryFilter != null) listOf(categoryFilter) else MemoryCategory.entries
+        for (cat in categories) {
+            val catId = "hub_${cat.id}"
+            nodes.add(
+                MemoryGraphNode(
+                    id = catId,
+                    label = cat.label,
+                    type = GraphNodeType.CATEGORY,
+                    category = cat,
+                )
+            )
+            edges.add(MemoryGraphEdge(fromId = coreId, toId = catId))
+        }
+
+        val tokenMap = HashMap<String, Set<String>>()
+        for (item in items) {
+            val nodeId = "mem_${item.id}"
+            val shortLabel = item.content.trim().let {
+                if (it.length <= 12) it else it.take(11) + "…"
+            }
+            nodes.add(
+                MemoryGraphNode(
+                    id = nodeId,
+                    label = shortLabel,
+                    type = GraphNodeType.MEMORY,
+                    category = item.category,
+                    memoryItem = item,
+                )
+            )
+            edges.add(MemoryGraphEdge(fromId = "hub_${item.category.id}", toId = nodeId))
+
+            val kwSet = (item.keywords.split(Regex("\\s+")) + tokenize(item.content))
+                .map { it.trim().lowercase() }
+                .filter { it.length >= 2 }
+                .toSet()
+            tokenMap[nodeId] = kwSet
+        }
+
+        // Cross-memory semantic links via shared keywords
+        val memNodes = nodes.filter { it.type == GraphNodeType.MEMORY }
+        for (i in memNodes.indices) {
+            val a = memNodes[i]
+            val tokensA = tokenMap[a.id].orEmpty()
+            var linksForA = 0
+            for (j in i + 1 until memNodes.size) {
+                if (linksForA >= 2) break
+                val b = memNodes[j]
+                val tokensB = tokenMap[b.id].orEmpty()
+                val shared = tokensA.intersect(tokensB).firstOrNull()
+                if (shared != null) {
+                    edges.add(
+                        MemoryGraphEdge(
+                            fromId = a.id,
+                            toId = b.id,
+                            isCrossLink = true,
+                            relationLabel = shared,
+                        )
+                    )
+                    linksForA++
+                }
+            }
+        }
+
+        return MemoryGraphData(nodes = nodes, edges = edges)
     }
 
     private fun MemoryItem.toContentValues(): ContentValues = ContentValues().apply {
