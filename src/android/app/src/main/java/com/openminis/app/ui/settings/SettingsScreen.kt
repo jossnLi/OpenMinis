@@ -116,6 +116,7 @@ fun SettingsScreen(
     onSkillsClick: () -> Unit = {},
     onTerminalClick: () -> Unit = {},
     onMemoryClick: () -> Unit = {},
+    onKnowledgeBaseClick: () -> Unit = {},
     /** [T-p2-agent-settings] Settings › Agents (delegation on/off), below Memory. */
     onAgentsClick: () -> Unit = {},
     onAgentToolsClick: () -> Unit = {},
@@ -240,6 +241,13 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_memory),
                     subtitle = stringResource(R.string.settings_memory_subtitle),
                     onClick = onMemoryClick,
+                ),
+                SettingsEntry(
+                    glyph = SettingsGlyphs.Memory,
+                    tint = SettingsTints.blue,
+                    title = "知识库",
+                    subtitle = "文档切块索引、挂载目录同步与混合检索 (RAG)",
+                    onClick = onKnowledgeBaseClick,
                 ),
                 SettingsEntry(
                     glyph = SettingsGlyphs.Grid,

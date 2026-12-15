@@ -130,6 +130,9 @@ object Routes {
     const val SESSION_STORAGE_DETAIL = "session_storage/{sessionId}"
     const val ROOTFS_MANAGEMENT = "rootfs_management"
     const val IMAGE_STUDIO = "image_studio"
+    const val KNOWLEDGE_BASE = "knowledge_base"
+    const val KNOWLEDGE_BASE_DETAIL = "knowledge_base/{kbId}"
+    fun knowledgeBaseDetail(kbId: String) = "knowledge_base/$kbId"
     const val MIRROR_CATEGORY_DETAIL = "mirror_category/{categoryKey}"
     fun mirrorCategoryDetail(categoryKey: String) = "mirror_category/$categoryKey"
     const val FILE_BROWSER = "file_browser"
@@ -661,6 +664,7 @@ fun AppNavigation(
                 onSkillsClick = { navController.safeNavigate(Routes.SKILLS) },
                 onTerminalClick = { navController.safeNavigate(Routes.terminal()) },
                 onMemoryClick = { navController.safeNavigate(Routes.MEMORY) },
+                onKnowledgeBaseClick = { navController.safeNavigate(Routes.KNOWLEDGE_BASE) },
                 onAgentsClick = { navController.safeNavigate(Routes.AGENTS) },
                 onAgentToolsClick = { navController.safeNavigate(Routes.AGENT_TOOLS) },
                 onMcpClick = { navController.safeNavigate(Routes.MCP) },
@@ -1085,6 +1089,26 @@ fun AppNavigation(
             AddCustomModelScreen(
                 instanceId = instanceId,
                 providerRepository = providerRepository,
+                onBack = { navController.safePopBackStack() },
+            )
+        }
+
+        composable(Routes.KNOWLEDGE_BASE) {
+            com.openminis.app.ui.kb.KnowledgeBaseListScreen(
+                onBack = { navController.safePopBackStack() },
+                onOpenDetail = { kbId ->
+                    navController.safeNavigate(Routes.knowledgeBaseDetail(kbId))
+                },
+            )
+        }
+
+        composable(
+            route = Routes.KNOWLEDGE_BASE_DETAIL,
+            arguments = listOf(navArgument("kbId") { type = NavType.StringType }),
+        ) { backStackEntry ->
+            val kbId = backStackEntry.arguments?.getString("kbId") ?: return@composable
+            com.openminis.app.ui.kb.KnowledgeBaseDetailScreen(
+                kbId = kbId,
                 onBack = { navController.safePopBackStack() },
             )
         }

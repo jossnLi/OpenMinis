@@ -960,6 +960,9 @@ fun ChatScreen(
     // AIChatView.showThinkingLevelSheet.
     var showThinkingLevelSheet by remember { mutableStateOf(false) }
     var showAttachMenu by remember { mutableStateOf(false) }
+    var showKbPickerDialog by remember { mutableStateOf(false) }
+    val boundKbIds by viewModel.boundKnowledgeBaseIds.collectAsState()
+    LaunchedEffect(sessionId) { viewModel.reloadBoundKnowledgeBases() }
     var showChatMenu by remember { mutableStateOf(false) }
     // [T-speed-tier] The "Speed ›" submenu, opened from the chat menu.
     var showSpeedMenu by remember { mutableStateOf(false) }
@@ -7376,9 +7379,96 @@ fun ChatScreen(
                                                     arrayOf("*/*"), context, "ChatScreen",
                                                 )
                                             }
+                                            AttachSourceTile(
+                                                icon = AppIcons.Book,
+                                                label = if (boundKbIds.isEmpty()) "知识库" else "知识库(${boundKbIds.size})",
+                                                modifier = Modifier.weight(1f),
+                                            ) {
+                                                showAttachMenu = false
+                                                viewModel.reloadBoundKnowledgeBases()
+                                                showKbPickerDialog = true
+                                            }
                                         }
                                     }
                                 }
+                            }
+                            if (showKbPickerDialog) {
+                                val allKbs = remember(showKbPickerDialog) {
+                                    viewModel.listAvailableKnowledgeBases()
+                                }
+                                MinisAlertDialog(
+                                    onDismissRequest = { showKbPickerDialog = false },
+                                    title = {
+                                        Text(
+                                            text = "关联知识库",
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    },
+                                    text = {
+                                        if (allKbs.isEmpty()) {
+                                            Text(
+                                                text = "暂无知识库，请先前往「设置 → 知识库」新建并导入文档。",
+                                                fontSize = 13.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        } else {
+                                            Column(
+                                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                allKbs.forEach { kb ->
+                                                    val selected = kb.id in boundKbIds
+                                                    Surface(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .clickable {
+                                                                viewModel.toggleSessionKnowledgeBase(kb.id)
+                                                            },
+                                                        shape = RoundedCornerShape(14.dp),
+                                                        color = if (selected) {
+                                                            Color(0xFFEAF1FE)
+                                                        } else {
+                                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                                        },
+                                                    ) {
+                                                        Row(
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                                        ) {
+                                                            Column(modifier = Modifier.weight(1f)) {
+                                                                Text(
+                                                                    text = kb.name,
+                                                                    fontSize = 14.sp,
+                                                                    fontWeight = FontWeight.Medium,
+                                                                    color = if (selected) Color(0xFF2B67D9) else MaterialTheme.colorScheme.onSurface,
+                                                                )
+                                                                Text(
+                                                                    text = "${kb.docCount} 份文档 · ${kb.chunkCount} 切片",
+                                                                    fontSize = 11.5.sp,
+                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                )
+                                                            }
+                                                            androidx.compose.material3.Checkbox(
+                                                                checked = selected,
+                                                                onCheckedChange = {
+                                                                    viewModel.toggleSessionKnowledgeBase(kb.id)
+                                                                },
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    },
+                                    confirmButton = {
+                                        MinisTextButton(onClick = { showKbPickerDialog = false }) {
+                                            Text("完成")
+                                        }
+                                    },
+                                )
                             }
                         }
 

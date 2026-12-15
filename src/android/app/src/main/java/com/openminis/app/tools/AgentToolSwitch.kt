@@ -27,6 +27,9 @@ enum class AgentToolSwitch(val key: String, val defaultValue: Boolean) {
 
     /** [T-port-user-ask] user_ask - on by default, as on iOS (UserAskSettings.defaultEnabled). */
     USER_ASK(com.openminis.app.agent.userask.UserAskSettingsSpec.ENABLED_KEY, com.openminis.app.agent.userask.UserAskSettingsSpec.DEFAULT_ENABLED),
+
+    /** 知识库（RAG）检索与管理工具开关。 */
+    KNOWLEDGE_BASE("agent.tools.kb.enabled", true),
     ;
 
     fun isEnabled(context: Context): Boolean =
@@ -50,6 +53,10 @@ enum class AgentToolSwitch(val key: String, val defaultValue: Boolean) {
             // replayed call from an older transcript.
             "subagent_task", "delegate_task", "agent_status" -> AGENTS
             com.openminis.app.agent.userask.UserAskPromptText.TOOL_NAME -> USER_ASK
+            com.openminis.app.tools.KnowledgeTools.TOOL_KB_LIST,
+            com.openminis.app.tools.KnowledgeTools.TOOL_KB_SEARCH,
+            com.openminis.app.tools.KnowledgeTools.TOOL_KB_READ_AROUND,
+            com.openminis.app.tools.KnowledgeTools.TOOL_KB_UPSERT_NOTE -> KNOWLEDGE_BASE
             else -> null
         }
 

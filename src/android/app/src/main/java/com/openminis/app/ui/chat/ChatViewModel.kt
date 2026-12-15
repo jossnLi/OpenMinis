@@ -2560,6 +2560,7 @@ class ChatViewModel(
             // would reject.
             rosterNames = providerRepository.subAgents.map { it.name },
             userAskExposed = userAskExposedThisRun,
+            knowledgeBaseEnabled = com.openminis.app.tools.AgentToolSwitch.KNOWLEDGE_BASE.isEnabled(context),
         )
 
     /**
@@ -3288,6 +3289,25 @@ class ChatViewModel(
     internal val _memoryEnabled =
         MutableStateFlow(com.openminis.app.data.MemoryGlobalPrefs.isGlobalEnabled(context))
     val memoryEnabled: StateFlow<Boolean> = _memoryEnabled.asStateFlow()
+
+    private val _boundKnowledgeBaseIds = MutableStateFlow<Set<String>>(emptySet())
+    val boundKnowledgeBaseIds: StateFlow<Set<String>> = _boundKnowledgeBaseIds.asStateFlow()
+
+    fun reloadBoundKnowledgeBases() {
+        val sid = activeSessionId
+        _boundKnowledgeBaseIds.value =
+            com.openminis.app.data.kb.KnowledgeSettings.getSessionKnowledgeBaseIds(context, sid)
+    }
+
+    fun toggleSessionKnowledgeBase(kbId: String) {
+        val sid = activeSessionId
+        if (sid.isBlank()) return
+        _boundKnowledgeBaseIds.value =
+            com.openminis.app.data.kb.KnowledgeSettings.toggleSessionKnowledgeBase(context, sid, kbId)
+    }
+
+    fun listAvailableKnowledgeBases(): List<com.openminis.app.data.kb.KnowledgeBase> =
+        com.openminis.app.data.kb.KnowledgeStore.getInstance(context).listKnowledgeBases()
 
     /**
      * [T-android-usage-capsule-style] Message ids whose token-usage capsule is
@@ -14290,6 +14310,18 @@ class ChatViewModel(
                     )
                 }
             "memory_get" -> executeMemoryGetTool(argsJson)
+            com.openminis.app.tools.KnowledgeTools.TOOL_KB_LIST ->
+                com.openminis.app.tools.KnowledgeTools.executeKbList(context, argsJson)
+            com.openminis.app.tools.KnowledgeTools.TOOL_KB_SEARCH ->
+                com.openminis.app.tools.KnowledgeTools.executeKbSearch(
+                    context = context,
+                    argsJson = argsJson,
+                    defaultKbIds = _boundKnowledgeBaseIds.value.toList(),
+                )
+            com.openminis.app.tools.KnowledgeTools.TOOL_KB_READ_AROUND ->
+                com.openminis.app.tools.KnowledgeTools.executeKbReadAround(context, argsJson)
+            com.openminis.app.tools.KnowledgeTools.TOOL_KB_UPSERT_NOTE ->
+                com.openminis.app.tools.KnowledgeTools.executeKbUpsertNote(context, argsJson)
             // [T-port-user-ask] Card in the chat, then wait for the user.
             // [T-user-ask-exposure-guard] A run that does not offer the tool (the
             // setting is off, a helper / sub agent, a scheduled or other headless
@@ -16605,6 +16637,35 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
                 if (recalled != null) {
                     append("\n\n")
                     append(recalled)
+                }
+            }
+            if (com.openminis.app.tools.AgentToolSwitch.KNOWLEDGE_BASE.isEnabled(context)) {
+                val kbStore = com.openminis.app.data.kb.KnowledgeStore.getInstance(context)
+                val boundIds = com.openminis.app.data.kb.KnowledgeSettings
+                    .getSessionKnowledgeBaseIds(context, activeSessionId)
+                    .toList()
+                _boundKnowledgeBaseIds.value = boundIds.toSet()
+                if (boundIds.isNotEmpty()) {
+                    val kbNames = kbStore.listKnowledgeBases()
+                        .filter { it.id in boundIds }
+                        .joinToString(", ") { "${it.name}(id=${it.id})" }
+                    append("\n\nKnowledge Base (RAG): Bound to [$kbNames]. ")
+                    append("Use `kb_search` / `kb_read_around` when answering questions about these documents, and cite source file name and page/section.")
+                    if (com.openminis.app.data.kb.KnowledgeSettings.isAutoInjectEnabled(context)) {
+                        val latestUserText = _messages.value.lastOrNull { it.role == "user" }?.content.orEmpty()
+                        val hits = kbStore.search(query = latestUserText, kbIds = boundIds, topK = 3)
+                        if (hits.isNotEmpty()) {
+                            append("\nAuto-recalled Knowledge Base snippets:\n")
+                            hits.forEachIndexed { idx, hit ->
+                                append("[${idx + 1}] ${hit.chunk.docTitle}")
+                                if (hit.chunk.locationLabel.isNotBlank()) {
+                                    append(" · ${hit.chunk.locationLabel}")
+                                }
+                                append(" (score=${"%.2f".format(java.util.Locale.US, hit.finalScore)}):\n")
+                                append(hit.chunk.content).append("\n")
+                            }
+                        }
+                    }
                 }
             }
         }

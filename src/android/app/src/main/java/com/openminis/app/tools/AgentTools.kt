@@ -50,6 +50,7 @@ object AgentTools {
         // not a sub agent, an interactive run). Not in the list = does not
         // exist: no schema, no prompt line, no retries on it. Last, as on iOS.
         userAskExposed: Boolean = false,
+        knowledgeBaseEnabled: Boolean = true,
     ): List<AgentToolDefinition> = buildList {
         add(shellExecuteDefinition())
         add(FileReadTool.definition())
@@ -67,6 +68,12 @@ object AgentTools {
             add(subAgentTaskDefinition(rosterNames))
         }
         if (userAskExposed && !isHelper) add(com.openminis.app.agent.userask.UserAskPromptText.definition())
+        if (knowledgeBaseEnabled) {
+            add(KnowledgeTools.kbListDefinition())
+            add(KnowledgeTools.kbSearchDefinition())
+            add(KnowledgeTools.kbReadAroundDefinition())
+            if (!isHelper) add(KnowledgeTools.kbUpsertNoteDefinition())
+        }
     }
 
     /**
