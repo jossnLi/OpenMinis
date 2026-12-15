@@ -25,6 +25,8 @@ import android.content.SharedPreferences
 object MemoryGlobalPrefs {
     private const val PREFS = "minis_memory_prefs"
     private const val KEY_GLOBAL_ENABLED = "memory.global.enabled"
+    private const val KEY_AUTO_EXTRACT_ENABLED = "memory.auto_extract.enabled"
+    private const val KEY_SEMANTIC_RECALL_ENABLED = "memory.semantic_recall.enabled"
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -34,5 +36,19 @@ object MemoryGlobalPrefs {
 
     fun setGlobalEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_GLOBAL_ENABLED, enabled).apply()
+    }
+
+    fun isAutoExtractEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_AUTO_EXTRACT_ENABLED, true)
+
+    fun setAutoExtractEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_AUTO_EXTRACT_ENABLED, enabled).apply()
+    }
+
+    fun isSemanticRecallEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_SEMANTIC_RECALL_ENABLED, true)
+
+    fun setSemanticRecallEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_SEMANTIC_RECALL_ENABLED, enabled).apply()
     }
 }

@@ -18,6 +18,9 @@ import java.util.Locale
  */
 class MemoryRepository(private val memoryDir: File) {
 
+    @Volatile
+    var structuredStore: com.openminis.app.data.memory.StructuredMemoryStore? = null
+
     companion object {
         private const val TAG = "MemoryRepository"
         private const val GLOBAL_FILE = "GLOBAL.md"
@@ -82,6 +85,21 @@ class MemoryRepository(private val memoryDir: File) {
         return try {
             file.writeText(newContent)
             Log.i(TAG, "Memory written to $fileName (${content.length} chars)")
+            structuredStore?.let { store ->
+                runCatching {
+                    val clean = content.lines()
+                        .filter { it.isNotBlank() }
+                        .joinToString(" ") { it.trim().removePrefix("- ").removePrefix("* ").removePrefix("## ").trim() }
+                        .trim()
+                    if (clean.length >= 4) {
+                        store.addMemory(
+                            category = com.openminis.app.data.memory.MemoryCategory.FACT,
+                            content = clean.take(500),
+                            keywords = com.openminis.app.data.memory.StructuredMemoryStore.extractSimpleKeywords(clean),
+                        )
+                    }
+                }
+            }
             "Memory saved to $fileName (${content.length} chars)"
         } catch (e: Exception) {
             Log.e(TAG, "Failed to write memory", e)
@@ -122,7 +140,7 @@ class MemoryRepository(private val memoryDir: File) {
             filesToSearch.add(file.name to file)
         }
 
-        if (filesToSearch.isEmpty()) {
+        if (filesToSearch.isEmpty() && structuredStore == null) {
             return "No memory files found."
         }
 
@@ -240,7 +258,42 @@ class MemoryRepository(private val memoryDir: File) {
             notes.add("[Output truncated at $lineCap lines]")
         }
         val truncatedNote = if (notes.isNotEmpty()) "\n\n" + notes.joinToString("\n") else ""
-        return results.joinToString("\n\n") + truncatedNote
+        val structuredSection = if (keywords.isNotBlank()) {
+            val hits = structuredStore?.searchHybrid(keywords, limit = 6).orEmpty()
+            if (hits.isNotEmpty()) {
+                structuredStore?.touchAccess(hits.map { it.item.id })
+                buildString {
+                    appendLine("[Structured Long-Term Memory — hybrid recall]")
+                    for (hit in hits) {
+                        appendLine("- [${hit.item.category.label}] ${hit.item.content}")
+                    }
+                }.trimEnd()
+            } else null
+        } else null
+
+        val fileOutput = (results.joinToString("\n\n") + truncatedNote).trim()
+        return listOfNotNull(
+            fileOutput.takeIf { it.isNotEmpty() },
+            structuredSection,
+        ).joinToString("\n\n").ifEmpty { "No matching memories found." }
+    }
+
+    /**
+     * Recall top relevant structured long-term memories for the current user message.
+     */
+    fun loadRecalledMemoryFragment(query: String, limit: Int = 5): String? {
+        val store = structuredStore ?: return null
+        val clean = query.trim()
+        if (clean.length < 4) return null
+        val hits = store.searchHybrid(clean, limit = limit)
+        if (hits.isEmpty()) return null
+        store.touchAccess(hits.map { it.item.id })
+        return buildString {
+            appendLine("Recalled long-term memories (hybrid semantic/keyword match for the current message; defer to the user's latest message if anything conflicts):")
+            for (hit in hits) {
+                appendLine("- [${hit.item.category.label}] ${hit.item.content}")
+            }
+        }.trimEnd()
     }
 
     // -- System Prompt Fragment --

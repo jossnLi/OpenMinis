@@ -11008,6 +11008,9 @@ class ChatViewModel(
         val turnGen = liveTurn.begin()
         try {
             runAgentLoopBody(provider, systemPrompt, fallbackProviders, fallbackStrategy, prefill, turnGen, precreatedAssistantId, thinkingLevelOverride)
+            if (helperConfig == null && _memoryEnabled.value) {
+                scheduleBackgroundMemoryExtraction(provider)
+            }
         } catch (ce: kotlinx.coroutines.CancellationException) {
             // [stop-diag] Logged and rethrown; behaviour unchanged.
             AppLogger.info(TAG_STREAM, "[stop-diag] runAgentLoop EXIT reason=cancelled sid=$activeSessionId cause=${ce.message}")
@@ -16596,7 +16599,36 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
             append("- Current date: ").append(dateStr).append(" (").append(tzId).append(")\n")
             append("- Device language: ").append(lang).append("\n")
             append("- minis-model-use models available: ").append(modelUseCount)
+            if (memoryOn && com.openminis.app.data.MemoryGlobalPrefs.isSemanticRecallEnabled(context)) {
+                val latestUserText = _messages.value.lastOrNull { it.role == "user" }?.content.orEmpty()
+                val recalled = memoryRepository?.loadRecalledMemoryFragment(latestUserText)
+                if (recalled != null) {
+                    append("\n\n")
+                    append(recalled)
+                }
+            }
         }
+    }
+
+    private fun scheduleBackgroundMemoryExtraction(provider: LLMProvider) {
+        val lastUser = _messages.value.lastOrNull { it.role == "user" }?.content.orEmpty()
+        val lastAssistant = _messages.value.lastOrNull { it.role == "assistant" }?.content.orEmpty()
+        if (lastUser.isBlank() || lastAssistant.isBlank()) return
+
+        val activeEntryId = _activeEntryId.value
+        val entry = activeEntryId?.let { id -> providerRepository.config.value.modelEntries.find { it.id == id } }
+        val instance = entry?.let { e -> providerRepository.config.value.instances.find { it.id == e.providerInstanceId } }
+        val apiKey = instance?.let { providerRepository.loadApiKey(it.id) }
+
+        com.openminis.app.data.memory.MemoryExtractor.scheduleAfterTurn(
+            context = context,
+            sessionId = activeSessionId,
+            userText = lastUser,
+            assistantText = lastAssistant,
+            instance = instance,
+            apiKey = apiKey,
+            model = provider.model,
+        )
     }
 
     // ─── Legacy tool execution methods (kept for compatibility) ───────────

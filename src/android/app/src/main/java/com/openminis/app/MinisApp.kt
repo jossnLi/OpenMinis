@@ -593,7 +593,14 @@ class MinisApp : Application(), ImageLoaderFactory {
             }
         )
         mcpRepository = MCPRepository(this)
-        memoryRepository = MemoryRepository(java.io.File(filesDir, "minis-global/memory"))
+        val memoryDir = java.io.File(filesDir, "minis-global/memory")
+        memoryRepository = MemoryRepository(memoryDir).also { repo ->
+            val structuredStore = com.openminis.app.data.memory.StructuredMemoryStore.getInstance(this)
+            repo.structuredStore = structuredStore
+            if (structuredStore.count() == 0) {
+                structuredStore.importFromMarkdownDir(memoryDir)
+            }
+        }
         webAppShortcutRepository = WebAppShortcutRepository(database.webAppShortcutDao())
 
         // T-android-safemode-lateinit-crash: every repository the UI layer
