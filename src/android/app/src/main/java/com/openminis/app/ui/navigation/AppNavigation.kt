@@ -129,6 +129,7 @@ object Routes {
     const val RESTORE_SERVERS = "restore_servers"
     const val SESSION_STORAGE_DETAIL = "session_storage/{sessionId}"
     const val ROOTFS_MANAGEMENT = "rootfs_management"
+    const val IMAGE_STUDIO = "image_studio"
     const val MIRROR_CATEGORY_DETAIL = "mirror_category/{categoryKey}"
     fun mirrorCategoryDetail(categoryKey: String) = "mirror_category/$categoryKey"
     const val FILE_BROWSER = "file_browser"
@@ -649,6 +650,7 @@ fun AppNavigation(
                 onBack = { navController.safePopBackStack() },
                 onProvidersClick = { navController.safeNavigate(Routes.PROVIDER_LIST) },
                 onModelGroupsClick = { navController.safeNavigate(Routes.MODEL_GROUPS) },
+                onImageStudioClick = { navController.safeNavigate(Routes.IMAGE_STUDIO) },
                 onRootfsClick = { navController.safeNavigate(Routes.STORAGE) },
                 onBackupClick = { navController.safeNavigate(Routes.BACKUP) },
                 onEnvVarsClick = { navController.safeNavigate(Routes.ENV_VARS) },
@@ -1146,6 +1148,13 @@ fun AppNavigation(
                     )
                     navController.safeNavigate(Routes.FILE_BROWSER)
                 },
+            )
+        }
+
+        composable(Routes.IMAGE_STUDIO) {
+            com.openminis.app.ui.image.ImageStudioScreen(
+                providerRepository = providerRepository,
+                onBack = { navController.safePopBackStack() },
             )
         }
 
