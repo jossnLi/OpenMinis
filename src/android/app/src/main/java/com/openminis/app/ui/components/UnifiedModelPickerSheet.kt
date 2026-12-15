@@ -508,7 +508,11 @@ fun UnifiedModelPickerSheet(
                                         // colour alone; the brand mark says which
                                         // vendor outright, at no extra width.
                                         if (inst != null) {
-                                            ProviderBrandMark(inst.providerType, size = 20.dp)
+                                            com.openminis.app.ui.theme.ModelVariantIcon(
+                                                modelIdOrName = entry.model.id,
+                                                fallbackProviderType = inst.providerType,
+                                                size = 20.dp,
+                                            )
                                         } else {
                                             Box(
                                                 modifier = Modifier
@@ -829,7 +833,11 @@ fun UnifiedModelPickerSheet(
                                     ) {
                                         SelectionMark(selected = selectedId == entry.id)
                                         Spacer(Modifier.width(10.dp))
-                                        ProviderBrandMark(inst.providerType, size = 20.dp)
+                                        com.openminis.app.ui.theme.ModelVariantIcon(
+                                            modelIdOrName = entry.model.id,
+                                            fallbackProviderType = inst.providerType,
+                                            size = 22.dp,
+                                        )
                                         Spacer(Modifier.width(10.dp))
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(

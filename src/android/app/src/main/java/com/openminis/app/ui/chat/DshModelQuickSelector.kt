@@ -109,57 +109,14 @@ private fun dshGradientEndColor(fraction: Float): Color {
     }
 }
 
-private data class KelivoModelBrandRule(
-    val regex: Regex,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
-)
-
-private fun kelivoBoundaryRegex(pattern: String): Regex =
-    Regex("(?:^|[^a-z0-9])(?:$pattern)", RegexOption.IGNORE_CASE)
-
-private val KELIVO_MODEL_BRAND_RULES: List<KelivoModelBrandRule> by lazy {
-    listOf(
-        KelivoModelBrandRule(kelivoBoundaryRegex("codex|(?:chat)?gpt|o[134](?=$|[^a-z0-9])|openai"), AppIcons.BrandOpenAI),
-        KelivoModelBrandRule(kelivoBoundaryRegex("gemini|antigravity"), AppIcons.BrandGemini),
-        KelivoModelBrandRule(kelivoBoundaryRegex("(?:code|recurrent|shield|pali)?gemma"), AppIcons.BrandGemma),
-        KelivoModelBrandRule(kelivoBoundaryRegex("claude"), AppIcons.BrandClaude),
-        KelivoModelBrandRule(kelivoBoundaryRegex("anthropic"), AppIcons.BrandAnthropic),
-        KelivoModelBrandRule(kelivoBoundaryRegex("deepseek"), AppIcons.BrandDeepSeek),
-        KelivoModelBrandRule(kelivoBoundaryRegex("kimi|moonshot|月之暗面|k3(?=$|[^a-z0-9])"), AppIcons.BrandKimi),
-        KelivoModelBrandRule(kelivoBoundaryRegex("(?:code)?qwen|qwq|qvq|dashscope"), AppIcons.BrandQwen),
-        KelivoModelBrandRule(kelivoBoundaryRegex("doubao|豆包|seed(?:ance|ream|uplex|asr|tts)?(?=$|[^a-z0-9]|\\d)"), AppIcons.BrandDoubao),
-        KelivoModelBrandRule(kelivoBoundaryRegex("(?:chat)?glm|zhipu|智谱"), AppIcons.BrandZhipu),
-        KelivoModelBrandRule(kelivoBoundaryRegex("minimax|hailuo|abab"), AppIcons.BrandMiniMax),
-        KelivoModelBrandRule(kelivoBoundaryRegex("grok"), AppIcons.BrandGrok),
-        KelivoModelBrandRule(kelivoBoundaryRegex("xai"), AppIcons.BrandXAI),
-        KelivoModelBrandRule(kelivoBoundaryRegex("mistral|mixtral|magistral|ministral|devstral|codestral|pixtral|voxtral"), AppIcons.BrandMistral),
-        KelivoModelBrandRule(kelivoBoundaryRegex("(?:code|tiny)?llama|meta-"), AppIcons.BrandMeta),
-        KelivoModelBrandRule(kelivoBoundaryRegex("stepfun|step(?=$|[^a-z0-9]|\\d)|阶跃"), AppIcons.BrandStepFun),
-        KelivoModelBrandRule(kelivoBoundaryRegex("cohere|command(?=$|[-_ ])"), AppIcons.BrandCohere),
-        KelivoModelBrandRule(kelivoBoundaryRegex("perplexity|sonar"), AppIcons.BrandPerplexity),
-        KelivoModelBrandRule(kelivoBoundaryRegex("ollama"), AppIcons.BrandOllama),
-        KelivoModelBrandRule(kelivoBoundaryRegex("copilot"), AppIcons.BrandCopilot),
-        KelivoModelBrandRule(kelivoBoundaryRegex("openrouter"), AppIcons.BrandOpenRouter),
-    )
-}
-
 internal fun resolveKelivoModelBrandIcon(
     modelNameOrId: String,
     fallbackProviderType: ProviderType? = null,
-): androidx.compose.ui.graphics.vector.ImageVector {
-    val raw = modelNameOrId.trim()
-    if (raw.isNotEmpty()) {
-        // 对照 Kelivo ModelBrand.match：先剥离命名空间（如 openrouter/deepseek-r1 -> deepseek-r1），再回退全称
-        val tail = raw.substringAfterLast('/')
-        val candidates = if (tail == raw) listOf(raw) else listOf(tail, raw)
-        for (candidate in candidates) {
-            KELIVO_MODEL_BRAND_RULES.firstOrNull { it.regex.containsMatchIn(candidate) }?.let {
-                return it.icon
-            }
-        }
-    }
-    return fallbackProviderType?.let { providerBrandMark(it).first } ?: AppIcons.Cloud
-}
+): androidx.compose.ui.graphics.vector.ImageVector =
+    com.openminis.app.ui.theme.ModelBrandIconRegistry.resolveBrandIcon(
+        modelNameOrId = modelNameOrId,
+        fallbackProviderType = fallbackProviderType,
+    )
 
 @Composable
 internal fun ModelFamilyBrandIcon(
@@ -167,15 +124,11 @@ internal fun ModelFamilyBrandIcon(
     fallbackProviderType: ProviderType? = null,
     modifier: Modifier = Modifier,
 ) {
-    val brandIcon = resolveKelivoModelBrandIcon(
-        modelNameOrId = modelNameOrId,
+    com.openminis.app.ui.theme.ModelVariantIcon(
+        modelIdOrName = modelNameOrId,
         fallbackProviderType = fallbackProviderType,
-    )
-    Icon(
-        imageVector = brandIcon,
-        contentDescription = null,
-        tint = if (brandIcon === AppIcons.Cloud) ChatColors.secondaryText else Color.Unspecified,
-        modifier = modifier.size(16.dp),
+        size = 18.dp,
+        modifier = modifier,
     )
 }
 

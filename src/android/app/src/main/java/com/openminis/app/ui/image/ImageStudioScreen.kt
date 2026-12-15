@@ -608,6 +608,15 @@ fun ImageStudioScreen(
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
                                         ) {
+                                            selectedEntry?.let { e ->
+                                                val inst = providerRepository.instance(e.providerInstanceId)
+                                                com.openminis.app.ui.theme.ModelVariantIcon(
+                                                    modelIdOrName = e.model.id,
+                                                    fallbackProviderType = inst?.providerType,
+                                                    size = 24.dp,
+                                                )
+                                                Spacer(modifier = Modifier.width(10.dp))
+                                            }
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
                                                     text = selectedEntry?.let {
@@ -899,6 +908,12 @@ fun ImageStudioScreen(
                                     }
                                     .padding(horizontal = 14.dp, vertical = 12.dp),
                             ) {
+                                com.openminis.app.ui.theme.ModelVariantIcon(
+                                    modelIdOrName = entry.model.id,
+                                    fallbackProviderType = inst?.providerType,
+                                    size = 22.dp,
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = entry.displayName.ifBlank { entry.model.id },
