@@ -174,9 +174,9 @@ object ImageStudioEngine {
             val instance = providerRepository.instance(entry.providerInstanceId)
                 ?: throw IllegalStateException("未找到对应的供应商实例")
             val apiKey = providerRepository.requestCredential(instance)
-                ?: throw IllegalStateException("请先为 ${instance.displayLabel} 配置凭证或 API Key")
+                ?: throw IllegalStateException("请先为 ${instance.label} 配置凭证或 API Key")
 
-            usedModelName = entry.displayName.ifBlank { entry.model.id }
+            usedModelName = entry.model.displayName.ifBlank { entry.model.id }
 
             val provider = ProviderFactory.create(
                 instance = instance,

@@ -620,7 +620,7 @@ fun ImageStudioScreen(
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
                                                     text = selectedEntry?.let {
-                                                        it.displayName.ifBlank { it.model.id }
+                                                        it.model.displayName.ifBlank { it.model.id }
                                                     } ?: "未找到可用模型，请先在供应商页添加",
                                                     style = MaterialTheme.typography.bodyMedium,
                                                     fontWeight = FontWeight.Medium,
@@ -630,7 +630,7 @@ fun ImageStudioScreen(
                                                 selectedEntry?.let { e ->
                                                     val inst = providerRepository.instance(e.providerInstanceId)
                                                     Text(
-                                                        text = "${inst?.displayLabel ?: e.model.provider} · ${e.model.id}",
+                                                        text = "${inst?.label ?: e.model.provider} · ${e.model.id}",
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                         maxLines = 1,
@@ -916,12 +916,12 @@ fun ImageStudioScreen(
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = entry.displayName.ifBlank { entry.model.id },
+                                        text = entry.model.displayName.ifBlank { entry.model.id },
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                                     )
                                     Text(
-                                        text = "${inst?.displayLabel ?: entry.model.provider} · ${entry.model.id}",
+                                        text = "${inst?.label ?: entry.model.provider} · ${entry.model.id}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
