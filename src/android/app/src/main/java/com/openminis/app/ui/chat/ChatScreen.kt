@@ -7396,7 +7396,7 @@ fun ChatScreen(
                                 val allKbs = remember(showKbPickerDialog) {
                                     viewModel.listAvailableKnowledgeBases()
                                 }
-                                MinisAlertDialog(
+                                androidx.compose.material3.AlertDialog(
                                     onDismissRequest = { showKbPickerDialog = false },
                                     title = {
                                         Text(
@@ -7464,7 +7464,7 @@ fun ChatScreen(
                                         }
                                     },
                                     confirmButton = {
-                                        MinisTextButton(onClick = { showKbPickerDialog = false }) {
+                                        androidx.compose.material3.TextButton(onClick = { showKbPickerDialog = false }) {
                                             Text("完成")
                                         }
                                     },
@@ -8142,7 +8142,7 @@ fun ChatScreen(
                                 },
                             )
                             if (confirmStop) {
-                                MinisAlertDialog(
+                                androidx.compose.material3.AlertDialog(
                                     onDismissRequest = { confirmStop = false },
                                     title = stringResource(R.string.chat_stop_confirm_title),
                                     text = stringResource(R.string.chat_stop_confirm_message),
