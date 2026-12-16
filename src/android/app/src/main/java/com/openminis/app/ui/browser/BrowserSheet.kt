@@ -231,7 +231,7 @@ fun BrowserSheet(
                 ) {
                     Icon(
                         imageVector = AppIcons.Close,
-                        contentDescription = stringResource(R.string.close),
+                        contentDescription = stringResource(R.string.standard_sheet_close),
                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                         modifier = Modifier.size(18.dp),
                     )
