@@ -5,54 +5,30 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.LibraryBooks
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.UploadFile
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -79,26 +54,21 @@ import com.openminis.app.data.kb.KnowledgeIngestion
 import com.openminis.app.data.kb.KnowledgeSearchHit
 import com.openminis.app.data.kb.KnowledgeSettings
 import com.openminis.app.data.kb.KnowledgeStore
+import com.openminis.app.ui.components.MinisTextButton
+import com.openminis.app.ui.settings.SettingsHairline
+import com.openminis.app.ui.settings.SettingsRow
+import com.openminis.app.ui.settings.SettingsScaffold
+import com.openminis.app.ui.settings.SettingsSection
+import com.openminis.app.ui.settings.SettingsSwitchRow
+import com.openminis.app.ui.theme.AppIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 
-private val WarmBg = Color(0xFFF7F6F1)
-private val CardWhite = Color(0xFFFFFFFF)
-private val Hairline = Color(0x14191814)
-private val TextPrimary = Color(0xFF1D1C18)
-private val TextSecondary = Color(0xFF7D7A72)
-private val AccentBlue = Color(0xFF467EE8)
-private val AccentBlueBg = Color(0xFFEAF1FE)
-private val AccentGreen = Color(0xFF1F844E)
-private val AccentGreenBg = Color(0xFFE7F5ED)
-private val AccentTeal = Color(0xFF148A72)
-private val AccentTealBg = Color(0xFFE6F6F2)
-
 /**
- * 知识库管理中心主页面。
+ * 知识库管理中心主页面（严格复用 SettingsScaffold / SettingsSection / SettingsRow 原生样式）。
  */
 @Composable
 fun KnowledgeBaseListScreen(
@@ -142,300 +112,146 @@ fun KnowledgeBaseListScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(WarmBg)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-    ) {
-        // 顶部极简导航栏
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "返回",
-                    tint = TextPrimary,
-                )
-            }
-            Text(
-                text = "知识库",
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextPrimary,
-            )
-            IconButton(onClick = { showCreateDialog = true }) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = "新建知识库",
-                    tint = TextPrimary,
-                )
-            }
-        }
+    val totalDocs = knowledgeBases.sumOf { it.docCount }
+    val totalChunks = knowledgeBases.sumOf { it.chunkCount }
 
+    SettingsScaffold(
+        title = "知识库",
+        onBack = onBack,
+        actions = {
+            IconButton(onClick = { showCreateDialog = true }) {
+                Icon(AppIcons.Add, contentDescription = "新建知识库")
+            }
+        },
+    ) {
         if (isBusy) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = AccentBlue)
-                Text("正在解析并建立知识索引...", fontSize = 12.sp, color = TextSecondary)
+                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                Text(
+                    text = "正在解析并建立知识索引...",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
 
-        val totalDocs = knowledgeBases.sumOf { it.docCount }
-        val totalChunks = knowledgeBases.sumOf { it.chunkCount }
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+        // 1. 端侧引擎概览
+        SettingsSection(
+            header = "端侧引擎",
+            footer = "采用 BM25 关键词 + 中文双字 Bigram 分词检索，支持 PDF、DOCX、Markdown 与挂载目录同步。",
         ) {
-            // 顶部液态玻璃概览大卡
-            item {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    color = Color.Transparent,
-                    border = BorderStroke(1.dp, Color.White),
-                    shadowElevation = 2.dp,
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(Color(0xF5FFFFFF), Color(0xDCEEF3FC)),
-                                ),
-                            )
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+            SettingsRow(
+                title = "混合检索引擎",
+                subtitle = "${knowledgeBases.size} 个知识库 · $totalDocs 份文档 · $totalChunks 个切片",
+                icon = AppIcons.Search,
+                onClick = { showGlobalRecallDialog = true },
+                trailing = {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "端侧混合检索",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = TextPrimary,
-                                )
-                                Spacer(modifier = Modifier.height(3.dp))
-                                Text(
-                                    text = "BM25 分词 + 向量余弦就绪",
-                                    fontSize = 12.sp,
-                                    color = TextSecondary,
-                                )
-                            }
+                        Text(
+                            text = "召回测试",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                },
+                showDivider = false,
+            )
+        }
+
+        // 2. 我的知识库列表
+        SettingsSection(header = "我的知识库") {
+            if (knowledgeBases.isEmpty()) {
+                SettingsRow(
+                    title = "新建知识库",
+                    subtitle = "导入 PDF、DOCX、Markdown 或绑定挂载目录",
+                    icon = AppIcons.Add,
+                    iconColor = MaterialTheme.colorScheme.primary,
+                    onClick = { showCreateDialog = true },
+                    showDivider = false,
+                )
+            } else {
+                knowledgeBases.forEachIndexed { idx, kb ->
+                    val isMounted = !kb.boundMountPath.isNullOrBlank()
+                    val subText = if (isMounted) {
+                        "${kb.docCount} 份文档 · ${kb.chunkCount} 切片 · 挂载同步"
+                    } else {
+                        "${kb.docCount} 份文档 · ${kb.chunkCount} 切片 · ${kb.embeddingModel}"
+                    }
+                    SettingsRow(
+                        title = kb.name,
+                        subtitle = subText,
+                        icon = if (isMounted) AppIcons.Folder else AppIcons.Book,
+                        onClick = { onOpenDetail(kb.id) },
+                        trailing = {
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = AccentBlueBg,
-                                modifier = Modifier.clickable { showGlobalRecallDialog = true },
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = "召回测试",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = AccentBlue,
-                                    )
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                        contentDescription = null,
-                                        tint = AccentBlue,
-                                        modifier = Modifier.size(15.dp),
-                                    )
-                                }
-                            }
-                        }
-
-                        HorizontalDivider(color = Hairline)
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            StatCell(value = "${knowledgeBases.size}", label = "知识库", modifier = Modifier.weight(1f))
-                            StatCell(value = "$totalDocs", label = "文档数", modifier = Modifier.weight(1f))
-                            StatCell(value = "$totalChunks", label = "总切片", modifier = Modifier.weight(1f))
-                        }
-                    }
-                }
-            }
-
-            // 分组标题
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "我的知识库",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = TextSecondary,
-                    )
-                    Text(
-                        text = "+ 新建知识库",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = AccentBlue,
-                        modifier = Modifier.clickable { showCreateDialog = true },
-                    )
-                }
-            }
-
-            if (knowledgeBases.isEmpty()) {
-                item {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(22.dp),
-                        color = CardWhite,
-                        border = BorderStroke(1.dp, Hairline),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.LibraryBooks,
-                                contentDescription = null,
-                                tint = AccentBlue,
-                                modifier = Modifier.size(32.dp),
-                            )
-                            Text("还没有知识库", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                            Text(
-                                "新建知识库并导入 PDF、DOCX、Markdown 或绑定挂载目录，即可让 Agent 在对话中按需检索引用。",
-                                fontSize = 12.5.sp,
-                                color = TextSecondary,
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Button(
-                                onClick = { showCreateDialog = true },
-                                colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
-                                shape = RoundedCornerShape(999.dp),
-                            ) {
-                                Text("创建第一个知识库", fontSize = 13.sp)
-                            }
-                        }
-                    }
-                }
-            } else {
-                items(knowledgeBases, key = { it.id }) { kb ->
-                    KnowledgeBaseCard(
-                        kb = kb,
-                        onOpen = { onOpenDetail(kb.id) },
-                        onImportClick = {
-                            pendingImportKbId = kb.id
-                            filePicker.launch(arrayOf("*/*"))
-                        },
-                        onSyncClick = {
-                            val mountPath = kb.boundMountPath
-                            if (mountPath.isNullOrBlank()) {
-                                onOpenDetail(kb.id)
-                            } else {
-                                scope.launch {
-                                    isBusy = true
-                                    val res = KnowledgeIngestion.syncMountFolder(store, kb.id, File(mountPath))
-                                    isBusy = false
-                                    reload()
-                                    Toast.makeText(
-                                        context,
-                                        "同步完成：新增/更新 ${res.importedCount} 份，未变更 ${res.skippedCount} 份",
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
-                                }
-                            }
-                        },
-                    )
-                }
-            }
-
-            // 默认策略分组
-            item {
-                Text(
-                    text = "默认策略",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = TextSecondary,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                )
-            }
-
-            item {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
-                    color = CardWhite,
-                    border = BorderStroke(1.dp, Hairline),
-                ) {
-                    Column {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { showChunkPresetDialog = true }
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text("切片大小与重叠", fontSize = 14.sp, color = TextPrimary)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "$chunkSize 字 / $chunkOverlap 重叠",
-                                    fontSize = 12.5.sp,
-                                    color = TextSecondary,
-                                )
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    tint = TextSecondary,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        }
-                        HorizontalDivider(color = Hairline)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text("对话自动召回注入", fontSize = 14.sp, color = TextPrimary)
-                            Switch(
-                                checked = autoInject,
-                                onCheckedChange = { checked ->
-                                    autoInject = checked
-                                    KnowledgeSettings.setAutoInjectEnabled(context, checked)
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                                modifier = Modifier.clickable {
+                                    if (isMounted) {
+                                        scope.launch {
+                                            isBusy = true
+                                            val res = KnowledgeIngestion.syncMountFolder(
+                                                store,
+                                                kb.id,
+                                                File(kb.boundMountPath!!),
+                                            )
+                                            isBusy = false
+                                            reload()
+                                            Toast.makeText(
+                                                context,
+                                                "同步完成：更新 ${res.importedCount} 份",
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                        }
+                                    } else {
+                                        pendingImportKbId = kb.id
+                                        filePicker.launch(arrayOf("*/*"))
+                                    }
                                 },
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = AccentBlue,
-                                    checkedThumbColor = Color.White,
-                                ),
-                            )
-                        }
-                    }
+                            ) {
+                                Text(
+                                    text = if (isMounted) "同步" else "导入",
+                                    fontSize = 11.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                )
+                            }
+                        },
+                        showDivider = idx < knowledgeBases.lastIndex,
+                    )
                 }
             }
+        }
+
+        // 3. 默认策略
+        SettingsSection(header = "默认策略") {
+            SettingsRow(
+                title = "切片大小与重叠",
+                subtitle = "$chunkSize 字符 / $chunkOverlap 重叠",
+                onClick = { showChunkPresetDialog = true },
+                showDivider = true,
+            )
+            SettingsSwitchRow(
+                title = "对话自动召回注入",
+                subtitle = "会话关联知识库后，自动检索 Top-3 片段注入上下文",
+                checked = autoInject,
+                onCheckedChange = { checked ->
+                    autoInject = checked
+                    KnowledgeSettings.setAutoInjectEnabled(context, checked)
+                },
+                showDivider = false,
+            )
         }
     }
 
@@ -467,12 +283,7 @@ fun KnowledgeBaseListScreen(
     }
 
     if (showChunkPresetDialog) {
-        val presets = listOf(
-            300 to 50,
-            500 to 80,
-            800 to 120,
-            1200 to 150,
-        )
+        val presets = listOf(300 to 50, 500 to 80, 800 to 120, 1200 to 150)
         AlertDialog(
             onDismissRequest = { showChunkPresetDialog = false },
             title = { Text("默认切片参数", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) },
@@ -491,12 +302,16 @@ fun KnowledgeBaseListScreen(
                                     showChunkPresetDialog = false
                                 },
                             shape = RoundedCornerShape(12.dp),
-                            color = if (selected) AccentBlueBg else Color(0xFFF4F3EE),
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                            },
                         ) {
                             Text(
                                 text = "$size 字符 / $overlap 字符重叠",
                                 fontSize = 13.5.sp,
-                                color = if (selected) AccentBlue else TextPrimary,
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                 modifier = Modifier.padding(12.dp),
                             )
@@ -505,7 +320,7 @@ fun KnowledgeBaseListScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showChunkPresetDialog = false }) { Text("关闭") }
+                MinisTextButton(onClick = { showChunkPresetDialog = false }) { Text("关闭") }
             },
         )
     }
@@ -518,141 +333,8 @@ fun KnowledgeBaseListScreen(
     }
 }
 
-@Composable
-private fun StatCell(value: String, label: String, modifier: Modifier = Modifier) {
-    Column(modifier = modifier) {
-        Text(text = value, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
-        Text(text = label, fontSize = 11.sp, color = TextSecondary)
-    }
-}
-
-@Composable
-private fun KnowledgeBaseCard(
-    kb: KnowledgeBase,
-    onOpen: () -> Unit,
-    onImportClick: () -> Unit,
-    onSyncClick: () -> Unit,
-) {
-    val isMounted = !kb.boundMountPath.isNullOrBlank()
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onOpen),
-        shape = RoundedCornerShape(22.dp),
-        color = CardWhite,
-        border = BorderStroke(1.dp, Hairline),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(13.dp))
-                        .background(if (isMounted) AccentTealBg else AccentBlueBg),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = if (isMounted) Icons.Outlined.Folder else Icons.Outlined.LibraryBooks,
-                        contentDescription = null,
-                        tint = if (isMounted) AccentTeal else AccentBlue,
-                        modifier = Modifier.size(21.dp),
-                    )
-                }
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = kb.name,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = TextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = if (isMounted) AccentBlueBg else AccentGreenBg,
-                        ) {
-                            Text(
-                                text = if (isMounted) "挂载同步" else "已索引",
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isMounted) AccentBlue else AccentGreen,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                            )
-                        }
-                    }
-
-                    val subText = if (isMounted) {
-                        "${kb.docCount} 份文档 · ${kb.boundMountPath}"
-                    } else {
-                        "${kb.docCount} 份文档 · ${kb.chunkCount} 切片 · ${kb.embeddingModel}"
-                    }
-                    Text(
-                        text = subText,
-                        fontSize = 12.sp,
-                        color = TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = Color(0xFF9D9990),
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = AccentBlue,
-                    modifier = Modifier.clickable(onClick = onImportClick),
-                ) {
-                    Text(
-                        text = "导入文档",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
-                    )
-                }
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = Color(0xFFF4F3EE),
-                    modifier = Modifier.clickable(onClick = onSyncClick),
-                ) {
-                    Text(
-                        text = if (isMounted) "立即同步" else "目录与切片",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color(0xFF3E3C37),
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
 /**
- * 知识库详情页：目录树浏览、切片预览、挂载目录同步与在线召回测试。
+ * 知识库详情页：复用 SettingsScaffold 与 SettingsSection。
  */
 @Composable
 fun KnowledgeBaseDetailScreen(
@@ -715,334 +397,260 @@ fun KnowledgeBaseDetailScreen(
 
     val groupedDocs = remember(docs) { docs.groupBy { it.folderPath } }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(WarmBg)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回", tint = TextPrimary)
-            }
-            Text(
-                text = currentKb.name,
-                fontSize = 16.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-            )
+    SettingsScaffold(
+        title = currentKb.name,
+        onBack = onBack,
+        actions = {
             IconButton(onClick = { showDeleteConfirm = true }) {
-                Icon(Icons.Outlined.DeleteOutline, contentDescription = "删除知识库", tint = Color(0xFFC93E37))
+                Icon(
+                    AppIcons.Delete,
+                    contentDescription = "删除知识库",
+                    tint = MaterialTheme.colorScheme.error,
+                )
             }
-        }
-
+        },
+    ) {
         if (isBusy) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = AccentBlue)
-                Text("正在处理文档...", fontSize = 12.sp, color = TextSecondary)
+                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                Text("正在处理文档...", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            // 快捷操作条
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    QuickActionChip(
-                        label = "上传文档",
-                        icon = { Icon(Icons.Outlined.UploadFile, null, tint = AccentBlue, modifier = Modifier.size(15.dp)) },
-                        modifier = Modifier.weight(1f),
-                        onClick = { filePicker.launch(arrayOf("*/*")) },
-                    )
-                    QuickActionChip(
-                        label = "关联目录",
-                        icon = { Icon(Icons.Outlined.Folder, null, tint = AccentTeal, modifier = Modifier.size(15.dp)) },
-                        modifier = Modifier.weight(1f),
-                        onClick = { showBindMountDialog = true },
-                    )
-                    QuickActionChip(
-                        label = "重建索引",
-                        icon = { Icon(Icons.Outlined.Refresh, null, tint = TextPrimary, modifier = Modifier.size(15.dp)) },
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            val mount = currentKb.boundMountPath
-                            if (mount.isNullOrBlank()) {
-                                reload()
-                                Toast.makeText(context, "索引已刷新（共 ${currentKb.chunkCount} 个切片）", Toast.LENGTH_SHORT).show()
-                            } else {
-                                scope.launch {
-                                    isBusy = true
-                                    val res = KnowledgeIngestion.syncMountFolder(store, kbId, File(mount))
-                                    isBusy = false
-                                    reload()
-                                    Toast.makeText(
-                                        context,
-                                        "同步完成：更新 ${res.importedCount} 份",
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
-                                }
-                            }
-                        },
-                    )
-                }
-            }
-
-            // 目录与文档树
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("目录与文档 (${docs.size})", fontSize = 12.sp, color = TextSecondary)
-                    Text(
-                        text = if (expandedFolders.values.all { it }) "全部折叠" else "全部展开",
-                        fontSize = 12.sp,
-                        color = AccentBlue,
-                        modifier = Modifier.clickable {
-                            val target = !expandedFolders.values.all { it }
-                            groupedDocs.keys.forEach { expandedFolders[it] = target }
-                        },
-                    )
-                }
-            }
-
-            item {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
-                    color = CardWhite,
-                    border = BorderStroke(1.dp, Hairline),
-                ) {
-                    if (groupedDocs.isEmpty()) {
-                        Column(
-                            modifier = Modifier.padding(20.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text("暂无文档，点击上方「上传文档」或「关联目录」导入内容。", fontSize = 12.5.sp, color = TextSecondary)
-                        }
+        // 1. 文档导入与同步
+        SettingsSection(header = "文档管理") {
+            SettingsRow(
+                title = "上传本地文档",
+                subtitle = "支持 PDF、DOCX、Markdown、TXT 与代码文件",
+                icon = AppIcons.Add,
+                onClick = { filePicker.launch(arrayOf("*/*")) },
+                showDivider = true,
+            )
+            SettingsRow(
+                title = "绑定或同步本地目录",
+                subtitle = currentKb.boundMountPath?.ifBlank { null } ?: "未绑定目录",
+                icon = AppIcons.Folder,
+                onClick = { showBindMountDialog = true },
+                showDivider = true,
+            )
+            SettingsRow(
+                title = "刷新 / 重建索引",
+                subtitle = "共 ${currentKb.docCount} 份文档，${currentKb.chunkCount} 个切片",
+                icon = AppIcons.Refresh,
+                onClick = {
+                    val mount = currentKb.boundMountPath
+                    if (mount.isNullOrBlank()) {
+                        reload()
+                        Toast.makeText(context, "索引已刷新（共 ${currentKb.chunkCount} 个切片）", Toast.LENGTH_SHORT).show()
                     } else {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            groupedDocs.forEach { (folderPath, folderDocs) ->
-                                val expanded = expandedFolders[folderPath] ?: true
-                                val folderChunks = folderDocs.sumOf { it.chunkCount }
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .clickable { expandedFolders[folderPath] = !expanded }
-                                        .padding(horizontal = 4.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = if (expanded) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
-                                            contentDescription = null,
-                                            tint = TextSecondary,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                        Icon(
-                                            imageVector = Icons.Outlined.Folder,
-                                            contentDescription = null,
-                                            tint = AccentBlue,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                        Text(
-                                            text = if (folderPath == "/") "根目录" else folderPath,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = TextPrimary,
-                                        )
-                                    }
-                                    Text("${folderDocs.size} 份 · $folderChunks 块", fontSize = 11.sp, color = TextSecondary)
-                                }
+                        scope.launch {
+                            isBusy = true
+                            val res = KnowledgeIngestion.syncMountFolder(store, kbId, File(mount))
+                            isBusy = false
+                            reload()
+                            Toast.makeText(context, "同步完成：更新 ${res.importedCount} 份", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
+                showDivider = false,
+            )
+        }
 
-                                AnimatedVisibility(visible = expanded) {
-                                    Column(
-                                        modifier = Modifier.padding(start = 14.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        folderDocs.forEach { doc ->
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clip(RoundedCornerShape(13.dp))
-                                                    .background(Color(0xFFF8F7F3))
-                                                    .clickable {
-                                                        previewDoc = doc
-                                                        scope.launch {
-                                                            previewChunks = withContext(Dispatchers.IO) {
-                                                                store.getDocumentChunks(doc.id, limit = 80)
-                                                            }
-                                                        }
+        // 2. 目录与文档树
+        SettingsSection(header = "目录与文档 (${docs.size})") {
+            if (groupedDocs.isEmpty()) {
+                SettingsRow(
+                    title = "暂无文档",
+                    subtitle = "点击上方「上传本地文档」或「绑定本地目录」添加",
+                    showDivider = false,
+                )
+            } else {
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    groupedDocs.forEach { (folderPath, folderDocs) ->
+                        val expanded = expandedFolders[folderPath] ?: true
+                        val folderChunks = folderDocs.sumOf { it.chunkCount }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { expandedFolders[folderPath] = !expanded }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = if (expanded) AppIcons.ExpandMore else AppIcons.ChevronRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Icon(
+                                    imageVector = AppIcons.Folder,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(17.dp),
+                                )
+                                Text(
+                                    text = if (folderPath == "/") "根目录" else folderPath,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                            Text(
+                                text = "${folderDocs.size} 份 · $folderChunks 块",
+                                fontSize = 11.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+
+                        AnimatedVisibility(visible = expanded) {
+                            Column(
+                                modifier = Modifier.padding(start = 18.dp, bottom = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                folderDocs.forEach { doc ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                                            .clickable {
+                                                previewDoc = doc
+                                                scope.launch {
+                                                    previewChunks = withContext(Dispatchers.IO) {
+                                                        store.getDocumentChunks(doc.id, limit = 80)
                                                     }
-                                                    .padding(horizontal = 11.dp, vertical = 9.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.weight(1f),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                ) {
-                                                    ExtensionBadge(doc.fileExt)
-                                                    Text(
-                                                        text = doc.title,
-                                                        fontSize = 12.5.sp,
-                                                        fontWeight = FontWeight.Medium,
-                                                        color = TextPrimary,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                    )
                                                 }
-                                                Text("${doc.chunkCount} 块 >", fontSize = 11.sp, color = TextSecondary)
                                             }
+                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.weight(1f),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            ExtensionBadge(doc.fileExt)
+                                            Text(
+                                                text = doc.title,
+                                                fontSize = 13.sp,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
                                         }
+                                        Text(
+                                            text = "${doc.chunkCount} 块",
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
                                     }
                                 }
                             }
                         }
+                        SettingsHairline()
                     }
                 }
             }
+        }
 
-            // 在线召回测试卡片
-            item {
-                Text(
-                    text = "在线召回测试",
-                    fontSize = 12.sp,
-                    color = TextSecondary,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
-            }
-
-            item {
-                Surface(
+        // 3. 在线召回测试
+        SettingsSection(header = "在线召回测试") {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
-                    color = CardWhite,
-                    border = BorderStroke(1.dp, Color.White),
-                    shadowElevation = 1.dp,
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            OutlinedTextField(
-                                value = recallQuery,
-                                onValueChange = { recallQuery = it },
-                                placeholder = { Text("输入测试问题以验证切片召回...", fontSize = 12.5.sp) },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(14.dp),
-                            )
-                            Button(
-                                onClick = {
-                                    scope.launch {
-                                        val hits = withContext(Dispatchers.IO) {
-                                            store.search(query = recallQuery, kbIds = listOf(kbId), topK = 5)
-                                        }
-                                        recallHits = hits
-                                        hasSearched = true
-                                    }
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
-                                shape = RoundedCornerShape(12.dp),
-                            ) {
-                                Text("测试", fontSize = 12.5.sp)
-                            }
-                        }
-
-                        if (hasSearched && recallHits.isEmpty()) {
-                            Text("未命中任何相关切片，请尝试更换关键词。", fontSize = 12.sp, color = TextSecondary)
-                        }
-
-                        recallHits.forEach { hit ->
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(14.dp),
-                                color = Color(0xFFF9FAFD),
-                                border = BorderStroke(1.dp, Color(0x223B7DED)),
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(5.dp),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(
-                                            text = buildString {
-                                                append(hit.chunk.docTitle)
-                                                if (hit.chunk.locationLabel.isNotBlank()) {
-                                                    append(" · ${hit.chunk.locationLabel}")
-                                                }
-                                            },
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = AccentBlue,
-                                            modifier = Modifier.weight(1f),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Surface(shape = RoundedCornerShape(999.dp), color = AccentGreenBg) {
-                                            Text(
-                                                text = "得分 ${String.format(Locale.US, "%.2f", hit.finalScore)}",
-                                                fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = AccentGreen,
-                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        text = hit.chunk.content,
-                                        fontSize = 12.sp,
-                                        color = TextPrimary,
-                                        maxLines = 4,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
+                    OutlinedTextField(
+                        value = recallQuery,
+                        onValueChange = { recallQuery = it },
+                        placeholder = { Text("输入测试问题以验证切片召回...", fontSize = 12.5.sp) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                    )
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                val hits = withContext(Dispatchers.IO) {
+                                    store.search(query = recallQuery, kbIds = listOf(kbId), topK = 5)
                                 }
+                                recallHits = hits
+                                hasSearched = true
                             }
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                    ) {
+                        Text("测试", fontSize = 12.5.sp)
+                    }
+                }
+
+                if (hasSearched && recallHits.isEmpty()) {
+                    Text(
+                        text = "未命中相关切片，请尝试更换关键词。",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                recallHits.forEach { hit ->
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = buildString {
+                                        append(hit.chunk.docTitle)
+                                        if (hit.chunk.locationLabel.isNotBlank()) {
+                                            append(" · ${hit.chunk.locationLabel}")
+                                        }
+                                    },
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "得分 ${String.format(Locale.US, "%.2f", hit.finalScore)}",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Text(
+                                text = hit.chunk.content,
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 4,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
@@ -1050,7 +658,6 @@ fun KnowledgeBaseDetailScreen(
         }
     }
 
-    // 文档切片预览弹窗
     val docToPreview = previewDoc
     if (docToPreview != null) {
         AlertDialog(
@@ -1063,36 +670,36 @@ fun KnowledgeBaseDetailScreen(
                 ) {
                     items(previewChunks, key = { it.id }) { chunk ->
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFFF6F5F0),
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
                                 Text(
                                     text = "#${chunk.chunkIndex + 1} · ${chunk.locationLabel}",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = AccentBlue,
+                                    color = MaterialTheme.colorScheme.primary,
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Text(chunk.content, fontSize = 12.sp, color = TextPrimary)
+                                Text(chunk.content, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
                             }
                         }
                     }
                 }
             },
             dismissButton = {
-                TextButton(
+                MinisTextButton(
                     onClick = {
                         store.deleteDocument(docToPreview.id)
                         previewDoc = null
                         reload()
                     },
                 ) {
-                    Text("删除文档", color = Color(0xFFC93E37))
+                    Text("删除文档", color = MaterialTheme.colorScheme.error)
                 }
             },
             confirmButton = {
-                TextButton(onClick = { previewDoc = null }) { Text("关闭") }
+                MinisTextButton(onClick = { previewDoc = null }) { Text("关闭") }
             },
         )
     }
@@ -1104,7 +711,11 @@ fun KnowledgeBaseDetailScreen(
             title = { Text("绑定本地/挂载目录", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("输入手机内目录或挂载路径，将自动扫描 TXT / MD / DOCX / PDF / 代码文档。", fontSize = 12.sp, color = TextSecondary)
+                    Text(
+                        text = "输入手机内目录或挂载路径，将自动扫描 TXT / MD / DOCX / PDF / 代码文档。",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     OutlinedTextField(
                         value = pathInput,
                         onValueChange = { pathInput = it },
@@ -1114,10 +725,10 @@ fun KnowledgeBaseDetailScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showBindMountDialog = false }) { Text("取消") }
+                MinisTextButton(onClick = { showBindMountDialog = false }) { Text("取消") }
             },
             confirmButton = {
-                TextButton(
+                MinisTextButton(
                     onClick = {
                         val trimmed = pathInput.trim()
                         store.updateKnowledgeBase(
@@ -1133,11 +744,7 @@ fun KnowledgeBaseDetailScreen(
                                 val res = KnowledgeIngestion.syncMountFolder(store, kbId, File(trimmed))
                                 isBusy = false
                                 reload()
-                                Toast.makeText(
-                                    context,
-                                    "同步完成：导入 ${res.importedCount} 份",
-                                    Toast.LENGTH_SHORT,
-                                ).show()
+                                Toast.makeText(context, "同步完成：导入 ${res.importedCount} 份", Toast.LENGTH_SHORT).show()
                             }
                         }
                     },
@@ -1152,45 +759,18 @@ fun KnowledgeBaseDetailScreen(
             title = { Text("删除知识库", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) },
             text = { Text("确定删除「${currentKb.name}」及其所有文档索引吗？本地原始文件不会被删除。") },
             dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) { Text("取消") }
+                MinisTextButton(onClick = { showDeleteConfirm = false }) { Text("取消") }
             },
             confirmButton = {
-                TextButton(
+                MinisTextButton(
                     onClick = {
                         store.deleteKnowledgeBase(kbId)
                         showDeleteConfirm = false
                         onBack()
                     },
-                ) { Text("确认删除", color = Color(0xFFC93E37)) }
+                ) { Text("确认删除", color = MaterialTheme.colorScheme.error) }
             },
         )
-    }
-}
-
-@Composable
-private fun QuickActionChip(
-    label: String,
-    icon: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Surface(
-        modifier = modifier
-            .height(38.dp)
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
-        color = CardWhite,
-        border = BorderStroke(1.dp, Hairline),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            icon()
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
-        }
     }
 }
 
@@ -1201,7 +781,7 @@ private fun ExtensionBadge(ext: String) {
         "pdf" -> Color(0xFFFDECEB) to Color(0xFFC93E37)
         "md", "markdown" -> Color(0xFFEAEFFD) to Color(0xFF3567D6)
         "docx" -> Color(0xFFE6F4FE) to Color(0xFF1D6FB8)
-        else -> Color(0xFFEFECE4) to Color(0xFF5A574E)
+        else -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
     }
     Surface(shape = RoundedCornerShape(6.dp), color = bg) {
         Text(
@@ -1253,15 +833,15 @@ private fun CreateKnowledgeBaseDialog(
                 Text(
                     text = "默认切片策略：$defaultChunkSize 字 / $defaultOverlap 重叠",
                     fontSize = 11.5.sp,
-                    color = TextSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            MinisTextButton(onClick = onDismiss) { Text("取消") }
         },
         confirmButton = {
-            TextButton(
+            MinisTextButton(
                 enabled = name.isNotBlank(),
                 onClick = { onCreate(name.trim(), desc.trim(), mountPath.trim()) },
             ) {
@@ -1304,11 +884,10 @@ private fun GlobalRecallTestDialog(
                                 searched = true
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
                     ) { Text("测试") }
                 }
                 if (searched && hits.isEmpty()) {
-                    Text("未命中切片", fontSize = 12.sp, color = TextSecondary)
+                    Text("未命中切片", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 LazyColumn(
                     modifier = Modifier.heightIn(max = 280.dp),
@@ -1316,15 +895,15 @@ private fun GlobalRecallTestDialog(
                 ) {
                     items(hits) { hit ->
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFFF6F5F0),
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
                                 Text(
                                     text = "${hit.kbName} / ${hit.chunk.docTitle} (${String.format(Locale.US, "%.2f", hit.finalScore)})",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = AccentBlue,
+                                    color = MaterialTheme.colorScheme.primary,
                                 )
                                 Spacer(modifier = Modifier.height(3.dp))
                                 Text(
@@ -1340,7 +919,7 @@ private fun GlobalRecallTestDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("关闭") }
+            MinisTextButton(onClick = onDismiss) { Text("关闭") }
         },
     )
 }
