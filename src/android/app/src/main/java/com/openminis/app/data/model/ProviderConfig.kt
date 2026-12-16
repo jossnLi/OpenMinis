@@ -507,6 +507,7 @@ data class ModelEntry(
      */
     @Serializable(with = com.openminis.app.backup.Iso8601MillisNullableSerializer::class)
     val absentSince: Long? = null,
+    val customIcon: String? = null,
 ) {
     val id: String get() = uuid
 

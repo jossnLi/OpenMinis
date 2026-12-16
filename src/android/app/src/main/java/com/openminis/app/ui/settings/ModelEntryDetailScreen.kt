@@ -1,10 +1,19 @@
 package com.openminis.app.ui.settings
 
 import com.openminis.app.ui.theme.AppIcons
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -16,10 +25,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import com.openminis.app.data.model.ModelOverrides
 import com.openminis.app.data.model.effectiveInputModalities
@@ -75,6 +89,7 @@ fun ModelEntryDetailScreen(
     // default on a control with no empty state. See the save block below.
     var thinkingTouched by remember { mutableStateOf(false) }
     var isHidden by remember { mutableStateOf(entry.isHidden) }
+    var customIcon by remember { mutableStateOf(entry.customIcon) }
     var showQuickTest by remember { mutableStateOf(false) }
 
     // Modality state — derive from override-or-base so the toggles reflect
@@ -168,9 +183,9 @@ fun ModelEntryDetailScreen(
                         outputModalitiesTouched = outputModalitiesTouched,
                     )
                     val updated = if (entry.isCustom) {
-                        entry.copy(baseModel = baseModel.copy(id = modelId), overrides = newOverrides, isHidden = isHidden)
+                        entry.copy(baseModel = baseModel.copy(id = modelId), overrides = newOverrides, isHidden = isHidden, customIcon = customIcon)
                     } else {
-                        entry.copy(overrides = newOverrides, isHidden = isHidden)
+                        entry.copy(overrides = newOverrides, isHidden = isHidden, customIcon = customIcon)
                     }
                     providerRepository.updateEntry(updated)
                     onBack()
@@ -215,6 +230,81 @@ fun ModelEntryDetailScreen(
                 value = instance?.label ?: instanceId,
                 showDivider = false,
             )
+        }
+
+        // ── Model Icon ──────────────────────────────────────────────────
+        val iconContext = LocalContext.current
+        val iconPicker = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.GetContent(),
+        ) { uri: android.net.Uri? ->
+            if (uri != null) {
+                val saved = com.openminis.app.data.provider.ProviderIconStore.save(iconContext, uri)
+                if (saved != null) {
+                    com.openminis.app.data.provider.ProviderIconStore.delete(iconContext, customIcon)
+                    customIcon = saved
+                } else {
+                    android.widget.Toast.makeText(
+                        iconContext,
+                        iconContext.getString(R.string.provider_custom_icon_error),
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+        }
+        SettingsSection(
+            header = "模型图标",
+            footer = "未单独设置时默认使用品牌或所属供应商图标，设置后将在对话底栏与模型选择器优先展示。",
+        ) {
+            SettingsCardBlock {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { iconPicker.launch("image/*") }
+                        .defaultMinSize(minHeight = 52.dp)
+                        .padding(end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    com.openminis.app.ui.theme.ModelVariantIcon(
+                        modelIdOrName = baseModel.id,
+                        fallbackProviderType = instance?.providerType,
+                        size = 30.dp,
+                        customIconToken = customIcon,
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = "自定义模型图标",
+                            fontSize = 14.5.sp,
+                            lineHeight = 18.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = if (customIcon == null) "当前使用官方/默认图标" else "已设置自定义图片",
+                            fontSize = 12.5.sp,
+                            lineHeight = 15.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    MinisTextButton(onClick = { iconPicker.launch("image/*") }) {
+                        Text(if (customIcon == null) "选择" else "更换")
+                    }
+                    if (customIcon != null) {
+                        MinisTextButton(
+                            onClick = {
+                                com.openminis.app.data.provider.ProviderIconStore.delete(iconContext, customIcon)
+                                customIcon = null
+                            },
+                        ) {
+                            Text("恢复", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            }
         }
 
         // ── Capabilities ────────────────────────────────────────────────

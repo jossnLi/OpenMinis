@@ -7597,10 +7597,14 @@ fun ChatScreen(
                             }
                             "$shortP → $shortE"
                         } else null
+                        val activeSeatInstance = activeSeatEntry?.let { entry ->
+                            seatProviderConfig.instances.firstOrNull { it.id == entry.providerInstanceId }
+                        }
                         DshModelSeatButton(
                             modelLabel = seatModelLabel,
                             modelIdHint = activeSeatEntry?.model?.id ?: modelName,
                             activeProviderType = activeSeatProviderType,
+                            activeCustomIcon = activeSeatEntry?.customIcon ?: activeSeatInstance?.customIcon,
                             currentThinkingLevel = seatThinkingLevel,
                             availableThinkingLevels = viewModel.availableThinkingLevels,
                             supportsThinking = supportsSeatThinking,

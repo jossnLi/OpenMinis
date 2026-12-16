@@ -512,6 +512,7 @@ fun UnifiedModelPickerSheet(
                                                 modelIdOrName = entry.model.id,
                                                 fallbackProviderType = inst.providerType,
                                                 size = 26.dp,
+                                                customIconToken = entry.customIcon ?: inst.customIcon,
                                             )
                                         } else {
                                             Box(
@@ -837,6 +838,7 @@ fun UnifiedModelPickerSheet(
                                             modelIdOrName = entry.model.id,
                                             fallbackProviderType = inst.providerType,
                                             size = 26.dp,
+                                            customIconToken = entry.customIcon ?: inst.customIcon,
                                         )
                                         Spacer(Modifier.width(10.dp))
                                         Column(modifier = Modifier.weight(1f)) {

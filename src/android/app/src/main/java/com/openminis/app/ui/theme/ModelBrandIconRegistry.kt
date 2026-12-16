@@ -1,18 +1,24 @@
 package com.openminis.app.ui.theme
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.openminis.app.data.model.ProviderType
@@ -280,7 +286,23 @@ fun ModelVariantIcon(
     fallbackProviderType: ProviderType? = null,
     size: Dp = 20.dp,
     modifier: Modifier = Modifier,
+    customIconToken: String? = null,
 ) {
+    val context = LocalContext.current
+    val customBitmap = remember(customIconToken) {
+        com.openminis.app.data.provider.ProviderIconStore.bitmap(context, customIconToken)
+    }
+    if (customBitmap != null) {
+        Image(
+            bitmap = customBitmap.asImageBitmap(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+                .size(size)
+                .clip(RoundedCornerShape(size * 0.24f)),
+        )
+        return
+    }
     val resolved = remember(modelIdOrName, fallbackProviderType) {
         ModelBrandIconRegistry.resolveIconWithTint(modelIdOrName, fallbackProviderType)
     }
