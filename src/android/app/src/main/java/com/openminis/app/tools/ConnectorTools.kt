@@ -3,8 +3,10 @@ package com.openminis.app.tools
 import android.content.Context
 import android.util.Base64
 import com.openminis.app.data.connector.ConnectorDirectStore
+import com.openminis.app.data.connector.ConnectorOAuthManager
 import com.openminis.app.data.model.AgentToolDefinition
 import com.openminis.app.data.model.AgentToolParam
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.BufferedWriter
@@ -61,14 +63,27 @@ object ConnectorTools {
 
             when (action) {
                 "status" -> {
-                    val gmail = ConnectorDirectStore.getMailConfig(context, ConnectorDirectStore.ID_GMAIL)
-                    val outlook = ConnectorDirectStore.getMailConfig(context, ConnectorDirectStore.ID_OUTLOOK)
-                    val ding = ConnectorDirectStore.getDingTalkConfig(context)
+                    fun descMail(id: String, name: String): String {
+                        val oauth = ConnectorDirectStore.getOAuthConfig(context, id)
+                        if (oauth?.hasValidToken == true) {
+                            val acct = oauth.accountLabel.ifBlank { "已授权" }
+                            return "- $name: 已通过 OAuth 2.0 连接 ($acct)"
+                        }
+                        val mail = ConnectorDirectStore.getMailConfig(context, id)
+                        return if (mail != null) "- $name: 已通过账号密码连接 (${mail.email})" else "- $name: 未配置"
+                    }
+                    val dingOauth = ConnectorDirectStore.getOAuthConfig(context, ConnectorDirectStore.ID_DINGTALK)
+                    val dingWebhook = ConnectorDirectStore.getDingTalkConfig(context)
+                    val dingDesc = when {
+                        dingOauth?.hasValidToken == true -> "- 钉钉: 已通过 OAuth 2.0 连接 (${dingOauth.accountLabel.ifBlank { "已授权" }})"
+                        dingWebhook != null -> "- 钉钉: 已连接群机器人 Webhook"
+                        else -> "- 钉钉: 未配置"
+                    }
                     val msg = buildString {
-                        append("直连连接器状态：\n")
-                        append("- Gmail: ").append(if (gmail != null) "已连接 (${gmail.email})" else "未配置").append('\n')
-                        append("- Outlook: ").append(if (outlook != null) "已连接 (${outlook.email})" else "未配置").append('\n')
-                        append("- 钉钉 Webhook: ").append(if (ding != null) "已连接" else "未配置")
+                        append("连接器状态：\n")
+                        append(descMail(ConnectorDirectStore.ID_GMAIL, "Gmail")).append('\n')
+                        append(descMail(ConnectorDirectStore.ID_OUTLOOK, "Outlook")).append('\n')
+                        append(dingDesc)
                     }
                     ToolExecutionResult(msg, true, toolTitle = toolTitle)
                 }
@@ -88,24 +103,43 @@ object ConnectorTools {
 
                 "mail_send" -> {
                     val provider = obj.optString("provider", "gmail").trim().lowercase()
-                    val cfg = ConnectorDirectStore.getMailConfig(context, provider)
-                        ?: return ToolExecutionResult("Error: $provider 未配置，请前往「设置 → 连接器」填写邮箱账号与授权密码。", false, toolTitle = toolTitle)
                     val to = obj.optString("to", "").trim()
                     val subject = obj.optString("subject", "").trim()
                     val content = obj.optString("content", "").trim()
                     if (to.isEmpty() || subject.isEmpty() || content.isEmpty()) {
                         return ToolExecutionResult("Error: to, subject, and content are required for mail_send", false, toolTitle = toolTitle)
                     }
-                    sendSmtpMail(cfg, to, subject, content)
-                    ToolExecutionResult("邮件已通过 ${cfg.email} 发送至 $to。", true, toolTitle = toolTitle)
+                    val oauthToken = ConnectorOAuthManager.ensureValidAccessToken(context, provider)
+                    if (oauthToken != null) {
+                        if (provider == ConnectorDirectStore.ID_GMAIL) {
+                            sendGmailViaRest(oauthToken, to, subject, content)
+                        } else {
+                            sendOutlookViaGraph(oauthToken, to, subject, content)
+                        }
+                        ToolExecutionResult("邮件已通过 $provider OAuth API 发送至 $to。", true, toolTitle = toolTitle)
+                    } else {
+                        val cfg = ConnectorDirectStore.getMailConfig(context, provider)
+                            ?: return ToolExecutionResult("Error: $provider 未授权，请前往「设置 → 连接器」完成 OAuth 登录。", false, toolTitle = toolTitle)
+                        sendSmtpMail(cfg, to, subject, content)
+                        ToolExecutionResult("邮件已通过 ${cfg.email} 发送至 $to。", true, toolTitle = toolTitle)
+                    }
                 }
 
                 "mail_list" -> {
                     val provider = obj.optString("provider", "gmail").trim().lowercase()
-                    val cfg = ConnectorDirectStore.getMailConfig(context, provider)
-                        ?: return ToolExecutionResult("Error: $provider 未配置，请前往「设置 → 连接器」填写邮箱账号与授权密码。", false, toolTitle = toolTitle)
                     val limit = obj.optInt("limit", 5).coerceIn(1, 15)
-                    val mails = listRecentImapMails(cfg, limit)
+                    val oauthToken = ConnectorOAuthManager.ensureValidAccessToken(context, provider)
+                    val mails = if (oauthToken != null) {
+                        if (provider == ConnectorDirectStore.ID_GMAIL) {
+                            listGmailViaRest(oauthToken, limit)
+                        } else {
+                            listOutlookViaGraph(oauthToken, limit)
+                        }
+                    } else {
+                        val cfg = ConnectorDirectStore.getMailConfig(context, provider)
+                            ?: return ToolExecutionResult("Error: $provider 未授权，请前往「设置 → 连接器」完成 OAuth 登录。", false, toolTitle = toolTitle)
+                        listRecentImapMails(cfg, limit)
+                    }
                     ToolExecutionResult(mails, true, toolTitle = toolTitle)
                 }
 
@@ -319,6 +353,123 @@ object ConnectorTools {
             return sb.toString().trim()
         } finally {
             runCatching { socket.close() }
+        }
+    }
+
+    // ------------------------------------------------------------------ OAuth REST API (Gmail / Microsoft Graph)
+
+    private fun listGmailViaRest(accessToken: String, limit: Int): String {
+        val listJson = httpGetJson("https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=$limit", accessToken)
+        val arr = listJson.optJSONArray("messages") ?: return "Gmail 收件箱为空。"
+        if (arr.length() == 0) return "Gmail 收件箱为空。"
+
+        val sb = StringBuilder("Gmail 最近 ${arr.length()} 封邮件：\n")
+        for (i in 0 until arr.length()) {
+            val id = arr.getJSONObject(i).getString("id")
+            val msg = httpGetJson(
+                "https://gmail.googleapis.com/gmail/v1/users/me/messages/$id?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date",
+                accessToken,
+            )
+            val headers = msg.optJSONObject("payload")?.optJSONArray("headers") ?: JSONArray()
+            var from = ""
+            var subject = "(无主题)"
+            var date = ""
+            for (j in 0 until headers.length()) {
+                val h = headers.getJSONObject(j)
+                when (h.optString("name")) {
+                    "From" -> from = h.optString("value")
+                    "Subject" -> subject = h.optString("value").ifBlank { "(无主题)" }
+                    "Date" -> date = h.optString("value")
+                }
+            }
+            val snippet = msg.optString("snippet", "")
+            sb.append("\n[${i + 1}] 主题：$subject\n发件人：$from | 时间：$date\n摘要：$snippet\n")
+        }
+        return sb.toString().trim()
+    }
+
+    private fun sendGmailViaRest(accessToken: String, to: String, subject: String, body: String) {
+        val encodedSubject = "=?UTF-8?B?${Base64.encodeToString(subject.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)}?="
+        val mime = buildString {
+            append("To: $to\r\n")
+            append("Subject: $encodedSubject\r\n")
+            append("MIME-Version: 1.0\r\n")
+            append("Content-Type: text/plain; charset=UTF-8\r\n\r\n")
+            append(body)
+        }
+        val raw = Base64.encodeToString(
+            mime.toByteArray(Charsets.UTF_8),
+            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING,
+        )
+        val payload = JSONObject().put("raw", raw)
+        httpPostJson("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", accessToken, payload)
+    }
+
+    private fun listOutlookViaGraph(accessToken: String, limit: Int): String {
+        val url = "https://graph.microsoft.com/v1.0/me/messages?\$top=$limit&\$select=subject,from,receivedDateTime,bodyPreview"
+        val json = httpGetJson(url, accessToken)
+        val arr = json.optJSONArray("value") ?: return "Outlook 收件箱为空。"
+        if (arr.length() == 0) return "Outlook 收件箱为空。"
+
+        val sb = StringBuilder("Outlook 最近 ${arr.length()} 封邮件：\n")
+        for (i in 0 until arr.length()) {
+            val item = arr.getJSONObject(i)
+            val subject = item.optString("subject", "(无主题)").ifBlank { "(无主题)" }
+            val fromAddr = item.optJSONObject("from")?.optJSONObject("emailAddress")?.optString("address").orEmpty()
+            val time = item.optString("receivedDateTime", "")
+            val preview = item.optString("bodyPreview", "")
+            sb.append("\n[${i + 1}] 主题：$subject\n发件人：$fromAddr | 时间：$time\n摘要：$preview\n")
+        }
+        return sb.toString().trim()
+    }
+
+    private fun sendOutlookViaGraph(accessToken: String, to: String, subject: String, body: String) {
+        val payload = JSONObject().apply {
+            put("message", JSONObject().apply {
+                put("subject", subject)
+                put("body", JSONObject().apply {
+                    put("contentType", "Text")
+                    put("content", body)
+                })
+                put("toRecipients", JSONArray().apply {
+                    put(JSONObject().apply {
+                        put("emailAddress", JSONObject().put("address", to))
+                    })
+                })
+            })
+            put("saveToSentItems", true)
+        }
+        httpPostJson("https://graph.microsoft.com/v1.0/me/sendMail", accessToken, payload)
+    }
+
+    private fun httpGetJson(url: String, bearerToken: String): JSONObject {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15000
+            readTimeout = 15000
+            setRequestProperty("Authorization", "Bearer $bearerToken")
+        }
+        val code = conn.responseCode
+        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+        val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+        if (code !in 200..299) throw IllegalStateException("HTTP $code: $text")
+        return JSONObject(text)
+    }
+
+    private fun httpPostJson(url: String, bearerToken: String, body: JSONObject) {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15000
+            readTimeout = 15000
+            doOutput = true
+            setRequestProperty("Authorization", "Bearer $bearerToken")
+            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+        }
+        conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+        val code = conn.responseCode
+        if (code !in 200..299) {
+            val err = conn.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            throw IllegalStateException("HTTP $code: $err")
         }
     }
 }
