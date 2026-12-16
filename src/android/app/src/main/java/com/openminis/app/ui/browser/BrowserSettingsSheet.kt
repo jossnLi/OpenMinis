@@ -192,7 +192,7 @@ fun BrowserSettingsSheet(
                     val icon = when (profile) {
                         UserAgentProfile.MOBILE_CHROME -> AppIcons.PhoneAndroid
                         UserAgentProfile.DESKTOP_CHROME -> AppIcons.Computer
-                        UserAgentProfile.CUSTOM -> AppIcons.Edit
+                        UserAgentProfile.CUSTOM -> AppIcons.Tune
                     }
                     UaOptionRow(
                         label = label,
