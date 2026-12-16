@@ -234,6 +234,7 @@ fun ModelEntryDetailScreen(
 
         // ── Model Icon ──────────────────────────────────────────────────
         val iconContext = LocalContext.current
+        var showModelIconLibrary by remember { mutableStateOf(false) }
         val iconPicker = rememberLauncherForActivityResult(
             contract = ActivityResultContracts.GetContent(),
         ) { uri: android.net.Uri? ->
@@ -290,8 +291,11 @@ fun ModelEntryDetailScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    MinisTextButton(onClick = { showModelIconLibrary = true }) {
+                        Text("图标库")
+                    }
                     MinisTextButton(onClick = { iconPicker.launch("image/*") }) {
-                        Text(if (customIcon == null) "选择" else "更换")
+                        Text(if (customIcon == null) "相册" else "更换")
                     }
                     if (customIcon != null) {
                         MinisTextButton(
@@ -305,6 +309,18 @@ fun ModelEntryDetailScreen(
                     }
                 }
             }
+        }
+
+        if (showModelIconLibrary) {
+            MagpieIconPickerSheet(
+                currentToken = customIcon,
+                onDismiss = { showModelIconLibrary = false },
+                onSelectToken = { picked ->
+                    com.openminis.app.data.provider.ProviderIconStore.delete(iconContext, customIcon)
+                    customIcon = picked
+                    showModelIconLibrary = false
+                },
+            )
         }
 
         // ── Capabilities ────────────────────────────────────────────────

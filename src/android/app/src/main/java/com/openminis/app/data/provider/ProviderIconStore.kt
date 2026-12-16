@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * [T-provider-custom-icon] Where a provider's own picture lives.
@@ -23,6 +24,13 @@ import java.util.UUID
 object ProviderIconStore {
     private const val DIR = "custom-icons"
     private const val MAX_PX = 256
+    const val BUILTIN_PREFIX = "builtin:"
+    private const val ASSETS_DIR = "magpie_icons"
+    private val builtinCache = ConcurrentHashMap<String, Bitmap>()
+
+    fun builtinToken(id: String): String = "$BUILTIN_PREFIX$id"
+
+    fun isBuiltin(token: String?): Boolean = token?.startsWith(BUILTIN_PREFIX) == true
 
     /** Copies [uri] into app storage. Returns the token to persist, or null. */
     fun save(context: Context, uri: Uri): String? {
@@ -42,18 +50,30 @@ object ProviderIconStore {
     }
 
     fun fileFor(context: Context, token: String?): File? {
-        if (token.isNullOrBlank()) return null
+        if (token.isNullOrBlank() || isBuiltin(token)) return null
         return File(context.filesDir, token).takeIf { it.isFile }
     }
 
-    fun bitmap(context: Context, token: String?): Bitmap? =
-        fileFor(context, token)?.let { file ->
+    fun bitmap(context: Context, token: String?): Bitmap? {
+        if (token.isNullOrBlank()) return null
+        if (isBuiltin(token)) {
+            val id = token.removePrefix(BUILTIN_PREFIX).trim()
+            if (id.isEmpty() || id.contains('/') || id.contains('\\')) return null
+            builtinCache[id]?.let { return it }
+            val loaded = runCatching {
+                context.assets.open("$ASSETS_DIR/$id.png").use { BitmapFactory.decodeStream(it) }
+            }.getOrNull()
+            if (loaded != null) builtinCache[id] = loaded
+            return loaded
+        }
+        return fileFor(context, token)?.let { file ->
             runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
         }
+    }
 
     /** Removes the stored file; the caller still has to clear the field. */
     fun delete(context: Context, token: String?) {
-        if (token.isNullOrBlank()) return
+        if (token.isNullOrBlank() || isBuiltin(token)) return
         runCatching { File(context.filesDir, token).delete() }
     }
 

@@ -1356,6 +1356,7 @@ internal fun ProviderIconSetting(
     onTokenChange: (String?) -> Unit,
 ) {
     val context = LocalContext.current
+    var showBuiltinLibrary by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent(),
     ) { uri: android.net.Uri? ->
@@ -1412,6 +1413,9 @@ internal fun ProviderIconSetting(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            MinisTextButton(onClick = { showBuiltinLibrary = true }) {
+                Text("图标库")
+            }
             MinisTextButton(onClick = { picker.launch("image/*") }) {
                 Text(
                     stringResource(
@@ -1441,5 +1445,17 @@ internal fun ProviderIconSetting(
                 }
             }
         }
+    }
+
+    if (showBuiltinLibrary) {
+        MagpieIconPickerSheet(
+            currentToken = token,
+            onDismiss = { showBuiltinLibrary = false },
+            onSelectToken = { picked ->
+                com.openminis.app.data.provider.ProviderIconStore.delete(context, token)
+                onTokenChange(picked)
+                showBuiltinLibrary = false
+            },
+        )
     }
 }
