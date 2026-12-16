@@ -170,99 +170,52 @@ fun BrowserSettingsSheet(
         ) {
             SheetHeader(
                 title = stringResource(R.string.browser_settings_title),
-                subtitle = stringResource(R.string.browser_settings_subtitle),
                 actionLabel = stringResource(R.string.browser_settings_done),
                 onAction = onDismiss,
             )
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(14.dp))
 
-            // ── User Agent（紧凑三联分段胶囊 + 折叠自定义区） ──
+            // ── User Agent（对齐 iOS BrowserManagementView.userAgentSection） ──
             SheetSectionTitle(stringResource(R.string.browser_settings_user_agent))
             SettingsCard {
                 val notSetPlaceholder = stringResource(R.string.browser_settings_ua_not_set)
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(
-                                if (ChatColors.isDark) Color.White.copy(alpha = 0.06f)
-                                else Color(0xFFF2F1EC),
-                            )
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        UserAgentProfile.entries.forEach { profile ->
-                            val selected = selectedProfile == profile
-                            val label = stringResource(
-                                when (profile) {
-                                    UserAgentProfile.MOBILE_CHROME -> R.string.browser_settings_ua_mobile_chrome
-                                    UserAgentProfile.DESKTOP_CHROME -> R.string.browser_settings_ua_desktop_chrome
-                                    UserAgentProfile.CUSTOM -> R.string.browser_settings_ua_custom
-                                },
-                            )
-                            val icon = when (profile) {
-                                UserAgentProfile.MOBILE_CHROME -> AppIcons.PhoneAndroid
-                                UserAgentProfile.DESKTOP_CHROME -> AppIcons.Computer
-                                UserAgentProfile.CUSTOM -> AppIcons.Code
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        if (selected) {
-                                            if (ChatColors.isDark) Color.White.copy(alpha = 0.16f) else Color.White
-                                        } else {
-                                            Color.Transparent
-                                        },
-                                    )
-                                    .clickable {
-                                        selectedProfile = profile
-                                        prefs.edit().putString("user_agent_profile", profile.name).apply()
-                                        tabPool.setUserAgentFromUI(
-                                            profile,
-                                            if (profile == UserAgentProfile.CUSTOM) customUA else null,
-                                        )
-                                    }
-                                    .padding(horizontal = 6.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center,
-                            ) {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = null,
-                                    tint = if (selected) MaterialTheme.colorScheme.primary else ChatColors.tertiaryText,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = label,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (selected) ChatColors.primaryText else ChatColors.secondaryText,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-
-                    Text(
-                        text = displayUA(selectedProfile, customUA, notSetPlaceholder),
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = ChatColors.tertiaryText,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+                UserAgentProfile.entries.forEachIndexed { index, profile ->
+                    if (index > 0) CardDivider(startIndent = 56.dp)
+                    val label = stringResource(
+                        when (profile) {
+                            UserAgentProfile.MOBILE_CHROME -> R.string.browser_settings_ua_mobile_chrome
+                            UserAgentProfile.DESKTOP_CHROME -> R.string.browser_settings_ua_desktop_chrome
+                            UserAgentProfile.CUSTOM -> R.string.browser_settings_ua_custom
+                        },
                     )
+                    val icon = when (profile) {
+                        UserAgentProfile.MOBILE_CHROME -> AppIcons.PhoneAndroid
+                        UserAgentProfile.DESKTOP_CHROME -> AppIcons.Computer
+                        UserAgentProfile.CUSTOM -> AppIcons.Edit
+                    }
+                    UaOptionRow(
+                        label = label,
+                        detail = displayUA(profile, customUA, notSetPlaceholder),
+                        icon = icon,
+                        selected = selectedProfile == profile,
+                        onClick = {
+                            selectedProfile = profile
+                            prefs.edit().putString("user_agent_profile", profile.name).apply()
+                            tabPool.setUserAgentFromUI(
+                                profile,
+                                if (profile == UserAgentProfile.CUSTOM) customUA else null,
+                            )
+                        },
+                    )
+                }
 
-                    if (selectedProfile == UserAgentProfile.CUSTOM) {
+                if (selectedProfile == UserAgentProfile.CUSTOM) {
+                    CardDivider(startIndent = 14.dp)
+                    Column(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
                         OutlinedTextField(
                             value = customUA,
                             onValueChange = {
@@ -290,14 +243,15 @@ fun BrowserSettingsSheet(
                     }
                 }
             }
+            val (uaDefaultW, uaDefaultH) = selectedProfile.viewportSize
+            SectionFooter("默认视口：$uaDefaultW × $uaDefaultH")
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(18.dp))
 
             // ── Web Viewport (mirrors iOS BrowserManagementView.viewportSection) ──
             SheetSectionTitle(stringResource(R.string.browser_settings_viewport))
             SettingsCard {
                 ViewportSection(
-                    tabPool = tabPool,
                     selectedProfile = selectedProfile,
                     viewportMode = viewportMode,
                     isCustomActive = isCustomViewportActive,
@@ -357,62 +311,64 @@ fun BrowserSettingsSheet(
                 )
             }
 
-            Spacer(Modifier.height(20.dp))
+            val (resolvedVpW, resolvedVpH) = if (isCustomViewportActive) {
+                customWidthFromPool to customHeightFromPool
+            } else {
+                selectedProfile.viewportSize
+            }
+            SectionFooter(
+                if (isCustomViewportActive) {
+                    "当前使用自定义视口 $resolvedVpW × $resolvedVpH，点选「默认」可恢复 UA 默认尺寸。"
+                } else {
+                    "当前使用 UA 默认视口 $resolvedVpW × $resolvedVpH，可设置自定义尺寸覆盖。"
+                },
+            )
 
-            // ── Idle Tab Eviction ──
+            Spacer(Modifier.height(18.dp))
+
+            // ── Idle Tab Eviction（对齐 iOS 分组行 + 底部说明样式） ──
             SheetSectionTitle(stringResource(R.string.browser_settings_idle_timeout))
             SettingsCard {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Text(
-                        stringResource(R.string.browser_settings_idle_timeout_desc),
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                        color = ChatColors.secondaryText,
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CompactField(
+                        value = idleTimeoutText,
+                        onValueChange = { new -> idleTimeoutText = new.filter { it.isDigit() }.take(3) },
+                        label = stringResource(R.string.browser_settings_minutes_label),
+                        modifier = Modifier
+                            .weight(1f)
+                            .bringIntoViewOnFocus(),
+                        keyboardType = KeyboardType.Number,
                     )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        stringResource(
-                            R.string.browser_settings_idle_timeout_range,
-                            BrowserTabPool.DEFAULT_IDLE_TIMEOUT_MINUTES,
-                            BrowserTabPool.MIN_IDLE_TIMEOUT_MINUTES,
-                            BrowserTabPool.MAX_IDLE_TIMEOUT_MINUTES,
-                        ),
-                        fontSize = 11.sp,
-                        color = ChatColors.tertiaryText,
+                    Spacer(Modifier.width(10.dp))
+                    GlassPillAction(
+                        text = stringResource(R.string.browser_settings_apply),
+                        onClick = {
+                            val minutes = idleTimeoutText.toIntOrNull()
+                                ?: BrowserTabPool.DEFAULT_IDLE_TIMEOUT_MINUTES
+                            tabPool.setIdleTimeoutMinutes(minutes)
+                            idleTimeoutText = tabPool.idleTimeoutMinutes.toString()
+                        },
                     )
-                    Spacer(Modifier.height(12.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CompactField(
-                            value = idleTimeoutText,
-                            onValueChange = { new -> idleTimeoutText = new.filter { it.isDigit() }.take(3) },
-                            label = stringResource(R.string.browser_settings_minutes_label),
-                            // [T-android-browser-settings-keyboard-overlap] this
-                            // field sits near the bottom of the sheet — without
-                            // scroll-into-view it sits behind the soft keyboard
-                            // every time the user taps it.
-                            modifier = Modifier
-                                .width(120.dp)
-                                .bringIntoViewOnFocus(),
-                            keyboardType = KeyboardType.Number,
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        GlassPillAction(
-                            text = stringResource(R.string.browser_settings_apply),
-                            onClick = {
-                                val minutes = idleTimeoutText.toIntOrNull()
-                                    ?: BrowserTabPool.DEFAULT_IDLE_TIMEOUT_MINUTES
-                                tabPool.setIdleTimeoutMinutes(minutes)
-                                // Reflect clamping back into the field.
-                                idleTimeoutText = tabPool.idleTimeoutMinutes.toString()
-                            },
-                        )
-                    }
                 }
             }
+            SectionFooter(
+                stringResource(R.string.browser_settings_idle_timeout_desc) + "（" +
+                    stringResource(
+                        R.string.browser_settings_idle_timeout_range,
+                        BrowserTabPool.DEFAULT_IDLE_TIMEOUT_MINUTES,
+                        BrowserTabPool.MIN_IDLE_TIMEOUT_MINUTES,
+                        BrowserTabPool.MAX_IDLE_TIMEOUT_MINUTES,
+                    ) + "）",
+            )
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(18.dp))
 
-            // ── Cookies & Website Data ──
+            // ── Cookies & Website Data（对齐 iOS cookiesSection + domainListSection 双分组） ──
             SheetSectionTitle(stringResource(R.string.browser_settings_cookies_title))
             val hasCookies = cookieSection?.hasCookies ?: false
             val allDomains = cookieSection?.domains ?: emptyList()
@@ -421,76 +377,122 @@ fun BrowserSettingsSheet(
                 else allDomains.filter { it.contains(cookieFilterText.trim(), ignoreCase = true) }
             }
             SettingsCard {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    if (allDomains.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "网站站点数据",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = ChatColors.primaryText,
+                        modifier = Modifier.weight(1f),
+                    )
+                    when {
+                        cookieSection == null -> Unit
+                        allDomains.isNotEmpty() -> CountBadge(allDomains.size)
+                        hasCookies -> Text(
+                            stringResource(R.string.browser_settings_cookies_stored),
+                            fontSize = 12.sp,
+                            color = ChatColors.secondaryText,
+                        )
+                        else -> Text(
+                            "0",
+                            fontSize = 13.sp,
+                            color = ChatColors.secondaryText,
+                        )
+                    }
+                }
+
+                CardDivider(startIndent = 14.dp)
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = hasCookies) { showClearConfirm = true }
+                        .padding(horizontal = 14.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        AppIcons.DeleteSweep,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error.copy(alpha = if (hasCookies) 1f else 0.35f),
+                        modifier = Modifier.size(17.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        stringResource(R.string.browser_settings_clear_all_cookies),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.error.copy(alpha = if (hasCookies) 1f else 0.35f),
+                    )
+                }
+            }
+            SectionFooter("清除 Cookies 将退出所有已登录网站。")
+
+            if (allDomains.isNotEmpty()) {
+                Spacer(Modifier.height(18.dp))
+                SheetSectionTitle(if (cookieFilterText.isBlank()) "网站域名" else "搜索结果")
+                SettingsCard {
+                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CompactField(
                                 value = cookieFilterText,
                                 onValueChange = { cookieFilterText = it },
                                 placeholder = stringResource(R.string.browser_settings_filter_by_domain),
                                 leadingIcon = AppIcons.Search,
-                                height = 44.dp,
+                                height = 40.dp,
                                 modifier = Modifier.weight(1f),
                             )
-                            Spacer(Modifier.width(8.dp))
-                            CountBadge(allDomains.size)
                         }
-                        Spacer(Modifier.height(10.dp))
                     }
 
-                    when {
-                        cookieSection == null -> {
-                            // First load still running (a few ms): no text, not a wrong one.
-                        }
-                        domains.isEmpty() -> {
-                            Text(
-                                when {
-                                    cookieFilterText.isNotBlank() -> stringResource(R.string.browser_settings_no_domains_match, cookieFilterText)
-                                    hasCookies -> stringResource(R.string.browser_settings_cookies_stored)
-                                    else -> stringResource(R.string.browser_settings_no_cookies)
-                                },
-                                fontSize = 12.sp,
-                                color = ChatColors.secondaryText,
-                                modifier = Modifier.padding(vertical = 6.dp),
-                            )
-                        }
-                        else -> {
-                            LazyColumn(modifier = Modifier.height((domains.size.coerceAtMost(6) * 46).dp)) {
-                                items(domains) { domain ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(46.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
+                    CardDivider(startIndent = 14.dp)
+
+                    if (domains.isEmpty()) {
+                        Text(
+                            stringResource(R.string.browser_settings_no_domains_match, cookieFilterText),
+                            fontSize = 12.sp,
+                            color = ChatColors.secondaryText,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        )
+                    } else {
+                        LazyColumn(modifier = Modifier.height((domains.size.coerceAtMost(6) * 46).dp)) {
+                            items(domains) { domain ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(46.dp)
+                                        .padding(horizontal = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        domain,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = ChatColors.primaryText,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    IconButton(
+                                        onClick = {
+                                            coroutineScope.launch {
+                                                val result = withContext(Dispatchers.IO) { SiteCookieCleaner.clear(domain) }
+                                                cookieDeleteFailed = if (result.cleared) null else domain
+                                                cookieRevision++
+                                            }
+                                        },
+                                        modifier = Modifier.size(32.dp),
                                     ) {
-                                        Text(
-                                            domain,
-                                            fontSize = 13.sp,
-                                            color = ChatColors.primaryText,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f),
+                                        Icon(
+                                            AppIcons.Delete,
+                                            contentDescription = stringResource(R.string.browser_settings_clear_cookies_for, domain),
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(16.dp),
                                         )
-                                        IconButton(
-                                            onClick = {
-                                                // [ISS-040] Expire this site's cookies (setCookie(domain, "")
-                                                // was a no-op), then reload the section. Anything still
-                                                // present is reported below, never silently kept.
-                                                coroutineScope.launch {
-                                                    val result = withContext(Dispatchers.IO) { SiteCookieCleaner.clear(domain) }
-                                                    cookieDeleteFailed = if (result.cleared) null else domain
-                                                    cookieRevision++
-                                                }
-                                            },
-                                            modifier = Modifier.size(32.dp),
-                                        ) {
-                                            Icon(
-                                                AppIcons.Delete,
-                                                contentDescription = stringResource(R.string.browser_settings_clear_cookies_for, domain),
-                                                tint = MaterialTheme.colorScheme.error,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                        }
                                     }
                                 }
                             }
@@ -502,33 +504,9 @@ fun BrowserSettingsSheet(
                             stringResource(R.string.browser_settings_clear_cookies_for_failed, failed),
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(top = 6.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                         )
                     }
-                }
-
-                CardDivider()
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = hasCookies) { showClearConfirm = true }
-                        .padding(horizontal = 14.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        AppIcons.DeleteSweep,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error.copy(alpha = if (hasCookies) 1f else 0.35f),
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        stringResource(R.string.browser_settings_clear_all_cookies),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.error.copy(alpha = if (hasCookies) 1f else 0.35f),
-                    )
                 }
             }
         }
@@ -566,41 +544,29 @@ private val CardShape = RoundedCornerShape(CardRadius)
 @Composable
 private fun SheetHeader(
     title: String,
-    subtitle: String,
     actionLabel: String,
     onAction: () -> Unit,
 ) {
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 14.dp),
-        verticalAlignment = Alignment.Top,
+            .padding(top = 10.dp),
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                title,
-                fontSize = 20.sp,
-                lineHeight = 24.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.3).sp,
-                color = ChatColors.primaryText,
-            )
-            Spacer(Modifier.height(3.dp))
-            Text(
-                subtitle,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                color = ChatColors.secondaryText,
-            )
-        }
-        Spacer(Modifier.width(12.dp))
+        Text(
+            text = title,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.2).sp,
+            color = ChatColors.primaryText,
+            modifier = Modifier.align(Alignment.Center),
+        )
         Box(
             modifier = Modifier
+                .align(Alignment.CenterEnd)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-                .border(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f), CircleShape)
                 .clickable(onClick = onAction)
-                .padding(horizontal = 15.dp, vertical = 7.dp),
+                .padding(horizontal = 14.dp, vertical = 6.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -611,6 +577,17 @@ private fun SheetHeader(
             )
         }
     }
+}
+
+@Composable
+private fun SectionFooter(text: String) {
+    Text(
+        text = text,
+        fontSize = 11.sp,
+        lineHeight = 15.sp,
+        color = ChatColors.tertiaryText,
+        modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp),
+    )
 }
 
 @Composable
@@ -774,65 +751,43 @@ private fun GlassPillAction(
     }
 }
 
-/** Flat, glassy segmented control used for Default vs Custom viewport. */
 @Composable
-private fun SegmentedPair(
-    firstLabel: String,
-    secondLabel: String,
-    firstSelected: Boolean,
-    onFirst: () -> Unit,
-    onSecond: () -> Unit,
+private fun ViewportOptionRow(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
 ) {
     val accent = MaterialTheme.colorScheme.primary
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (ChatColors.isDark) Color.White.copy(alpha = 0.05f) else ChatColors.secondaryBg.copy(alpha = 0.65f))
-            .padding(3.dp),
+            .clip(CardShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SegmentCell(
-            label = firstLabel,
-            selected = firstSelected,
-            accent = accent,
-            onClick = onFirst,
-            modifier = Modifier.weight(1f),
-        )
-        SegmentCell(
-            label = secondLabel,
-            selected = !firstSelected,
-            accent = accent,
-            onClick = onSecond,
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-@Composable
-private fun SegmentCell(
-    label: String,
-    selected: Boolean,
-    accent: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .height(34.dp)
-            .clip(RoundedCornerShape(9.dp))
-            .background(if (selected) accent.copy(alpha = 0.16f) else Color.Transparent)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
+        Box(
+            modifier = Modifier.size(32.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) accent else ChatColors.tertiaryText,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        Spacer(Modifier.width(10.dp))
         Text(
-            label,
-            fontSize = 12.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) accent else ChatColors.secondaryText,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            text = label,
+            fontSize = 14.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (selected) ChatColors.primaryText else ChatColors.primaryText.copy(alpha = 0.85f),
+            modifier = Modifier.weight(1f),
         )
+        Spacer(Modifier.width(10.dp))
+        SelectionDot(selected = selected, accent = accent)
     }
 }
 
@@ -876,7 +831,6 @@ private val viewportPresets = listOf(
 
 @Composable
 private fun ViewportSection(
-    tabPool: BrowserTabPool,
     selectedProfile: UserAgentProfile,
     viewportMode: ViewportMode,
     isCustomActive: Boolean,
@@ -892,22 +846,29 @@ private fun ViewportSection(
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val (uaW, uaH) = selectedProfile.viewportSize
-    Column(modifier = Modifier.padding(14.dp)) {
-        SegmentedPair(
-            firstLabel = stringResource(R.string.browser_settings_viewport_default, "$uaW × $uaH"),
-            secondLabel = if (isCustomActive && widthText.isNotBlank() && heightText.isNotBlank()) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        ViewportOptionRow(
+            label = stringResource(R.string.browser_settings_viewport_default, "$uaW × $uaH"),
+            icon = AppIcons.Refresh,
+            selected = viewportMode == ViewportMode.DEFAULT,
+            onClick = onSelectDefault,
+        )
+        CardDivider(startIndent = 56.dp)
+        ViewportOptionRow(
+            label = if (isCustomActive && widthText.isNotBlank() && heightText.isNotBlank()) {
                 stringResource(R.string.browser_settings_viewport_custom_active, widthText, heightText)
             } else {
                 stringResource(R.string.browser_settings_viewport_custom)
             },
-            firstSelected = viewportMode == ViewportMode.DEFAULT,
-            onFirst = onSelectDefault,
-            onSecond = onSelectCustom,
+            icon = AppIcons.Computer,
+            selected = viewportMode == ViewportMode.CUSTOM,
+            onClick = onSelectCustom,
         )
 
         if (showEditor) {
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            CardDivider(startIndent = 14.dp)
+            Column(modifier = Modifier.padding(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                 NumberField(
                     value = widthText,
                     label = stringResource(R.string.browser_settings_viewport_width),
@@ -963,27 +924,7 @@ private fun ViewportSection(
                     )
                 }
             }
-        }
-
-        Spacer(Modifier.height(12.dp))
-        val (resW, resH) = tabPool.resolvedViewportSize()
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                if (isCustomActive) AppIcons.Fullscreen else AppIcons.PhoneAndroid,
-                contentDescription = null,
-                tint = if (isCustomActive) accent else ChatColors.tertiaryText,
-                modifier = Modifier.size(13.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                if (isCustomActive) {
-                    stringResource(R.string.browser_settings_viewport_active_custom, resW, resH)
-                } else {
-                    stringResource(R.string.browser_settings_viewport_active_default, resW, resH)
-                },
-                fontSize = 11.sp,
-                color = ChatColors.tertiaryText,
-            )
+            }
         }
     }
 }
