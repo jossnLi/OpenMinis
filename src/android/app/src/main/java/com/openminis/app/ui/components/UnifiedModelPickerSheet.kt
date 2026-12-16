@@ -511,7 +511,7 @@ fun UnifiedModelPickerSheet(
                                             com.openminis.app.ui.theme.ModelVariantIcon(
                                                 modelIdOrName = entry.model.id,
                                                 fallbackProviderType = inst.providerType,
-                                                size = 22.dp,
+                                                size = 26.dp,
                                             )
                                         } else {
                                             Box(
@@ -836,7 +836,7 @@ fun UnifiedModelPickerSheet(
                                         com.openminis.app.ui.theme.ModelVariantIcon(
                                             modelIdOrName = entry.model.id,
                                             fallbackProviderType = inst.providerType,
-                                            size = 22.dp,
+                                            size = 26.dp,
                                         )
                                         Spacer(Modifier.width(10.dp))
                                         Column(modifier = Modifier.weight(1f)) {

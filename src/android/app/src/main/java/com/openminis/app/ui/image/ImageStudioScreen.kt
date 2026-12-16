@@ -613,7 +613,7 @@ fun ImageStudioScreen(
                                                 com.openminis.app.ui.theme.ModelVariantIcon(
                                                     modelIdOrName = e.model.id,
                                                     fallbackProviderType = inst?.providerType,
-                                                    size = 24.dp,
+                                                    size = 26.dp,
                                                 )
                                                 Spacer(modifier = Modifier.width(10.dp))
                                             }
@@ -911,7 +911,7 @@ fun ImageStudioScreen(
                                 com.openminis.app.ui.theme.ModelVariantIcon(
                                     modelIdOrName = entry.model.id,
                                     fallbackProviderType = inst?.providerType,
-                                    size = 22.dp,
+                                    size = 26.dp,
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
