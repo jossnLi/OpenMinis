@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openminis.app.R
+import com.openminis.app.data.connector.ConnectorDirectStore
 import com.openminis.app.data.repository.MCPRepository
 import com.openminis.app.mcp.oauth.MCPOAuthController
 import com.openminis.app.ui.components.DialogTextField
@@ -66,6 +67,7 @@ private enum class ConnectorAuthMode(val label: String) {
     OAUTH("OAuth 一键授权"),
     TOKEN("密钥授权"),
     DIRECT("免密直连"),
+    CREDENTIAL("账号 / Webhook 直连"),
 }
 
 private enum class ConnectorFilter(val label: String) {
@@ -225,6 +227,42 @@ private val CURATED_CONNECTORS = listOf(
         tokenPlaceholder = "fc-...",
         urlTokenTemplate = "https://mcp.firecrawl.dev/{TOKEN}/v2/mcp",
     ),
+    ConnectorSpec(
+        id = ConnectorDirectStore.ID_GMAIL,
+        name = "Gmail",
+        category = "邮件与办公",
+        description = "直连 Gmail 收件箱（IMAP）与发信服务（SMTP），在对话中直接读取最近邮件或发送邮件。",
+        capabilityHint = "填写 Gmail 邮箱与 Google 账号「应用专用密码」即可端侧直连，无需自建服务器。",
+        endpointUrl = "",
+        authMode = ConnectorAuthMode.CREDENTIAL,
+        brandIcon = AppIcons.BrandGmail,
+        tokenLabel = "Google 应用专用密码（16 位）",
+        tokenPlaceholder = "填写 Google 应用专用密码",
+    ),
+    ConnectorSpec(
+        id = ConnectorDirectStore.ID_OUTLOOK,
+        name = "Outlook",
+        category = "邮件与办公",
+        description = "直连 Microsoft Outlook / Office 365 邮箱，支持在对话中查阅收件箱与发送邮件。",
+        capabilityHint = "填写 Outlook 邮箱地址与密码（或应用专用密码）即可端侧直连。",
+        endpointUrl = "",
+        authMode = ConnectorAuthMode.CREDENTIAL,
+        brandIcon = AppIcons.BrandOutlook,
+        tokenLabel = "Outlook 密码 / 应用密码",
+        tokenPlaceholder = "填写密码或应用专用密码",
+    ),
+    ConnectorSpec(
+        id = ConnectorDirectStore.ID_DINGTALK,
+        name = "钉钉",
+        category = "团队协作",
+        description = "连接钉钉群自定义机器人 Webhook，在对话中一键推送工作汇报、提醒与 Markdown 通知。",
+        capabilityHint = "粘贴钉钉群机器人 Webhook 地址，若开启了「加签」安全设置可同时填写 SEC 密钥。",
+        endpointUrl = "",
+        authMode = ConnectorAuthMode.CREDENTIAL,
+        brandIcon = AppIcons.BrandDingTalk,
+        tokenLabel = "加签密钥（选填，SEC...）",
+        tokenPlaceholder = "选填：SEC... 加签密钥（无加签可留空）",
+    ),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -249,7 +287,9 @@ fun ConnectorsScreen(
     var selectedFilter by remember { mutableStateOf(ConnectorFilter.ALL) }
     var activeSpec by remember { mutableStateOf<ConnectorSpec?>(null) }
     var tokenInput by remember { mutableStateOf("") }
+    var accountInput by remember { mutableStateOf("") }
     var workspaceInput by remember { mutableStateOf("") }
+    var directRefreshTick by remember { mutableStateOf(0) }
     var oauthStatusText by remember { mutableStateOf<String?>(null) }
     var isAuthorizing by remember { mutableStateOf(false) }
     var showFallbackTokenField by remember { mutableStateOf(false) }
@@ -497,8 +537,11 @@ fun ConnectorsScreen(
             ) {
                 filteredConnectors.forEach { spec ->
                     val existing = serverMap[spec.id]
-                    val isConnected = existing != null
-                    val isEnabled = existing?.enabled == true
+                    val isDirectConnected = remember(directRefreshTick, spec.id) {
+                        ConnectorDirectStore.isConnected(context, spec.id)
+                    }
+                    val isConnected = existing != null || isDirectConnected
+                    val isEnabled = existing?.enabled == true || isDirectConnected
                     val cardShape = RoundedCornerShape(18.dp)
 
                     Column(
@@ -510,6 +553,12 @@ fun ConnectorsScreen(
                             .border(0.75.dp, ChatColors.inputBorder, cardShape)
                             .clickable {
                                 tokenInput = ""
+                                accountInput = when (spec.id) {
+                                    ConnectorDirectStore.ID_DINGTALK -> ConnectorDirectStore.getDingTalkConfig(context)?.webhookUrl.orEmpty()
+                                    ConnectorDirectStore.ID_GMAIL, ConnectorDirectStore.ID_OUTLOOK ->
+                                        ConnectorDirectStore.getMailConfig(context, spec.id)?.email.orEmpty()
+                                    else -> ""
+                                }
                                 workspaceInput = ""
                                 oauthStatusText = null
                                 showFallbackTokenField = false
@@ -628,8 +677,11 @@ fun ConnectorsScreen(
     activeSpec?.let { spec ->
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val existing = serverMap[spec.id]
-        val isConnected = existing != null
-        val isEnabled = existing?.enabled == true
+        val isDirectConnected = remember(directRefreshTick, spec.id) {
+            ConnectorDirectStore.isConnected(context, spec.id)
+        }
+        val isConnected = existing != null || isDirectConnected
+        val isEnabled = existing?.enabled == true || isDirectConnected
 
         ModalBottomSheet(
             onDismissRequest = {
@@ -737,8 +789,20 @@ fun ConnectorsScreen(
                     }
                 }
 
-                if (!isConnected && (spec.authMode == ConnectorAuthMode.TOKEN || showFallbackTokenField)) {
+                if (!isConnected && (spec.authMode == ConnectorAuthMode.TOKEN || spec.authMode == ConnectorAuthMode.CREDENTIAL || showFallbackTokenField)) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (spec.authMode == ConnectorAuthMode.CREDENTIAL) {
+                            DialogTextField(
+                                value = accountInput,
+                                onValueChange = { accountInput = it },
+                                placeholder = if (spec.id == ConnectorDirectStore.ID_DINGTALK) {
+                                    "https://oapi.dingtalk.com/robot/send?access_token=..."
+                                } else {
+                                    "邮箱地址（如 name@gmail.com）"
+                                },
+                                singleLine = true,
+                            )
+                        }
                         if (spec.bailianWorkspaceSupported) {
                             DialogTextField(
                                 value = workspaceInput,
@@ -769,6 +833,8 @@ fun ConnectorsScreen(
                             .clickable {
                                 mcpRepository.delete(spec.id)
                                 oauthController.purge(spec.id)
+                                ConnectorDirectStore.disconnect(context, spec.id)
+                                directRefreshTick++
                                 Toast.makeText(context, "已断开 ${spec.name}", Toast.LENGTH_SHORT).show()
                                 activeSpec = null
                             },
@@ -795,6 +861,27 @@ fun ConnectorsScreen(
                                     spec.authMode == ConnectorAuthMode.DIRECT -> {
                                         connectDirect(spec)
                                         activeSpec = null
+                                    }
+                                    spec.authMode == ConnectorAuthMode.CREDENTIAL -> {
+                                        if (spec.id == ConnectorDirectStore.ID_DINGTALK) {
+                                            if (accountInput.isBlank()) {
+                                                Toast.makeText(context, "请填写钉钉机器人 Webhook 地址", Toast.LENGTH_SHORT).show()
+                                            } else {
+                                                ConnectorDirectStore.saveDingTalk(context, accountInput, tokenInput)
+                                                directRefreshTick++
+                                                Toast.makeText(context, "已连接钉钉机器人", Toast.LENGTH_SHORT).show()
+                                                activeSpec = null
+                                            }
+                                        } else {
+                                            if (accountInput.isBlank() || tokenInput.isBlank()) {
+                                                Toast.makeText(context, "请填写邮箱地址与授权密码", Toast.LENGTH_SHORT).show()
+                                            } else {
+                                                ConnectorDirectStore.saveMail(context, spec.id, accountInput, tokenInput)
+                                                directRefreshTick++
+                                                Toast.makeText(context, "已连接 ${spec.name}", Toast.LENGTH_SHORT).show()
+                                                activeSpec = null
+                                            }
+                                        }
                                     }
                                     else ->
                                         connectWithToken(spec, tokenInput, workspaceInput)

@@ -14324,6 +14324,8 @@ class ChatViewModel(
                 com.openminis.app.tools.KnowledgeTools.executeKbUpsertNote(context, argsJson)
             com.openminis.app.tools.KnowledgeTools.TOOL_KB_MANAGE ->
                 com.openminis.app.tools.KnowledgeTools.executeKbManage(context, argsJson, activeSessionId)
+            com.openminis.app.tools.ConnectorTools.TOOL_CONNECTOR_ACTION ->
+                com.openminis.app.tools.ConnectorTools.execute(context, argsJson)
             // [T-port-user-ask] Card in the chat, then wait for the user.
             // [T-user-ask-exposure-guard] A run that does not offer the tool (the
             // setting is off, a helper / sub agent, a scheduled or other headless

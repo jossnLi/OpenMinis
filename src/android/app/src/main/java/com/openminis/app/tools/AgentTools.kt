@@ -74,6 +74,9 @@ object AgentTools {
             add(KnowledgeTools.kbReadAroundDefinition())
             if (!isHelper) add(KnowledgeTools.kbManageDefinition())
         }
+        if (!isHelper) {
+            add(ConnectorTools.definition())
+        }
     }
 
     /**

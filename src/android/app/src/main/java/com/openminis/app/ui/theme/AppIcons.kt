@@ -838,6 +838,62 @@ object AppIcons {
         }.build()
     }
 
+    val BrandGmail: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "BrandGmail",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            // Google Gmail 官方四色 M 信封
+            addPath(addPathNodes("M2 6.8V18a2 2 0 0 0 2 2h2.5v-8.4L2 8.1Z"), fill = SolidColor(Color(0xFF4285F4)))
+            addPath(addPathNodes("M17.5 11.6V20H20a2 2 0 0 0 2-2V8.1l-4.5 3.5Z"), fill = SolidColor(Color(0xFF34A853)))
+            addPath(addPathNodes("M17.5 6.3v5.3L22 8.1V6.8a2.3 2.3 0 0 0-3.7-1.8l-.8.6Z"), fill = SolidColor(Color(0xFFFBBC05)))
+            addPath(addPathNodes("M6.5 11.6V6.3L12 10.6l5.5-4.3v5.3L12 15.9l-5.5-4.3Z"), fill = SolidColor(Color(0xFFEA4335)))
+            addPath(addPathNodes("M2 6.8v1.3l4.5 3.5V6.3l-.8-.6A2.3 2.3 0 0 0 2 6.8Z"), fill = SolidColor(Color(0xFFC5221F)))
+        }.build()
+    }
+
+    val BrandOutlook: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "BrandOutlook",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            // Microsoft Outlook 蓝信封与 O 徽章
+            addPath(addPathNodes("M10 4h11a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H10V4Z"), fill = SolidColor(Color(0xFF0078D4)))
+            addPath(addPathNodes("M10 9l6 4 6-4v2l-6 4-6-4V9Z"), fill = SolidColor(Color(0xFF50E6FF)))
+            addPath(addPathNodes("M2 6.5A1.5 1.5 0 0 1 3.5 5h9A1.5 1.5 0 0 1 14 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 17.5v-11Z"), fill = SolidColor(Color(0xFF0364B8)))
+            addPath(
+                addPathNodes("M8 8.7a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6Zm0 1.6a1.7 1.7 0 1 1 0 3.4 1.7 1.7 0 0 1 0-3.4Z"),
+                fill = SolidColor(Color.White),
+                pathFillType = PathFillType.EvenOdd,
+            )
+        }.build()
+    }
+
+    val BrandDingTalk: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "BrandDingTalk",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            addPath(
+                addPathNodes("M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z"),
+                fill = SolidColor(Color(0xFF0089FF)),
+            )
+            addPath(
+                addPathNodes("M17.2 8.2c-2.6 1.1-5.8 1.9-8.8 2.1l1.2 1.8 3.6-.8-2.3 2.5 2.4.3-1.2 4.1 5.3-5.8-2.4-.3 2.2-3.9Z"),
+                fill = SolidColor(Color.White),
+            )
+        }.build()
+    }
+
     // ─── Session-category glyphs (wider 32-scenario picker) ─────────────────
     // Added so the Edit Session sheet can offer the full scenario list from the
     // approved mock. Same 24 grid / 2.4 stroke as everything else.
