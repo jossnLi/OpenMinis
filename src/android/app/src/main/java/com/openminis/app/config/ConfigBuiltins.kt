@@ -61,6 +61,7 @@ internal object ConfigBuiltins {
         registerDefaults(r, providerRepo)
         registerSoul(r, context)
         registerMemory(r, context)
+        registerKnowledgeBase(r, context)
         registerNetwork(r, context, envVarRepo)
         registerAgentTools(r, context)
         registerSpeech(r, context)
@@ -173,6 +174,44 @@ internal object ConfigBuiltins {
         )
     }
 
+    private fun registerKnowledgeBase(r: ConfigRegistry, context: Context) {
+        val kbPrefs = context.getSharedPreferences("openminis_kb_settings", Context.MODE_PRIVATE)
+        r.register(
+            PrefsBoolField(
+                path = "knowledgeBase.autoInject",
+                displayName = "Knowledge base auto-recall injection",
+                description = "When enabled and a chat session has bound knowledge bases, automatically search top-3 relevant chunks and inject them into the system prompt.",
+                prefs = kbPrefs,
+                key = "auto_inject_enabled",
+                defaultValue = true,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkSize",
+                displayName = "Default chunk size (chars)",
+                description = "Default character window size when splitting newly imported knowledge base documents (200-2000, default 500).",
+                prefs = kbPrefs,
+                key = "default_chunk_size",
+                defaultValue = 500,
+                minValue = 200,
+                maxValue = 2000,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkOverlap",
+                displayName = "Default chunk overlap (chars)",
+                description = "Default overlapping character length between adjacent chunks to preserve boundary context (0-400, default 80).",
+                prefs = kbPrefs,
+                key = "default_chunk_overlap",
+                defaultValue = 80,
+                minValue = 0,
+                maxValue = 400,
+            )
+        )
+    }
+
     /**
      * `speech.volume` - the read-aloud volume slider. Written through
      * VoiceOutputState so a reply being read follows the change at once, as
@@ -209,6 +248,44 @@ internal object ConfigBuiltins {
         )
     }
 
+    private fun registerKnowledgeBase(r: ConfigRegistry, context: Context) {
+        val kbPrefs = context.getSharedPreferences("openminis_kb_settings", Context.MODE_PRIVATE)
+        r.register(
+            PrefsBoolField(
+                path = "knowledgeBase.autoInject",
+                displayName = "Knowledge base auto-recall injection",
+                description = "When enabled and a chat session has bound knowledge bases, automatically search top-3 relevant chunks and inject them into the system prompt.",
+                prefs = kbPrefs,
+                key = "auto_inject_enabled",
+                defaultValue = true,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkSize",
+                displayName = "Default chunk size (chars)",
+                description = "Default character window size when splitting newly imported knowledge base documents (200-2000, default 500).",
+                prefs = kbPrefs,
+                key = "default_chunk_size",
+                defaultValue = 500,
+                minValue = 200,
+                maxValue = 2000,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkOverlap",
+                displayName = "Default chunk overlap (chars)",
+                description = "Default overlapping character length between adjacent chunks to preserve boundary context (0-400, default 80).",
+                prefs = kbPrefs,
+                key = "default_chunk_overlap",
+                defaultValue = 80,
+                minValue = 0,
+                maxValue = 400,
+            )
+        )
+    }
+
     /** `scheduled.showHomeBadge` - the switch in the Scheduled Tasks screen's menu. */
     private fun registerScheduled(r: ConfigRegistry, context: Context) {
         val store = com.openminis.app.scheduled.ScheduledTaskStore(context.applicationContext)
@@ -226,6 +303,44 @@ internal object ConfigBuiltins {
                     val b = (v as? ConfigValue.Bool)?.value ?: throw ConfigError.TypeMismatch("bool")
                     store.setShowHomeBadge(b)
                 },
+            )
+        )
+    }
+
+    private fun registerKnowledgeBase(r: ConfigRegistry, context: Context) {
+        val kbPrefs = context.getSharedPreferences("openminis_kb_settings", Context.MODE_PRIVATE)
+        r.register(
+            PrefsBoolField(
+                path = "knowledgeBase.autoInject",
+                displayName = "Knowledge base auto-recall injection",
+                description = "When enabled and a chat session has bound knowledge bases, automatically search top-3 relevant chunks and inject them into the system prompt.",
+                prefs = kbPrefs,
+                key = "auto_inject_enabled",
+                defaultValue = true,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkSize",
+                displayName = "Default chunk size (chars)",
+                description = "Default character window size when splitting newly imported knowledge base documents (200-2000, default 500).",
+                prefs = kbPrefs,
+                key = "default_chunk_size",
+                defaultValue = 500,
+                minValue = 200,
+                maxValue = 2000,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkOverlap",
+                displayName = "Default chunk overlap (chars)",
+                description = "Default overlapping character length between adjacent chunks to preserve boundary context (0-400, default 80).",
+                prefs = kbPrefs,
+                key = "default_chunk_overlap",
+                defaultValue = 80,
+                minValue = 0,
+                maxValue = 400,
             )
         )
     }
@@ -292,6 +407,44 @@ internal object ConfigBuiltins {
         )
     }
 
+    private fun registerKnowledgeBase(r: ConfigRegistry, context: Context) {
+        val kbPrefs = context.getSharedPreferences("openminis_kb_settings", Context.MODE_PRIVATE)
+        r.register(
+            PrefsBoolField(
+                path = "knowledgeBase.autoInject",
+                displayName = "Knowledge base auto-recall injection",
+                description = "When enabled and a chat session has bound knowledge bases, automatically search top-3 relevant chunks and inject them into the system prompt.",
+                prefs = kbPrefs,
+                key = "auto_inject_enabled",
+                defaultValue = true,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkSize",
+                displayName = "Default chunk size (chars)",
+                description = "Default character window size when splitting newly imported knowledge base documents (200-2000, default 500).",
+                prefs = kbPrefs,
+                key = "default_chunk_size",
+                defaultValue = 500,
+                minValue = 200,
+                maxValue = 2000,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkOverlap",
+                displayName = "Default chunk overlap (chars)",
+                description = "Default overlapping character length between adjacent chunks to preserve boundary context (0-400, default 80).",
+                prefs = kbPrefs,
+                key = "default_chunk_overlap",
+                defaultValue = 80,
+                minValue = 0,
+                maxValue = 400,
+            )
+        )
+    }
+
     /** `files.showHidden` - the file browser's "Show Hidden Files" menu item; same path as iOS. */
     private fun registerFiles(r: ConfigRegistry, context: Context) {
         val vm = com.openminis.app.ui.sandbox.FileBrowserViewModel
@@ -303,6 +456,44 @@ internal object ConfigBuiltins {
                 prefs = context.getSharedPreferences(vm.PREFS_NAME, Context.MODE_PRIVATE),
                 key = vm.PREF_KEY_SHOW_HIDDEN,
                 defaultValue = false,
+            )
+        )
+    }
+
+    private fun registerKnowledgeBase(r: ConfigRegistry, context: Context) {
+        val kbPrefs = context.getSharedPreferences("openminis_kb_settings", Context.MODE_PRIVATE)
+        r.register(
+            PrefsBoolField(
+                path = "knowledgeBase.autoInject",
+                displayName = "Knowledge base auto-recall injection",
+                description = "When enabled and a chat session has bound knowledge bases, automatically search top-3 relevant chunks and inject them into the system prompt.",
+                prefs = kbPrefs,
+                key = "auto_inject_enabled",
+                defaultValue = true,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkSize",
+                displayName = "Default chunk size (chars)",
+                description = "Default character window size when splitting newly imported knowledge base documents (200-2000, default 500).",
+                prefs = kbPrefs,
+                key = "default_chunk_size",
+                defaultValue = 500,
+                minValue = 200,
+                maxValue = 2000,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkOverlap",
+                displayName = "Default chunk overlap (chars)",
+                description = "Default overlapping character length between adjacent chunks to preserve boundary context (0-400, default 80).",
+                prefs = kbPrefs,
+                key = "default_chunk_overlap",
+                defaultValue = 80,
+                minValue = 0,
+                maxValue = 400,
             )
         )
     }
@@ -325,6 +516,44 @@ internal object ConfigBuiltins {
                     val s = (v as? ConfigValue.Str)?.value ?: throw ConfigError.TypeMismatch("string")
                     identity.setCustomName(app, s)
                 },
+            )
+        )
+    }
+
+    private fun registerKnowledgeBase(r: ConfigRegistry, context: Context) {
+        val kbPrefs = context.getSharedPreferences("openminis_kb_settings", Context.MODE_PRIVATE)
+        r.register(
+            PrefsBoolField(
+                path = "knowledgeBase.autoInject",
+                displayName = "Knowledge base auto-recall injection",
+                description = "When enabled and a chat session has bound knowledge bases, automatically search top-3 relevant chunks and inject them into the system prompt.",
+                prefs = kbPrefs,
+                key = "auto_inject_enabled",
+                defaultValue = true,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkSize",
+                displayName = "Default chunk size (chars)",
+                description = "Default character window size when splitting newly imported knowledge base documents (200-2000, default 500).",
+                prefs = kbPrefs,
+                key = "default_chunk_size",
+                defaultValue = 500,
+                minValue = 200,
+                maxValue = 2000,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkOverlap",
+                displayName = "Default chunk overlap (chars)",
+                description = "Default overlapping character length between adjacent chunks to preserve boundary context (0-400, default 80).",
+                prefs = kbPrefs,
+                key = "default_chunk_overlap",
+                defaultValue = 80,
+                minValue = 0,
+                maxValue = 400,
             )
         )
     }
@@ -357,6 +586,44 @@ internal object ConfigBuiltins {
         )
     }
 
+    private fun registerKnowledgeBase(r: ConfigRegistry, context: Context) {
+        val kbPrefs = context.getSharedPreferences("openminis_kb_settings", Context.MODE_PRIVATE)
+        r.register(
+            PrefsBoolField(
+                path = "knowledgeBase.autoInject",
+                displayName = "Knowledge base auto-recall injection",
+                description = "When enabled and a chat session has bound knowledge bases, automatically search top-3 relevant chunks and inject them into the system prompt.",
+                prefs = kbPrefs,
+                key = "auto_inject_enabled",
+                defaultValue = true,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkSize",
+                displayName = "Default chunk size (chars)",
+                description = "Default character window size when splitting newly imported knowledge base documents (200-2000, default 500).",
+                prefs = kbPrefs,
+                key = "default_chunk_size",
+                defaultValue = 500,
+                minValue = 200,
+                maxValue = 2000,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkOverlap",
+                displayName = "Default chunk overlap (chars)",
+                description = "Default overlapping character length between adjacent chunks to preserve boundary context (0-400, default 80).",
+                prefs = kbPrefs,
+                key = "default_chunk_overlap",
+                defaultValue = 80,
+                minValue = 0,
+                maxValue = 400,
+            )
+        )
+    }
+
     // -- Master switch surface (read-only via the registry; UI toggles it) --
 
     private fun registerSelfMeta(r: ConfigRegistry) {
@@ -376,6 +643,44 @@ internal object ConfigBuiltins {
                         "Master switch — toggle via Settings → Permissions only"
                     )
                 },
+            )
+        )
+    }
+
+    private fun registerKnowledgeBase(r: ConfigRegistry, context: Context) {
+        val kbPrefs = context.getSharedPreferences("openminis_kb_settings", Context.MODE_PRIVATE)
+        r.register(
+            PrefsBoolField(
+                path = "knowledgeBase.autoInject",
+                displayName = "Knowledge base auto-recall injection",
+                description = "When enabled and a chat session has bound knowledge bases, automatically search top-3 relevant chunks and inject them into the system prompt.",
+                prefs = kbPrefs,
+                key = "auto_inject_enabled",
+                defaultValue = true,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkSize",
+                displayName = "Default chunk size (chars)",
+                description = "Default character window size when splitting newly imported knowledge base documents (200-2000, default 500).",
+                prefs = kbPrefs,
+                key = "default_chunk_size",
+                defaultValue = 500,
+                minValue = 200,
+                maxValue = 2000,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkOverlap",
+                displayName = "Default chunk overlap (chars)",
+                description = "Default overlapping character length between adjacent chunks to preserve boundary context (0-400, default 80).",
+                prefs = kbPrefs,
+                key = "default_chunk_overlap",
+                defaultValue = 80,
+                minValue = 0,
+                maxValue = 400,
             )
         )
     }
@@ -738,6 +1043,16 @@ internal object ConfigBuiltins {
                 defaultValue = com.openminis.app.tools.AgentToolSwitch.AGENTS.defaultValue,
             )
         )
+        r.register(
+            PrefsBoolField(
+                path = "chat.tools.knowledgeBase",
+                displayName = "Knowledge Base (RAG) tools",
+                description = "Whether the assistant is offered kb_list, kb_search, kb_read_around, and kb_manage to search and manage local knowledge bases.",
+                prefs = toolPrefs,
+                key = com.openminis.app.tools.AgentToolSwitch.KNOWLEDGE_BASE.key,
+                defaultValue = com.openminis.app.tools.AgentToolSwitch.KNOWLEDGE_BASE.defaultValue,
+            )
+        )
         // [T-port-fold-tools] Settings → Appearance → Tool Calls
         // (`chat.foldTools`, iOS userDefaults chat.foldConsecutiveTools).
         // [PAR-261022-05] On by default on every platform.
@@ -848,6 +1163,44 @@ internal object ConfigBuiltins {
         )
     }
 
+    private fun registerKnowledgeBase(r: ConfigRegistry, context: Context) {
+        val kbPrefs = context.getSharedPreferences("openminis_kb_settings", Context.MODE_PRIVATE)
+        r.register(
+            PrefsBoolField(
+                path = "knowledgeBase.autoInject",
+                displayName = "Knowledge base auto-recall injection",
+                description = "When enabled and a chat session has bound knowledge bases, automatically search top-3 relevant chunks and inject them into the system prompt.",
+                prefs = kbPrefs,
+                key = "auto_inject_enabled",
+                defaultValue = true,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkSize",
+                displayName = "Default chunk size (chars)",
+                description = "Default character window size when splitting newly imported knowledge base documents (200-2000, default 500).",
+                prefs = kbPrefs,
+                key = "default_chunk_size",
+                defaultValue = 500,
+                minValue = 200,
+                maxValue = 2000,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkOverlap",
+                displayName = "Default chunk overlap (chars)",
+                description = "Default overlapping character length between adjacent chunks to preserve boundary context (0-400, default 80).",
+                prefs = kbPrefs,
+                key = "default_chunk_overlap",
+                defaultValue = 80,
+                minValue = 0,
+                maxValue = 400,
+            )
+        )
+    }
+
     // -- Background --
 
     private fun registerBackground(r: ConfigRegistry, context: Context) {
@@ -937,6 +1290,44 @@ internal object ConfigBuiltins {
         )
     }
 
+    private fun registerKnowledgeBase(r: ConfigRegistry, context: Context) {
+        val kbPrefs = context.getSharedPreferences("openminis_kb_settings", Context.MODE_PRIVATE)
+        r.register(
+            PrefsBoolField(
+                path = "knowledgeBase.autoInject",
+                displayName = "Knowledge base auto-recall injection",
+                description = "When enabled and a chat session has bound knowledge bases, automatically search top-3 relevant chunks and inject them into the system prompt.",
+                prefs = kbPrefs,
+                key = "auto_inject_enabled",
+                defaultValue = true,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkSize",
+                displayName = "Default chunk size (chars)",
+                description = "Default character window size when splitting newly imported knowledge base documents (200-2000, default 500).",
+                prefs = kbPrefs,
+                key = "default_chunk_size",
+                defaultValue = 500,
+                minValue = 200,
+                maxValue = 2000,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkOverlap",
+                displayName = "Default chunk overlap (chars)",
+                description = "Default overlapping character length between adjacent chunks to preserve boundary context (0-400, default 80).",
+                prefs = kbPrefs,
+                key = "default_chunk_overlap",
+                defaultValue = 80,
+                minValue = 0,
+                maxValue = 400,
+            )
+        )
+    }
+
     // -- Logs --
 
     private fun registerLogs(r: ConfigRegistry, context: Context) {
@@ -963,6 +1354,44 @@ internal object ConfigBuiltins {
                         ?: throw ConfigError.TypeMismatch("bool")
                     com.openminis.app.logging.AppLogger.setEnabled(context, b)
                 },
+            )
+        )
+    }
+
+    private fun registerKnowledgeBase(r: ConfigRegistry, context: Context) {
+        val kbPrefs = context.getSharedPreferences("openminis_kb_settings", Context.MODE_PRIVATE)
+        r.register(
+            PrefsBoolField(
+                path = "knowledgeBase.autoInject",
+                displayName = "Knowledge base auto-recall injection",
+                description = "When enabled and a chat session has bound knowledge bases, automatically search top-3 relevant chunks and inject them into the system prompt.",
+                prefs = kbPrefs,
+                key = "auto_inject_enabled",
+                defaultValue = true,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkSize",
+                displayName = "Default chunk size (chars)",
+                description = "Default character window size when splitting newly imported knowledge base documents (200-2000, default 500).",
+                prefs = kbPrefs,
+                key = "default_chunk_size",
+                defaultValue = 500,
+                minValue = 200,
+                maxValue = 2000,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkOverlap",
+                displayName = "Default chunk overlap (chars)",
+                description = "Default overlapping character length between adjacent chunks to preserve boundary context (0-400, default 80).",
+                prefs = kbPrefs,
+                key = "default_chunk_overlap",
+                defaultValue = 80,
+                minValue = 0,
+                maxValue = 400,
             )
         )
     }
@@ -1164,6 +1593,44 @@ internal object ConfigBuiltins {
         )
     }
 
+    private fun registerKnowledgeBase(r: ConfigRegistry, context: Context) {
+        val kbPrefs = context.getSharedPreferences("openminis_kb_settings", Context.MODE_PRIVATE)
+        r.register(
+            PrefsBoolField(
+                path = "knowledgeBase.autoInject",
+                displayName = "Knowledge base auto-recall injection",
+                description = "When enabled and a chat session has bound knowledge bases, automatically search top-3 relevant chunks and inject them into the system prompt.",
+                prefs = kbPrefs,
+                key = "auto_inject_enabled",
+                defaultValue = true,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkSize",
+                displayName = "Default chunk size (chars)",
+                description = "Default character window size when splitting newly imported knowledge base documents (200-2000, default 500).",
+                prefs = kbPrefs,
+                key = "default_chunk_size",
+                defaultValue = 500,
+                minValue = 200,
+                maxValue = 2000,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkOverlap",
+                displayName = "Default chunk overlap (chars)",
+                description = "Default overlapping character length between adjacent chunks to preserve boundary context (0-400, default 80).",
+                prefs = kbPrefs,
+                key = "default_chunk_overlap",
+                defaultValue = 80,
+                minValue = 0,
+                maxValue = 400,
+            )
+        )
+    }
+
     // -- Defaults — agent loop entries / groups, default primary/sub group --
 
     private fun registerDefaults(r: ConfigRegistry, repo: ProviderRepository) {
@@ -1288,6 +1755,44 @@ internal object ConfigBuiltins {
                     }
                     repo.setAgentLoopGroupIds(cleanIds)
                 },
+            )
+        )
+    }
+
+    private fun registerKnowledgeBase(r: ConfigRegistry, context: Context) {
+        val kbPrefs = context.getSharedPreferences("openminis_kb_settings", Context.MODE_PRIVATE)
+        r.register(
+            PrefsBoolField(
+                path = "knowledgeBase.autoInject",
+                displayName = "Knowledge base auto-recall injection",
+                description = "When enabled and a chat session has bound knowledge bases, automatically search top-3 relevant chunks and inject them into the system prompt.",
+                prefs = kbPrefs,
+                key = "auto_inject_enabled",
+                defaultValue = true,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkSize",
+                displayName = "Default chunk size (chars)",
+                description = "Default character window size when splitting newly imported knowledge base documents (200-2000, default 500).",
+                prefs = kbPrefs,
+                key = "default_chunk_size",
+                defaultValue = 500,
+                minValue = 200,
+                maxValue = 2000,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkOverlap",
+                displayName = "Default chunk overlap (chars)",
+                description = "Default overlapping character length between adjacent chunks to preserve boundary context (0-400, default 80).",
+                prefs = kbPrefs,
+                key = "default_chunk_overlap",
+                defaultValue = 80,
+                minValue = 0,
+                maxValue = 400,
             )
         )
     }
@@ -1604,6 +2109,44 @@ internal object ConfigBuiltins {
                     val cur = loadCurrent()
                     saveCurrent(cur.copy(body = raw))
                 },
+            )
+        )
+    }
+
+    private fun registerKnowledgeBase(r: ConfigRegistry, context: Context) {
+        val kbPrefs = context.getSharedPreferences("openminis_kb_settings", Context.MODE_PRIVATE)
+        r.register(
+            PrefsBoolField(
+                path = "knowledgeBase.autoInject",
+                displayName = "Knowledge base auto-recall injection",
+                description = "When enabled and a chat session has bound knowledge bases, automatically search top-3 relevant chunks and inject them into the system prompt.",
+                prefs = kbPrefs,
+                key = "auto_inject_enabled",
+                defaultValue = true,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkSize",
+                displayName = "Default chunk size (chars)",
+                description = "Default character window size when splitting newly imported knowledge base documents (200-2000, default 500).",
+                prefs = kbPrefs,
+                key = "default_chunk_size",
+                defaultValue = 500,
+                minValue = 200,
+                maxValue = 2000,
+            )
+        )
+        r.register(
+            PrefsIntField(
+                path = "knowledgeBase.chunkOverlap",
+                displayName = "Default chunk overlap (chars)",
+                description = "Default overlapping character length between adjacent chunks to preserve boundary context (0-400, default 80).",
+                prefs = kbPrefs,
+                key = "default_chunk_overlap",
+                defaultValue = 80,
+                minValue = 0,
+                maxValue = 400,
             )
         )
     }
