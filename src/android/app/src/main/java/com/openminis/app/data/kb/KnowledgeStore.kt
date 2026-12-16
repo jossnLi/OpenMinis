@@ -343,6 +343,95 @@ class KnowledgeStore(context: Context) :
     }
 
     @Synchronized
+    fun getDocument(docId: String): KnowledgeDocument? {
+        readableDatabase.rawQuery(
+            """
+            SELECT id, kb_id, title, folder_path, source_uri, file_ext, file_size,
+                   content_hash, chunk_count, status, created_at, updated_at
+            FROM kb_documents
+            WHERE id = ?
+            LIMIT 1
+            """.trimIndent(),
+            arrayOf(docId),
+        ).use { cursor ->
+            if (cursor.moveToFirst()) {
+                return KnowledgeDocument(
+                    id = cursor.getString(0),
+                    kbId = cursor.getString(1),
+                    title = cursor.getString(2),
+                    folderPath = cursor.getString(3),
+                    sourceUri = cursor.getString(4),
+                    fileExt = cursor.getString(5),
+                    fileSize = cursor.getLong(6),
+                    contentHash = cursor.getString(7),
+                    chunkCount = cursor.getInt(8),
+                    status = cursor.getString(9),
+                    createdAt = cursor.getLong(10),
+                    updatedAt = cursor.getLong(11),
+                )
+            }
+        }
+        return null
+    }
+
+    @Synchronized
+    fun updateDocumentMeta(
+        docId: String,
+        title: String? = null,
+        folderPath: String? = null,
+    ): KnowledgeDocument? {
+        val existing = getDocument(docId) ?: return null
+        val newTitle = title?.trim()?.takeIf { it.isNotEmpty() } ?: existing.title
+        val newFolder = folderPath?.let { normalizeFolderPath(it) } ?: existing.folderPath
+        val now = System.currentTimeMillis()
+
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val docCv = ContentValues().apply {
+                put("title", newTitle)
+                put("folder_path", newFolder)
+                put("updated_at", now)
+            }
+            db.update("kb_documents", docCv, "id = ?", arrayOf(docId))
+
+            val chunkCv = ContentValues().apply {
+                put("doc_title", newTitle)
+                put("folder_path", newFolder)
+            }
+            db.update("kb_chunks", chunkCv, "doc_id = ?", arrayOf(docId))
+
+            val kbCv = ContentValues().apply { put("updated_at", now) }
+            db.update("knowledge_bases", kbCv, "id = ?", arrayOf(existing.kbId))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return getDocument(docId)
+    }
+
+    @Synchronized
+    fun getDocumentFullText(docId: String): String {
+        val chunks = getDocumentChunks(docId, offset = 0, limit = Int.MAX_VALUE)
+        if (chunks.isEmpty()) return ""
+        val sb = StringBuilder()
+        var prevLabel: String? = null
+        for (chunk in chunks) {
+            if (chunk.locationLabel.isNotBlank() && chunk.locationLabel != prevLabel &&
+                !chunk.content.trimStart().startsWith("#")
+            ) {
+                if (sb.isNotEmpty()) sb.append("\n\n")
+                sb.append("## ").append(chunk.locationLabel).append('\n')
+            } else if (sb.isNotEmpty()) {
+                sb.append('\n')
+            }
+            sb.append(chunk.content)
+            prevLabel = chunk.locationLabel
+        }
+        return sb.toString().trim()
+    }
+
+    @Synchronized
     fun upsertDocumentWithChunks(
         kbId: String,
         title: String,

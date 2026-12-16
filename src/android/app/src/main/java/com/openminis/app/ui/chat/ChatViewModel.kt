@@ -14322,6 +14322,8 @@ class ChatViewModel(
                 com.openminis.app.tools.KnowledgeTools.executeKbReadAround(context, argsJson)
             com.openminis.app.tools.KnowledgeTools.TOOL_KB_UPSERT_NOTE ->
                 com.openminis.app.tools.KnowledgeTools.executeKbUpsertNote(context, argsJson)
+            com.openminis.app.tools.KnowledgeTools.TOOL_KB_MANAGE ->
+                com.openminis.app.tools.KnowledgeTools.executeKbManage(context, argsJson)
             // [T-port-user-ask] Card in the chat, then wait for the user.
             // [T-user-ask-exposure-guard] A run that does not offer the tool (the
             // setting is off, a helper / sub agent, a scheduled or other headless
@@ -16666,6 +16668,8 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
                             }
                         }
                     }
+                } else {
+                    append("\n\nKnowledge Base (RAG): Use `kb_list` / `kb_search` / `kb_manage` when the user asks to view, create, edit, sync, or delete local knowledge bases and documents (always ask user confirmation before delete_kb / delete_doc).")
                 }
             }
         }

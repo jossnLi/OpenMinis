@@ -165,6 +165,172 @@ object KnowledgeIngestion {
     }
 
     /**
+     * 同步版本：扫描并增量同步本地挂载目录中的受支持文档（供工具同步执行）。
+     */
+    fun syncMountFolderBlocking(
+        store: KnowledgeStore,
+        kbId: String,
+        rootDir: File,
+    ): ImportResult {
+        val kb = store.getKnowledgeBase(kbId) ?: return ImportResult(0, 0, listOf("知识库不存在"))
+        if (!rootDir.exists() || !rootDir.isDirectory) {
+            return ImportResult(0, 0, listOf("目录不存在或不可访问: ${rootDir.absolutePath}"))
+        }
+
+        val existingDocs = store.listDocuments(kbId).associateBy { "${it.folderPath}/${it.title}" }
+        val seenKeys = HashSet<String>()
+        var imported = 0
+        var skipped = 0
+        val failed = mutableListOf<String>()
+
+        rootDir.walkTopDown()
+            .filter { it.isFile && !it.name.startsWith(".") }
+            .forEach { file ->
+                val ext = file.extension.lowercase()
+                if (ext !in SUPPORTED_ALL_EXTS) return@forEach
+
+                val relParent = file.parentFile?.relativeToOrNull(rootDir)?.invariantSeparatorsPath ?: ""
+                val folderPath = if (relParent.isEmpty()) "/" else "/$relParent"
+                val key = "$folderPath/${file.name}"
+                seenKeys.add(key)
+
+                try {
+                    val bytes = file.readBytes()
+                    if (bytes.isEmpty()) {
+                        skipped++
+                        return@forEach
+                    }
+                    val hash = sha256(bytes)
+                    val existing = existingDocs[key]
+                    if (existing != null && existing.contentHash == hash) {
+                        skipped++
+                        return@forEach
+                    }
+                    val sections = extractSections(ext, bytes)
+                    if (sections.isEmpty()) {
+                        failed.add("${file.name}（未提取到文本）")
+                        return@forEach
+                    }
+                    val chunks = chunkSections(sections, kb.chunkSize, kb.chunkOverlap)
+                    if (chunks.isEmpty()) {
+                        skipped++
+                        return@forEach
+                    }
+                    store.upsertDocumentWithChunks(
+                        kbId = kbId,
+                        title = file.name,
+                        folderPath = folderPath,
+                        sourceUri = file.absolutePath,
+                        fileExt = ext,
+                        fileSize = file.length(),
+                        contentHash = hash,
+                        chunks = chunks,
+                    )
+                    imported++
+                } catch (e: Exception) {
+                    failed.add("${file.name}（${e.message ?: "读取失败"}）")
+                }
+            }
+
+        for ((key, doc) in existingDocs) {
+            if (key !in seenKeys && doc.sourceUri.startsWith(rootDir.absolutePath)) {
+                store.deleteDocument(doc.id)
+            }
+        }
+        store.updateKnowledgeBase(kbId = kbId, lastSyncedAt = System.currentTimeMillis())
+        return ImportResult(imported, skipped, failed)
+    }
+
+    /**
+     * 从本地文件路径导入单份文档到指定知识库。
+     */
+    fun importLocalFile(
+        store: KnowledgeStore,
+        kbId: String,
+        file: File,
+        folderPath: String = "/",
+    ): KnowledgeDocument {
+        val kb = store.getKnowledgeBase(kbId) ?: throw IllegalArgumentException("知识库不存在: $kbId")
+        require(file.exists() && file.isFile) { "文件不存在或不是常规文件: ${file.absolutePath}" }
+        val ext = file.extension.lowercase().ifBlank { "txt" }
+        require(ext in SUPPORTED_ALL_EXTS) { "不支持的文件格式: .$ext" }
+        val bytes = file.readBytes()
+        require(bytes.isNotEmpty()) { "文件内容为空: ${file.name}" }
+        val sections = extractSections(ext, bytes)
+        require(sections.isNotEmpty()) { "未能从 ${file.name} 提取到有效文本" }
+        val chunks = chunkSections(sections, kb.chunkSize, kb.chunkOverlap)
+        require(chunks.isNotEmpty()) { "切块结果为空: ${file.name}" }
+        return store.upsertDocumentWithChunks(
+            kbId = kbId,
+            title = file.name,
+            folderPath = folderPath,
+            sourceUri = file.absolutePath,
+            fileExt = ext,
+            fileSize = file.length(),
+            contentHash = sha256(bytes),
+            chunks = chunks,
+        )
+    }
+
+    /**
+     * 局部编辑或追加已有文档内容，并按当前知识库切块策略自动重建索引。
+     * mode: "replace" | "append" | "overwrite"
+     */
+    fun editDocumentContent(
+        store: KnowledgeStore,
+        docId: String,
+        mode: String,
+        oldText: String? = null,
+        newText: String = "",
+        newTitle: String? = null,
+        newFolderPath: String? = null,
+    ): KnowledgeDocument {
+        val doc = store.getDocument(docId) ?: throw IllegalArgumentException("文档不存在: $docId")
+        val kb = store.getKnowledgeBase(doc.kbId) ?: throw IllegalArgumentException("所属知识库不存在")
+
+        val updatedMeta = if (newTitle != null || newFolderPath != null) {
+            store.updateDocumentMeta(docId, title = newTitle, folderPath = newFolderPath) ?: doc
+        } else {
+            doc
+        }
+
+        if (mode == "meta_only") return updatedMeta
+
+        val currentText = store.getDocumentFullText(docId)
+        val finalContent = when (mode.lowercase()) {
+            "replace" -> {
+                val target = oldText.orEmpty()
+                require(target.isNotEmpty()) { "replace 模式必须提供 old_text" }
+                require(currentText.contains(target)) { "文档中未找到要替换的 old_text" }
+                currentText.replace(target, newText)
+            }
+            "append" -> {
+                if (currentText.isBlank()) newText else "$currentText\n\n$newText"
+            }
+            "overwrite" -> newText
+            else -> throw IllegalArgumentException("不支持的编辑模式: $mode（可选: replace, append, overwrite, meta_only）")
+        }
+
+        val bytes = finalContent.toByteArray(Charsets.UTF_8)
+        val sections = if (updatedMeta.fileExt.lowercase() in setOf("md", "markdown")) {
+            splitMarkdownSections(finalContent)
+        } else {
+            listOf("正文" to finalContent)
+        }
+        val chunks = chunkSections(sections, kb.chunkSize, kb.chunkOverlap)
+        return store.upsertDocumentWithChunks(
+            kbId = updatedMeta.kbId,
+            title = updatedMeta.title,
+            folderPath = updatedMeta.folderPath,
+            sourceUri = updatedMeta.sourceUri.ifBlank { "note://${System.currentTimeMillis()}" },
+            fileExt = updatedMeta.fileExt,
+            fileSize = bytes.size.toLong(),
+            contentHash = sha256(bytes),
+            chunks = chunks,
+        )
+    }
+
+    /**
      * 直接将一段 Markdown/文本笔记写入指定知识库并索引。
      */
     fun upsertTextNote(

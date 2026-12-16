@@ -2,10 +2,12 @@ package com.openminis.app.tools
 
 import android.content.Context
 import com.openminis.app.data.kb.KnowledgeIngestion
+import com.openminis.app.data.kb.KnowledgeSettings
 import com.openminis.app.data.kb.KnowledgeStore
 import com.openminis.app.data.model.AgentToolDefinition
 import com.openminis.app.data.model.AgentToolParam
 import org.json.JSONObject
+import java.io.File
 import java.util.Locale
 
 /**
@@ -21,6 +23,7 @@ object KnowledgeTools {
     const val TOOL_KB_SEARCH = "kb_search"
     const val TOOL_KB_READ_AROUND = "kb_read_around"
     const val TOOL_KB_UPSERT_NOTE = "kb_upsert_note"
+    const val TOOL_KB_MANAGE = "kb_manage"
 
     fun kbListDefinition(): AgentToolDefinition = AgentToolDefinition(
         name = TOOL_KB_LIST,
@@ -71,6 +74,55 @@ object KnowledgeTools {
         ),
         required = listOf("tool_title", "kb_id", "title", "content"),
         propertyOrdering = listOf("tool_title", "kb_id", "title", "content", "folder_path"),
+    )
+
+    fun kbManageDefinition(): AgentToolDefinition = AgentToolDefinition(
+        name = TOOL_KB_MANAGE,
+        description = "Create, update, sync, or delete local knowledge bases and manage documents inside them (read full text, create/overwrite, partial edit, import local file, delete). " +
+            "For destructive actions ('delete_kb', 'delete_doc'), ask the user for confirmation first and pass confirm=true only after approval.",
+        parameters = mapOf(
+            "tool_title" to AgentToolParam("string", "A concise 4-8 word summary shown to the user (e.g. '新建知识库' or '更新知识库文档'). Use the user's language."),
+            "action" to AgentToolParam(
+                "string",
+                "Operation to perform.",
+                enumValues = listOf(
+                    "create_kb",
+                    "update_kb",
+                    "delete_kb",
+                    "sync_kb",
+                    "import_file",
+                    "read_doc",
+                    "upsert_doc",
+                    "edit_doc",
+                    "delete_doc",
+                ),
+            ),
+            "kb_id" to AgentToolParam("string", "Knowledge base ID (required for update_kb, delete_kb, sync_kb, import_file, upsert_doc)."),
+            "doc_id" to AgentToolParam("string", "Document ID (required for read_doc, edit_doc, delete_doc)."),
+            "name" to AgentToolParam("string", "Knowledge base name (for create_kb / update_kb)."),
+            "description" to AgentToolParam("string", "Knowledge base description (for create_kb / update_kb)."),
+            "mount_path" to AgentToolParam("string", "Optional local folder path to bind/sync (for create_kb / update_kb)."),
+            "chunk_size" to AgentToolParam("integer", "Chunk size in characters (200-2000, optional)."),
+            "chunk_overlap" to AgentToolParam("integer", "Chunk overlap in characters (0-400, optional)."),
+            "file_path" to AgentToolParam("string", "Local file path to import (for import_file, supports txt/md/pdf/docx/code)."),
+            "title" to AgentToolParam("string", "Document title (for upsert_doc or renaming in edit_doc)."),
+            "folder_path" to AgentToolParam("string", "Folder path inside knowledge base (default '/' or '/笔记')."),
+            "content" to AgentToolParam("string", "Full document content (for upsert_doc / edit_doc overwrite)."),
+            "mode" to AgentToolParam(
+                "string",
+                "Edit mode for edit_doc: 'replace', 'append', 'overwrite', or 'meta_only'.",
+                enumValues = listOf("replace", "append", "overwrite", "meta_only"),
+            ),
+            "old_text" to AgentToolParam("string", "Exact text to replace (for edit_doc with mode='replace')."),
+            "new_text" to AgentToolParam("string", "Replacement or appended text (for edit_doc)."),
+            "confirm" to AgentToolParam("boolean", "Must be true for destructive actions (delete_kb, delete_doc) after user confirmation."),
+        ),
+        required = listOf("tool_title", "action"),
+        propertyOrdering = listOf(
+            "tool_title", "action", "kb_id", "doc_id", "name", "description", "mount_path",
+            "chunk_size", "chunk_overlap", "file_path", "title", "folder_path", "content",
+            "mode", "old_text", "new_text", "confirm",
+        ),
     )
 
     fun executeKbList(context: Context, argsJson: String): ToolExecutionResult {
@@ -201,6 +253,194 @@ object KnowledgeTools {
             )
         } catch (e: Exception) {
             ToolExecutionResult("Error executing kb_upsert_note: ${e.message}", false)
+        }
+    }
+
+    fun executeKbManage(context: Context, argsJson: String): ToolExecutionResult {
+        return try {
+            val obj = JSONObject(argsJson)
+            val action = obj.optString("action", "").trim().lowercase()
+            val toolTitle = obj.optString("tool_title", "管理知识库").ifBlank { "管理知识库" }
+            val store = KnowledgeStore.getInstance(context)
+
+            when (action) {
+                "create_kb" -> {
+                    val name = obj.optString("name", "").trim()
+                    if (name.isEmpty()) {
+                        return ToolExecutionResult("Error: name is required for create_kb", false, toolTitle = toolTitle)
+                    }
+                    val desc = obj.optString("description", "").trim()
+                    val mountPath = obj.optString("mount_path", "").trim().ifEmpty { null }
+                    val chunkSize = if (obj.has("chunk_size")) obj.optInt("chunk_size") else KnowledgeSettings.getDefaultChunkSize(context)
+                    val overlap = if (obj.has("chunk_overlap")) obj.optInt("chunk_overlap") else KnowledgeSettings.getDefaultChunkOverlap(context)
+                    val created = store.createKnowledgeBase(
+                        name = name,
+                        description = desc,
+                        chunkSize = chunkSize,
+                        chunkOverlap = overlap,
+                        boundMountPath = mountPath,
+                    )
+                    var syncMsg = ""
+                    if (mountPath != null) {
+                        val res = KnowledgeIngestion.syncMountFolderBlocking(store, created.id, File(mountPath))
+                        syncMsg = "，已同步导入 ${res.importedCount} 份文档"
+                    }
+                    ToolExecutionResult(
+                        "已创建知识库「${created.name}」(kb_id=${created.id})$syncMsg。",
+                        true,
+                        toolTitle = toolTitle,
+                    )
+                }
+
+                "update_kb" -> {
+                    val kbId = obj.optString("kb_id", "").trim()
+                    val existing = store.getKnowledgeBase(kbId)
+                        ?: return ToolExecutionResult("Error: Knowledge base not found: $kbId", false, toolTitle = toolTitle)
+                    val name = if (obj.has("name")) obj.optString("name").trim() else null
+                    val desc = if (obj.has("description")) obj.optString("description").trim() else null
+                    val hasMount = obj.has("mount_path")
+                    val mountPath = if (hasMount) obj.optString("mount_path", "").trim() else null
+                    val chunkSize = if (obj.has("chunk_size")) obj.optInt("chunk_size") else null
+                    val overlap = if (obj.has("chunk_overlap")) obj.optInt("chunk_overlap") else null
+                    store.updateKnowledgeBase(
+                        kbId = kbId,
+                        name = name,
+                        description = desc,
+                        boundMountPath = mountPath?.ifEmpty { null },
+                        clearMountPath = hasMount && mountPath.isNullOrEmpty(),
+                        chunkSize = chunkSize,
+                        chunkOverlap = overlap,
+                    )
+                    val updated = store.getKnowledgeBase(kbId) ?: existing
+                    ToolExecutionResult(
+                        "已更新知识库「${updated.name}」(kb_id=${updated.id}, chunk=${updated.chunkSize}/${updated.chunkOverlap})。",
+                        true,
+                        toolTitle = toolTitle,
+                    )
+                }
+
+                "delete_kb" -> {
+                    val kbId = obj.optString("kb_id", "").trim()
+                    val existing = store.getKnowledgeBase(kbId)
+                        ?: return ToolExecutionResult("Error: Knowledge base not found: $kbId", false, toolTitle = toolTitle)
+                    if (!obj.optBoolean("confirm", false)) {
+                        return ToolExecutionResult(
+                            "Safety check: Deleting knowledge base「${existing.name}」(${existing.docCount} docs, ${existing.chunkCount} chunks) requires explicit user confirmation. Ask the user first, then call kb_manage(action='delete_kb', kb_id='$kbId', confirm=true).",
+                            false,
+                            toolTitle = toolTitle,
+                        )
+                    }
+                    store.deleteKnowledgeBase(kbId)
+                    ToolExecutionResult("已删除知识库「${existing.name}」及其全部索引。", true, toolTitle = toolTitle)
+                }
+
+                "sync_kb" -> {
+                    val kbId = obj.optString("kb_id", "").trim()
+                    val kb = store.getKnowledgeBase(kbId)
+                        ?: return ToolExecutionResult("Error: Knowledge base not found: $kbId", false, toolTitle = toolTitle)
+                    val mountPath = kb.boundMountPath
+                    if (mountPath.isNullOrBlank()) {
+                        return ToolExecutionResult("Error: 知识库「${kb.name}」未绑定本地目录，请先用 update_kb 设置 mount_path。", false, toolTitle = toolTitle)
+                    }
+                    val res = KnowledgeIngestion.syncMountFolderBlocking(store, kbId, File(mountPath))
+                    val msg = buildString {
+                        append("同步知识库「${kb.name}」完成：新增/更新 ${res.importedCount} 份，未变更 ${res.skippedCount} 份")
+                        if (res.failedFiles.isNotEmpty()) {
+                            append("，失败 ${res.failedFiles.size} 份（${res.failedFiles.joinToString("; ")}）")
+                        }
+                    }
+                    ToolExecutionResult(msg, true, toolTitle = toolTitle)
+                }
+
+                "import_file" -> {
+                    val kbId = obj.optString("kb_id", "").trim()
+                    val filePath = obj.optString("file_path", "").trim()
+                    val folderPath = obj.optString("folder_path", "/").ifBlank { "/" }
+                    if (kbId.isEmpty() || filePath.isEmpty()) {
+                        return ToolExecutionResult("Error: kb_id and file_path are required", false, toolTitle = toolTitle)
+                    }
+                    val doc = KnowledgeIngestion.importLocalFile(store, kbId, File(filePath), folderPath)
+                    ToolExecutionResult(
+                        "已导入文档「${doc.title}」(doc_id=${doc.id}, ${doc.chunkCount} 个切片)。",
+                        true,
+                        toolTitle = toolTitle,
+                    )
+                }
+
+                "read_doc" -> {
+                    val docId = obj.optString("doc_id", "").trim()
+                    val doc = store.getDocument(docId)
+                        ?: return ToolExecutionResult("Error: Document not found: $docId", false, toolTitle = toolTitle)
+                    val fullText = store.getDocumentFullText(docId)
+                    ToolExecutionResult(
+                        "文档「${doc.title}」(doc_id=${doc.id}, 目录=${doc.folderPath}, ${doc.chunkCount} 块)：\n\n$fullText",
+                        true,
+                        toolTitle = toolTitle,
+                    )
+                }
+
+                "upsert_doc" -> {
+                    val kbId = obj.optString("kb_id", "").trim()
+                    val title = obj.optString("title", "").trim()
+                    val content = obj.optString("content", "").trim()
+                    val folderPath = obj.optString("folder_path", "/笔记").ifBlank { "/笔记" }
+                    if (kbId.isEmpty() || title.isEmpty() || content.isEmpty()) {
+                        return ToolExecutionResult("Error: kb_id, title, and content are required", false, toolTitle = toolTitle)
+                    }
+                    val doc = KnowledgeIngestion.upsertTextNote(store, kbId, title, content, folderPath)
+                        ?: return ToolExecutionResult("Error: Knowledge base not found or content empty", false, toolTitle = toolTitle)
+                    ToolExecutionResult(
+                        "已保存并索引文档「${doc.title}」(doc_id=${doc.id}, ${doc.chunkCount} 个切片)。",
+                        true,
+                        toolTitle = toolTitle,
+                    )
+                }
+
+                "edit_doc" -> {
+                    val docId = obj.optString("doc_id", "").trim()
+                    val mode = obj.optString("mode", "replace").trim()
+                    val oldText = if (obj.has("old_text")) obj.optString("old_text") else null
+                    val newText = if (obj.has("new_text")) obj.optString("new_text") else obj.optString("content", "")
+                    val newTitle = if (obj.has("title")) obj.optString("title") else null
+                    val newFolder = if (obj.has("folder_path")) obj.optString("folder_path") else null
+                    if (docId.isEmpty()) {
+                        return ToolExecutionResult("Error: doc_id is required", false, toolTitle = toolTitle)
+                    }
+                    val updated = KnowledgeIngestion.editDocumentContent(
+                        store = store,
+                        docId = docId,
+                        mode = mode,
+                        oldText = oldText,
+                        newText = newText,
+                        newTitle = newTitle,
+                        newFolderPath = newFolder,
+                    )
+                    ToolExecutionResult(
+                        "已更新文档「${updated.title}」(doc_id=${updated.id}, 重建为 ${updated.chunkCount} 个切片)。",
+                        true,
+                        toolTitle = toolTitle,
+                    )
+                }
+
+                "delete_doc" -> {
+                    val docId = obj.optString("doc_id", "").trim()
+                    val existing = store.getDocument(docId)
+                        ?: return ToolExecutionResult("Error: Document not found: $docId", false, toolTitle = toolTitle)
+                    if (!obj.optBoolean("confirm", false)) {
+                        return ToolExecutionResult(
+                            "Safety check: Deleting document「${existing.title}」(${existing.chunkCount} chunks) requires explicit user confirmation. Ask the user first, then call kb_manage(action='delete_doc', doc_id='$docId', confirm=true).",
+                            false,
+                            toolTitle = toolTitle,
+                        )
+                    }
+                    store.deleteDocument(docId)
+                    ToolExecutionResult("已从知识库删除文档「${existing.title}」。", true, toolTitle = toolTitle)
+                }
+
+                else -> ToolExecutionResult("Error: Unknown kb_manage action '$action'", false, toolTitle = toolTitle)
+            }
+        } catch (e: Exception) {
+            ToolExecutionResult("Error executing kb_manage: ${e.message}", false)
         }
     }
 }

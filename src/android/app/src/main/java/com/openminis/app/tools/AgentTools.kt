@@ -72,7 +72,7 @@ object AgentTools {
             add(KnowledgeTools.kbListDefinition())
             add(KnowledgeTools.kbSearchDefinition())
             add(KnowledgeTools.kbReadAroundDefinition())
-            if (!isHelper) add(KnowledgeTools.kbUpsertNoteDefinition())
+            if (!isHelper) add(KnowledgeTools.kbManageDefinition())
         }
     }
 

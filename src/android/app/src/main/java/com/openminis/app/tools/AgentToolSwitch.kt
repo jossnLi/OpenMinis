@@ -56,7 +56,8 @@ enum class AgentToolSwitch(val key: String, val defaultValue: Boolean) {
             com.openminis.app.tools.KnowledgeTools.TOOL_KB_LIST,
             com.openminis.app.tools.KnowledgeTools.TOOL_KB_SEARCH,
             com.openminis.app.tools.KnowledgeTools.TOOL_KB_READ_AROUND,
-            com.openminis.app.tools.KnowledgeTools.TOOL_KB_UPSERT_NOTE -> KNOWLEDGE_BASE
+            com.openminis.app.tools.KnowledgeTools.TOOL_KB_UPSERT_NOTE,
+            com.openminis.app.tools.KnowledgeTools.TOOL_KB_MANAGE -> KNOWLEDGE_BASE
             else -> null
         }
 
