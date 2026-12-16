@@ -123,18 +123,23 @@ internal fun ModelFamilyBrandIcon(
     modelNameOrId: String,
     fallbackProviderType: ProviderType? = null,
     modifier: Modifier = Modifier,
+    badgeSize: androidx.compose.ui.unit.Dp = 24.dp,
+    iconSize: androidx.compose.ui.unit.Dp = 17.dp,
 ) {
     Surface(
-        modifier = modifier.size(24.dp),
+        modifier = modifier.size(badgeSize),
         shape = RoundedCornerShape(7.dp),
         color = Color.White.copy(alpha = 0.96f),
         border = androidx.compose.foundation.BorderStroke(0.5.dp, Color.Black.copy(alpha = 0.08f)),
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier.padding(2.dp),
+            contentAlignment = Alignment.Center,
+        ) {
             com.openminis.app.ui.theme.ModelVariantIcon(
                 modelIdOrName = modelNameOrId,
                 fallbackProviderType = fallbackProviderType,
-                size = 20.dp,
+                size = iconSize,
             )
         }
     }
@@ -168,10 +173,10 @@ internal fun OverlappingBrandIcons(
                 .border(1.5.dp, cutoutColor, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            ModelFamilyBrandIcon(
-                modelNameOrId = secondModelId,
+            com.openminis.app.ui.theme.ModelVariantIcon(
+                modelIdOrName = secondModelId,
                 fallbackProviderType = secondProviderType,
-                modifier = Modifier.size(iconSize),
+                size = iconSize,
             )
         }
         Box(
@@ -182,10 +187,10 @@ internal fun OverlappingBrandIcons(
                 .border(1.5.dp, cutoutColor, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            ModelFamilyBrandIcon(
-                modelNameOrId = firstModelId,
+            com.openminis.app.ui.theme.ModelVariantIcon(
+                modelIdOrName = firstModelId,
                 fallbackProviderType = firstProviderType,
-                modifier = Modifier.size(iconSize),
+                size = iconSize,
             )
         }
     }

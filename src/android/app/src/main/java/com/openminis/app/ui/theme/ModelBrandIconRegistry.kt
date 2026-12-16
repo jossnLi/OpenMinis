@@ -284,7 +284,6 @@ fun ModelVariantIcon(
     val resolved = remember(modelIdOrName, fallbackProviderType) {
         ModelBrandIconRegistry.resolveIconWithTint(modelIdOrName, fallbackProviderType)
     }
-    val visualSize = if (resolved.icon === AppIcons.BrandDeepSeek) size * 1.15f else size
     Icon(
         imageVector = resolved.icon,
         contentDescription = null,
@@ -293,6 +292,6 @@ fun ModelVariantIcon(
         } else {
             resolved.tint
         },
-        modifier = modifier.size(visualSize),
+        modifier = modifier.size(size),
     )
 }
