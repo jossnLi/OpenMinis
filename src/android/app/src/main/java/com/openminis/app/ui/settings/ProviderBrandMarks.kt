@@ -1,22 +1,28 @@
 package com.openminis.app.ui.settings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.remember
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.openminis.app.data.model.ProviderType
 import com.openminis.app.ui.theme.AppIcons
+import com.openminis.app.ui.theme.ModelBrandIconRegistry
 
 /**
  * [T-provider-brand-mark] Official brand mark per provider type, shared by every
@@ -56,18 +62,38 @@ internal fun ProviderBrandMark(
     type: ProviderType,
     modifier: Modifier = Modifier,
     size: Dp = 24.dp,
+    labelHint: String? = null,
 ) {
-    val (icon, tint) = providerBrandMark(type)
-    Icon(
-        imageVector = icon,
-        contentDescription = null,
-        tint = if (tint == Color.Unspecified && icon === AppIcons.Cloud) {
-            MaterialTheme.colorScheme.onSurfaceVariant
+    val (icon, tint) = remember(type, labelHint) {
+        if (!labelHint.isNullOrBlank()) {
+            val resolved = ModelBrandIconRegistry.resolveIconWithTint(labelHint, type)
+            resolved.icon to resolved.tint
         } else {
-            tint
-        },
+            providerBrandMark(type)
+        }
+    }
+    Surface(
         modifier = modifier.size(size),
-    )
+        shape = RoundedCornerShape(size * 0.28f),
+        color = Color.White.copy(alpha = 0.96f),
+        border = BorderStroke(0.5.dp, Color.Black.copy(alpha = 0.08f)),
+    ) {
+        Box(
+            modifier = Modifier.padding((size * 0.10f).coerceAtLeast(2.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (tint == Color.Unspecified && icon === AppIcons.Cloud) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    tint
+                },
+                modifier = Modifier.size(size * 0.72f),
+            )
+        }
+    }
 }
 
 /**
@@ -86,6 +112,7 @@ internal fun ProviderIcon(
     customIcon: String?,
     modifier: Modifier = Modifier,
     size: Dp = 24.dp,
+    labelHint: String? = null,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val bitmap = remember(customIcon) {
@@ -98,9 +125,9 @@ internal fun ProviderIcon(
             contentScale = ContentScale.Crop,
             modifier = modifier
                 .size(size)
-                .clip(RoundedCornerShape(size * 0.24f)),
+                .clip(RoundedCornerShape(size * 0.28f)),
         )
     } else {
-        ProviderBrandMark(type, modifier, size)
+        ProviderBrandMark(type, modifier, size, labelHint = labelHint)
     }
 }

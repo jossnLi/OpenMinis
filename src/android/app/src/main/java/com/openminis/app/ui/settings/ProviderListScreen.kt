@@ -506,7 +506,12 @@ private fun ProviderInstanceRow(
             .padding(start = 12.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ProviderIcon(instance.providerType, instance.customIcon)
+        ProviderIcon(
+            type = instance.providerType,
+            customIcon = instance.customIcon,
+            size = 26.dp,
+            labelHint = "${instance.label} ${instance.baseUrl}",
+        )
 
         Spacer(Modifier.width(12.dp))
 
