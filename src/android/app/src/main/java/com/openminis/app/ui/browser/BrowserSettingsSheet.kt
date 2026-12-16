@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openminis.app.R
+import com.openminis.app.ui.components.MinisAlertDialog
 import com.openminis.app.browser.BrowserTabPool
 import com.openminis.app.browser.SiteCookieCleaner
 import com.openminis.app.browser.UserAgentProfile
@@ -176,39 +177,92 @@ fun BrowserSettingsSheet(
 
             Spacer(Modifier.height(20.dp))
 
-            // ── User Agent ──
+            // ── User Agent（紧凑三联分段胶囊 + 折叠自定义区） ──
             SheetSectionTitle(stringResource(R.string.browser_settings_user_agent))
             SettingsCard {
                 val notSetPlaceholder = stringResource(R.string.browser_settings_ua_not_set)
-                UserAgentProfile.entries.forEachIndexed { index, profile ->
-                    if (index > 0) CardDivider()
-                    val label = stringResource(when (profile) {
-                        UserAgentProfile.MOBILE_CHROME -> R.string.browser_settings_ua_mobile_chrome
-                        UserAgentProfile.DESKTOP_CHROME -> R.string.browser_settings_ua_desktop_chrome
-                        UserAgentProfile.CUSTOM -> R.string.browser_settings_ua_custom
-                    })
-                    UaOptionRow(
-                        label = label,
-                        detail = displayUA(profile, customUA, notSetPlaceholder),
-                        icon = when (profile) {
-                            UserAgentProfile.MOBILE_CHROME -> AppIcons.PhoneAndroid
-                            UserAgentProfile.DESKTOP_CHROME -> AppIcons.Computer
-                            UserAgentProfile.CUSTOM -> AppIcons.Code
-                        },
-                        selected = selectedProfile == profile,
-                        onClick = {
-                            selectedProfile = profile
-                            prefs.edit()
-                                .putString("user_agent_profile", profile.name)
-                                .apply()
-                            tabPool.setUserAgentFromUI(profile, if (profile == UserAgentProfile.CUSTOM) customUA else null)
-                        },
-                    )
-                }
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                if (ChatColors.isDark) Color.White.copy(alpha = 0.06f)
+                                else Color(0xFFF2F1EC),
+                            )
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        UserAgentProfile.entries.forEach { profile ->
+                            val selected = selectedProfile == profile
+                            val label = stringResource(
+                                when (profile) {
+                                    UserAgentProfile.MOBILE_CHROME -> R.string.browser_settings_ua_mobile_chrome
+                                    UserAgentProfile.DESKTOP_CHROME -> R.string.browser_settings_ua_desktop_chrome
+                                    UserAgentProfile.CUSTOM -> R.string.browser_settings_ua_custom
+                                },
+                            )
+                            val icon = when (profile) {
+                                UserAgentProfile.MOBILE_CHROME -> AppIcons.PhoneAndroid
+                                UserAgentProfile.DESKTOP_CHROME -> AppIcons.Computer
+                                UserAgentProfile.CUSTOM -> AppIcons.Code
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(
+                                        if (selected) {
+                                            if (ChatColors.isDark) Color.White.copy(alpha = 0.16f) else Color.White
+                                        } else {
+                                            Color.Transparent
+                                        },
+                                    )
+                                    .clickable {
+                                        selectedProfile = profile
+                                        prefs.edit().putString("user_agent_profile", profile.name).apply()
+                                        tabPool.setUserAgentFromUI(
+                                            profile,
+                                            if (profile == UserAgentProfile.CUSTOM) customUA else null,
+                                        )
+                                    }
+                                    .padding(horizontal = 6.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = if (selected) MaterialTheme.colorScheme.primary else ChatColors.tertiaryText,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = label,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (selected) ChatColors.primaryText else ChatColors.secondaryText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
 
-                if (selectedProfile == UserAgentProfile.CUSTOM) {
-                    CardDivider()
-                    Column(modifier = Modifier.padding(14.dp)) {
+                    Text(
+                        text = displayUA(selectedProfile, customUA, notSetPlaceholder),
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = ChatColors.tertiaryText,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+
+                    if (selectedProfile == UserAgentProfile.CUSTOM) {
                         OutlinedTextField(
                             value = customUA,
                             onValueChange = {
@@ -222,7 +276,6 @@ fun BrowserSettingsSheet(
                             shape = RoundedCornerShape(12.dp),
                             textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                         )
-                        Spacer(Modifier.height(10.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.End,
@@ -482,36 +535,23 @@ fun BrowserSettingsSheet(
     }
 
     if (showClearConfirm) {
-        AlertDialog(
+        MinisAlertDialog(
             onDismissRequest = { showClearConfirm = false },
-            shape = RoundedCornerShape(20.dp),
-            containerColor = if (ChatColors.isDark) ChatColors.secondaryBg else Color.White,
-            title = { Text(stringResource(R.string.browser_settings_clear_all_dialog_title), fontWeight = FontWeight.SemiBold) },
-            text = { Text(stringResource(R.string.browser_settings_clear_all_dialog_message)) },
-            confirmButton = {
-                MinisTextButton(onClick = {
-                    showClearConfirm = false
-                    WebStorage.getInstance().deleteAllData()
-                    // [ISS-040] removeAllCookies is asynchronous: refresh the
-                    // section from its callback, not right after the call
-                    // (hasCookies() still reads true at that point). The
-                    // callback arrives on this (main) looper; launching on
-                    // Main keeps the state write there regardless.
-                    CookieManager.getInstance().removeAllCookies { removed ->
-                        CookieManager.getInstance().flush()
-                        AppLogger.info("BrowserSettings", "removeAllCookies done removed=$removed")
-                        coroutineScope.launch(Dispatchers.Main) {
-                            cookieDeleteFailed = null
-                            cookieRevision++
-                        }
+            title = stringResource(R.string.browser_settings_clear_all_dialog_title),
+            text = stringResource(R.string.browser_settings_clear_all_dialog_message),
+            confirmText = stringResource(R.string.browser_settings_clear),
+            dismissText = stringResource(R.string.cancel),
+            isDestructive = true,
+            onConfirm = {
+                showClearConfirm = false
+                WebStorage.getInstance().deleteAllData()
+                CookieManager.getInstance().removeAllCookies { removed ->
+                    CookieManager.getInstance().flush()
+                    AppLogger.info("BrowserSettings", "removeAllCookies done removed=$removed")
+                    coroutineScope.launch(Dispatchers.Main) {
+                        cookieDeleteFailed = null
+                        cookieRevision++
                     }
-                }) {
-                    Text(stringResource(R.string.browser_settings_clear), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                MinisTextButton(onClick = { showClearConfirm = false }) {
-                    Text(stringResource(R.string.cancel))
                 }
             },
         )
@@ -520,7 +560,7 @@ fun BrowserSettingsSheet(
 
 // ── 视觉基元 ───────────────────────────────────────────────────────────────
 
-private val CardRadius = 20.dp
+private val CardRadius = 18.dp
 private val CardShape = RoundedCornerShape(CardRadius)
 
 @Composable
@@ -556,10 +596,11 @@ private fun SheetHeader(
         Spacer(Modifier.width(12.dp))
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
+                .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                .border(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f), CircleShape)
                 .clickable(onClick = onAction)
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                .padding(horizontal = 15.dp, vertical = 7.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
