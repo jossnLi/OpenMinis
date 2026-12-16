@@ -6,6 +6,7 @@ import com.openminis.app.data.kb.KnowledgeSettings
 import com.openminis.app.data.kb.KnowledgeStore
 import com.openminis.app.data.model.AgentToolDefinition
 import com.openminis.app.data.model.AgentToolParam
+import com.openminis.app.sandbox.PRootKernel
 import org.json.JSONObject
 import java.io.File
 import java.util.Locale
@@ -256,7 +257,18 @@ object KnowledgeTools {
         }
     }
 
-    fun executeKbManage(context: Context, argsJson: String): ToolExecutionResult {
+    private fun resolveHostFile(context: Context, sessionId: String, rawPath: String): File {
+        val trimmed = rawPath.trim()
+        val resolved = PRootKernel.resolveSessionHostPath(sessionId, trimmed, context)
+        return if (resolved != null && resolved.exists()) {
+            resolved
+        } else {
+            val direct = File(trimmed)
+            if (direct.exists()) direct else (resolved ?: direct)
+        }
+    }
+
+    fun executeKbManage(context: Context, argsJson: String, sessionId: String = "default"): ToolExecutionResult {
         return try {
             val obj = JSONObject(argsJson)
             val action = obj.optString("action", "").trim().lowercase()
@@ -282,8 +294,12 @@ object KnowledgeTools {
                     )
                     var syncMsg = ""
                     if (mountPath != null) {
-                        val res = KnowledgeIngestion.syncMountFolderBlocking(store, created.id, File(mountPath))
+                        val hostDir = resolveHostFile(context, sessionId, mountPath)
+                        val res = KnowledgeIngestion.syncMountFolderBlocking(store, created.id, hostDir)
                         syncMsg = "，已同步导入 ${res.importedCount} 份文档"
+                        if (res.failedFiles.isNotEmpty()) {
+                            syncMsg += "（${res.failedFiles.joinToString("; ")}）"
+                        }
                     }
                     ToolExecutionResult(
                         "已创建知识库「${created.name}」(kb_id=${created.id})$syncMsg。",
@@ -342,7 +358,8 @@ object KnowledgeTools {
                     if (mountPath.isNullOrBlank()) {
                         return ToolExecutionResult("Error: 知识库「${kb.name}」未绑定本地目录，请先用 update_kb 设置 mount_path。", false, toolTitle = toolTitle)
                     }
-                    val res = KnowledgeIngestion.syncMountFolderBlocking(store, kbId, File(mountPath))
+                    val hostDir = resolveHostFile(context, sessionId, mountPath)
+                    val res = KnowledgeIngestion.syncMountFolderBlocking(store, kbId, hostDir)
                     val msg = buildString {
                         append("同步知识库「${kb.name}」完成：新增/更新 ${res.importedCount} 份，未变更 ${res.skippedCount} 份")
                         if (res.failedFiles.isNotEmpty()) {
@@ -359,7 +376,8 @@ object KnowledgeTools {
                     if (kbId.isEmpty() || filePath.isEmpty()) {
                         return ToolExecutionResult("Error: kb_id and file_path are required", false, toolTitle = toolTitle)
                     }
-                    val doc = KnowledgeIngestion.importLocalFile(store, kbId, File(filePath), folderPath)
+                    val hostFile = resolveHostFile(context, sessionId, filePath)
+                    val doc = KnowledgeIngestion.importLocalFile(store, kbId, hostFile, folderPath)
                     ToolExecutionResult(
                         "已导入文档「${doc.title}」(doc_id=${doc.id}, ${doc.chunkCount} 个切片)。",
                         true,

@@ -204,7 +204,7 @@ fun KnowledgeBaseListScreen(
                                             val res = KnowledgeIngestion.syncMountFolder(
                                                 store,
                                                 kb.id,
-                                                File(kb.boundMountPath!!),
+                                                resolveMountDir(context, kb.boundMountPath!!),
                                             )
                                             isBusy = false
                                             reload()
@@ -273,7 +273,7 @@ fun KnowledgeBaseListScreen(
                 if (mountPath.isNotBlank()) {
                     scope.launch {
                         isBusy = true
-                        KnowledgeIngestion.syncMountFolder(store, created.id, File(mountPath))
+                        KnowledgeIngestion.syncMountFolder(store, created.id, resolveMountDir(context, mountPath))
                         isBusy = false
                         reload()
                     }
@@ -451,7 +451,7 @@ fun KnowledgeBaseDetailScreen(
                     } else {
                         scope.launch {
                             isBusy = true
-                            val res = KnowledgeIngestion.syncMountFolder(store, kbId, File(mount))
+                            val res = KnowledgeIngestion.syncMountFolder(store, kbId, resolveMountDir(context, mount))
                             isBusy = false
                             reload()
                             Toast.makeText(context, "同步完成：更新 ${res.importedCount} 份", Toast.LENGTH_SHORT).show()
@@ -741,7 +741,7 @@ fun KnowledgeBaseDetailScreen(
                         if (trimmed.isNotEmpty()) {
                             scope.launch {
                                 isBusy = true
-                                val res = KnowledgeIngestion.syncMountFolder(store, kbId, File(trimmed))
+                                val res = KnowledgeIngestion.syncMountFolder(store, kbId, resolveMountDir(context, trimmed))
                                 isBusy = false
                                 reload()
                                 Toast.makeText(context, "同步完成：导入 ${res.importedCount} 份", Toast.LENGTH_SHORT).show()
@@ -922,4 +922,15 @@ private fun GlobalRecallTestDialog(
             MinisTextButton(onClick = onDismiss) { Text("关闭") }
         },
     )
+}
+
+private fun resolveMountDir(context: android.content.Context, rawPath: String): File {
+    val trimmed = rawPath.trim()
+    val resolved = com.openminis.app.sandbox.PRootKernel.resolveSessionHostPath("default", trimmed, context)
+    return if (resolved != null && resolved.exists()) {
+        resolved
+    } else {
+        val direct = File(trimmed)
+        if (direct.exists()) direct else (resolved ?: direct)
+    }
 }
