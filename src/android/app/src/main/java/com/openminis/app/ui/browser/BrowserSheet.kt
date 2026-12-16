@@ -127,6 +127,13 @@ fun BrowserSheet(
         if (tabs.isEmpty()) tabPool.ensureTabForUI()
     }
 
+    LaunchedEffect(selectedTab?.id, isAgentBusy) {
+        val tab = selectedTab ?: return@LaunchedEffect
+        if (!isAgentBusy && tab.manager.currentURL.value.isEmpty() && !tab.manager.isLoading.value) {
+            tab.manager.loadURL("https://www.bing.com")
+        }
+    }
+
     // Prevent the bottom sheet from swallowing WebView scroll gestures.
     // Returning the full delta as "consumed" on pre-scroll keeps the sheet's
     // nested-scroll dispatcher from dragging the sheet down when the user
