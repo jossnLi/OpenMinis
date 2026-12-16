@@ -10,17 +10,21 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,6 +42,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -152,136 +157,164 @@ fun BrowserSheet(
         },
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // ── Tab Bar with leading "+" and trailing History icon ──
-            // (Add/History flank the tabs row so all tab-related controls
-            // sit on one line, leaving the URL bar uncluttered below.)
-            Row(
+            // ── 顶部悬浮地址胶囊 + 轻量标签栏（去灰块，液态玻璃通透质感） ──
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(tertiaryBg)
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(
-                    onClick = { scope.launch { tabPool.newTabFromUI() } },
-                    enabled = tabs.size < 3 && !isAgentBusy,
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    Icon(AppIcons.Add, contentDescription = stringResource(R.string.browser_new_tab), modifier = Modifier.size(20.dp))
-                }
-                LazyRow(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    items(tabs, key = { it.id }) { tab ->
-                        val title = tab.manager.pageTitle.collectAsState().value
-                        val domain = tab.manager.currentURL.collectAsState().value
-                            .let { url -> try { java.net.URI(url).host } catch (_: Exception) { null } }
-                        val displayTitle = title.ifEmpty { domain ?: "Tab ${tab.id}" }
-                            .take(20)
-                        val isSelected = tab.id == selectedTabId
-
-                        TabChip(
-                            title = displayTitle,
-                            isSelected = isSelected,
-                            showClose = !isAgentBusy,
-                            accent = accent,
-                            onClick = { tabPool.selectTab(tab.id) },
-                            onClose = { scope.launch { tabPool.closeTabFromUI(tab.id) } },
-                        )
-                    }
-                    item {
-                        Text(
-                            "${tabs.size}/3",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                            fontFamily = FontFamily.Monospace,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            modifier = Modifier.padding(start = 4.dp),
-                        )
-                    }
-                }
-                IconButton(
-                    onClick = { showHistory = true },
-                    enabled = !isAgentBusy,
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    Icon(AppIcons.History, contentDescription = stringResource(R.string.browser_history_action), modifier = Modifier.size(20.dp))
-                }
-            }
-
-            // ── URL Bar ── (compact 36dp pill — OutlinedTextField defaults to
-            // ~56dp which dominates the sheet header; users want to spend the
-            // space on the WebView.)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(secondaryBg)
                     .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+                    shadowElevation = 2.dp,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(40.dp)
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        BrowserAddressBarIcon(isLoading = isLoading, accent = accent)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(modifier = Modifier.weight(1f)) {
+                            androidx.compose.foundation.text.BasicTextField(
+                                value = urlInput,
+                                onValueChange = { urlInput = it },
+                                singleLine = true,
+                                enabled = !isAgentBusy,
+                                textStyle = LocalTextStyle.current.copy(
+                                    fontSize = 13.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                ),
+                                cursorBrush = androidx.compose.ui.graphics.SolidColor(accent),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                                keyboardActions = KeyboardActions(onGo = {
+                                    val trimmed = urlInput.trim()
+                                    if (trimmed.isNotEmpty()) {
+                                        val normalized = normalizeURLInput(trimmed)
+                                        selectedTab?.manager?.loadURL(normalized)
+                                        urlInput = normalized
+                                    }
+                                    keyboardController?.hide()
+                                    focusManager.clearFocus()
+                                }),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            if (urlInput.isEmpty()) {
+                                Text(
+                                    stringResource(R.string.browser_search_placeholder),
+                                    fontSize = 13.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        if (isLoading) {
+                            IconButton(
+                                onClick = { selectedTab?.manager?.stopLoading() },
+                                modifier = Modifier.size(28.dp),
+                            ) {
+                                Icon(
+                                    AppIcons.Close,
+                                    contentDescription = stringResource(R.string.browser_stop),
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
+                        } else if (urlInput.isNotEmpty() && !isAgentBusy) {
+                            IconButton(
+                                onClick = { urlInput = "" },
+                                modifier = Modifier.size(26.dp),
+                            ) {
+                                Icon(
+                                    AppIcons.Close,
+                                    contentDescription = "清空",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // ── 轻量标签胶囊行 ──
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(36.dp)
-                        .background(tertiaryBg, RoundedCornerShape(10.dp))
-                        .border(
-                            0.5.dp,
-                            MaterialTheme.colorScheme.outlineVariant,
-                            RoundedCornerShape(10.dp),
-                        )
-                        .padding(horizontal = 10.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    BrowserAddressBarIcon(isLoading = isLoading, accent = accent)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Box(modifier = Modifier.weight(1f)) {
-                        androidx.compose.foundation.text.BasicTextField(
-                            value = urlInput,
-                            onValueChange = { urlInput = it },
-                            singleLine = true,
-                            enabled = !isAgentBusy,
-                            textStyle = LocalTextStyle.current.copy(
-                                fontSize = 13.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            ),
-                            cursorBrush = androidx.compose.ui.graphics.SolidColor(accent),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                            keyboardActions = KeyboardActions(onGo = {
-                                val trimmed = urlInput.trim()
-                                if (trimmed.isNotEmpty()) {
-                                    val normalized = normalizeURLInput(trimmed)
-                                    selectedTab?.manager?.loadURL(normalized)
-                                    urlInput = normalized
-                                }
-                                keyboardController?.hide()
-                                focusManager.clearFocus()
-                            }),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        if (urlInput.isEmpty()) {
-                            Text(
-                                stringResource(R.string.browser_search_placeholder),
-                                fontSize = 13.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clickable(enabled = tabs.size < 3 && !isAgentBusy) {
+                                scope.launch { tabPool.newTabFromUI() }
+                            },
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                AppIcons.Add,
+                                contentDescription = stringResource(R.string.browser_new_tab),
+                                tint = if (tabs.size < 3 && !isAgentBusy) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                },
+                                modifier = Modifier.size(16.dp),
                             )
                         }
                     }
-                    if (isLoading) {
-                        Spacer(modifier = Modifier.width(4.dp))
-                        IconButton(
-                            onClick = { selectedTab?.manager?.stopLoading() },
-                            modifier = Modifier.size(28.dp),
-                        ) {
+                    LazyRow(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        items(tabs, key = { it.id }) { tab ->
+                            val title = tab.manager.pageTitle.collectAsState().value
+                            val domain = tab.manager.currentURL.collectAsState().value
+                                .let { url -> try { java.net.URI(url).host } catch (_: Exception) { null } }
+                            val displayTitle = title.ifEmpty { domain ?: "Tab ${tab.id}" }.take(18)
+                            val isSelected = tab.id == selectedTabId
+
+                            TabChip(
+                                title = displayTitle,
+                                isSelected = isSelected,
+                                showClose = !isAgentBusy,
+                                accent = accent,
+                                onClick = { tabPool.selectTab(tab.id) },
+                                onClose = { scope.launch { tabPool.closeTabFromUI(tab.id) } },
+                            )
+                        }
+                        item {
+                            Text(
+                                "${tabs.size}/3",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Medium,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                modifier = Modifier.padding(start = 2.dp),
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clickable(enabled = !isAgentBusy) { showHistory = true },
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                AppIcons.Close,
-                                contentDescription = stringResource(R.string.browser_stop),
-                                modifier = Modifier.size(14.dp),
+                                AppIcons.History,
+                                contentDescription = stringResource(R.string.browser_history_action),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(16.dp),
                             )
                         }
                     }
@@ -296,7 +329,7 @@ fun BrowserSheet(
                 )
             }
 
-            // ── WebView + overlays ──
+            // ── WebView + 精致起始页 + 底部悬浮液态玻璃胶囊栏 ──
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -304,138 +337,192 @@ fun BrowserSheet(
                     .nestedScroll(webViewScrollGuard),
             ) {
                 if (selectedTab != null && currentURL.isNotEmpty()) {
-                    // Only mount the WebView once there's something to display.
-                    // Mounting an empty WebView (no URL loaded) corrupts the
-                    // OpenGL swap behavior for the hosting ModalBottomSheet —
-                    // sibling Compose UI (top nav, URL bar, tab chips) draws
-                    // blank white on the first-open case until the WebView
-                    // has real content. Keep it out of the hierarchy until
-                    // the user navigates somewhere.
                     BrowserWebView(
                         webView = selectedTab.manager.webView,
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
                     ) {
+                        Surface(
+                            modifier = Modifier.size(56.dp),
+                            shape = RoundedCornerShape(18.dp),
+                            color = accent.copy(alpha = 0.10f),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = AppIcons.Search,
+                                    contentDescription = null,
+                                    tint = accent,
+                                    modifier = Modifier.size(26.dp),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(14.dp))
                         Text(
-                            if (selectedTab == null) stringResource(R.string.browser_no_tab_open)
-                            else stringResource(R.string.browser_enter_url_hint),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = if (selectedTab == null) {
+                                stringResource(R.string.browser_no_tab_open)
+                            } else {
+                                stringResource(R.string.browser_enter_url_hint)
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
+                        if (selectedTab != null) {
+                            Spacer(Modifier.height(16.dp))
+                            @OptIn(ExperimentalLayoutApi::class)
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                listOf(
+                                    "GitHub" to "https://github.com",
+                                    "Bing" to "https://www.bing.com",
+                                    "Google" to "https://www.google.com",
+                                    "Wikipedia" to "https://zh.wikipedia.org",
+                                ).forEach { (name, quickUrl) ->
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                        modifier = Modifier.clickable(enabled = !isAgentBusy) {
+                                            selectedTab.manager.loadURL(quickUrl)
+                                            urlInput = quickUrl
+                                        },
+                                    ) {
+                                        Text(
+                                            text = name,
+                                            fontSize = 12.sp,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
                 if (isAgentBusy) {
                     AgentBrowsingOverlay(
                         accent = accent,
-                        // [T-android-browser-release-all-semantics] Takeover
-                        // hands the wheel to the user — the page they are
-                        // looking at must stay exactly as it is.
                         onTakeover = { tabPool.releaseAllTabsToUser() },
                     )
                 }
-            }
 
-            // ── Download progress banner ──
-            val activeDownload by tabPool.activeDownload.collectAsState()
-            activeDownload?.let { dl ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(secondaryBg)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(
-                        AppIcons.Download,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = accent,
-                    )
-                    Text(
-                        dl.filename,
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (dl.progress >= 0f) {
-                        LinearProgressIndicator(
-                            progress = { dl.progress },
-                            modifier = Modifier.weight(1f).height(3.dp),
-                        )
-                    } else {
-                        LinearProgressIndicator(
-                            modifier = Modifier.weight(1f).height(3.dp),
-                        )
+                // ── 下载进度悬浮条 ──
+                val activeDownload by tabPool.activeDownload.collectAsState()
+                activeDownload?.let { dl ->
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(start = 16.dp, end = 16.dp, bottom = 74.dp)
+                            .fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                        shadowElevation = 4.dp,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(AppIcons.Download, contentDescription = null, modifier = Modifier.size(16.dp), tint = accent)
+                            Text(
+                                dl.filename,
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (dl.progress >= 0f) {
+                                LinearProgressIndicator(progress = { dl.progress }, modifier = Modifier.weight(1f).height(3.dp))
+                            } else {
+                                LinearProgressIndicator(modifier = Modifier.weight(1f).height(3.dp))
+                            }
+                        }
                     }
                 }
-            }
 
-            // ── Bottom Toolbar ──
-            HorizontalDivider()
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(secondaryBg)
-                    .padding(vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ToolbarIcon(
-                    icon = AppIcons.ArrowLeft,
-                    contentDesc = stringResource(R.string.browser_nav_back),
-                    enabled = canGoBack && !isAgentBusy,
-                    onClick = { selectedTab?.manager?.goBack() },
-                )
-                ToolbarIcon(
-                    icon = AppIcons.ArrowForward,
-                    contentDesc = stringResource(R.string.browser_nav_forward),
-                    enabled = canGoForward && !isAgentBusy,
-                    onClick = { selectedTab?.manager?.goForward() },
-                )
-                // [T-android-browser-download-ux] Downloads entry: shows while
-                // the session has ANY download records, disappears when the
-                // user clears the last one; the badge counts in-flight +
-                // unviewed terminal entries and hides at 0 (iOS v2 spec).
-                if (downloadEntries.isNotEmpty()) {
-                    val badgeCount = tabPool.downloadBadgeCount(downloadEntries)
-                    androidx.compose.material3.BadgedBox(
-                        badge = {
-                            if (badgeCount > 0) {
-                                androidx.compose.material3.Badge { Text("$badgeCount") }
-                            }
-                        },
+                // ── 底部悬浮液态玻璃控制胶囊 ──
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(horizontal = 18.dp, vertical = 12.dp)
+                        .fillMaxWidth(),
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+                    shadowElevation = 6.dp,
+                    tonalElevation = 2.dp,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         ToolbarIcon(
-                            icon = AppIcons.Download,
-                            contentDesc = stringResource(R.string.browser_downloads_title),
-                            enabled = true,
-                            tint = accent,
-                            onClick = { showDownloads = true },
+                            icon = AppIcons.ArrowLeft,
+                            contentDesc = stringResource(R.string.browser_nav_back),
+                            enabled = canGoBack && !isAgentBusy,
+                            onClick = { selectedTab?.manager?.goBack() },
+                        )
+                        ToolbarIcon(
+                            icon = AppIcons.ArrowForward,
+                            contentDesc = stringResource(R.string.browser_nav_forward),
+                            enabled = canGoForward && !isAgentBusy,
+                            onClick = { selectedTab?.manager?.goForward() },
+                        )
+                        if (downloadEntries.isNotEmpty()) {
+                            val badgeCount = tabPool.downloadBadgeCount(downloadEntries)
+                            androidx.compose.material3.BadgedBox(
+                                badge = {
+                                    if (badgeCount > 0) {
+                                        androidx.compose.material3.Badge { Text("$badgeCount") }
+                                    }
+                                },
+                            ) {
+                                ToolbarIcon(
+                                    icon = AppIcons.Download,
+                                    contentDesc = stringResource(R.string.browser_downloads_title),
+                                    enabled = true,
+                                    tint = accent,
+                                    onClick = { showDownloads = true },
+                                )
+                            }
+                        }
+                        if (isLoading) {
+                            ToolbarIcon(
+                                icon = AppIcons.Close,
+                                contentDesc = stringResource(R.string.browser_stop),
+                                enabled = !isAgentBusy,
+                                tint = accent,
+                                onClick = { selectedTab?.manager?.stopLoading() },
+                            )
+                        } else {
+                            ToolbarIcon(
+                                icon = AppIcons.Refresh,
+                                contentDesc = stringResource(R.string.browser_reload),
+                                enabled = !isAgentBusy,
+                                tint = accent,
+                                onClick = { selectedTab?.manager?.reload() },
+                            )
+                        }
+                        ToolbarIcon(
+                            icon = AppIcons.Settings,
+                            contentDesc = stringResource(R.string.browser_settings_title),
+                            enabled = !isAgentBusy,
+                            onClick = { showSettings = true },
                         )
                     }
-                }
-                if (isLoading) {
-                    ToolbarIcon(
-                        icon = AppIcons.Close,
-                        contentDesc = stringResource(R.string.browser_stop),
-                        enabled = !isAgentBusy,
-                        tint = accent,
-                        onClick = { selectedTab?.manager?.stopLoading() },
-                    )
-                } else {
-                    ToolbarIcon(
-                        icon = AppIcons.Refresh,
-                        contentDesc = stringResource(R.string.browser_reload),
-                        enabled = !isAgentBusy,
-                        tint = accent,
-                        onClick = { selectedTab?.manager?.reload() },
-                    )
                 }
             }
         }
