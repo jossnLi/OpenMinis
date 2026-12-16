@@ -510,7 +510,7 @@ private fun ProviderInstanceRow(
             type = instance.providerType,
             customIcon = instance.customIcon,
             size = 26.dp,
-            labelHint = "${instance.label} ${instance.baseUrl}",
+            labelHint = "${instance.label} ${instance.customBaseURL.orEmpty()}",
         )
 
         Spacer(Modifier.width(12.dp))

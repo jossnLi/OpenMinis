@@ -870,7 +870,7 @@ object AppIcons {
             addPath(
                 addPathNodes("M8 8.7a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6Zm0 1.6a1.7 1.7 0 1 1 0 3.4 1.7 1.7 0 0 1 0-3.4Z"),
                 fill = SolidColor(Color.White),
-                pathFillType = PathFillType.EvenOdd,
+                pathFillType = androidx.compose.ui.graphics.PathFillType.EvenOdd,
             )
         }.build()
     }
