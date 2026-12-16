@@ -28,6 +28,148 @@ object ConnectorOAuthManager {
     private const val DEFAULT_OUTLOOK_PORT = 18922
     private const val DEFAULT_DINGTALK_PORT = 18923
 
+    data class DingTalkDevicePrompt(
+        val deviceCode: String,
+        val userCode: String,
+        val verificationUri: String,
+        val intervalSec: Long,
+        val expiresInSec: Long,
+    )
+
+    /**
+     * 钉钉设备授权（第一步）：向钉钉请求设备码与用户验证码。
+     */
+    suspend fun requestDingTalkDeviceCode(
+        clientId: String,
+        scope: String = "openid corpid",
+    ): Result<DingTalkDevicePrompt> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanId = clientId.trim()
+            require(cleanId.isNotEmpty()) { "请填写钉钉 Client ID (AppKey)" }
+            val json = postForm(
+                "https://login.dingtalk.com/oauth2/device/code.json",
+                mapOf("client_id" to cleanId, "scope" to scope),
+            )
+            val body = json.optJSONObject("serviceResult") ?: json
+            val deviceCode = body.optString("deviceCode").ifBlank { body.optString("device_code") }
+            val userCode = body.optString("userCode").ifBlank { body.optString("user_code") }
+            val verificationUri = body.optString("verificationUriComplete")
+                .ifBlank { body.optString("verificationUri") }
+                .ifBlank { body.optString("verification_uri") }
+                .ifBlank { "https://login.dingtalk.com/oauth2/device" }
+            require(deviceCode.isNotBlank() && userCode.isNotBlank()) {
+                "获取钉钉设备授权码失败：${json.optString("error_description", json.toString())}"
+            }
+            DingTalkDevicePrompt(
+                deviceCode = deviceCode,
+                userCode = userCode,
+                verificationUri = verificationUri,
+                intervalSec = body.optLong("interval", 3L).coerceIn(2L, 10L),
+                expiresInSec = body.optLong("expiresIn", body.optLong("expires_in", 300L)).coerceAtLeast(60L),
+            )
+        }
+    }
+
+    /**
+     * 钉钉设备授权（第二步）：轮询等待用户在浏览器/钉钉确认并兑换 User AccessToken。
+     */
+    suspend fun pollDingTalkDeviceToken(
+        context: Context,
+        clientId: String,
+        clientSecret: String,
+        prompt: DingTalkDevicePrompt,
+        onStatus: (String) -> Unit = {},
+    ): Result<ConnectorDirectStore.OAuthConfig> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanId = clientId.trim()
+            val cleanSecret = clientSecret.trim()
+            require(cleanId.isNotEmpty() && cleanSecret.isNotEmpty()) {
+                "钉钉设备授权需提供 Client ID 与 Client Secret"
+            }
+            ConnectorDirectStore.saveOAuthClientMeta(context, ConnectorDirectStore.ID_DINGTALK, cleanId, cleanSecret, "")
+
+            val deadline = System.currentTimeMillis() + prompt.expiresInSec * 1000L
+            while (System.currentTimeMillis() < deadline) {
+                kotlinx.coroutines.delay(prompt.intervalSec * 1000L)
+                val pollRes = runCatching {
+                    postForm(
+                        "https://login.dingtalk.com/oauth2/device/token.json",
+                        mapOf(
+                            "client_id" to cleanId,
+                            "client_secret" to cleanSecret,
+                            "device_code" to prompt.deviceCode,
+                            "grant_type" to "urn:ietf:params:oauth:grant-type:device_code",
+                        ),
+                    )
+                }.getOrNull() ?: continue
+
+                val result = pollRes.optJSONObject("serviceResult") ?: pollRes
+                val authCode = result.optString("authCode").ifBlank { result.optString("code") }
+                if (authCode.isNotBlank()) {
+                    withContext(Dispatchers.Main) { onStatus("已确认授权，正在换取钉钉令牌…") }
+                    exchangeCodeForTokens(
+                        context = context,
+                        providerId = ConnectorDirectStore.ID_DINGTALK,
+                        clientId = cleanId,
+                        clientSecret = cleanSecret,
+                        redirectUri = "",
+                        code = authCode,
+                        codeVerifier = "",
+                    )
+                    return@runCatching ConnectorDirectStore.getOAuthConfig(context, ConnectorDirectStore.ID_DINGTALK)
+                        ?: error("保存钉钉令牌失败")
+                }
+
+                val directAccess = result.optString("accessToken").ifBlank { result.optString("access_token") }
+                if (directAccess.isNotBlank()) {
+                    val refresh = result.optString("refreshToken").ifBlank { result.optString("refresh_token") }.ifBlank { null }
+                    val expires = result.optLong("expireIn", result.optLong("expires_in", 7200L))
+                    ConnectorDirectStore.saveOAuthTokens(
+                        context = context,
+                        providerId = ConnectorDirectStore.ID_DINGTALK,
+                        accessToken = directAccess,
+                        refreshToken = refresh,
+                        expiresInSec = expires,
+                        accountLabel = "钉钉已授权",
+                    )
+                    return@runCatching ConnectorDirectStore.getOAuthConfig(context, ConnectorDirectStore.ID_DINGTALK)!!
+                }
+            }
+            error("设备授权超时，请重新获取设备码。")
+        }
+    }
+
+    /**
+     * 钉钉授权码直接兑换：通过用户拿到的 authCode 直接换取 userAccessToken。
+     */
+    suspend fun exchangeDingTalkAuthCode(
+        context: Context,
+        clientId: String,
+        clientSecret: String,
+        authCode: String,
+    ): Result<ConnectorDirectStore.OAuthConfig> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanId = clientId.trim()
+            val cleanSecret = clientSecret.trim()
+            val cleanCode = authCode.trim()
+            require(cleanId.isNotEmpty() && cleanSecret.isNotEmpty() && cleanCode.isNotEmpty()) {
+                "请填写钉钉 Client ID、Client Secret 与授权码 (authCode)"
+            }
+            ConnectorDirectStore.saveOAuthClientMeta(context, ConnectorDirectStore.ID_DINGTALK, cleanId, cleanSecret, "")
+            exchangeCodeForTokens(
+                context = context,
+                providerId = ConnectorDirectStore.ID_DINGTALK,
+                clientId = cleanId,
+                clientSecret = cleanSecret,
+                redirectUri = "",
+                code = cleanCode,
+                codeVerifier = "",
+            )
+            ConnectorDirectStore.getOAuthConfig(context, ConnectorDirectStore.ID_DINGTALK)
+                ?: error("钉钉授权码兑换失败")
+        }
+    }
+
     fun defaultRedirectUri(providerId: String): String = when (providerId) {
         ConnectorDirectStore.ID_GMAIL -> "http://127.0.0.1:$DEFAULT_GMAIL_PORT/callback"
         ConnectorDirectStore.ID_OUTLOOK -> "http://127.0.0.1:$DEFAULT_OUTLOOK_PORT/callback"

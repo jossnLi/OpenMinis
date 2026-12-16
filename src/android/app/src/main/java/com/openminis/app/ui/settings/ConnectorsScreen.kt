@@ -292,6 +292,9 @@ fun ConnectorsScreen(
     var accountInput by remember { mutableStateOf("") }
     var workspaceInput by remember { mutableStateOf("") }
     var directRefreshTick by remember { mutableStateOf(0) }
+    var dingTalkUseDeviceFlow by remember { mutableStateOf(true) }
+    var dingTalkAuthCodeInput by remember { mutableStateOf("") }
+    var dingTalkDevicePrompt by remember { mutableStateOf<ConnectorOAuthManager.DingTalkDevicePrompt?>(null) }
     var oauthStatusText by remember { mutableStateOf<String?>(null) }
     var isAuthorizing by remember { mutableStateOf(false) }
     var showFallbackTokenField by remember { mutableStateOf(false) }
@@ -571,6 +574,8 @@ fun ConnectorsScreen(
                                     workspaceInput = ""
                                 }
                                 oauthStatusText = null
+                                dingTalkDevicePrompt = null
+                                dingTalkAuthCodeInput = ""
                                 showFallbackTokenField = false
                                 activeSpec = spec
                             }
@@ -802,11 +807,37 @@ fun ConnectorsScreen(
                 if (!isConnected && (spec.authMode == ConnectorAuthMode.TOKEN || spec.authMode == ConnectorAuthMode.CREDENTIAL || spec.authMode == ConnectorAuthMode.DIRECT_OAUTH || showFallbackTokenField)) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (spec.authMode == ConnectorAuthMode.DIRECT_OAUTH) {
+                            if (spec.id == ConnectorDirectStore.ID_DINGTALK) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf(true to "设备授权", false to "授权码兑换").forEach { (isDevice, label) ->
+                                        val selected = dingTalkUseDeviceFlow == isDevice
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(if (selected) ChatColors.primaryText else ChatColors.inputBg)
+                                                .border(0.75.dp, if (selected) ChatColors.primaryText else ChatColors.inputBorder, CircleShape)
+                                                .clickable {
+                                                    dingTalkUseDeviceFlow = isDevice
+                                                    dingTalkDevicePrompt = null
+                                                    oauthStatusText = null
+                                                }
+                                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                fontSize = 12.sp,
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                                color = if (selected) ChatColors.background else ChatColors.secondaryText,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                             DialogTextField(
                                 value = accountInput,
                                 onValueChange = { accountInput = it },
                                 placeholder = if (spec.id == ConnectorDirectStore.ID_DINGTALK) {
-                                    "钉钉 Client ID (AppKey) 或群机器人 Webhook"
+                                    "钉钉 Client ID (AppKey)"
                                 } else {
                                     spec.tokenPlaceholder
                                 },
@@ -816,16 +847,61 @@ fun ConnectorsScreen(
                                 DialogTextField(
                                     value = tokenInput,
                                     onValueChange = { tokenInput = it },
-                                    placeholder = "钉钉 Client Secret (若走 Webhook 则填加签 SEC 选填)",
+                                    placeholder = "钉钉 Client Secret (AppSecret)",
+                                    singleLine = true,
+                                )
+                                if (!dingTalkUseDeviceFlow) {
+                                    DialogTextField(
+                                        value = dingTalkAuthCodeInput,
+                                        onValueChange = { dingTalkAuthCodeInput = it },
+                                        placeholder = "粘贴授权码 authCode（留空则拉起浏览器回调）",
+                                        singleLine = true,
+                                    )
+                                }
+                                dingTalkDevicePrompt?.let { prompt ->
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(Color(0xFFEAF1FE))
+                                            .padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Text(
+                                            text = "设备验证码：${prompt.userCode}",
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF1F59C8),
+                                        )
+                                        Text(
+                                            text = "请在打开的授权页输入上述验证码并确认（点击下方按钮可再次打开授权页）",
+                                            fontSize = 11.5.sp,
+                                            color = ChatColors.secondaryText,
+                                        )
+                                        Text(
+                                            text = "打开验证页面 >",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFF2B67D9),
+                                            modifier = Modifier.clickable {
+                                                val intent = android.content.Intent(
+                                                    android.content.Intent.ACTION_VIEW,
+                                                    android.net.Uri.parse(prompt.verificationUri),
+                                                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                context.startActivity(intent)
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                            if (spec.id != ConnectorDirectStore.ID_DINGTALK || !dingTalkUseDeviceFlow) {
+                                DialogTextField(
+                                    value = workspaceInput,
+                                    onValueChange = { workspaceInput = it },
+                                    placeholder = "回调地址（默认 ${ConnectorOAuthManager.defaultRedirectUri(spec.id)}）",
                                     singleLine = true,
                                 )
                             }
-                            DialogTextField(
-                                value = workspaceInput,
-                                onValueChange = { workspaceInput = it },
-                                placeholder = "回调地址（默认 ${ConnectorOAuthManager.defaultRedirectUri(spec.id)}）",
-                                singleLine = true,
-                            )
                         } else {
                             if (spec.authMode == ConnectorAuthMode.CREDENTIAL) {
                                 DialogTextField(
@@ -903,6 +979,63 @@ fun ConnectorsScreen(
                                             directRefreshTick++
                                             Toast.makeText(context, "已连接钉钉机器人", Toast.LENGTH_SHORT).show()
                                             activeSpec = null
+                                        } else if (spec.id == ConnectorDirectStore.ID_DINGTALK && dingTalkUseDeviceFlow) {
+                                            scope.launch {
+                                                isAuthorizing = true
+                                                oauthStatusText = "正在向钉钉请求设备授权码…"
+                                                val promptRes = ConnectorOAuthManager.requestDingTalkDeviceCode(accountInput)
+                                                val prompt = promptRes.getOrElse { err ->
+                                                    isAuthorizing = false
+                                                    oauthStatusText = err.message ?: "获取设备码失败"
+                                                    return@launch
+                                                }
+                                                dingTalkDevicePrompt = prompt
+                                                oauthStatusText = "请在浏览器/钉钉完成验证，正在等待确认…"
+                                                runCatching {
+                                                    val intent = android.content.Intent(
+                                                        android.content.Intent.ACTION_VIEW,
+                                                        android.net.Uri.parse(prompt.verificationUri),
+                                                    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                    context.startActivity(intent)
+                                                }
+                                                val tokenRes = ConnectorOAuthManager.pollDingTalkDeviceToken(
+                                                    context = context,
+                                                    clientId = accountInput,
+                                                    clientSecret = tokenInput,
+                                                    prompt = prompt,
+                                                    onStatus = { s -> oauthStatusText = s },
+                                                )
+                                                isAuthorizing = false
+                                                tokenRes.onSuccess { cfg ->
+                                                    directRefreshTick++
+                                                    Toast.makeText(context, "已通过设备授权连接 ${cfg.accountLabel.ifBlank { "钉钉" }}", Toast.LENGTH_SHORT).show()
+                                                    oauthStatusText = null
+                                                    dingTalkDevicePrompt = null
+                                                    activeSpec = null
+                                                }.onFailure { err ->
+                                                    oauthStatusText = err.message ?: "设备授权失败"
+                                                }
+                                            }
+                                        } else if (spec.id == ConnectorDirectStore.ID_DINGTALK && dingTalkAuthCodeInput.isNotBlank()) {
+                                            scope.launch {
+                                                isAuthorizing = true
+                                                oauthStatusText = "正在通过授权码兑换钉钉令牌…"
+                                                val res = ConnectorOAuthManager.exchangeDingTalkAuthCode(
+                                                    context = context,
+                                                    clientId = accountInput,
+                                                    clientSecret = tokenInput,
+                                                    authCode = dingTalkAuthCodeInput,
+                                                )
+                                                isAuthorizing = false
+                                                res.onSuccess { cfg ->
+                                                    directRefreshTick++
+                                                    Toast.makeText(context, "已连接 ${cfg.accountLabel.ifBlank { "钉钉" }}", Toast.LENGTH_SHORT).show()
+                                                    oauthStatusText = null
+                                                    activeSpec = null
+                                                }.onFailure { err ->
+                                                    oauthStatusText = err.message ?: "授权码兑换失败"
+                                                }
+                                            }
                                         } else {
                                             scope.launch {
                                                 isAuthorizing = true
@@ -961,6 +1094,7 @@ fun ConnectorsScreen(
                         Text(
                             text = when {
                                 isAuthorizing -> "授权连接中…"
+                                spec.id == ConnectorDirectStore.ID_DINGTALK && spec.authMode == ConnectorAuthMode.DIRECT_OAUTH && dingTalkUseDeviceFlow -> "获取设备授权码"
                                 (spec.authMode == ConnectorAuthMode.OAUTH || spec.authMode == ConnectorAuthMode.DIRECT_OAUTH) && !showFallbackTokenField -> "授权并连接"
                                 spec.authMode == ConnectorAuthMode.DIRECT -> "立即连接"
                                 else -> "保存并连接"
