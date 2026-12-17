@@ -197,6 +197,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.text.style.TextAlign
+import com.openminis.app.ui.floating.FloatingIconLayer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -8448,6 +8449,14 @@ fun ChatScreen(
                     )
                 )
         )
+        FloatingIconLayer(null)
+        }
+    }
+
+    androidx.compose.runtime.DisposableEffect(sessionId) {
+        com.openminis.app.ui.floating.FloatingStore.chatAppeared(sessionId)
+        onDispose {
+            com.openminis.app.ui.floating.FloatingStore.chatDisappeared(sessionId)
         }
     }
 
@@ -8687,6 +8696,7 @@ fun ChatScreen(
         com.openminis.app.ui.components.UrlPreviewSheet(
             url = url,
             onDismiss = { previewUrl = null },
+            onFloat = com.openminis.app.ui.floating.FloatingEntry.webFloater,
         )
     }
 
@@ -8700,6 +8710,21 @@ fun ChatScreen(
             htmlPreviewFallbackTitle = ""
             htmlPreviewFullscreen = false
         }
+        val onFloatHtml: (() -> Unit)? = if (com.openminis.app.ui.floating.FloatingEntry.canFloat) {
+            {
+                if (com.openminis.app.ui.floating.FloatingEntry.floatWeb(
+                        holder,
+                        isHtml = true,
+                        fullscreen = htmlPreviewFullscreen,
+                        title = htmlPreviewFallbackTitle,
+                    )
+                ) {
+                    htmlPreviewHolder = null
+                    htmlPreviewFallbackTitle = ""
+                    htmlPreviewFullscreen = false
+                }
+            }
+        } else null
         if (htmlPreviewFullscreen) {
             com.openminis.app.ui.preview.WebPreviewFullscreenScreen(
                 holder = holder,
@@ -8709,6 +8734,7 @@ fun ChatScreen(
                     htmlPreviewFullscreen = false
                 },
                 onDismiss = onFullDismiss,
+                onFloat = onFloatHtml,
             )
         } else {
             com.openminis.app.ui.preview.WebPreviewBottomSheet(
@@ -8720,6 +8746,7 @@ fun ChatScreen(
                     htmlPreviewFullscreen = true
                 },
                 onDismiss = onFullDismiss,
+                onFloat = onFloatHtml,
             )
         }
     }
@@ -8741,6 +8768,13 @@ fun ChatScreen(
             items = items,
             startIndex = startIdx,
             onDismiss = { previewImageGallery = null },
+            onFloat = if (com.openminis.app.ui.floating.FloatingEntry.canFloat) {
+                { index ->
+                    if (com.openminis.app.ui.floating.FloatingEntry.floatImages(items, index)) {
+                        previewImageGallery = null
+                    }
+                }
+            } else null,
         )
     }
 

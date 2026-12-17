@@ -620,9 +620,11 @@ class MainActivity : ComponentActivity() {
                 // root-level `.sheet(item: gate.pending)`.
                 com.openminis.app.ui.settings.ConfigConfirmDialogHost()
 
-                // [FEAT-261021-05] A proxy or Tailscale that keeps failing:
-                // a floating banner over every screen (iOS ContentView).
                 com.openminis.app.ui.settings.NetworkAlertBannerHost(navController)
+
+                com.openminis.app.ui.fileguard.FileGuardPromptHost()
+                com.openminis.app.ui.fileguard.TrashConfirmHost()
+                com.openminis.app.ui.fileguard.TrashCopyBannerHost()
             }
         }
     }

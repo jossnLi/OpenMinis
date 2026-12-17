@@ -104,6 +104,7 @@ internal fun StorageManagementScreen(
     vm: StorageUsageViewModel,
     onBack: () -> Unit,
     onRootfsClick: () -> Unit,
+    onOpenTrash: () -> Unit = {},
     onSessionClick: (sessionId: String) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -301,6 +302,15 @@ internal fun StorageManagementScreen(
                     }
                 }
 
+            }
+            item(key = "fileguard") {
+                com.openminis.app.ui.fileguard.FileGuardSettingsSection()
+            }
+            item(key = "trash") {
+                com.openminis.app.ui.fileguard.FileTrashSettingsSection(
+                    onOpenTrash = onOpenTrash,
+                    onChanged = { vm.refresh() },
+                )
             }
             item(key = "sessions-header") {
                 SettingsSection(header = stringResource(R.string.storage_section_sessions)) {

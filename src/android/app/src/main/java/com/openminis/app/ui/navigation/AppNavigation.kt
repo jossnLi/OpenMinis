@@ -129,6 +129,9 @@ object Routes {
     const val RESTORE_SERVERS = "restore_servers"
     const val SESSION_STORAGE_DETAIL = "session_storage/{sessionId}"
     const val ROOTFS_MANAGEMENT = "rootfs_management"
+    const val FILE_TRASH = "file_trash"
+    const val FILE_TRASH_BATCH = "file_trash/{batchId}"
+    fun fileTrashBatch(batchId: String) = "file_trash/$batchId"
     const val IMAGE_STUDIO = "image_studio"
     const val KNOWLEDGE_BASE = "knowledge_base"
     const val KNOWLEDGE_BASE_DETAIL = "knowledge_base/{kbId}"
@@ -1126,9 +1129,31 @@ fun AppNavigation(
                 vm = storageVm,
                 onBack = { navController.safePopBackStack() },
                 onRootfsClick = { navController.safeNavigate(Routes.ROOTFS_MANAGEMENT) },
+                onOpenTrash = { navController.safeNavigate(Routes.FILE_TRASH) },
                 onSessionClick = { sessionId ->
                     navController.safeNavigate(Routes.sessionStorageDetail(sessionId))
                 },
+            )
+        }
+
+        composable(Routes.FILE_TRASH) {
+            com.openminis.app.ui.fileguard.FileTrashScreen(
+                onBack = { navController.safePopBackStack() },
+                onOpenBatch = { batchId ->
+                    navController.safeNavigate(Routes.fileTrashBatch(android.net.Uri.encode(batchId)))
+                },
+            )
+        }
+
+        composable(
+            route = Routes.FILE_TRASH_BATCH,
+            arguments = listOf(navArgument("batchId") { type = NavType.StringType }),
+        ) { backStackEntry ->
+            val batchId = backStackEntry.arguments?.getString("batchId")
+                ?.let { android.net.Uri.decode(it) } ?: return@composable
+            com.openminis.app.ui.fileguard.FileTrashBatchScreen(
+                batchId = batchId,
+                onBack = { navController.safePopBackStack() },
             )
         }
 
@@ -1322,6 +1347,9 @@ fun AppNavigation(
                 item = item,
                 sessionId = FilePreviewHolder.currentSessionId,
                 onBack = { navController.safePopBackStack() },
+                onFloat = com.openminis.app.ui.floating.FloatingEntry.documentFloater(FilePreviewHolder.currentSessionId) {
+                    navController.safePopBackStack()
+                },
             )
         }
 

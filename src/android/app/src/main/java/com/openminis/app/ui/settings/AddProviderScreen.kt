@@ -196,6 +196,52 @@ private val providerDisplayOrder = listOf(
 private fun providerIcon(type: ProviderType): Pair<ImageVector, Color> = providerBrandMark(type)
 
 /** Returns available credential types per provider. */
+private fun voiceKeyGuideRes(templateId: String): Int? = when (templateId) {
+    "elevenlabs" -> R.string.voice_key_guide_elevenlabs
+    "fishaudio" -> R.string.voice_key_guide_fishaudio
+    "deepgram" -> R.string.voice_key_guide_deepgram
+    "azure-tts" -> R.string.voice_key_guide_azure_tts
+    "minimax" -> R.string.voice_key_guide_minimax
+    "alibaba" -> R.string.voice_key_guide_alibaba
+    "doubao" -> R.string.voice_key_guide_doubao
+    "xunfei" -> R.string.voice_key_guide_xunfei
+    "mimo" -> R.string.voice_key_guide_mimo
+    "deepseek" -> R.string.voice_key_guide_deepseek
+    else -> null
+}
+
+@Composable
+private fun KeyGuideBlock(guide: String?, url: String?) {
+    val context = LocalContext.current
+    Column(
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp),
+    ) {
+        if (guide != null) {
+            Text(
+                text = guide,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (url != null) {
+            Text(
+                text = stringResource(R.string.voice_key_get_api_key),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .padding(top = 6.dp)
+                    .clickable {
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)),
+                            )
+                        }
+                    },
+            )
+        }
+    }
+}
+
 private fun availableCredentials(type: ProviderType): List<ProviderCredential> {
     return when (type) {
         ProviderType.openRouter -> listOf(ProviderCredential.apiKey, ProviderCredential.oauth)
@@ -667,6 +713,8 @@ private fun ConfigureProviderScreen(
                 onQuotaConfigChange = { quotaConfig = it },
                 providerRepository = providerRepository,
                 initialAppendV1 = voiceTemplate?.appendV1,
+                keyGuide = voiceTemplate?.let { voiceKeyGuideRes(it.id) }?.let { stringResource(it) },
+                keyApplyURL = voiceTemplate?.keyApplyURL,
                 onSaved = onSaved,
             )
             ProviderCredential.oauth -> OAuthConfigSection(
@@ -698,6 +746,8 @@ private fun ColumnScope.ApiKeyConfigSection(
     // [T-android-provider-voice] Voice templates carry their own v1-suffix
     // policy (e.g. MiMo appends /v1, ElevenLabs must not). null = type default.
     initialAppendV1: Boolean? = null,
+    keyGuide: String? = null,
+    keyApplyURL: String? = null,
     onSaved: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -763,6 +813,9 @@ private fun ColumnScope.ApiKeyConfigSection(
                 },
             )
         }
+    }
+    if (keyGuide != null || keyApplyURL != null) {
+        KeyGuideBlock(keyGuide, keyApplyURL)
     }
 
     // ── Endpoint (skip for OpenRouter — fixed base URL) ─────────────────

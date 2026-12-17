@@ -49,6 +49,9 @@
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
@@ -544,6 +547,9 @@
 
         <!-- [T-android-user-ask-notify] Answers given in a user_ask notification
              (option buttons, Allow / Cancel, the "Other…" text reply). -->
+        <receiver
+            android:name=".accessibility.KeepOnlineActionReceiver"
+            android:exported="false" />
         <receiver
             android:name=".notification.UserAskNotificationReceiver"
             android:exported="false" />

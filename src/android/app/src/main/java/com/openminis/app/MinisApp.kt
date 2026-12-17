@@ -849,6 +849,12 @@ class MinisApp : Application(), ImageLoaderFactory {
             Log.e("MinisApp", "native offload server failed to start; continuing without it", t)
         }
 
+        runCatching {
+            com.openminis.app.fileguard.FileGuardWiring.install(this)
+            com.openminis.app.fileguard.FileGuardWiring.refresh()
+            com.openminis.app.accessibility.AccessibilityKeepOnline.start(this)
+        }
+
         // Initialize session activity tracker for foreground service management
         SessionActivityTracker.init(this)
         // [T-scheduled-active-session-android] Chats their own scheduled task
