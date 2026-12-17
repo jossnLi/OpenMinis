@@ -120,6 +120,7 @@ const val KEY_AUTO_FOCUS_AFTER_REPLY = "chat.autoFocusAfterReply"  // Boolean, d
 // (matches iOS @AppStorage("appearance.show_chat_title")) so future config
 // sync reads the same value.
 const val KEY_SHOW_CHAT_TITLE = "appearance.show_chat_title"  // Boolean, default true
+const val KEY_GLASS_STYLE = "appearance.glass_style"
 // [T-thinking-auto-expand-toggle] When true (default, historical behavior) a
 // NEW streaming thinking block auto-expands while the model reasons; when false
 // it stays collapsed until tapped. Key name mirrors iOS
