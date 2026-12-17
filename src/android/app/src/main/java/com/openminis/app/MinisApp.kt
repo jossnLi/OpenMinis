@@ -809,6 +809,15 @@ class MinisApp : Application(), ImageLoaderFactory {
                     com.openminis.app.ui.sessions.SessionTitleRegenerator(chatRepository, providerRepository, this)
                         .regenerate(id, origin = "cli")
                 },
+                // [FEAT-261113-06] `update --icon-auto` = the list's Regenerate Icon.
+                iconReclassifier = { id ->
+                    com.openminis.app.ui.sessions.SessionTitleRegenerator(chatRepository, providerRepository, this)
+                        .reclassifyIcon(id, origin = "cli-icon")
+                },
+                // [FEAT-261124-05] `files`: where the per-session folders are.
+                filesDir = filesDir,
+                // [FEAT-261125-42] `send`: new chats (by model group or entry) and follow-ups.
+                sendPort = com.openminis.app.sandbox.offload.SessionsSendPort.forApp(this),
             ),
         )
         // [T-android-scheduled-tasks-full] minis-scheduled — create/list/run
