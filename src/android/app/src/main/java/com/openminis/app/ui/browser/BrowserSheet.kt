@@ -789,7 +789,7 @@ private fun TabSwitcherButton(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BrowserTabSwitcherSheet(
-    tabs: List<com.openminis.app.browser.BrowserTab>,
+    tabs: List<BrowserTabPool.Tab>,
     selectedTabId: Int?,
     isAgentBusy: Boolean,
     accent: Color,
