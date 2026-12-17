@@ -2474,6 +2474,7 @@ class ChatViewModel(
     // streaming, hiding the Stop button while the new turn was live).
     @Volatile
     private var streamJob: Job? = null
+    internal fun streamJobActiveForDiag(): Boolean = streamJob?.isActive == true
     private var currentProvider: LLMProvider? = null
     private var currentModel: LLMModel? = null
 

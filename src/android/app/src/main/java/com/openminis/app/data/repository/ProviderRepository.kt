@@ -3624,11 +3624,18 @@ class ProviderRepository(private val context: Context) {
      * carried in `data/sub_agents.jsonl` (iOS writes them only there). Rules in
      * [SubAgentRoster.mergeBackup]. Returns (written, skipped).
      */
-    fun restoreBackupSubAgents(incoming: List<SubAgentDefinition>): Pair<Int, Int> = synchronized(configLock) {
+    fun restoreBackupSubAgents(
+        incoming: List<SubAgentDefinition>,
+        outcomes: MutableList<SubAgentRoster.BackupOutcome>? = null,
+    ): Pair<Int, Int> = synchronized(configLock) {
         if (incoming.isEmpty()) return@synchronized 0 to 0
         ensureConfigLoaded()
         val config = workingCopy()
-        val merged = SubAgentRoster.mergeBackup(config.subAgents, incoming) { AppLogger.info(SUB_AGENT_LOG, it) }
+        val merged = SubAgentRoster.mergeBackup(
+            config.subAgents,
+            incoming,
+            outcomes,
+        ) { AppLogger.info(SUB_AGENT_LOG, it) }
         if (merged.written > 0) {
             config.subAgents.clear()
             config.subAgents.addAll(merged.roster)
