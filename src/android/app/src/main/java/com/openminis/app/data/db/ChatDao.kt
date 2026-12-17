@@ -492,6 +492,16 @@ interface ChatDao {
     @Query("SELECT token_usage FROM messages WHERE session_id = :sessionId AND token_usage IS NOT NULL ORDER BY sort_order ASC")
     suspend fun tokenUsages(sessionId: String): List<String>
 
+    @Query("""
+        SELECT provider_instance_id AS instanceId, model_id AS modelId, MAX(created_at) AS lastUsedAt
+        FROM messages
+        WHERE provider_instance_id IS NOT NULL AND model_id IS NOT NULL
+        GROUP BY provider_instance_id, model_id
+        ORDER BY lastUsedAt DESC
+        LIMIT :limit
+    """)
+    suspend fun recentModelAttributions(limit: Int): List<RecentModelAttribution>
+
     /**
      * Fetch all token usage records joined with session model_id for aggregation.
      *
@@ -796,4 +806,10 @@ data class FolderMemberTitle(
 data class MessageStamp(
     val id: String,
     val stamp: Long,
+)
+
+data class RecentModelAttribution(
+    val instanceId: String,
+    val modelId: String,
+    val lastUsedAt: Long,
 )
