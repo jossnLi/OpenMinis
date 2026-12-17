@@ -117,6 +117,7 @@ fun BrowserSheet(
     var urlInput by remember(currentURL) { mutableStateOf(currentURL) }
     var showHistory by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showTabSwitcher by remember { mutableStateOf(false) }
     // [T-android-browser-download-ux] Downloads panel + badge state.
     var showDownloads by remember { mutableStateOf(false) }
     val downloadEntries by tabPool.downloads.collectAsState()
@@ -550,7 +551,7 @@ fun BrowserSheet(
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
                         )
 
-                        // 下排：后退 / 前进 / 下载 / 刷新 / 设置
+                        // 下排：后退 / 前进 / 页面视窗 / (下载) / 刷新 / 设置
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -569,6 +570,12 @@ fun BrowserSheet(
                                 contentDesc = stringResource(R.string.browser_nav_forward),
                                 enabled = canGoForward && !isAgentBusy,
                                 onClick = { selectedTab?.manager?.goForward() },
+                            )
+                            TabSwitcherButton(
+                                count = tabs.size,
+                                enabled = !isAgentBusy,
+                                accent = accent,
+                                onClick = { showTabSwitcher = true },
                             )
                             if (downloadEntries.isNotEmpty()) {
                                 val badgeCount = tabPool.downloadBadgeCount(downloadEntries)
@@ -649,6 +656,29 @@ fun BrowserSheet(
             onDismiss = { showSettings = false },
         )
     }
+
+    if (showTabSwitcher) {
+        BrowserTabSwitcherSheet(
+            tabs = tabs,
+            selectedTabId = selectedTabId,
+            isAgentBusy = isAgentBusy,
+            accent = accent,
+            onSelectTab = { tabId ->
+                tabPool.selectTab(tabId)
+                showTabSwitcher = false
+            },
+            onCloseTab = { tabId ->
+                scope.launch { tabPool.closeTabFromUI(tabId) }
+            },
+            onNewTab = {
+                scope.launch {
+                    tabPool.newTabFromUI()
+                    showTabSwitcher = false
+                }
+            },
+            onDismiss = { showTabSwitcher = false },
+        )
+    }
 }
 
 @Composable
@@ -692,6 +722,271 @@ private fun TabChip(
                     modifier = Modifier.size(10.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabSwitcherButton(
+    count: Int,
+    enabled: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
+) {
+    val tint = if (!enabled) {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
+    } else if (count > 0) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        accent
+    }
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.size(38.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(20.dp)
+                .border(1.6.dp, tint, RoundedCornerShape(6.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = count.toString(),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = tint,
+                lineHeight = 11.sp,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BrowserTabSwitcherSheet(
+    tabs: List<com.openminis.app.browser.BrowserTab>,
+    selectedTabId: Int?,
+    isAgentBusy: Boolean,
+    accent: Color,
+    onSelectTab: (Int) -> Unit,
+    onCloseTab: (Int) -> Unit,
+    onNewTab: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+        dragHandle = null,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp)
+                .padding(top = 8.dp, bottom = 20.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 34.dp, height = 4.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)),
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "已打开页面 (${tabs.size}/3)",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                Surface(
+                    shape = CircleShape,
+                    color = accent.copy(alpha = if (tabs.size < 3 && !isAgentBusy) 0.12f else 0.05f),
+                    modifier = Modifier.clickable(enabled = tabs.size < 3 && !isAgentBusy, onClick = onNewTab),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            AppIcons.Add,
+                            contentDescription = stringResource(R.string.browser_new_tab),
+                            tint = accent.copy(alpha = if (tabs.size < 3 && !isAgentBusy) 1f else 0.4f),
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text(
+                            text = "新建",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = accent.copy(alpha = if (tabs.size < 3 && !isAgentBusy) 1f else 0.4f),
+                        )
+                    }
+                }
+                Spacer(Modifier.width(6.dp))
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.size(30.dp),
+                ) {
+                    Icon(
+                        AppIcons.Close,
+                        contentDescription = stringResource(R.string.standard_sheet_close),
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+
+            if (tabs.isEmpty()) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.browser_no_tab_open),
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    tabs.forEach { tab ->
+                        val title = tab.manager.pageTitle.collectAsState().value
+                        val url = tab.manager.currentURL.collectAsState().value
+                        val uaProfile = tab.manager.profileFlow.collectAsState().value
+                        val isSelected = tab.id == selectedTabId
+                        val domain = try { java.net.URI(url).host } catch (_: Exception) { null }
+                        val displayTitle = title.ifEmpty { domain ?: "Tab ${tab.id}" }
+
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelectTab(tab.id) },
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isSelected) {
+                                accent.copy(alpha = 0.08f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                            },
+                            border = BorderStroke(
+                                width = if (isSelected) 1.2.dp else 0.75.dp,
+                                color = if (isSelected) {
+                                    accent.copy(alpha = 0.5f)
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                },
+                            ),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(
+                                            if (isSelected) accent.copy(alpha = 0.14f)
+                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = if (uaProfile == UserAgentProfile.DESKTOP_CHROME) {
+                                            AppIcons.Computer
+                                        } else {
+                                            AppIcons.PhoneAndroid
+                                        },
+                                        contentDescription = null,
+                                        tint = if (isSelected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(17.dp),
+                                    )
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = displayTitle,
+                                            fontSize = 14.sp,
+                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false),
+                                        )
+                                        if (isSelected) {
+                                            Spacer(Modifier.width(6.dp))
+                                            Surface(
+                                                shape = RoundedCornerShape(999.dp),
+                                                color = accent.copy(alpha = 0.16f),
+                                            ) {
+                                                Text(
+                                                    text = "当前",
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = accent,
+                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                    if (url.isNotEmpty()) {
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = url,
+                                            fontSize = 11.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                                if (!isAgentBusy) {
+                                    Spacer(Modifier.width(6.dp))
+                                    IconButton(
+                                        onClick = { onCloseTab(tab.id) },
+                                        modifier = Modifier.size(28.dp),
+                                    ) {
+                                        Icon(
+                                            AppIcons.Close,
+                                            contentDescription = stringResource(R.string.browser_close_tab),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(15.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
