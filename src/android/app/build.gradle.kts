@@ -414,6 +414,68 @@ androidComponents {
             repoDir.set(rootProject.layout.projectDirectory.dir("../.."))
         }
         variant.sources.assets?.addGeneratedSourceDirectory(task, WriteBuildInfoTask::outputDir)
+        val manualRoot = rootProject.layout.projectDirectory.dir("manual")
+        val manualTask = tasks.register<PackMinisManualTask>("pack${cap}MinisManual") {
+            sourceRoot.set(manualRoot)
+            sources.from(fileTree(manualRoot))
+            appVersion.set("${android.defaultConfig.versionName}(${android.defaultConfig.versionCode})")
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(manualTask, PackMinisManualTask::outputDir)
+    }
+}
+
+abstract class PackMinisManualTask : DefaultTask() {
+    @get:InputDirectory
+    @get:Optional
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sourceRoot: DirectoryProperty
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sources: ConfigurableFileCollection
+
+    @get:Input
+    abstract val appVersion: Property<String>
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun pack() {
+        val out = outputDir.get().asFile
+        out.mkdirs()
+        val root = sourceRoot.get().asFile
+        if (!root.isDirectory) return
+        val files = root.walkTopDown()
+            .onEnter { it == root || !it.name.startsWith(".") }
+            .filter { it.isFile && !it.name.startsWith(".") }
+            .sortedBy { it.relativeTo(root).invariantSeparatorsPath }
+            .toList()
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        for (f in files) {
+            digest.update(f.relativeTo(root).invariantSeparatorsPath.toByteArray())
+            digest.update(0)
+            digest.update(f.readBytes())
+        }
+        val hash = digest.digest().joinToString("") { "%02x".format(it) }.take(12)
+        val manualVersion = File(root, "VERSION").takeIf { it.isFile }?.readText()?.lineSequence()?.firstOrNull()?.trim()
+            ?.takeIf { it.isNotEmpty() } ?: "dev"
+        val stamp = "manual=$manualVersion app=${appVersion.get()} content=$hash"
+        val fixedTime = java.time.LocalDateTime.of(1980, 1, 1, 0, 0)
+        java.util.zip.ZipOutputStream(File(out, "minis-manual.zip").outputStream().buffered()).use { zip ->
+            fun put(name: String, bytes: ByteArray) {
+                zip.putNextEntry(java.util.zip.ZipEntry(name).apply { timeLocal = fixedTime })
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+            for (f in files) {
+                val rel = f.relativeTo(root).invariantSeparatorsPath
+                if (rel == "VERSION") continue
+                put(rel, f.readBytes())
+            }
+            put("VERSION", (stamp + "\n").toByteArray())
+        }
+        File(out, "minis-manual.version").writeText(stamp + "\n")
     }
 }
 

@@ -49,15 +49,13 @@ object VoiceProviderFactory {
                     )
                 }
                 when {
+                    // [FEAT-261114-09] DeepSeek speech is /v1/tools/tts|asr,
+                    // not the OpenAI audio paths the generic provider calls.
+                    DeepSeekVoiceProvider.matches(normalizedBase) ->
+                        DeepSeekVoiceProvider(instance.id, custom ?: DeepSeekVoiceProtocol.ORIGIN, apiKey)
                     normalizedBase.contains("groq.com") ->
                         GroqVoiceProvider(instance.id, custom ?: "https://api.groq.com/openai", apiKey)
-                    // [T-deepseek-voice] DeepSeek's audio lives on the standalone
-                    // /v1/tools/* endpoints, not OpenAI's /v1/audio/* — without
-                    // this route a DeepSeek instance fell through to the generic
-                    // OpenAI provider and 404'd on every read-aloud.
-                    DeepSeekVoiceProvider.matches(normalizedBase) ->
-                        DeepSeekVoiceProvider(instance.id, custom ?: "https://api.deepseek.com", apiKey)
-                    normalizedBase.contains("dashscope") ->
+                    com.openminis.app.provider.BailianEndpoint.matches(normalizedBase) ->
                         AlibabaVoiceProvider(instance.id, custom ?: "https://dashscope.aliyuncs.com/compatible-mode", apiKey)
                     // [T-android-zhipu-tts] Zhipu serves voice under
                     // /api/paas/v4/audio/*, not {base}/v1/audio/* — the generic
@@ -78,6 +76,9 @@ object VoiceProviderFactory {
                     }
                     normalizedBase.contains("xiaomimimo") ->
                         MimoVoiceProvider(instance.id, custom ?: "https://api.xiaomimimo.com", apiKey)
+                    // [FEAT-261105-01] Fish Audio's OpenAI-compatible layer.
+                    FishAudioVoiceProvider.matches(normalizedBase) ->
+                        FishAudioVoiceProvider(instance.id, custom ?: "https://api.fish.audio/compat/v1", apiKey)
                     normalizedBase.contains("elevenlabs") ->
                         ElevenLabsVoiceProvider(instance.id, custom ?: "https://api.elevenlabs.io", apiKey)
                     normalizedBase.contains("tts.speech.microsoft.com") -> {
@@ -100,17 +101,16 @@ object VoiceProviderFactory {
             ProviderType.xAI ->
                 XAIVoiceProvider(instance.id, custom ?: "https://api.x.ai", apiKey)
 
-            // Anthropic — only MiniMax-behind-Anthropic-base serves voice ------
-            // [T-deepseek-voice] DeepSeek also ships an Anthropic-compatible chat
-            // shim (…/anthropic), which is how many users point the app at it;
-            // the audio endpoints sit on the origin either way.
+            // Anthropic — MiniMax and DeepSeek behind an Anthropic base serve voice --
             ProviderType.anthropic ->
-                when {
-                    normalizedBase.contains("minimax") ->
-                        MiniMaxVoiceProvider(instance.id, custom ?: "https://api.minimax.io", apiKey)
-                    DeepSeekVoiceProvider.matches(normalizedBase) ->
-                        DeepSeekVoiceProvider(instance.id, custom ?: "https://api.deepseek.com", apiKey)
-                    else -> null
+                if (normalizedBase.contains("minimax")) {
+                    MiniMaxVoiceProvider(instance.id, custom ?: "https://api.minimax.io", apiKey)
+                } else if (DeepSeekVoiceProvider.matches(normalizedBase)) {
+                    // [FEAT-261114-09] DeepSeek's Anthropic-compatible base
+                    // (.../anthropic) is the same account and key.
+                    DeepSeekVoiceProvider(instance.id, custom ?: DeepSeekVoiceProtocol.ORIGIN, apiKey)
+                } else {
+                    null
                 }
 
             // Native Gemini TTS (generateContent + AUDIO modality, ?key= auth).
@@ -138,6 +138,24 @@ object VoiceProviderFactory {
      */
     fun supports(instance: ProviderInstance, apiKey: String?): Boolean =
         make(instance, apiKey) != null
+
+    /**
+     * [FEAT-261104-05] The speech vendor behind [instance] that takes a pasted
+     * cloned-voice id, for the Add Custom Model hint; null for any other
+     * instance. Asks [make] itself (with a placeholder key, compound for
+     * iFlytek) so the hint follows exactly the routing read-aloud uses.
+     */
+    fun customVoiceVendor(instance: ProviderInstance): CustomVoiceProtocols.Vendor? =
+        when (runCatching { makeVendor(instance, "k;k;k") }.getOrNull()) {
+            is ElevenLabsVoiceProvider -> CustomVoiceProtocols.Vendor.ELEVENLABS
+            is MiniMaxVoiceProvider -> CustomVoiceProtocols.Vendor.MINIMAX
+            is DoubaoVoiceProvider -> CustomVoiceProtocols.Vendor.DOUBAO
+            is AlibabaVoiceProvider -> CustomVoiceProtocols.Vendor.ALIBABA
+            is ZhipuVoiceProvider -> CustomVoiceProtocols.Vendor.ZHIPU
+            is XunfeiVoiceProvider -> CustomVoiceProtocols.Vendor.XUNFEI
+            is FishAudioVoiceProvider -> CustomVoiceProtocols.Vendor.FISHAUDIO
+            else -> null
+        }
 
     /**
      * Split a compound credential ("appId;key" / "appId;key;secret") stored as

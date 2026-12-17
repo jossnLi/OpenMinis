@@ -261,6 +261,7 @@ class MinisApp : Application(), ImageLoaderFactory {
         // [T-oauth-wait-fgs] Before anything can start an OAuth callback server:
         // gives it a context to keep the process out of the freezer with.
         com.openminis.app.service.OAuthWaitKeepAlive.install(this)
+        com.openminis.app.ui.floating.FloatingStore.install(this)
         // [T-android-tls-trust-error] Localized text for a rejected certificate;
         // LLMError has no Context of its own.
         com.openminis.app.data.model.CertificateErrorText.resolver = { kind, host ->
@@ -603,6 +604,23 @@ class MinisApp : Application(), ImageLoaderFactory {
         }
         webAppShortcutRepository = WebAppShortcutRepository(database.webAppShortcutDao())
 
+        // [FEAT-WIDGET-V1-ANDROID] Home-screen widgets follow the session table
+        // and the set of running chats. Guarded so a widget issue never blocks launch.
+        runCatching {
+            com.openminis.app.widget.WidgetRefresher.start(
+                this,
+                chatRepository.observeSessions(),
+                com.openminis.app.service.SessionActivityTracker.spinningSessions,
+            )
+            androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(
+                object : androidx.lifecycle.DefaultLifecycleObserver {
+                    override fun onStart(owner: androidx.lifecycle.LifecycleOwner) {
+                        com.openminis.app.widget.WidgetRefresher.refreshNow(this@MinisApp)
+                    }
+                }
+            )
+        }
+
         // T-android-safemode-lateinit-crash: every repository the UI layer
         // reads is now assigned, so MainActivity may safely compose. Set
         // here rather than at the end of onCreate: the remaining work
@@ -837,6 +855,7 @@ class MinisApp : Application(), ImageLoaderFactory {
         // keeps processing between fires. Derived from the persisted task list,
         // so it is right again from the first emission after a restart.
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default).launch {
+            runCatching { com.openminis.app.sandbox.MinisManual.syncFromAssets(this@MinisApp) }
             com.openminis.app.scheduled.ScheduledSessionHold.observe(this@MinisApp).collect { held ->
                 SessionActivityTracker.setScheduledSessions(held)
             }

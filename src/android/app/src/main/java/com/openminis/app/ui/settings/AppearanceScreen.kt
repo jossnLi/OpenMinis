@@ -1026,6 +1026,31 @@ fun AppearanceScreen(
                     autoGrouping = it
                     prefs.edit().putBoolean(KEY_AUTO_GROUPING, it).apply()
                 },
+                showDivider = true,
+            )
+            var hideWidgetContent by remember {
+                mutableStateOf(com.openminis.app.widget.WidgetPrefs.hideContent(context))
+            }
+            SettingsSwitchRow(
+                icon = AppIcons.VisibilityOff,
+                iconColor = inkIcon,
+                title = stringResource(R.string.widget_hide_content_title),
+                subtitle = stringResource(R.string.widget_hide_content_footer),
+                checked = hideWidgetContent,
+                onCheckedChange = {
+                    hideWidgetContent = it
+                    com.openminis.app.widget.WidgetPrefs.setHideContent(context, it)
+                    com.openminis.app.widget.WidgetRefresher.refreshNow(context)
+                },
+                showDivider = true,
+            )
+            SettingsSwitchRow(
+                icon = AppIcons.Layers,
+                iconColor = inkIcon,
+                title = stringResource(R.string.floating_settings_title),
+                subtitle = stringResource(R.string.floating_settings_desc),
+                checked = com.openminis.app.ui.floating.FloatingStore.enabled,
+                onCheckedChange = { com.openminis.app.ui.floating.FloatingStore.updateEnabled(it) },
                 showDivider = false,
             )
         }

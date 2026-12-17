@@ -8508,6 +8508,8 @@ fun ChatScreen(
         )
     }
 
+    com.openminis.app.ui.floating.FloatingPreviewHost()
+
     // Model Picker bottom sheet
     if (showPipelineSheet) {
         val pConfig by providerRepository.config.collectAsState()
