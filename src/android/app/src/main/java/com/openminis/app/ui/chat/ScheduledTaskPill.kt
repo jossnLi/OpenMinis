@@ -1,7 +1,5 @@
 package com.openminis.app.ui.chat
 
-import com.openminis.app.ui.components.MinisAlertDialog
-import com.openminis.app.ui.theme.AppIcons
 import android.icu.text.MeasureFormat
 import android.icu.util.Measure
 import android.icu.util.MeasureUnit
@@ -22,7 +20,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.outlined.Cancel
+import androidx.compose.material.icons.outlined.HourglassEmpty
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -72,6 +76,8 @@ import com.openminis.app.scheduled.ScheduledTask
 import com.openminis.app.scheduled.ScheduledTaskManager
 import com.openminis.app.scheduled.ScheduledTaskMarker
 import kotlinx.coroutines.delay
+import com.openminis.app.ui.components.MenuSymbols
+import com.openminis.app.ui.components.MenuItemIcon
 
 /**
  * [T-port-sched-pill] Pills hidden with "Hide this countdown", per chat: the
@@ -93,7 +99,7 @@ internal object ScheduledPillDismissals {
 }
 
 /**
- * [T-port-sched-pill] A small centred pill under the chat's top bar while the
+ * [T-port-sched-pill] A small centred pill below the chat's top bar while the
  * chat has a scheduled task still to run - only tasks that keep this chat
  * active, by the same rule as busy / Stop (ScheduledSessionHold):
  * the glyph ringed by the elapsed wait, "+N" for further tasks, a short clock
@@ -106,13 +112,19 @@ internal object ScheduledPillDismissals {
  *   ScheduledTaskManager.disableAllCreatedBy). The same two are TalkBack
  *   actions. iOS's "Skip next run" is not ported.
  * - Ticks once a second only while shown and the screen is resumed.
- * - Mounted in the Scaffold's top bar slot, so the list starts below it.
+ * - [UI-261101-05] Floats over the top of the list, which scrolls beneath it;
+ *   [modifier] goes on the outermost node, so its size reads 0 while hidden.
  * - [currentSessionId] supplies the chat's REAL id (ChatViewModel.currentSessionId),
  *   not ChatScreen's route id, which stays "__new__…" for a chat started fresh.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun ScheduledTaskPill(currentSessionId: () -> String) {
+internal fun ScheduledTaskPill(
+    currentSessionId: () -> String,
+    modifier: Modifier = Modifier,
+    /** [PAR-261117-01] Beside the sub agent pill in TopPillRow: as wide as its content, not the row. */
+    inRow: Boolean = false,
+) {
     val context = LocalContext.current
     val manager = remember { ScheduledTaskManager(context.applicationContext) }
     val tasksFlow = remember { manager.store().observe() }
@@ -150,11 +162,13 @@ internal fun ScheduledTaskPill(currentSessionId: () -> String) {
     var confirmCancelAll by remember { mutableStateOf(false) }
     AnimatedVisibility(
         visible = shown,
+        modifier = modifier,
         enter = if (reduceMotion) fadeIn(tween(0)) else slideInVertically { -it } + fadeIn(),
         exit = if (reduceMotion) fadeOut(tween(0)) else slideOutVertically { -it } + fadeOut(),
     ) {
         val s = state ?: return@AnimatedVisibility
         PillCard(
+            inRow = inRow,
             state = s,
             now = now,
             onOpen = { openTask = tasks.firstOrNull { it.id == s.job.id } },
@@ -195,21 +209,20 @@ internal fun ScheduledTaskPill(currentSessionId: () -> String) {
         )
     }
     if (confirmCancelAll) {
-        // [UI-1211-paper-chat] Paper dialog chrome; the destructive confirm is a
-        // red label on the trailing edge, not a second Material button row.
-        MinisAlertDialog(
+        AlertDialog(
             onDismissRequest = { confirmCancelAll = false },
-            title = stringResource(R.string.sched_pill_cancel_all_title),
-            text = stringResource(R.string.sched_pill_cancel_all_message),
-            confirmText = stringResource(R.string.sched_pill_cancel_all_confirm),
-            onConfirm = {
-                confirmCancelAll = false
-                val n = manager.disableAllCreatedBy(sessionId, "user cancelled all from the timer pill")
-                AppLogger.info("SchedPill", "cancel all session=${sessionId.take(8)} cancelled=$n")
+            title = { Text(stringResource(R.string.sched_pill_cancel_all_title)) },
+            text = { Text(stringResource(R.string.sched_pill_cancel_all_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmCancelAll = false
+                    val n = manager.disableAllCreatedBy(sessionId, "user cancelled all from the timer pill")
+                    AppLogger.info("SchedPill", "cancel all session=${sessionId.take(8)} cancelled=$n")
+                }) { Text(stringResource(R.string.sched_pill_cancel_all_confirm), color = MaterialTheme.colorScheme.error) }
             },
-            dismissText = stringResource(R.string.sched_pill_not_now),
-            onDismiss = { confirmCancelAll = false },
-            isDestructive = true,
+            dismissButton = {
+                TextButton(onClick = { confirmCancelAll = false }) { Text(stringResource(R.string.sched_pill_not_now)) }
+            },
         )
     }
 }
@@ -217,6 +230,7 @@ internal fun ScheduledTaskPill(currentSessionId: () -> String) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PillCard(
+    inRow: Boolean = false,
     state: ScheduledPillModel.State,
     now: Long,
     onOpen: () -> Unit,
@@ -249,14 +263,15 @@ private fun PillCard(
 
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 4.dp),
+        modifier = if (inRow) Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 4.dp)
+        else Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 4.dp),
     ) {
         Box {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    // [UI-1211-paper-chat] No cast shadow: the 0.75dp accent
-                    // hairline below is what bounds this pill on the page.
+                    .shadow(6.dp, CircleShape, clip = false, ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.08f))
+                    .background(MaterialTheme.colorScheme.surface, CircleShape)
                     .background(ScheduledAccent.copy(alpha = 0.06f), CircleShape)
                     .border(0.75.dp, ScheduledAccent.copy(alpha = 0.28f), CircleShape)
                     .combinedClickable(
@@ -325,24 +340,24 @@ private fun PillCard(
                     }
                 }
             }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            com.openminis.app.ui.components.GlassOrMaterialMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 // [T-sched-run-now] First item, only while the run has not
                 // started. A run that starts while the menu is open removes it.
                 if (offerRunNow) {
                     DropdownMenuItem(
                         text = { Text(runNowLabel) },
-                        leadingIcon = { Icon(AppIcons.PlayArrow, contentDescription = null) },
+                        leadingIcon = { MenuItemIcon(MenuSymbols.PlayArrow) },
                         onClick = { menuOpen = false; onRunNow() },
                     )
                 }
                 DropdownMenuItem(
                     text = { Text(hideLabel) },
-                    leadingIcon = { Icon(AppIcons.VisibilityOff, contentDescription = null) },
+                    leadingIcon = { MenuItemIcon(MenuSymbols.VisibilityOff) },
                     onClick = { menuOpen = false; onHide() },
                 )
                 DropdownMenuItem(
                     text = { Text(cancelLabel, color = MaterialTheme.colorScheme.error) },
-                    leadingIcon = { Icon(AppIcons.Cancel, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                    leadingIcon = { MenuItemIcon(MenuSymbols.Cancel, tint = MaterialTheme.colorScheme.error) },
                     onClick = { menuOpen = false; onCancelAll() },
                 )
             }
@@ -375,7 +390,7 @@ private fun PillRing(fraction: Float, waiting: Boolean) {
             }
         }
         Icon(
-            if (waiting) AppIcons.HourglassEmpty else AppIcons.Schedule,
+            if (waiting) Icons.Outlined.HourglassEmpty else Icons.Default.Schedule,
             contentDescription = null,
             tint = ScheduledAccent,
             modifier = Modifier.size(12.dp),

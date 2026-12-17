@@ -25,7 +25,7 @@ object TerminalSanitizer {
      * this. 400k chars is ~800 KB — bounded work for the passes, while still
      * far more text than the 50k that ultimately survives.
      */
-    private const val PRE_SANITIZE_MAX_CHARS = 400_000
+    internal const val PRE_SANITIZE_MAX_CHARS = 400_000
 
     /**
      * Sanitize terminal output in two passes:

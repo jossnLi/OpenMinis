@@ -298,13 +298,14 @@ fun SettingsSwitch(
 fun SettingsSection(
     header: String? = null,
     footer: String? = null,
+    topGap: Dp = 16.dp,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 16.dp),
+            .padding(top = topGap),
     ) {
         if (header != null) {
             Text(

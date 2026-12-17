@@ -70,9 +70,49 @@ data class MessageHeadRow(
 /** [T-android-chat-title-follows-store] What a chat's top bar shows of its session row. */
 data class SessionTitleRow(val title: String?, val category: String?)
 
+data class WidgetSessionRow(
+    val id: String,
+    val title: String?,
+    @ColumnInfo(name = "last_message") val lastMessage: String?,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "pinned_at") val pinnedAt: Long?,
+    @ColumnInfo(name = "folder_id") val folderId: String?,
+    val category: String?,
+)
+
 @Dao
 interface ChatDao {
     // Sessions
+    @Query(
+        "SELECT id, title, last_message, updated_at, pinned_at, folder_id, category FROM sessions " +
+            "WHERE parent_session_id IS NULL " +
+            "ORDER BY updated_at DESC, id ASC LIMIT :limit"
+    )
+    fun recentSessionsForWidget(limit: Int): List<WidgetSessionRow>
+
+    @Query(
+        "SELECT id, title, last_message, updated_at, pinned_at, folder_id, category FROM sessions " +
+            "WHERE parent_session_id IS NULL AND folder_id = :folderId " +
+            "ORDER BY updated_at DESC, id ASC LIMIT :limit"
+    )
+    fun recentSessionsForWidgetInFolder(folderId: String, limit: Int): List<WidgetSessionRow>
+
+    @Query(
+        "SELECT id, title, last_message, updated_at, pinned_at, folder_id, category FROM sessions " +
+            "WHERE parent_session_id IS NULL AND pinned_at IS NOT NULL " +
+            "ORDER BY pinned_at DESC, id ASC LIMIT :limit"
+    )
+    fun pinnedSessionsForWidget(limit: Int): List<WidgetSessionRow>
+
+    @Query(
+        "SELECT id, title, last_message, updated_at, pinned_at, folder_id, category FROM sessions " +
+            "WHERE parent_session_id IS NULL AND id IN (:ids)"
+    )
+    fun widgetSessionsByIds(ids: List<String>): List<WidgetSessionRow>
+
+    @Query("SELECT * FROM folders WHERE id != '' ORDER BY updated_at DESC")
+    fun foldersForWidget(): List<FolderEntity>
+
     @Query("SELECT * FROM sessions ORDER BY updated_at DESC")
     fun observeSessions(): Flow<List<ChatSessionEntity>>
 

@@ -309,7 +309,7 @@ internal fun StorageManagementScreen(
             item(key = "trash") {
                 com.openminis.app.ui.fileguard.FileTrashSettingsSection(
                     onOpenTrash = onOpenTrash,
-                    onChanged = { vm.refresh() },
+                    onChanged = { vm.onListShown() },
                 )
             }
             item(key = "sessions-header") {
