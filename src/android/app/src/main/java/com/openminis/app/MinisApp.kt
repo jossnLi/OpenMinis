@@ -902,7 +902,7 @@ class MinisApp : Application(), ImageLoaderFactory {
         // message tail is the durable source of truth — scan it off-main and
         // reconcile. Runs after init() so it merges with the restored queues.
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-            val interrupted = runCatching { chatRepository.interruptedSessionIds() }.getOrElse { emptySet() }
+            val interrupted = runCatching { chatRepository.interruptedSessions().keys }.getOrElse { emptySet() }
             // Exclude any session that is already actively streaming (defensive;
             // at cold start this is empty, but keeps the rule "active ⇒ never
             // paused" uniform with the foreground reconcile path).
@@ -994,7 +994,7 @@ class MinisApp : Application(), ImageLoaderFactory {
                 // a mid-loop running session is never flagged.
                 if (wasBackgrounded) {
                     kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                        val interrupted = runCatching { chatRepository.interruptedSessionIds() }.getOrElse { emptySet() }
+                        val interrupted = runCatching { chatRepository.interruptedSessions().keys }.getOrElse { emptySet() }
                         val active = SessionActivityTracker.activeSessions.value
                         com.openminis.app.service.SessionBadgeStore.reconcileInterruptedSessions(interrupted - active)
                     }
