@@ -1,4 +1,8 @@
+import java.security.MessageDigest
+import java.time.LocalDateTime
 import java.util.Properties
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 plugins {
     id("com.android.application")
@@ -451,7 +455,7 @@ abstract class PackMinisManualTask : DefaultTask() {
             .filter { it.isFile && !it.name.startsWith(".") }
             .sortedBy { it.relativeTo(root).invariantSeparatorsPath }
             .toList()
-        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        val digest = MessageDigest.getInstance("SHA-256")
         for (f in files) {
             digest.update(f.relativeTo(root).invariantSeparatorsPath.toByteArray())
             digest.update(0)
@@ -461,10 +465,10 @@ abstract class PackMinisManualTask : DefaultTask() {
         val manualVersion = File(root, "VERSION").takeIf { it.isFile }?.readText()?.lineSequence()?.firstOrNull()?.trim()
             ?.takeIf { it.isNotEmpty() } ?: "dev"
         val stamp = "manual=$manualVersion app=${appVersion.get()} content=$hash"
-        val fixedTime = java.time.LocalDateTime.of(1980, 1, 1, 0, 0)
-        java.util.zip.ZipOutputStream(File(out, "minis-manual.zip").outputStream().buffered()).use { zip ->
+        val fixedTime = LocalDateTime.of(1980, 1, 1, 0, 0)
+        ZipOutputStream(File(out, "minis-manual.zip").outputStream().buffered()).use { zip ->
             fun put(name: String, bytes: ByteArray) {
-                zip.putNextEntry(java.util.zip.ZipEntry(name).apply { timeLocal = fixedTime })
+                zip.putNextEntry(ZipEntry(name).apply { timeLocal = fixedTime })
                 zip.write(bytes)
                 zip.closeEntry()
             }
