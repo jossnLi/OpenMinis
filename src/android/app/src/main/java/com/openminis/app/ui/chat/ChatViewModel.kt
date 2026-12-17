@@ -14388,10 +14388,6 @@ class ChatViewModel(
     fun liveTurnAndTool(): Pair<Int, String?> =
         messages.value.count { it.role == "assistant" } to childLiveToolBlock(this)?.toolName
 
-    private fun childLiveToolBlock(childVm: ChatViewModel): AssistantBlock? =
-        childLiveMessages(childVm).lastOrNull { it.role == "assistant" }
-            ?.toolBlocks?.lastOrNull { it.kind == "tool_use" }
-
     private fun childLiveMessages(childVm: ChatViewModel): List<ChatMessage> {
         val msgs = childVm.messages.value
         val stream = childVm.streamingById.value

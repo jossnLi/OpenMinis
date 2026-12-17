@@ -43,6 +43,12 @@ import java.util.zip.ZipOutputStream
 class SkillRepository(private val context: Context) {
 
     companion object {
+        internal fun headlessBody(content: String): String? {
+            val text = content.removePrefix("\uFEFF")
+            if (text.isBlank() || text.trimStart().startsWith("---")) return null
+            return text.trim('\n')
+        }
+
         private const val TAG = "SkillRepository"
         private const val DB_NAME = "skills.db"
         private const val DB_VERSION = 3

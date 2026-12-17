@@ -126,7 +126,6 @@ object AddToChatInput {
         val message = when (outcome) {
             Outcome.ADDED -> {
                 viewModel!!.addAttachment(attachmentFor(file!!, displayName))
-                viewModel.requestComposerFocus()
                 // Back in its chat the chip is the confirmation; elsewhere (a
                 // preview opened from the file browser) say it.
                 if (ChatViewModelStore.activeSessionId == targetSessionId(sessionId)?.let(ChatViewModelStore::resolvePersistedId)) {

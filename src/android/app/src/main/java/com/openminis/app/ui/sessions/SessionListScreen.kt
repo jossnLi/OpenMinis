@@ -155,7 +155,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 
 // FAB color — use shared theme values
 
-private data class CategoryStyle(val icon: ImageVector, val color: Color)
+internal data class CategoryStyle(val icon: ImageVector, val color: Color)
 
 // 32 scenario categories — the first 16 are the original iOS set (kept verbatim
 // so existing rows keep their glyph), the next 16 widen the picker to cover the
@@ -180,7 +180,7 @@ private val iconGroups: List<Pair<Int, List<String>>> by lazy {
         .mapIndexed { index, chunk -> iconGroupLabels[index] to chunk }
 }
 
-private fun categoryStyle(category: String?): CategoryStyle {
+internal fun categoryStyle(category: String?): CategoryStyle {
     return when (category?.lowercase()) {
         "code"         -> CategoryStyle(AppIcons.Code, Color(0xFFD97736))
         "writing"      -> CategoryStyle(AppIcons.Notes, Color(0xFF2F6FED))
