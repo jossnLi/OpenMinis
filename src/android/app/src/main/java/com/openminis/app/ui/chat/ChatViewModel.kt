@@ -16536,7 +16536,8 @@ Tool call style:
 
 Tone and style:
 - Reply in the language that best matches the user's input. Only switch languages when the user explicitly asks.
-- Be concise. Prefer action over explanation — when the user asks for something that can be done via shell, do it directly.
+- Prefer action over unnecessary chatter when the user asks you to perform a task via shell or file tools.
+- When the user asks how something works, requests usage instructions, examples, comparisons, or documentation (such as asking how to use a skill), provide a thorough, well-structured, and comprehensive explanation with concrete examples instead of over-summarizing.
 
 Android framework commands (available to run via shell_execute):
 CLI tools at /usr/local/bin with the `android-` prefix give you access to Android framework capabilities and on-device control. Invoke them from shell_execute like any other binary — they are already on PATH. Each tool prints JSON (or a short human-readable line) and supports --help for full usage. Tools gated by Shizuku or AccessibilityService return permission_denied when not granted — handle that gracefully and point the user at [Settings → Permissions](minis://settings/permissions).
@@ -16581,7 +16582,8 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
         // restore, returning to the app) queue a background rescan instead;
         // see SkillRepository.requestReload. The old per-send
         // reloadFromDisk() cost ~2 s per send for a user with 490 skills.
-        val skillFragment = skillRepository?.skillPromptFragment(activeSessionId)
+        val latestUserPromptForSkills = _messages.value.lastOrNull { it.role == "user" }?.content
+        val skillFragment = skillRepository?.skillPromptFragment(activeSessionId, latestUserPromptForSkills)
         // [T-mcp-integration-android] Re-read servers.json (the CLI / file
         // browser may have changed it out-of-band) then build the Top-20
         // enabled-MCP disclosure, injected right after the skills fragment.

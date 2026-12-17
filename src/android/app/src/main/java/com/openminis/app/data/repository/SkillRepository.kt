@@ -47,7 +47,9 @@ class SkillRepository(private val context: Context) {
         private const val DB_NAME = "skills.db"
         private const val DB_VERSION = 3
         private const val MAX_SKILLS_IN_PROMPT = 20
-        private const val MAX_SKILL_DESC_LENGTH = 200
+        private const val MAX_SKILL_DESC_LENGTH = 400
+        private const val MAX_PRELOADED_SKILLS = 2
+        private const val MAX_PRELOADED_SKILL_CHARS = 16000
         private const val RECENT_WINDOW_MS = 7L * 24 * 3600 * 1000
         private const val RECENT_SLOTS = 10
         private const val NORMALIZE_THRESHOLD = 1000.0
@@ -346,9 +348,19 @@ class SkillRepository(private val context: Context) {
      * (bundled > 7-day recent > most-used), matching iOS SkillStore.
      * Returns null when the session has no enabled skills.
      */
-    fun skillPromptFragment(sessionId: String): String? {
+    fun skillPromptFragment(sessionId: String, userPrompt: String? = null): String? {
         val enabled = _skills.value.filter { isEnabledForSession(it.id, sessionId) }
         if (enabled.isEmpty()) return null
+
+        val query = userPrompt?.trim().orEmpty()
+        val matchedSkills = if (query.isNotEmpty()) {
+            enabled.filter { skill ->
+                (skill.id.length >= 2 && query.contains(skill.id, ignoreCase = true)) ||
+                    (skill.name.length >= 2 && query.contains(skill.name, ignoreCase = true))
+            }.take(MAX_PRELOADED_SKILLS)
+        } else {
+            emptyList()
+        }
 
         val total = enabled.size
         val selected: List<Skill>
@@ -359,6 +371,8 @@ class SkillRepository(private val context: Context) {
             hasMore = false
         } else {
             val picked = linkedMapOf<String, Skill>() // preserves insertion order + id dedupe
+            // Priority 0: skills explicitly mentioned in the current user prompt
+            matchedSkills.forEach { picked.putIfAbsent(it.id, it) }
             // Priority 1: bundled
             enabled.filter { it.importSource == ImportSource.BUNDLED }
                 .forEach { picked.putIfAbsent(it.id, it) }
@@ -383,6 +397,19 @@ class SkillRepository(private val context: Context) {
             hasMore = total > selected.size
         }
 
+        val preloadedEntries = matchedSkills.mapNotNull { skill ->
+            val mdFile = File(skillsDir, "${skill.id}/SKILL.md")
+            val content = runCatching {
+                if (mdFile.isFile) mdFile.readText(Charsets.UTF_8) else null
+            }.getOrNull()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val trimmed = if (content.length > MAX_PRELOADED_SKILL_CHARS) {
+                content.substring(0, MAX_PRELOADED_SKILL_CHARS) + "\n...[truncated]"
+            } else {
+                content
+            }
+            skill to trimmed
+        }
+
         val xml = buildString {
             append("<available_skills>\n")
             for (skill in selected) {
@@ -401,8 +428,20 @@ class SkillRepository(private val context: Context) {
 
         return buildString {
             append("Skills:\n")
-            append("Reusable instruction sets stored at /var/minis/skills/<name>/SKILL.md. Read the SKILL.md file to load full instructions before using a skill.\n\n")
+            append("Reusable instruction sets stored at /var/minis/skills/<name>/SKILL.md. Read the SKILL.md file to load full instructions before using a skill unless its full instructions are already preloaded below.\n\n")
             append(xml)
+            if (preloadedEntries.isNotEmpty()) {
+                append("\n\nPreloaded skill instructions (already loaded from SKILL.md — do NOT spend a shell_execute or file_read call to re-read these SKILL.md files):\n")
+                append("<preloaded_skills>\n")
+                for ((skill, content) in preloadedEntries) {
+                    append("  <skill name=\"").append(escapeXml(skill.name))
+                        .append("\" id=\"").append(escapeXml(skill.id)).append("\">\n")
+                    append(content)
+                    if (!content.endsWith('\n')) append('\n')
+                    append("  </skill>\n")
+                }
+                append("</preloaded_skills>")
+            }
             if (hasMore) {
                 val selectedIds = selected.mapTo(HashSet(selected.size)) { it.id }
                 val omitted = enabled.filter { it.id !in selectedIds }
