@@ -6,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.RawQuery
+import androidx.room.Update
 import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
 
@@ -54,6 +55,7 @@ data class SessionTailRow(
     @ColumnInfo(name = "session_id") val sessionId: String,
     val role: String,
     @ColumnInfo(name = "parts_json") val partsJson: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
 )
 
 /**
@@ -70,6 +72,10 @@ data class MessageHeadRow(
 /** [T-android-chat-title-follows-store] What a chat's top bar shows of its session row. */
 data class SessionTitleRow(val title: String?, val category: String?)
 
+/**
+ * [FEAT-WIDGET-V1-ANDROID] One row of the home-screen "Chats" widget: only the
+ * columns it draws, so the widget never loads whole session rows.
+ */
 data class WidgetSessionRow(
     val id: String,
     val title: String?,
@@ -83,6 +89,19 @@ data class WidgetSessionRow(
 @Dao
 interface ChatDao {
     // Sessions
+    /**
+     * [FEAT-WIDGET-V1-ANDROID] The newest sessions for the home-screen widget.
+     *
+     * Plain `updated_at` order, newest first. Pinned chats do NOT lead, unlike
+     * the home list's "Pinned" section (owner decision, 2026-11-14): with a
+     * few pinned chats on top, the chat that just got a message sat below the
+     * visible rows of a 4x2 widget. `pinned_at` is still returned, for a later
+     * "pinned" content type.
+     *
+     * Sub agent sessions are left out in SQL, before the LIMIT, for the reason
+     * given on [listRecentTopLevelSessions]. Not suspend: it is called from
+     * the RemoteViewsFactory's binder thread.
+     */
     @Query(
         "SELECT id, title, last_message, updated_at, pinned_at, folder_id, category FROM sessions " +
             "WHERE parent_session_id IS NULL " +
@@ -90,6 +109,7 @@ interface ChatDao {
     )
     fun recentSessionsForWidget(limit: Int): List<WidgetSessionRow>
 
+    /** [FEAT-WIDGET-V2-ANDROID] "Recent" limited to one group, same order and exclusion. */
     @Query(
         "SELECT id, title, last_message, updated_at, pinned_at, folder_id, category FROM sessions " +
             "WHERE parent_session_id IS NULL AND folder_id = :folderId " +
@@ -97,6 +117,12 @@ interface ChatDao {
     )
     fun recentSessionsForWidgetInFolder(folderId: String, limit: Int): List<WidgetSessionRow>
 
+    /**
+     * [FEAT-WIDGET-V2-ANDROID] The widget's "Pinned" content: every pinned
+     * chat, in a group or not, newest pin first. Wider than the home list's
+     * "Pinned" section, which leaves grouped chats to their group card - a
+     * flat widget list has no group cards to find them in.
+     */
     @Query(
         "SELECT id, title, last_message, updated_at, pinned_at, folder_id, category FROM sessions " +
             "WHERE parent_session_id IS NULL AND pinned_at IS NOT NULL " +
@@ -104,12 +130,14 @@ interface ChatDao {
     )
     fun pinnedSessionsForWidget(limit: Int): List<WidgetSessionRow>
 
+    /** [FEAT-WIDGET-V2-ANDROID] The named sessions (the "Unfinished" content), sub agent sessions left out. */
     @Query(
         "SELECT id, title, last_message, updated_at, pinned_at, folder_id, category FROM sessions " +
             "WHERE parent_session_id IS NULL AND id IN (:ids)"
     )
     fun widgetSessionsByIds(ids: List<String>): List<WidgetSessionRow>
 
+    /** [FEAT-WIDGET-V2-ANDROID] Groups for the widget's scope choice; not suspend, as the queries above. */
     @Query("SELECT * FROM folders WHERE id != '' ORDER BY updated_at DESC")
     fun foldersForWidget(): List<FolderEntity>
 
@@ -147,8 +175,22 @@ interface ChatDao {
     @Query("SELECT * FROM sessions WHERE id = :id")
     suspend fun getSession(id: String): ChatSessionEntity?
 
+    /** [FEAT-261124-05] Every session id, for `minis-sessions-cli files` to suggest ids from a prefix. */
+    @Query("SELECT id FROM sessions")
+    suspend fun allSessionIds(): List<String>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSession(session: ChatSessionEntity)
+
+    /**
+     * [FIX-261105-12] Rewrite an existing session row in place. Unlike
+     * [insertSession] (REPLACE = DELETE + INSERT), an UPDATE does not fire the
+     * ON DELETE CASCADE on messages and compact_markers, so the session's
+     * children survive. Every column of the entity is written, so a column
+     * added later is never left out. Returns the rows changed (0 = no row).
+     */
+    @Update
+    suspend fun updateSessionRow(session: ChatSessionEntity): Int
 
     /**
      * [T-android-chat-title-follows-store] The stored title and category of
@@ -161,17 +203,44 @@ interface ChatDao {
     @Query("UPDATE sessions SET title = :title, updated_at = :updatedAt WHERE id = :id")
     suspend fun updateSessionTitle(id: String, title: String, updatedAt: Long)
 
-    @Query("UPDATE sessions SET title = :title, category = COALESCE(:category, category), updated_at = :updatedAt WHERE id = :id")
+    /**
+     * The AUTOMATIC title writer (title generation, Regenerate Title). A null
+     * category keeps the icon. [FEAT-261113-06] It never replaces an icon the
+     * user picked or a rule set, and marks the one it writes as 'auto'.
+     */
+    @Query(com.openminis.app.data.CategorySource.AUTO_TITLE_SQL)
     suspend fun updateSessionTitleAndCategory(id: String, title: String, category: String?, updatedAt: Long)
 
     /**
-     * [T-sessions-cli-update] Writes the category (the session's icon) as
-     * given, null included - the one way to go back to the default icon, which
-     * [updateSessionTitleAndCategory]'s COALESCE cannot express. Stamps
-     * `updated_at` like every other title / category edit.
+     * [FEAT-261113-06] The USER's save of title and icon (the edit sheet,
+     * `--title` / `--icon`). The icon is written as given, null included -
+     * the way back to the default icon. Changing the icon records it as the
+     * user's choice; saving the same icon leaves the source alone.
      */
-    @Query("UPDATE sessions SET category = :category, updated_at = :updatedAt WHERE id = :id")
-    suspend fun updateSessionCategory(id: String, category: String?, updatedAt: Long)
+    @Query(com.openminis.app.data.CategorySource.USER_SAVE_TITLE_AND_ICON_SQL)
+    suspend fun saveSessionTitleAndIcon(id: String, title: String, category: String?, updatedAt: Long)
+
+    /** [FEAT-261113-06] As [saveSessionTitleAndIcon], the icon alone. */
+    @Query(com.openminis.app.data.CategorySource.USER_SAVE_ICON_SQL)
+    suspend fun saveSessionIcon(id: String, category: String?, updatedAt: Long)
+
+    /**
+     * [FEAT-261113-06] Icon-only re-classification. Returns the number of
+     * rows changed: 0 when the icon is the user's or a rule's, or already
+     * this one.
+     */
+    @Query(com.openminis.app.data.CategorySource.AUTO_ICON_SQL)
+    suspend fun updateSessionCategoryAuto(id: String, category: String): Int
+
+    /**
+     * [FEAT-261113-06] The icons of the latest home-list sessions, newest
+     * first, for the edit sheet's "Recent" tier.
+     */
+    @Query(
+        "SELECT category FROM sessions WHERE parent_session_id IS NULL OR parent_session_id = '' " +
+            "ORDER BY updated_at DESC LIMIT :limit",
+    )
+    suspend fun recentSessionCategories(limit: Int): List<String?>
 
     @Query("UPDATE sessions SET updated_at = :updatedAt WHERE id = :id")
     suspend fun touchSession(id: String, updatedAt: Long)
@@ -202,6 +271,10 @@ interface ChatDao {
     /** [T-p1-delegate-task] Children of a parent, for cascade delete. */
     @Query("SELECT id FROM sessions WHERE parent_session_id = :parentId")
     suspend fun childSessionIds(parentId: String): List<String>
+
+    /** [PAR-261118-01] Every chat on this device; 0 is what the first New Chat's tip waits for. */
+    @Query("SELECT COUNT(*) FROM sessions")
+    suspend fun sessionCount(): Int
 
     /** Number of sub-agent child sessions; OrphanChildSweeper logs it. */
     @Query("SELECT COUNT(*) FROM sessions WHERE parent_session_id IS NOT NULL")
@@ -261,6 +334,10 @@ interface ChatDao {
     @Query("SELECT * FROM folders WHERE id = :id")
     suspend fun getFolder(id: String): FolderEntity?
 
+    /** [FEAT-261104-02] Auto-assign is a record edit: it bumps `updated_at`. */
+    @Query("UPDATE folders SET auto_assign = :autoAssign, updated_at = :updatedAt WHERE id = :id")
+    suspend fun setFolderAutoAssign(id: String, autoAssign: Boolean, updatedAt: Long)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertFolder(folder: FolderEntity)
 
@@ -295,10 +372,10 @@ interface ChatDao {
      * group, by group and newest first; FolderOfferFormat.group keeps the
      * newest few per group. iOS uses ROW_NUMBER() OVER (PARTITION BY ...),
      * but window functions need SQLite 3.25 (Android 11+), so the per-group
-     * cut happens in Kotlin. Only the three columns are read.
+     * cut happens in Kotlin. Only these four columns are read.
      */
     @Query(
-        "SELECT folder_id AS folderId, title, updated_at AS updatedAt FROM sessions " +
+        "SELECT folder_id AS folderId, title, updated_at AS updatedAt, folder_source AS folderSource FROM sessions " +
             "WHERE folder_id IS NOT NULL AND folder_id != '' " +
             "AND title IS NOT NULL AND TRIM(title) != '' " +
             "AND (parent_session_id IS NULL OR parent_session_id = '') " +
@@ -317,8 +394,11 @@ interface ChatDao {
      * `updated_at DESC`). Filing a months-old chat should not shove it to the
      * top of Today.
      */
-    @Query("UPDATE sessions SET folder_id = :folderId WHERE id = :sessionId")
-    suspend fun setSessionFolder(sessionId: String, folderId: String?)
+    @Query(
+        "UPDATE sessions SET folder_id = :folderId, " +
+            "folder_source = CASE WHEN :folderId IS NULL THEN NULL ELSE :source END WHERE id = :sessionId",
+    )
+    suspend fun setSessionFolder(sessionId: String, folderId: String?, source: String?)
 
     /**
      * Conditional variant for any future automatic-grouping path: the
@@ -326,11 +406,25 @@ interface ChatDao {
      * read-then-write, so a group the user chose by hand can never be
      * overwritten by a machine guess racing it.
      */
-    @Query("UPDATE sessions SET folder_id = :folderId WHERE id = :sessionId AND folder_id IS NULL")
-    suspend fun setSessionFolderIfUnfiled(sessionId: String, folderId: String): Int
+    @Query(
+        "UPDATE sessions SET folder_id = :folderId, folder_source = :source " +
+            "WHERE id = :sessionId AND folder_id IS NULL",
+    )
+    suspend fun setSessionFolderIfUnfiled(sessionId: String, folderId: String, source: String): Int
+
+    /**
+     * [FEAT-261104-02] Take a session out of its group only while it is still
+     * the auto-filed member of [folderId], so a "Remove" tapped on a stale row
+     * cannot undo a move the user made in the meantime.
+     */
+    @Query(
+        "UPDATE sessions SET folder_id = NULL, folder_source = NULL " +
+            "WHERE id = :sessionId AND folder_id = :folderId AND folder_source = 'auto'",
+    )
+    suspend fun clearAutoFiledFolder(sessionId: String, folderId: String): Int
 
     /** Clear membership for every session of a group — the dissolve half. */
-    @Query("UPDATE sessions SET folder_id = NULL WHERE folder_id = :folderId")
+    @Query("UPDATE sessions SET folder_id = NULL, folder_source = NULL WHERE folder_id = :folderId")
     suspend fun clearFolderForSessions(folderId: String)
 
     // Messages
@@ -348,6 +442,15 @@ interface ChatDao {
     suspend fun insertMessage(message: MessageEntity)
 
     /**
+     * [FIX-261105-08] Each message of [sessionId] with the time it last
+     * changed (`updated_at`, or `created_at` for rows written before that
+     * column existed). Backup restore compares against it so an older package
+     * never replaces a newer local row. One query per session, not per message.
+     */
+    @Query("SELECT id, COALESCE(updated_at, created_at) AS stamp FROM messages WHERE session_id = :sessionId")
+    suspend fun messageStamps(sessionId: String): List<MessageStamp>
+
+    /**
      * [T-android-voice-correction] User messages newer than [since] (epoch ms),
      * across every session, for typed-vocabulary mining.
      *
@@ -363,6 +466,14 @@ interface ChatDao {
 
     @Query("SELECT COALESCE(MAX(sort_order), -1) + 1 FROM messages WHERE session_id = :sessionId")
     suspend fun nextSortOrder(sessionId: String): Int
+
+    // [FIX-261029-22] The session's last [Current time] stamp: the newest user
+    // row that HAS one (a sub agent's report never does).
+    @Query(
+        "SELECT sent_time FROM messages WHERE session_id = :sessionId AND role = 'user' " +
+            "AND sent_time IS NOT NULL ORDER BY sort_order DESC LIMIT 1",
+    )
+    suspend fun lastSentTime(sessionId: String): String?
 
     @Query("DELETE FROM messages WHERE session_id = :sessionId")
     suspend fun deleteMessages(sessionId: String)
@@ -441,30 +552,6 @@ interface ChatDao {
     """)
     suspend fun usageRowsSince(sinceMs: Long): List<UsageRowRecord>
 
-    /**
-     * [T-picker-recent-models] 最近真正用过的模型，按「最后一次使用时间」倒序。
-     *
-     * 为什么查 messages 而不是 sessions：`sessions.model_id` 是可变的单值列，
-     * 用户每次切换模型都会被改写，读它只能得到「这个会话此刻指向谁」，得不到
-     * 「我先后用过谁」。messages 上那张快照表（model_id + provider_instance_id，
-     * 写消息时定死）才带时间维度，用它去重后就是真实的最近使用序列。
-     *
-     * 用 GROUP BY 而不是 SELECT DISTINCT + ORDER BY：SQLite 的裸 DISTINCT 会
-     * 先排序再丢弃，拿不到「每个组合最后一次出现的时间」；这里分组后取
-     * MAX(created_at) 既做了去重，又给了排序键。
-     *
-     * 两个 id 都必须非空：老数据（这次迁移之前写入的消息）没有快照列，拼不出
-     * 一个可点击的模型，直接排除，不让调用方拿到半条记录。
-     */
-    @Query("""
-        SELECT provider_instance_id AS instanceId, model_id AS modelId, MAX(created_at) AS lastUsedAt
-        FROM messages
-        WHERE provider_instance_id IS NOT NULL AND model_id IS NOT NULL
-        GROUP BY provider_instance_id, model_id
-        ORDER BY lastUsedAt DESC
-        LIMIT :limit
-    """)
-    suspend fun recentModelAttributions(limit: Int): List<RecentModelAttribution>
     // Last message preview for session list
     @Query("""
         SELECT parts_json FROM messages
@@ -482,7 +569,7 @@ interface ChatDao {
      * iOS ChatStore.interruptedSessionIds().
      */
     @Query("""
-        SELECT m.session_id AS session_id, m.role AS role, m.parts_json AS parts_json
+        SELECT m.session_id AS session_id, m.role AS role, m.parts_json AS parts_json, m.created_at AS created_at
         FROM messages m
         WHERE m.sort_order = (
             SELECT MAX(m2.sort_order) FROM messages m2 WHERE m2.session_id = m.session_id
@@ -701,18 +788,12 @@ data class FolderMemberTitle(
     val folderId: String,
     val title: String,
     val updatedAt: Long,
+    /** [FEAT-261104-02] `"auto"`, `"manual"` or NULL (= manual). */
+    val folderSource: String? = null,
 )
 
-/**
- * [T-picker-recent-models] 一条「最近使用」记录：哪个实例下的哪个模型、最后
- * 一次使用的时间戳。
- *
- * 同时带 instanceId 和 modelId 是必须的：同一个模型 id 可以挂在两个服务商
- * 下（官方 + 中转），只靠 modelId 反查 entry 会随机命中其中一个，用户点「最近
- * 用过的 GPT-5」却切到了另一个账号的费用上。
- */
-data class RecentModelAttribution(
-    val instanceId: String,
-    val modelId: String,
-    val lastUsedAt: Long,
+/** [FIX-261105-08] A message id and its last-change time in epoch ms, see [ChatDao.messageStamps]. */
+data class MessageStamp(
+    val id: String,
+    val stamp: Long,
 )

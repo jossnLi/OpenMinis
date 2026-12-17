@@ -3634,7 +3634,7 @@ class ProviderRepository(private val context: Context) {
         val merged = SubAgentRoster.mergeBackup(
             config.subAgents,
             incoming,
-            outcomes,
+            outcomes = outcomes,
         ) { AppLogger.info(SUB_AGENT_LOG, it) }
         if (merged.written > 0) {
             config.subAgents.clear()
