@@ -494,38 +494,60 @@ fun BrowserSheet(
                                     )
                                 }
                             }
-                            LazyRow(
+                            val visibleTabs = remember(tabs, selectedTabId) {
+                                if (tabs.size <= 2) {
+                                    tabs
+                                } else {
+                                    val selectedIndex = tabs.indexOfFirst { it.id == selectedTabId }
+                                    if (selectedIndex >= 2) {
+                                        listOf(tabs.first(), tabs[selectedIndex])
+                                    } else {
+                                        tabs.take(2)
+                                    }
+                                }
+                            }
+                            val overflowCount = (tabs.size - 2).coerceAtLeast(0)
+                            Row(
                                 modifier = Modifier
                                     .weight(1f)
                                     .padding(horizontal = 6.dp),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                items(tabs, key = { it.id }) { tab ->
+                                visibleTabs.forEach { tab ->
                                     val title = tab.manager.pageTitle.collectAsState().value
                                     val domain = tab.manager.currentURL.collectAsState().value
                                         .let { url -> try { java.net.URI(url).host } catch (_: Exception) { null } }
-                                    val displayTitle = title.ifEmpty { domain ?: "Tab ${tab.id}" }.take(16)
+                                    val displayTitle = title.ifEmpty { domain ?: "Tab ${tab.id}" }
                                     val isSelected = tab.id == selectedTabId
 
-                                    TabChip(
-                                        title = displayTitle,
-                                        isSelected = isSelected,
-                                        showClose = !isAgentBusy,
-                                        accent = accent,
-                                        onClick = { tabPool.selectTab(tab.id) },
-                                        onClose = { scope.launch { tabPool.closeTabFromUI(tab.id) } },
-                                    )
+                                    Box(modifier = Modifier.weight(1f, fill = false)) {
+                                        TabChip(
+                                            title = displayTitle,
+                                            isSelected = isSelected,
+                                            showClose = !isAgentBusy,
+                                            accent = accent,
+                                            onClick = { tabPool.selectTab(tab.id) },
+                                            onClose = { scope.launch { tabPool.closeTabFromUI(tab.id) } },
+                                        )
+                                    }
                                 }
-                                item {
-                                    Text(
-                                        "${tabs.size}/3",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                        modifier = Modifier.padding(start = 2.dp),
-                                    )
+                                if (overflowCount > 0) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f),
+                                        modifier = Modifier
+                                            .clickable(enabled = !isAgentBusy) { showTabSwitcher = true },
+                                    ) {
+                                        Text(
+                                            text = "+$overflowCount",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                        )
+                                    }
                                 }
                             }
                             Surface(
@@ -709,6 +731,7 @@ private fun TabChip(
             color = textColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
         )
         if (showClose) {
             Spacer(Modifier.width(4.dp))
