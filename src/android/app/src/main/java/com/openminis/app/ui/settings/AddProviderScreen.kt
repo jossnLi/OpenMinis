@@ -193,7 +193,7 @@ private val providerDisplayOrder = listOf(
  * paired Color is [Color.Unspecified] — callers must pass that straight through as the
  * icon tint, otherwise the brand colour would be flattened to the row's content colour.
  */
-private fun providerIcon(type: ProviderType): Pair<ImageVector, Color> = providerBrandMark(type)
+internal fun providerIcon(type: ProviderType): Pair<ImageVector, Color> = providerBrandMark(type)
 
 /** Returns available credential types per provider. */
 private fun voiceKeyGuideRes(templateId: String): Int? = when (templateId) {

@@ -475,7 +475,7 @@ private fun FileItemRow(
             val mtime = item.formattedDate
             if (!item.isDirectory || mtime.isNotEmpty()) {
                 val parts = buildList {
-                    if (!item.isDirectory) add(item.formattedSize)
+                    if (!item.isDirectory) add(item.formattedSize(androidx.compose.ui.platform.LocalContext.current))
                     if (mtime.isNotEmpty()) add(mtime)
                 }
                 Text(

@@ -669,6 +669,13 @@ class ChatViewModel(
          */
         internal val AUTO_RETRY_DELAYS_SEC = intArrayOf(1, 2, 4)
 
+        internal const val RETRY_BUSY = "busy"
+        internal const val RETRY_MESSAGE_NOT_FOUND = "message_not_found"
+        internal const val RETRY_NOT_USER = "not_user"
+        internal const val RETRY_NO_TEXT = "no_text"
+        internal const val RETRY_NO_PROVIDER = "no_provider"
+        internal const val RETRY_COMPACTED = "message_compacted"
+
         /**
          * Factory for use with `viewModel(factory = ...)`. Binds the ChatViewModel
          * to a NavBackStackEntry's ViewModelStore so the streaming job survives
@@ -8407,22 +8414,27 @@ class ChatViewModel(
      * Mirrors iOS's edit/retry behavior — no duplicate user messages.
      */
     fun retryFromMessage(messageId: String) {
-        if (_isStreaming.value) return
+        startRetryFromMessage(messageId)
+    }
+
+    internal fun startRetryFromMessage(messageId: String): String? {
+        if (_isStreaming.value) return RETRY_BUSY
         // [T-android-mute-reset-on-drain] Retry is new work, as on iOS.
         com.openminis.app.agent.jobs.AgentJobRegistry.clearDelegationMute(activeSessionId)
         _canResume.value = false
         val messages = _messages.value
         val index = messages.indexOfFirst { it.id == messageId }
-        if (index < 0) return
+        if (index < 0) return RETRY_MESSAGE_NOT_FOUND
         val message = messages[index]
         // [T-android-tool-autoscroll] Start-of-turn snap — see resume().
         _forceScrollToBottom.tryEmit(Unit)
-        if (message.role != "user" || message.content.isBlank()) return
+        if (message.role != "user") return RETRY_NOT_USER
+        if (message.content.isBlank()) return RETRY_NO_TEXT
 
         val initialProvider = currentProvider
         if (initialProvider == null) {
             _error.value = "No provider configured"
-            return
+            return RETRY_NO_PROVIDER
         }
         val provider: LLMProvider = initialProvider
         _error.value = null
@@ -8506,6 +8518,7 @@ class ChatViewModel(
                 }
             }
         }
+        return null
     }
 
     /**
@@ -19744,7 +19757,11 @@ internal object RequestContextBuilder {
         resolveAttachmentsRoot: () -> java.io.File?,
         onPlan: (ImageBudget.RequestBudgetPlan) -> Unit,
     ): List<LLMMessage> {
-        val applied = ImageBudget.applyRequestBudget(messages, resolveAttachmentsRoot)
+        val applied = ImageBudget.applyRequestBudget(
+            messages,
+            ImageBudget.RequestLimits.DEFAULT,
+            resolveAttachmentsRoot,
+        )
         val plan = applied.plan ?: return messages
         onPlan(plan)
         return applied.messages

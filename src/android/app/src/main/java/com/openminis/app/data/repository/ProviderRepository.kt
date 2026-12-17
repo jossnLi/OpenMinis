@@ -2841,6 +2841,7 @@ class ProviderRepository(private val context: Context) {
                                         inputModalities = if (m.supportsVision) {
                                             listOf("text", "image")
                                         } else listOf("text"),
+                                        supportedEndpoints = m.supportedEndpoints,
                                     )
                                 }
                         }

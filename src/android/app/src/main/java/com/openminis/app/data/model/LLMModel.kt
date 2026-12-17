@@ -63,6 +63,7 @@ data class LLMModel(
      * tier the catalog declares.
      */
     val serviceTiers: List<String>? = null,
+    val supportedEndpoints: List<String>? = null,
 ) {
     companion object {
         // Anthropic — mirrors iOS LLMTypes.swift allAnthropic.

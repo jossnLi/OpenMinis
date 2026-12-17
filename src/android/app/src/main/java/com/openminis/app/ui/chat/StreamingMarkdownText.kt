@@ -936,6 +936,8 @@ fun MarkdownDocument(
     modifier: Modifier = Modifier,
     contentPadding: androidx.compose.foundation.layout.PaddingValues =
         androidx.compose.foundation.layout.PaddingValues(0.dp),
+    state: androidx.compose.foundation.lazy.LazyListState =
+        androidx.compose.foundation.lazy.rememberLazyListState(),
 ) {
     // [T-android-inline-parse-offmain] Theme snapshot for off-main prewarm —
     // the doc viewer benefits the same way: per-block inline scans become
@@ -956,6 +958,7 @@ fun MarkdownDocument(
         blocks = computed
     }
     androidx.compose.foundation.lazy.LazyColumn(
+        state = state,
         modifier = modifier,
         contentPadding = contentPadding,
     ) {
