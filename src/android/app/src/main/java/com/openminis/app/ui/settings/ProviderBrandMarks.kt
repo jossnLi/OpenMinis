@@ -72,27 +72,20 @@ internal fun ProviderBrandMark(
             providerBrandMark(type)
         }
     }
-    Surface(
+    Box(
         modifier = modifier.size(size),
-        shape = RoundedCornerShape(size * 0.28f),
-        color = Color.White.copy(alpha = 0.96f),
-        border = BorderStroke(0.5.dp, Color.Black.copy(alpha = 0.08f)),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier.padding((size * 0.10f).coerceAtLeast(2.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (tint == Color.Unspecified && icon === AppIcons.Cloud) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    tint
-                },
-                modifier = Modifier.size(size * 0.72f),
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (tint == Color.Unspecified && icon === AppIcons.Cloud) {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+                tint
+            },
+            modifier = Modifier.size(size * 0.84f),
+        )
     }
 }
 

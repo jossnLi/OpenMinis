@@ -124,26 +124,19 @@ internal fun ModelFamilyBrandIcon(
     fallbackProviderType: ProviderType? = null,
     modifier: Modifier = Modifier,
     badgeSize: androidx.compose.ui.unit.Dp = 24.dp,
-    iconSize: androidx.compose.ui.unit.Dp = 17.dp,
+    iconSize: androidx.compose.ui.unit.Dp = 19.dp,
     customIconToken: String? = null,
 ) {
-    Surface(
+    Box(
         modifier = modifier.size(badgeSize),
-        shape = RoundedCornerShape(7.dp),
-        color = Color.White.copy(alpha = 0.96f),
-        border = androidx.compose.foundation.BorderStroke(0.5.dp, Color.Black.copy(alpha = 0.08f)),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier.padding(2.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            com.openminis.app.ui.theme.ModelVariantIcon(
-                modelIdOrName = modelNameOrId,
-                fallbackProviderType = fallbackProviderType,
-                size = iconSize,
-                customIconToken = customIconToken,
-            )
-        }
+        com.openminis.app.ui.theme.ModelVariantIcon(
+            modelIdOrName = modelNameOrId,
+            fallbackProviderType = fallbackProviderType,
+            size = iconSize,
+            customIconToken = customIconToken,
+        )
     }
 }
 
