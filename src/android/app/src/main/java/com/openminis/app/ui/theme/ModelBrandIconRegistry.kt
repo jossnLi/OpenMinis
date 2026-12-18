@@ -180,6 +180,79 @@ object ModelBrandIconRegistry {
         }.build()
     }
 
+    // Official @lobehub/icons ElevenLabs emblem
+    private val brandElevenLabs: ImageVector by lazy {
+        ImageVector.Builder("BrandElevenLabs", 24.dp, 24.dp, 24f, 24f).apply {
+            addPath(
+                pathData = addPathNodes("M5 0h5v24H5V0zM14 0h5v24h-5V0z"),
+                fill = SolidColor(Color(0xFF111827)),
+                pathFillType = PathFillType.EvenOdd,
+            )
+        }.build()
+    }
+
+    // Official @lobehub/icons FishAudio emblem
+    private val brandFishAudio: ImageVector by lazy {
+        ImageVector.Builder("BrandFishAudio", 24.dp, 24.dp, 24f, 24f).apply {
+            addPath(
+                pathData = addPathNodes("M23.556 12.189c.244 0 .444.126.444.28v.951c0 .154-.2.28-.444.28s-.444-.126-.444-.28v-.952c0-.153.2-.279.444-.279zm-1.764.372c.244 0 .444.126.444.28v2.095c0 .153-.2.279-.444.279-.245 0-.444-.126-.444-.28V12.84c0-.153.2-.28.444-.28zm-1.765.434c.244 0 .444.125.444.279v2.355c0 .154-.2.28-.444.28s-.444-.126-.444-.28v-2.355c0-.154.2-.28.444-.28zm-1.764.359c.244 0 .444.125.444.279v2.33c0 .153-.2.279-.444.279s-.444-.126-.444-.28v-2.33c0-.153.2-.278.444-.278zm-1.765.316c.245 0 .444.126.444.28v2.017c0 .154-.2.28-.444.28s-.444-.126-.444-.28V13.95c0-.154.2-.28.444-.28zm-1.755 1.287c.244 0 .444.125.444.28v.64c0 .153-.2.278-.444.278s-.444-.125-.444-.279v-.64c0-.154.2-.28.444-.28z"),
+                fill = SolidColor(Color(0xFF1E293B)),
+                fillAlpha = 0.35f,
+            )
+            addPath(
+                pathData = addPathNodes("M23.556 9.63c.244 0 .444.125.444.279v1.575c0 .154-.2.28-.444.28s-.444-.126-.444-.28V9.909c0-.154.2-.28.444-.28zm-1.764-1.058c.244 0 .444.125.444.28v2.81c0 .153-.2.278-.444.278-.245 0-.444-.125-.444-.279v-2.81c0-.154.2-.28.444-.28zm-1.765-.398c.244 0 .444.126.444.28v3.667c0 .153-.2.28-.444.28s-.444-.127-.444-.28V8.453c0-.153.2-.28.444-.28zM18.263 8c.244 0 .444.126.444.28v4.29c0 .154-.2.28-.444.28s-.444-.126-.444-.28V8.28c0-.154.2-.28.444-.28zm-1.765.109c.245 0 .444.126.444.28v4.355c0 .154-.2.28-.444.28s-.444-.126-.444-.28V8.388c0-.153.2-.28.444-.28zm-1.755.273c.244 0 .444.125.444.28v5.434c0 .153-.2.28-.444.28s-.444-.126-.444-.28V8.66c0-.154.2-.28.444-.28zm-1.801.463c.244 0 .444.125.444.279v6.162c0 .154-.2.28-.444.28s-.444-.126-.444-.28V9.124c0-.154.2-.28.444-.28zm-1.764.784c.244 0 .444.126.444.28v5.928c0 .154-.2.28-.444.28-.245 0-.444-.126-.444-.28V9.909c0-.154.2-.28.444-.28zm-1.765 1.022c.245 0 .444.126.444.28v5.161c0 .154-.2.28-.444.28s-.444-.126-.444-.28V10.93c0-.154.2-.28.444-.28zm-1.764.706c.244 0 .444.126.444.28v5.084c0 .153-.2.279-.444.279s-.444-.126-.444-.28v-5.083c0-.154.2-.28.444-.28zm-1.756.585c.245 0 .444.126.444.28v2.705c0 .154-.2.28-.444.28s-.444-.126-.444-.28v-2.706c0-.153.2-.279.444-.279zM4.076 9.304c.244 0 .444.126.444.28v3.771c0 .154-.2.28-.444.28s-.444-.126-.444-.28V9.584c0-.154.2-.28.444-.28zm-1.814.247c.244 0 .443.126.443.28v1.16c0 .153-.2.279-.443.279-.245 0-.444-.126-.444-.28V9.83c0-.153.2-.279.444-.279zM.444 9.395c.244 0 .444.126.444.28v.523c0 .153-.2.279-.444.279S0 10.351 0 10.197v-.522c0-.154.2-.28.444-.28zm5.45-.442c.244 0 .443.126.443.28v.392c0 .154-.2.28-.444.28s-.444-.126-.444-.28v-.393c0-.154.2-.28.444-.28z"),
+                fill = SolidColor(Color(0xFF1E293B)),
+            )
+        }.build()
+    }
+
+    // Official Simple Icons Deepgram emblem
+    private val brandDeepgram: ImageVector by lazy {
+        ImageVector.Builder("BrandDeepgram", 24.dp, 24.dp, 24f, 24f).apply {
+            addPath(
+                pathData = addPathNodes("M11.203 24H1.517a.364.364 0 0 1-.258-.62l6.239-6.275a.366.366 0 0 1 .259-.108h3.52c2.723 0 5.025-2.127 5.107-4.845a5.004 5.004 0 0 0-4.999-5.148H7.613v4.646c0 .2-.164.364-.365.364H.968a.365.365 0 0 1-.363-.364V.364C.605.164.768 0 .969 0h10.416c6.684 0 12.111 5.485 12.01 12.187C23.293 18.77 17.794 24 11.202 24z"),
+                fill = SolidColor(Color(0xFF13EF93)),
+            )
+        }.build()
+    }
+
+    // Official @lobehub/icons Microsoft Azure color emblem
+    private val brandAzure: ImageVector by lazy {
+        ImageVector.Builder("BrandAzure", 24.dp, 24.dp, 24f, 24f).apply {
+            addPath(
+                pathData = addPathNodes("M7.242 1.613A1.11 1.11 0 018.295.857h6.977L8.03 22.316a1.11 1.11 0 01-1.052.755h-5.43a1.11 1.11 0 01-1.053-1.466L7.242 1.613z"),
+                fill = Brush.linearGradient(
+                    colors = listOf(Color(0xFF114A8B), Color(0xFF0669BC)),
+                    start = Offset(8.247f, 1.626f),
+                    end = Offset(1.002f, 23.03f),
+                ),
+            )
+            addPath(
+                pathData = addPathNodes("M18.397 15.296H7.4a.51.51 0 00-.347.882l7.066 6.595c.206.192.477.298.758.298h6.226l-2.706-7.775z"),
+                fill = SolidColor(Color(0xFF0078D4)),
+            )
+            addPath(
+                pathData = addPathNodes("M17.193 1.613a1.11 1.11 0 00-1.052-.756h-7.81.035c.477 0 .9.304 1.052.756l6.748 19.992a1.11 1.11 0 01-1.052 1.466h-.12 7.895a1.11 1.11 0 001.052-1.466L17.193 1.613z"),
+                fill = Brush.linearGradient(
+                    colors = listOf(Color(0xFF3CCBF4), Color(0xFF2892DF)),
+                    start = Offset(12.841f, 1.626f),
+                    end = Offset(20.793f, 22.814f),
+                ),
+            )
+        }.build()
+    }
+
+    // Official @lobehub/icons Xiaomi MiMo emblem
+    private val brandXiaomiMimo: ImageVector by lazy {
+        ImageVector.Builder("BrandXiaomiMimo", 24.dp, 24.dp, 24f, 24f).apply {
+            addPath(
+                pathData = addPathNodes("M.958 15.936a.459.459 0 01.459.44v2.729a.46.46 0 01-.918 0v-2.729a.459.459 0 01.459-.44zm4.814-2.035a.46.46 0 01.553.45v4.754a.458.458 0 11-.918 0V15.48L3.74 17.202a.462.462 0 01-.655.016.462.462 0 01-.065-.082L.628 14.67a.459.459 0 01.658-.637l2.124 2.187 2.127-2.188a.46.46 0 01.235-.13zm2.068.004a.46.46 0 01.458.445v4.755a.46.46 0 01-.458.458.459.459 0 01-.458-.458V14.35a.459.459 0 01.458-.445zm1.973 2.014a.46.46 0 01.46.457v2.729a.46.46 0 01-.784.324.46.46 0 01-.134-.324v-2.729a.46.46 0 01.458-.458zm.002-2.045a.458.458 0 01.328.157l2.127 2.19 2.125-2.19a.459.459 0 01.784.318v4.756a.46.46 0 01-.455.458.46.46 0 01-.458-.458V15.48l-1.667 1.723a.46.46 0 01-.65.008l-.005-.005c0-.002-.002-.002-.004-.003l-2.455-2.534a.46.46 0 01-.008-.667.461.461 0 01.338-.128zm6.797 1.206a.46.46 0 01.53.651A1.966 1.966 0 0019.81 18.4a.462.462 0 01.623.18.46.46 0 01-.181.624 2.863 2.863 0 01-1.38.353l-.142-.004a2.88 2.88 0 01-2.393-4.263.461.461 0 01.274-.21zm.864-.931a2.884 2.884 0 013.915 3.914.46.46 0 01-.402.24l-.057-.004a.458.458 0 01-.164-.055.46.46 0 01-.182-.622 1.967 1.967 0 00-2.669-2.67.459.459 0 11-.441-.803zM9.59 6.368c1.481 0 1.696 1.202 1.696 1.654v2.648h-.917v-.432c-.26.346-.792.535-1.36.535-.133 0-1.289-.03-1.384-1.136-.082-.932.675-1.61 2.053-1.61h.691c0-.563-.367-.886-.983-.886-.44.013-.864.174-1.2.458l-.36-.664c.484-.379 1.012-.567 1.764-.567zm4.427.1c1.263 0 2.082.97 2.083 2.15 0 1.181-.824 2.154-2.083 2.154-1.26 0-2.084-.972-2.084-2.152 0-1.18.82-2.153 2.084-2.153zm6.801.015c.68 0 1.202.465 1.197 1.548v2.642H21.1V8.29c0-.312-.002-.98-.63-.98s-.628.667-.628.838v2.524h-.89V8.148c0-.17-.001-.838-.63-.838-.628 0-.628.668-.628.98v2.383h-.917v-4.03h.917V7a1.22 1.22 0 01.947-.516c.398 0 .76.193.982.686a1.321 1.321 0 011.195-.686zm-18.093.872l1.457-1.772H5.32L3.311 8.07l2.14 2.602H4.24L2.725 8.796 1.21 10.672H0L2.138 8.07.13 5.583h1.138l1.458 1.772zm4.149 3.317h-.916V6.644h.916v4.028zm16.99 0h-.916V6.644h.916v4.028zM9.925 8.71c-1.055 0-1.359.412-1.326.742.032.329.324.537.757.537a1.013 1.013 0 001.014-.968l.002-.31h-.447zM14.018 7.3c-.663 0-1.184.487-1.184 1.32 0 .832.52 1.32 1.184 1.32.662 0 1.182-.49 1.182-1.32 0-.832-.52-1.32-1.182-1.32zM6.417 5.001a.568.568 0 01.587.582.588.588 0 01-1.175 0A.57.57 0 016.417 5zm16.991 0a.57.57 0 01.592.582.588.588 0 01-1.174 0 .57.57 0 01.357-.542.572.572 0 01.225-.04z"),
+                fill = SolidColor(Color(0xFFFF6900)),
+                pathFillType = PathFillType.EvenOdd,
+            )
+        }.build()
+    }
+
     private val RULES: List<BrandRule> by lazy {
         listOf(
             BrandRule(boundaryRegex("codex|(?:chat)?gpt|dall-?e|whisper|tts-|o[134](?=$|[^a-z0-9])|openai"), AppIcons.BrandOpenAI, allowGenerationTint = true),
@@ -204,7 +277,12 @@ object ModelBrandIconRegistry {
             BrandRule(boundaryRegex("hunyuan|混元"), brandHunyuan),
             BrandRule(boundaryRegex("yi-(?:large|medium|vision|spark|lightning|34b|9b|6b)|01-ai"), brandYi),
             BrandRule(boundaryRegex("baichuan|百川"), brandBaichuan),
-            BrandRule(boundaryRegex("spark|星火"), brandSpark),
+            BrandRule(boundaryRegex("spark|星火|iflytek|xunfei|讯飞"), brandSpark),
+            BrandRule(boundaryRegex("elevenlabs"), brandElevenLabs),
+            BrandRule(boundaryRegex("fishaudio|fish\\s*audio|fish\\.audio"), brandFishAudio),
+            BrandRule(boundaryRegex("deepgram"), brandDeepgram),
+            BrandRule(boundaryRegex("azure"), brandAzure),
+            BrandRule(boundaryRegex("xiaomi|mimo"), brandXiaomiMimo),
             BrandRule(boundaryRegex("flux|schnell|kontext"), brandFlux, allowGenerationTint = true),
             BrandRule(boundaryRegex("midjourney"), brandMidjourney, allowGenerationTint = true),
             BrandRule(boundaryRegex("nemotron|nvidia"), brandNvidia),

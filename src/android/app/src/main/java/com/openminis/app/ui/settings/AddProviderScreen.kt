@@ -450,9 +450,13 @@ private fun ChooseProviderScreen(
                         com.openminis.app.data.model.VoiceProviderTemplate.Capability.BOTH ->
                             R.string.add_provider_voice_capability_both
                     }
+                    val resolvedBrand = com.openminis.app.ui.theme.ModelBrandIconRegistry.resolveIconWithTint(
+                        template.name,
+                        template.providerType,
+                    )
                     ProviderPickRow(
-                        icon = AppIcons.GraphicEq,
-                        iconTint = MaterialTheme.colorScheme.onSurface,
+                        icon = resolvedBrand.icon,
+                        iconTint = resolvedBrand.tint,
                         title = template.name,
                         subtitle = stringResource(capabilityRes),
                         onClick = { onSelectVoiceTemplate(template) },

@@ -226,10 +226,10 @@ fun ProviderListScreen(
                 },
             ) {
                 shadows.forEachIndexed { index, shadow ->
-                    val providerType = instances.firstOrNull { it.id == shadow.instanceId }?.providerType
+                    val instance = instances.firstOrNull { it.id == shadow.instanceId }
                     ShadowVoiceRow(
                         shadow = shadow,
-                        providerType = providerType,
+                        instance = instance,
                         onClick = { onVoiceServiceClick(shadow.instanceId) },
                     )
                     if (index < shadows.size - 1) {
@@ -663,7 +663,7 @@ private fun instanceNeedsReauth(context: Context, instance: ProviderInstance): B
 @Composable
 private fun ShadowVoiceRow(
     shadow: ProviderRepository.ShadowVoiceProvider,
-    providerType: com.openminis.app.data.model.ProviderType?,
+    instance: com.openminis.app.data.model.ProviderInstance?,
     onClick: () -> Unit,
 ) {
     Row(
@@ -674,8 +674,13 @@ private fun ShadowVoiceRow(
             .padding(start = 12.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (providerType != null) {
-            ProviderBrandMark(providerType)
+        if (instance != null) {
+            ProviderIcon(
+                type = instance.providerType,
+                customIcon = instance.customIcon,
+                size = 24.dp,
+                labelHint = instance.label.ifBlank { shadow.displayName },
+            )
         } else {
             Icon(
                 imageVector = AppIcons.GraphicEq,
