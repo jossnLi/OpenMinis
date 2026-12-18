@@ -1605,25 +1605,6 @@ object RelayQuotaAdapter : ProviderQuotaAdapter {
         var aggregatedCredits = BigDecimal.ZERO
         var hasKnownProviderCredits = false
 
-        fun parseExpireAt(pack: JsonObject): Long? {
-            for (key in listOf("expireAt", "resetsAt", "resetAt", "reset_at")) {
-                val v = pack[key] as? kotlinx.serialization.json.JsonPrimitive ?: continue
-                if (v.isString) {
-                    val s = v.content.trim()
-                    if (s.isEmpty()) continue
-                    runCatching { java.time.Instant.parse(s).toEpochMilli() }.getOrNull()?.let { return it }
-                    s.toDoubleOrNull()?.let { n ->
-                        if (n > 0) return if (n > 1e12) Math.round(n) else Math.round(n * 1000)
-                    }
-                    continue
-                }
-                pack.dec(key)?.toDouble()?.let { n ->
-                    if (n > 0) return if (n > 1e12) Math.round(n) else Math.round(n * 1000)
-                }
-            }
-            return null
-        }
-
         val providersArr = o["providers"] as? kotlinx.serialization.json.JsonArray
         if (providersArr != null) {
             for ((pIdx, pEl) in providersArr.withIndex()) {
@@ -1677,7 +1658,6 @@ object RelayQuotaAdapter : ProviderQuotaAdapter {
                                     unit = QuotaUnit.Custom(pack.str("unit").orEmpty().ifEmpty { "点数" }),
                                     vendorLabel = "$pName · $label",
                                     amounts = QuotaAmounts(total = total, used = used, remaining = remaining),
-                                    resetsAt = parseExpireAt(pack),
                                     provenance = prov,
                                     observedAt = now,
                                 )
