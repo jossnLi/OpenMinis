@@ -254,7 +254,7 @@ fun ModelEntryDetailScreen(
         }
         SettingsSection(
             header = "模型图标",
-            footer = "未单独设置时默认使用品牌或所属供应商图标，设置后将在对话底栏与模型选择器优先展示。",
+            footer = "未单独设置时默认按模型 ID 匹配官方品牌图标，无法识别时回退为所属供应商图标；设置后将在对话底栏与模型选择器优先展示。",
         ) {
             SettingsCardBlock {
                 Row(
@@ -271,6 +271,7 @@ fun ModelEntryDetailScreen(
                         fallbackProviderType = instance?.providerType,
                         size = 30.dp,
                         customIconToken = customIcon,
+                        fallbackCustomIconToken = instance?.customIcon,
                     )
                     Spacer(Modifier.width(12.dp))
                     Column(

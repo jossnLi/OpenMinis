@@ -311,6 +311,7 @@ object ModelBrandIconRegistry {
     internal data class ResolvedIcon(
         val icon: ImageVector,
         val tint: Color,
+        val matchedByModelId: Boolean = false,
     )
 
     internal fun resolveIconWithTint(
@@ -333,6 +334,7 @@ object ModelBrandIconRegistry {
             return ResolvedIcon(
                 icon = fallback?.first ?: AppIcons.Cloud,
                 tint = fallback?.second ?: Color.Unspecified,
+                matchedByModelId = false,
             )
         }
 
@@ -351,12 +353,13 @@ object ModelBrandIconRegistry {
             Color.Unspecified
         }
 
-        return ResolvedIcon(icon = matched.icon, tint = tint)
+        return ResolvedIcon(icon = matched.icon, tint = tint, matchedByModelId = true)
     }
 }
 
 /**
  * Pure, unoccluded official Kelivo/LobeHub-style brand vector for any model ID.
+ * Priority: model-level custom icon -> model ID brand match -> provider fallback custom icon -> provider brand icon.
  */
 @Composable
 fun ModelVariantIcon(
@@ -365,6 +368,7 @@ fun ModelVariantIcon(
     size: Dp = 20.dp,
     modifier: Modifier = Modifier,
     customIconToken: String? = null,
+    fallbackCustomIconToken: String? = null,
 ) {
     val context = LocalContext.current
     val customBitmap = remember(customIconToken) {
@@ -383,6 +387,22 @@ fun ModelVariantIcon(
     }
     val resolved = remember(modelIdOrName, fallbackProviderType) {
         ModelBrandIconRegistry.resolveIconWithTint(modelIdOrName, fallbackProviderType)
+    }
+    if (!resolved.matchedByModelId) {
+        val fallbackBitmap = remember(fallbackCustomIconToken) {
+            com.openminis.app.data.provider.ProviderIconStore.bitmap(context, fallbackCustomIconToken)
+        }
+        if (fallbackBitmap != null) {
+            Image(
+                bitmap = fallbackBitmap.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = modifier
+                    .size(size)
+                    .clip(RoundedCornerShape(size * 0.24f)),
+            )
+            return
+        }
     }
     Icon(
         imageVector = resolved.icon,

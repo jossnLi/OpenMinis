@@ -614,7 +614,8 @@ fun ImageStudioScreen(
                                                     modelIdOrName = e.model.id,
                                                     fallbackProviderType = inst?.providerType,
                                                     size = 26.dp,
-                                                    customIconToken = e.customIcon ?: inst?.customIcon,
+                                                    customIconToken = e.customIcon,
+                                                    fallbackCustomIconToken = inst?.customIcon,
                                                 )
                                                 Spacer(modifier = Modifier.width(10.dp))
                                             }
@@ -913,7 +914,8 @@ fun ImageStudioScreen(
                                     modelIdOrName = entry.model.id,
                                     fallbackProviderType = inst?.providerType,
                                     size = 26.dp,
-                                    customIconToken = entry.customIcon ?: inst?.customIcon,
+                                    customIconToken = entry.customIcon,
+                                    fallbackCustomIconToken = inst?.customIcon,
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {

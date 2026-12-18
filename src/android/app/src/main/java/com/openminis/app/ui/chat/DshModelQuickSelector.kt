@@ -126,6 +126,7 @@ internal fun ModelFamilyBrandIcon(
     badgeSize: androidx.compose.ui.unit.Dp = 24.dp,
     iconSize: androidx.compose.ui.unit.Dp = 19.dp,
     customIconToken: String? = null,
+    fallbackCustomIconToken: String? = null,
 ) {
     Box(
         modifier = modifier.size(badgeSize),
@@ -136,6 +137,7 @@ internal fun ModelFamilyBrandIcon(
             fallbackProviderType = fallbackProviderType,
             size = iconSize,
             customIconToken = customIconToken,
+            fallbackCustomIconToken = fallbackCustomIconToken,
         )
     }
 }
@@ -197,6 +199,7 @@ internal fun DshModelSeatButton(
     modelIdHint: String = modelLabel,
     activeProviderType: ProviderType? = null,
     activeCustomIcon: String? = null,
+    activeFallbackCustomIcon: String? = null,
     currentThinkingLevel: ThinkingLevel,
     availableThinkingLevels: List<ThinkingLevel>,
     supportsThinking: Boolean,
@@ -438,6 +441,7 @@ internal fun DshModelSeatButton(
                     modelNameOrId = if (modelIdHint.isNotBlank()) modelIdHint else modelLabel,
                     fallbackProviderType = activeProviderType,
                     customIconToken = activeCustomIcon,
+                    fallbackCustomIconToken = activeFallbackCustomIcon,
                 )
                 Text(
                     text = modelLabel,
@@ -709,6 +713,7 @@ internal fun DshModelSeatButton(
                                 modelNameOrId = if (modelIdHint.isNotBlank()) modelIdHint else modelLabel,
                                 fallbackProviderType = activeProviderType,
                                 customIconToken = activeCustomIcon,
+                                fallbackCustomIconToken = activeFallbackCustomIcon,
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
