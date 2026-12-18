@@ -701,6 +701,7 @@ private fun ConfigureProviderScreen(
                 providerType = providerType,
                 token = iconToken,
                 onTokenChange = { iconToken = it },
+                labelHint = voiceTemplate?.name ?: label.ifBlank { null },
             )
         }
 
@@ -1411,6 +1412,7 @@ internal fun ProviderIconSetting(
     providerType: ProviderType,
     token: String?,
     onTokenChange: (String?) -> Unit,
+    labelHint: String? = null,
 ) {
     val context = LocalContext.current
     var showBuiltinLibrary by remember { mutableStateOf(false) }
@@ -1446,7 +1448,7 @@ internal fun ProviderIconSetting(
                 .padding(end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ProviderIcon(providerType, token, size = 30.dp)
+            ProviderIcon(providerType, token, size = 30.dp, labelHint = labelHint)
             Spacer(Modifier.width(12.dp))
             Column(
                 modifier = Modifier.weight(1f),

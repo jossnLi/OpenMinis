@@ -241,6 +241,7 @@ fun ProviderDetailScreen(
         ProviderDetailHero(
             providerType = instance.providerType,
             customIcon = instance.customIcon,
+            labelHint = instance.label,
             modelCount = entries.size,
             protocolLabel = heroProtocol,
             groupRefCount = heroGroupRefs,
@@ -334,6 +335,7 @@ fun ProviderDetailScreen(
                 onTokenChange = { token ->
                     providerRepository.updateInstance(instance.copy(customIcon = token))
                 },
+                labelHint = instance.label,
             )
         }
 
@@ -1796,6 +1798,7 @@ private fun ProviderDetailHero(
     modelCount: Int,
     protocolLabel: String,
     groupRefCount: Int,
+    labelHint: String? = null,
 ) {
     Row(
         modifier = Modifier
@@ -1806,7 +1809,7 @@ private fun ProviderDetailHero(
             .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ProviderIcon(providerType, customIcon, size = 32.dp)
+        ProviderIcon(providerType, customIcon, size = 32.dp, labelHint = labelHint)
         Spacer(Modifier.width(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
