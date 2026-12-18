@@ -941,6 +941,13 @@ private fun ColumnScope.ApiKeyConfigSection(
                 quotaApiUnit = quotaConfig.unit.trim().ifEmpty { null },
             )
             providerRepository.addInstance(instance)
+            if (quotaConfig.isConfigured) {
+                CustomQuotaExtrasStore.save(
+                    context,
+                    instance.id,
+                    CustomQuotaExtras(quotaConfig.method, quotaConfig.headers, quotaConfig.scale),
+                )
+            }
             // [T-empty-key-compat-endpoints] Never persist an empty string as
             // the key — usableApiKey() treats absent as the keyless-valid case.
             if (apiKey.isNotBlank()) {
@@ -1102,6 +1109,13 @@ private fun ColumnScope.OAuthConfigSection(
                     credentialType = ProviderCredential.oauth,
                 )
                 providerRepository.addInstance(instance)
+            if (quotaConfig.isConfigured) {
+                CustomQuotaExtrasStore.save(
+                    context,
+                    instance.id,
+                    CustomQuotaExtras(quotaConfig.method, quotaConfig.headers, quotaConfig.scale),
+                )
+            }
                 // Auto-refresh models (fetches from API or falls back to models.dev).
                 // [T-provider-refresh-outlives-screen] (GH#265) Not on this
                 // screen's scope — onSaved() pops the screen and would cancel it,
@@ -1356,6 +1370,13 @@ private fun ColumnScope.OAuthConfigSection(
                     appendV1Suffix = appendV1Suffix,
                 )
                 providerRepository.addInstance(instance)
+            if (quotaConfig.isConfigured) {
+                CustomQuotaExtrasStore.save(
+                    context,
+                    instance.id,
+                    CustomQuotaExtras(quotaConfig.method, quotaConfig.headers, quotaConfig.scale),
+                )
+            }
                 // Store the manual token as API key — ProviderFactory uses loadApiKey() for all credential types
                 providerRepository.saveApiKey(instance.id, manualToken.trim())
                 // [T-provider-refresh-outlives-screen] (GH#265) Survives onSaved()'s pop.

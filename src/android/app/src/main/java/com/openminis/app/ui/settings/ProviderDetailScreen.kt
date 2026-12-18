@@ -665,6 +665,7 @@ fun ProviderDetailScreen(
         }
         CustomQuotaEditorSection(
             instance = instance,
+            apiKey = storedKey,
             onSave = { config ->
                 providerRepository.updateInstance(
                     instance.copy(
@@ -673,6 +674,13 @@ fun ProviderDetailScreen(
                         quotaApiUnit = config.unit.trim().ifEmpty { null },
                     ),
                 )
+                scope.launch {
+                    com.openminis.app.quota.QuotaStore.refresh(
+                        instance.id,
+                        forced = true,
+                        reason = "custom_quota_saved",
+                    )
+                }
             },
         )
 

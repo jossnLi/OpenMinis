@@ -48,21 +48,65 @@ data class CustomQuotaConfig(
     val url: String = "",
     val path: String = "",
     val unit: String = "",
+    val method: String = "GET",
+    val headers: String = "",
+    val scale: String = "",
 ) {
     val isConfigured: Boolean get() = url.isNotBlank()
 
     companion object {
-        fun from(instance: ProviderInstance) = CustomQuotaConfig(
-            url = instance.quotaApiUrl.orEmpty(),
-            path = instance.quotaApiJsonPath.orEmpty(),
-            unit = instance.quotaApiUnit.orEmpty(),
+        fun from(instance: ProviderInstance, context: android.content.Context? = null): CustomQuotaConfig {
+            val extras = context?.let { CustomQuotaExtrasStore.load(it, instance.id) }
+            return CustomQuotaConfig(
+                url = instance.quotaApiUrl.orEmpty(),
+                path = instance.quotaApiJsonPath.orEmpty(),
+                unit = instance.quotaApiUnit.orEmpty(),
+                method = extras?.method ?: "GET",
+                headers = extras?.headers.orEmpty(),
+                scale = extras?.scale.orEmpty(),
+            )
+        }
+    }
+}
+
+data class CustomQuotaExtras(
+    val method: String = "GET",
+    val headers: String = "",
+    val scale: String = "",
+)
+
+object CustomQuotaExtrasStore {
+    private const val FILE = "custom_quota_extras"
+
+    fun load(context: android.content.Context, instanceId: String): CustomQuotaExtras {
+        val prefs = context.applicationContext.getSharedPreferences(FILE, android.content.Context.MODE_PRIVATE)
+        return CustomQuotaExtras(
+            method = prefs.getString("${instanceId}_method", "GET") ?: "GET",
+            headers = prefs.getString("${instanceId}_headers", "").orEmpty(),
+            scale = prefs.getString("${instanceId}_scale", "").orEmpty(),
         )
+    }
+
+    fun save(context: android.content.Context, instanceId: String, extras: CustomQuotaExtras) {
+        val prefs = context.applicationContext.getSharedPreferences(FILE, android.content.Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString("${instanceId}_method", extras.method.uppercase().takeIf { it == "POST" } ?: "GET")
+            .putString("${instanceId}_headers", extras.headers.trim())
+            .putString("${instanceId}_scale", extras.scale.trim())
+            .apply()
     }
 }
 
 object CustomQuotaApi {
     /** One fetch outcome. [error] is user-facing; [value] is the resolved field. */
-    data class Snapshot(val value: String?, val unit: String?, val error: String?)
+    data class Snapshot(
+        val value: String?,
+        val unit: String?,
+        val error: String?,
+        val httpStatus: Int? = null,
+        val rawPreview: String? = null,
+        val numericValue: java.math.BigDecimal? = null,
+    )
 
     suspend fun fetch(config: CustomQuotaConfig, bearer: String?): Snapshot =
         withContext(Dispatchers.IO) {
@@ -70,28 +114,51 @@ object CustomQuotaApi {
             if (url.isBlank()) return@withContext Snapshot(null, config.unit, null)
             runCatching {
                 val conn = URL(url).openConnection() as HttpURLConnection
-                conn.requestMethod = "GET"
+                val method = config.method.trim().uppercase().let { if (it == "POST") "POST" else "GET" }
+                conn.requestMethod = method
                 conn.connectTimeout = 10_000
                 conn.readTimeout = 15_000
                 conn.setRequestProperty("Accept", "application/json")
-                // The relay's own balance endpoint is normally authorised by the
-                // same key the chat requests use, so we do not ask for a second
-                // secret that would then have to be stored and rotated.
-                if (!bearer.isNullOrBlank()) {
+                var hasCustomAuth = false
+                if (config.headers.isNotBlank()) {
+                    config.headers.lines().forEach { line ->
+                        val idx = line.indexOf(':')
+                        if (idx > 0) {
+                            val k = line.substring(0, idx).trim()
+                            val v = line.substring(idx + 1).trim()
+                            if (k.isNotEmpty()) {
+                                if (k.equals("Authorization", ignoreCase = true)) hasCustomAuth = true
+                                conn.setRequestProperty(k, v)
+                            }
+                        }
+                    }
+                }
+                if (!hasCustomAuth && !bearer.isNullOrBlank()) {
                     conn.setRequestProperty("Authorization", "Bearer ${bearer.trim()}")
+                }
+                if (method == "POST") {
+                    conn.doOutput = true
+                    conn.setRequestProperty("Content-Type", "application/json")
+                    conn.outputStream.use { it.write("{}".toByteArray()) }
                 }
                 try {
                     val code = conn.responseCode
                     val stream = if (code in 200..299) conn.inputStream else conn.errorStream
                     val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    val preview = body.trim().take(320)
                     if (code !in 200..299) {
-                        Snapshot(null, config.unit, "HTTP $code")
+                        Snapshot(null, config.unit, "HTTP $code", httpStatus = code, rawPreview = preview)
                     } else {
-                        val value = extract(body, config.path)
+                        val rawExtracted = extract(body, config.path)
+                        val scaled = applyScale(rawExtracted, config.scale)
+                        val numeric = scaled?.let { runCatching { java.math.BigDecimal(it) }.getOrNull() }
                         Snapshot(
-                            value = value,
+                            value = scaled,
                             unit = config.unit,
-                            error = if (value == null) "未找到字段" else null,
+                            error = if (scaled == null) "未找到字段" else null,
+                            httpStatus = code,
+                            rawPreview = preview,
+                            numericValue = numeric,
                         )
                     }
                 } finally {
@@ -99,6 +166,28 @@ object CustomQuotaApi {
                 }
             }.getOrElse { Snapshot(null, config.unit, it.message ?: "请求失败") }
         }
+
+    fun applyScale(raw: String?, scaleExpr: String): String? {
+        if (raw == null) return null
+        val expr = scaleExpr.trim()
+        if (expr.isEmpty()) return raw
+        val num = runCatching { java.math.BigDecimal(raw.trim()) }.getOrNull() ?: return raw
+        val result = when {
+            expr.startsWith("/") -> {
+                val div = runCatching { java.math.BigDecimal(expr.drop(1).trim()) }.getOrNull()
+                if (div != null && div.signum() != 0) num.divide(div, 4, java.math.RoundingMode.HALF_UP) else num
+            }
+            expr.startsWith("*") -> {
+                val mul = runCatching { java.math.BigDecimal(expr.drop(1).trim()) }.getOrNull()
+                if (mul != null) num.multiply(mul) else num
+            }
+            else -> {
+                val mul = runCatching { java.math.BigDecimal(expr) }.getOrNull()
+                if (mul != null) num.multiply(mul) else num
+            }
+        }
+        return result.stripTrailingZeros().toPlainString()
+    }
 
     /**
      * Walks a dotted path (`data.balance`, `data.0.remain`) through whatever the
@@ -162,8 +251,41 @@ fun CustomQuotaConfigCard(
             rowLabel = stringResource(R.string.provider_quota_custom_unit),
             value = config.unit,
             onValueChange = { onChange(config.copy(unit = it)) },
-            placeholder = "USD",
+            placeholder = "USD / 元 / 点数",
             singleLine = true,
+        )
+        SettingsHairline()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf("GET", "POST").forEach { m ->
+                val selected = config.method.equals(m, ignoreCase = true)
+                MinisTextButton(onClick = { onChange(config.copy(method = m)) }) {
+                    Text(
+                        text = m,
+                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        SettingsHairline()
+        SectionTextField(
+            rowLabel = "数值换算",
+            value = config.scale,
+            onValueChange = { onChange(config.copy(scale = it)) },
+            placeholder = "可选，如 /500000 或 *0.01",
+            singleLine = true,
+        )
+        SettingsHairline()
+        SectionTextField(
+            rowLabel = "请求头",
+            value = config.headers,
+            onValueChange = { onChange(config.copy(headers = it)) },
+            placeholder = "可选，每行 Key: Value（如 New-Api-User: 1）",
+            singleLine = false,
         )
     }
 }
@@ -178,8 +300,9 @@ fun CustomQuotaSection(
     apiKey: String?,
     modifier: Modifier = Modifier,
 ) {
-    val config = remember(instance.quotaApiUrl, instance.quotaApiJsonPath, instance.quotaApiUnit) {
-        CustomQuotaConfig.from(instance)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val config = remember(instance.id, instance.quotaApiUrl, instance.quotaApiJsonPath, instance.quotaApiUnit) {
+        CustomQuotaConfig.from(instance, context)
     }
     if (!config.isConfigured) return
 
@@ -192,6 +315,7 @@ fun CustomQuotaSection(
         busy = true
         scope.launch {
             snapshot = CustomQuotaApi.fetch(config, apiKey)
+            com.openminis.app.quota.QuotaStore.refresh(instance.id, forced = true, reason = "custom_quota_card")
             busy = false
         }
     }
@@ -251,9 +375,16 @@ fun CustomQuotaSection(
 fun CustomQuotaEditorSection(
     instance: ProviderInstance,
     onSave: (CustomQuotaConfig) -> Unit,
+    apiKey: String? = null,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
     var editing by remember(instance.id) { mutableStateOf(false) }
-    var draft by remember(instance.id) { mutableStateOf(CustomQuotaConfig.from(instance)) }
+    var draft by remember(instance.id, instance.quotaApiUrl, instance.quotaApiJsonPath, instance.quotaApiUnit) {
+        mutableStateOf(CustomQuotaConfig.from(instance, context))
+    }
+    var testing by remember { mutableStateOf(false) }
+    var testResult by remember { mutableStateOf<CustomQuotaApi.Snapshot?>(null) }
     val configured = draft.isConfigured
 
     SettingsSection(
@@ -271,20 +402,53 @@ fun CustomQuotaEditorSection(
             )
         } else {
             CustomQuotaConfigCard(config = draft, onChange = { draft = it })
+            if (testResult != null || testing) {
+                val res = testResult
+                Text(
+                    text = when {
+                        testing -> "正在测试请求…"
+                        res == null -> ""
+                        res.error != null -> "测试失败 (${res.httpStatus ?: "-"})：${res.error}\n${res.rawPreview.orEmpty()}"
+                        else -> "解析成功：${res.value.orEmpty()} ${res.unit.orEmpty()} (HTTP ${res.httpStatus})\n${res.rawPreview.orEmpty()}"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (res?.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.End,
             ) {
+                MinisTextButton(
+                    enabled = draft.isConfigured && !testing,
+                    onClick = {
+                        testing = true
+                        scope.launch {
+                            testResult = CustomQuotaApi.fetch(draft, apiKey)
+                            testing = false
+                        }
+                    },
+                ) {
+                    Text("测试")
+                }
                 MinisTextButton(onClick = {
-                    draft = CustomQuotaConfig.from(instance)
+                    draft = CustomQuotaConfig.from(instance, context)
+                    testResult = null
                     editing = false
                 }) {
                     Text(stringResource(R.string.provider_quota_custom_cancel))
                 }
                 MinisTextButton(onClick = {
+                    CustomQuotaExtrasStore.save(
+                        context,
+                        instance.id,
+                        CustomQuotaExtras(draft.method, draft.headers, draft.scale),
+                    )
                     onSave(draft)
+                    testResult = null
                     editing = false
                 }) {
                     Text(

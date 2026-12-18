@@ -319,7 +319,8 @@ object QuotaStore {
         val instance = instance(instanceId) ?: return
         if (!instance.isEnabled) return
         val d = descriptor(instance)
-        if (!QuotaAdapterRegistry.adapter(d).capability(d).active) return
+        val hasCustomQuota = !instance.quotaApiUrl.isNullOrBlank()
+        if (!hasCustomQuota && !QuotaAdapterRegistry.adapter(d).capability(d).active) return
         val st = _state.value
         val sid = st.instanceSubjects[instanceId]
         if (sid != null && !QuotaRefreshGate.decide(
@@ -356,7 +357,12 @@ object QuotaStore {
             return QuotaRefreshResult.NotConfigured(QuotaSubject.NotConfiguredReason.instanceDisabled)
         }
         val d = descriptor(instance)
-        val adapter = QuotaAdapterRegistry.adapter(d)
+        val hasCustomQuota = !instance.quotaApiUrl.isNullOrBlank()
+        val adapter: ProviderQuotaAdapter = if (hasCustomQuota) {
+            customQuotaAdapter(instance, appContext)
+        } else {
+            QuotaAdapterRegistry.adapter(d)
+        }
         if (!adapter.capability(d).active) return QuotaRefreshResult.Unsupported
         if (!instance.isEnabled) return note(instanceId, QuotaSubject.NotConfiguredReason.instanceDisabled)
 
@@ -396,9 +402,13 @@ object QuotaStore {
             }
             else -> {
                 val credential = credential(instance)
-                    ?: return note(instanceId, QuotaSubject.NotConfiguredReason.missingCredential)
-                subjectId = QuotaSubjectID(adapter.vendor, QuotaAccountKey.derive(credential))
-                attach(instanceId, subjectId, QuotaAccountKey.mask(credential))
+                    ?: if (hasCustomQuota) "" else return note(instanceId, QuotaSubject.NotConfiguredReason.missingCredential)
+                subjectId = if (hasCustomQuota) {
+                    QuotaSubjectID(adapter.vendor, "custom:${instance.id}")
+                } else {
+                    QuotaSubjectID(adapter.vendor, QuotaAccountKey.derive(credential))
+                }
+                attach(instanceId, subjectId, if (hasCustomQuota) "Custom" else QuotaAccountKey.mask(credential))
                 credentialSource = { credential }
             }
         }
@@ -921,6 +931,64 @@ object QuotaStore {
         val ctx = appContext ?: return null
         return OAuthManager.forInstance(ctx, instance)?.loadManualBearerToken()?.trim()?.takeIf { it.isNotEmpty() }
     }
+
+    private fun customQuotaAdapter(instance: ProviderInstance, context: Context?): ProviderQuotaAdapter =
+        object : ProviderQuotaAdapter {
+            override val adapterId: String = "custom.endpoint"
+            override val vendor: QuotaVendor = QuotaVendor.customRelay
+            override fun capability(d: QuotaInstanceDescriptor): QuotaCapability =
+                QuotaCapability.activeQuery(QuotaSource.relayAccountLedger, QuotaConfidence.thirdParty)
+
+            override suspend fun fetch(ctx: QuotaFetchContext): QuotaFetchOutcome {
+                val cfg = com.openminis.app.ui.settings.CustomQuotaConfig.from(instance, context)
+                val snap = com.openminis.app.ui.settings.CustomQuotaApi.fetch(cfg, ctx.credential.takeIf { it.isNotBlank() })
+                if (snap.error != null) {
+                    val kind = when (snap.httpStatus) {
+                        401 -> QuotaError.Kind.unauthorized
+                        403 -> QuotaError.Kind.forbidden
+                        404 -> QuotaError.Kind.notFound
+                        429 -> QuotaError.Kind.rateLimited
+                        else -> QuotaError.Kind.badResponse
+                    }
+                    throw QuotaFetchError(kind, snap.error, snap.httpStatus)
+                }
+                val num = snap.numericValue
+                val unitStr = snap.unit.orEmpty().trim()
+                val unit = when {
+                    unitStr.equals("USD", ignoreCase = true) || unitStr == "$" -> QuotaUnit.Currency("USD")
+                    unitStr.equals("CNY", ignoreCase = true) || unitStr == "元" || unitStr == "¥" -> QuotaUnit.Currency("CNY")
+                    unitStr.isNotEmpty() -> QuotaUnit.Custom(unitStr)
+                    else -> QuotaUnit.Custom("")
+                }
+                val prov = QuotaProvenance(
+                    source = QuotaSource.relayAccountLedger,
+                    confidence = QuotaConfidence.thirdParty,
+                    adapterId = adapterId,
+                    endpoint = cfg.url.trim(),
+                    detail = snap.value,
+                )
+                val pool = QuotaPool(
+                    id = QuotaPoolKey.of(ctx.subjectId, "custom"),
+                    subjectId = ctx.subjectId,
+                    kind = QuotaPool.Kind.prepaidBalance,
+                    unit = unit,
+                    vendorLabel = if (num == null && !snap.value.isNullOrBlank()) snap.value else "自定义额度",
+                    amounts = num?.let { QuotaAmounts(remaining = it) },
+                    provenance = prov,
+                    observedAt = ctx.now,
+                )
+                val upstream = UpstreamQuotaSnapshot(
+                    subjectId = ctx.subjectId,
+                    provenance = prov,
+                    capturedAt = ctx.now,
+                    pools = listOf(pool),
+                    bindings = listOf(
+                        QuotaPoolBinding(pool.id, QuotaPoolBinding.Target.Subject, QuotaPoolBinding.Evidence.assumedSubjectWide),
+                    ),
+                )
+                return QuotaFetchOutcome(upstream, isComplete = true)
+            }
+        }
 }
 
 /**

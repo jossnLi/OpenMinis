@@ -1441,10 +1441,11 @@ object QuotaResponseShape {
 /** [T-quota-relay-probe] Which relay family answered, and so which endpoint to use next time. */
 @Suppress("EnumEntryName")
 enum class RelayKind {
-    sub2api, newAPI, openAIBilling;
+    androidGateway, sub2api, newAPI, openAIBilling;
 
     val displayName: String
         get() = when (this) {
+            androidGateway -> "Android AI Gateway"
             sub2api -> "Sub2API"
             newAPI -> "New API"
             openAIBilling -> "OpenAI-compatible billing"
@@ -1452,6 +1453,7 @@ enum class RelayKind {
 
     val path: String
         get() = when (this) {
+            androidGateway -> "/v1/credits"
             sub2api -> "/v1/usage"
             newAPI -> "/api/usage/token"
             openAIBilling -> "/v1/dashboard/billing/subscription"
@@ -1549,6 +1551,17 @@ object RelayQuotaAdapter : ProviderQuotaAdapter {
         }
         val host = runCatching { URI(root).host }.getOrNull().orEmpty()
         return when (kind) {
+            RelayKind.androidGateway -> {
+                val creditsBody = get(kind.path).body
+                val limitBody = try {
+                    get("/v1/limit").body
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+                parseAndroidGateway(creditsBody, limitBody, ctx.subjectId, host, ctx.now)
+            }
             RelayKind.sub2api -> parseSub2API(get(kind.path).body, ctx.subjectId, host, ctx.now)
             RelayKind.newAPI -> parseNewAPI(get(kind.path).body, ctx.subjectId, host, ctx.now)
             RelayKind.openAIBilling -> {
@@ -1573,6 +1586,124 @@ object RelayQuotaAdapter : ProviderQuotaAdapter {
             subjectId = subjectId, provenance = provenance(kind, host), capturedAt = now, pools = listOf(pool),
             bindings = listOf(QuotaPoolBinding(pool.id, QuotaPoolBinding.Target.Subject, QuotaPoolBinding.Evidence.assumedSubjectWide)),
         )
+
+    fun parseAndroidGateway(
+        creditsData: ByteArray,
+        limitData: ByteArray?,
+        subjectId: QuotaSubjectID,
+        relayHost: String,
+        now: Long,
+    ): UpstreamQuotaSnapshot {
+        val o = obj(creditsData, RelayKind.androidGateway)
+        if (!o.containsKey("creditsKnown") && !o.containsKey("providers")) {
+            throw QuotaFetchError(QuotaError.Kind.unsupportedResponse, "not Android AI Gateway /v1/credits")
+        }
+        val prov = provenance(RelayKind.androidGateway, relayHost)
+        val pools = mutableListOf<QuotaPool>()
+        val creditsKnown = o.bool("creditsKnown") == true
+        val totalCredits = o.dec("totalCredits")
+        if (creditsKnown && totalCredits != null) {
+            pools += QuotaPool(
+                id = QuotaPoolKey.of(subjectId, "gw_credits"),
+                subjectId = subjectId,
+                kind = QuotaPool.Kind.prepaidBalance,
+                unit = QuotaUnit.Custom("点数"),
+                vendorLabel = "网关聚合余额",
+                amounts = QuotaAmounts(remaining = totalCredits),
+                provenance = prov,
+                observedAt = now,
+            )
+        }
+        val providersArr = o["providers"] as? kotlinx.serialization.json.JsonArray
+        if (providersArr != null) {
+            for ((pIdx, pEl) in providersArr.withIndex()) {
+                val pObj = pEl as? JsonObject ?: continue
+                val pName = pObj.str("displayName") ?: pObj.str("id") ?: "Provider $pIdx"
+                val accs = pObj["accounts"] as? kotlinx.serialization.json.JsonArray ?: continue
+                for ((aIdx, aEl) in accs.withIndex()) {
+                    val aObj = aEl as? JsonObject ?: continue
+                    val packs = aObj["packs"] as? kotlinx.serialization.json.JsonArray
+                    if (packs != null) {
+                        for ((kIdx, kEl) in packs.withIndex()) {
+                            val pack = kEl as? JsonObject ?: continue
+                            val label = pack.str("label") ?: pack.str("name") ?: pack.str("title") ?: "套餐"
+                            val total = pack.dec("total") ?: pack.dec("limit")
+                            val used = pack.dec("used")
+                            val remaining = pack.dec("remaining")
+                                ?: if (total != null && used != null) (total - used).max(BigDecimal.ZERO) else null
+                            if (total != null || remaining != null || used != null) {
+                                pools += QuotaPool(
+                                    id = QuotaPoolKey.of(subjectId, "gw_pack_${pIdx}_${aIdx}_${kIdx}"),
+                                    subjectId = subjectId,
+                                    kind = QuotaPool.Kind.allowance,
+                                    unit = QuotaUnit.Custom(pack.str("unit").orEmpty().ifEmpty { "%" }),
+                                    vendorLabel = "$pName · $label",
+                                    amounts = QuotaAmounts(total = total, used = used, remaining = remaining),
+                                    resetsAt = pack.long("resetsAt"),
+                                    provenance = prov,
+                                    observedAt = now,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val limitObj = limitData?.let {
+            runCatching { QuotaHttp.json.parseToJsonElement(it.decodeToString()) as? JsonObject }.getOrNull()
+        }
+        val limitsArr = limitObj?.get("limits") as? kotlinx.serialization.json.JsonArray
+        if (limitsArr != null) {
+            for ((lIdx, lEl) in limitsArr.withIndex()) {
+                val lObj = lEl as? JsonObject ?: continue
+                val period = lObj.str("period") ?: "LIMIT"
+                val resetsAt = lObj.long("resets_at")
+                val maxCost = lObj.dec("max_cost_usd")
+                val usedCost = lObj.dec("used_cost_usd")
+                val maxTokens = lObj.dec("max_tokens")
+                val usedTokens = lObj.dec("used_tokens")
+                if (maxCost != null && maxCost.signum() > 0) {
+                    val rem = usedCost?.let { (maxCost - it).max(BigDecimal.ZERO) } ?: maxCost
+                    pools += QuotaPool(
+                        id = QuotaPoolKey.of(subjectId, "gw_cost_$lIdx"),
+                        subjectId = subjectId,
+                        kind = QuotaPool.Kind.spendCap,
+                        unit = QuotaUnit.Currency("USD"),
+                        vendorLabel = "密钥限额 ($period)",
+                        amounts = QuotaAmounts(total = maxCost, used = usedCost, remaining = rem),
+                        resetsAt = resetsAt,
+                        provenance = prov,
+                        observedAt = now,
+                    )
+                } else if (maxTokens != null && maxTokens.signum() > 0) {
+                    val rem = usedTokens?.let { (maxTokens - it).max(BigDecimal.ZERO) } ?: maxTokens
+                    pools += QuotaPool(
+                        id = QuotaPoolKey.of(subjectId, "gw_tok_$lIdx"),
+                        subjectId = subjectId,
+                        kind = QuotaPool.Kind.allowance,
+                        unit = QuotaUnit.Custom("tokens"),
+                        vendorLabel = "密钥限额 ($period)",
+                        amounts = QuotaAmounts(total = maxTokens, used = usedTokens, remaining = rem),
+                        resetsAt = resetsAt,
+                        provenance = prov,
+                        observedAt = now,
+                    )
+                }
+            }
+        }
+        if (pools.isEmpty()) {
+            throw QuotaFetchError(QuotaError.Kind.unsupportedResponse, "Android AI Gateway has no active credits or limits")
+        }
+        return UpstreamQuotaSnapshot(
+            subjectId = subjectId,
+            provenance = prov,
+            capturedAt = now,
+            pools = pools,
+            bindings = pools.map {
+                QuotaPoolBinding(it.id, QuotaPoolBinding.Target.Subject, QuotaPoolBinding.Evidence.assumedSubjectWide)
+            },
+        )
+    }
 
     private fun obj(data: ByteArray, kind: RelayKind): JsonObject =
         runCatching { QuotaHttp.json.parseToJsonElement(data.decodeToString()) as? JsonObject }.getOrNull()
