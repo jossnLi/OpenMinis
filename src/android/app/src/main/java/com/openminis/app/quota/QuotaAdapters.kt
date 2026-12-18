@@ -244,7 +244,6 @@ internal fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive
 internal fun JsonObject.bool(key: String): Boolean? =
     (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
 internal fun JsonObject.dec(key: String): BigDecimal? = QuotaDecimalParser.parse(this[key])
-internal fun JsonObject.long(key: String): Long? = (this[key] as? JsonPrimitive)?.contentOrNull?.toLongOrNull()
 internal fun JsonElement?.asObject(): JsonObject? = this as? JsonObject
 
 // MARK: - Credential-derived account key
@@ -1640,7 +1639,6 @@ object RelayQuotaAdapter : ProviderQuotaAdapter {
                                     unit = QuotaUnit.Custom(pack.str("unit").orEmpty().ifEmpty { "%" }),
                                     vendorLabel = "$pName · $label",
                                     amounts = QuotaAmounts(total = total, used = used, remaining = remaining),
-                                    resetsAt = pack.long("resetsAt"),
                                     provenance = prov,
                                     observedAt = now,
                                 )
@@ -1658,7 +1656,6 @@ object RelayQuotaAdapter : ProviderQuotaAdapter {
             for ((lIdx, lEl) in limitsArr.withIndex()) {
                 val lObj = lEl as? JsonObject ?: continue
                 val period = lObj.str("period") ?: "LIMIT"
-                val resetsAt = lObj.long("resets_at")
                 val maxCost = lObj.dec("max_cost_usd")
                 val usedCost = lObj.dec("used_cost_usd")
                 val maxTokens = lObj.dec("max_tokens")
@@ -1672,7 +1669,6 @@ object RelayQuotaAdapter : ProviderQuotaAdapter {
                         unit = QuotaUnit.Currency("USD"),
                         vendorLabel = "密钥限额 ($period)",
                         amounts = QuotaAmounts(total = maxCost, used = usedCost, remaining = rem),
-                        resetsAt = resetsAt,
                         provenance = prov,
                         observedAt = now,
                     )
@@ -1685,7 +1681,6 @@ object RelayQuotaAdapter : ProviderQuotaAdapter {
                         unit = QuotaUnit.Custom("tokens"),
                         vendorLabel = "密钥限额 ($period)",
                         amounts = QuotaAmounts(total = maxTokens, used = usedTokens, remaining = rem),
-                        resetsAt = resetsAt,
                         provenance = prov,
                         observedAt = now,
                     )

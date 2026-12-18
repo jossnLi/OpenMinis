@@ -965,7 +965,6 @@ object QuotaStore {
                     confidence = QuotaConfidence.thirdParty,
                     adapterId = adapterId,
                     endpoint = cfg.url.trim(),
-                    detail = snap.value,
                 )
                 val pool = QuotaPool(
                     id = QuotaPoolKey.of(ctx.subjectId, "custom"),
