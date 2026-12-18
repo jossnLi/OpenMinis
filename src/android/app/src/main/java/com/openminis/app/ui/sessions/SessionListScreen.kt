@@ -736,6 +736,7 @@ fun SessionListScreen(
     var deleteTargetId by remember { mutableStateOf<String?>(null) }
     // [T-android-session-grouping] Group management dialogs.
     var folderToRename by remember { mutableStateOf<FolderEntity?>(null) }
+    var folderActionTarget by remember { mutableStateOf<FolderEntity?>(null) }
     var folderToDissolve by remember { mutableStateOf<FolderEntity?>(null) }
     // iOS "Delete Group & N Sessions" — pair carries the member count so the
     // confirmation can restate the consequence.
@@ -898,24 +899,6 @@ fun SessionListScreen(
     // collect the one-shot event and scroll, skipping it during search (which
     // reorders the list) and selection mode (so it can't fight #765 multi-select).
     val listState = rememberLazyListState()
-
-    // [T-android-chips-active-group] The chips used to light "All" forever,
-    // because nothing tied them to the list's position. Derive the active group
-    // from the topmost visible item: the last group header at or above it. Above
-    // every header (the Pinned bucket, or a short list that has not scrolled yet)
-    // nothing is claimed, so "All" is the honest state.
-    //
-    // Read through derivedStateOf so scrolling recomposes the chips only when the
-    // ANSWER changes, not on every pixel of scroll.
-    val selectedFolderId by remember(listState, folderHeaderIndices) {
-        derivedStateOf {
-            val top = listState.firstVisibleItemIndex
-            folderHeaderIndices.entries
-                .filter { it.value <= top }
-                .maxByOrNull { it.value }
-                ?.key
-        }
-    }
 
     LaunchedEffect(Unit) {
         viewModel.newTopSessionEvent.collect {
@@ -1241,7 +1224,10 @@ fun SessionListScreen(
                                     .fillMaxWidth()
                                     .height(38.dp)
                                     .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+                                    .background(
+                                        if (ChatColors.isDark) Color(0xFF1C1914)
+                                        else Color(0xFFECE8DE),
+                                    )
                                     .clickable { viewModel.isSearchActive.value = true }
                                     .padding(horizontal = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1249,14 +1235,14 @@ fun SessionListScreen(
                                 Icon(
                                     AppIcons.Search,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
                                     modifier = Modifier.size(16.dp),
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     text = stringResource(R.string.sessionlist_search_action),
-                                    fontSize = 13.5.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                                    fontSize = 14.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
                                     maxLines = 1,
                                 )
                             }
@@ -1266,25 +1252,8 @@ fun SessionListScreen(
 
                 // [T-mainflow-p12] The field now lives in the title row above,
                 // so the separate fade-in strip below the header is gone.
-
-                // [T-android-chip-new-group] The row is the sidebar's group
-                // navigator, so it also has to exist before the FIRST group
-                // does — gating it on folderBlocks.isNotEmpty() hid the only
-                // way to create one from the list.
-                if (!isSelecting && !isSearchActive &&
-                    (folderBlocks.isNotEmpty() || sessions.isNotEmpty())
-                ) {
-                    SessionFolderChips(
-                        folders = folderBlocks.map { it.folder.id to it.folder.name },
-                        selectedId = selectedFolderId,
-                        onJump = { folderId ->
-                            val target = if (folderId == null) 0
-                            else folderHeaderIndices[folderId] ?: 0
-                            scope.launch { listState.animateScrollToItem(target) }
-                        },
-                        onCreateGroup = { showCreateFolder = true },
-                    )
-                }
+                // The old folder quick-jump chip row duplicated the group list
+                // right below it; "New" now lives on the 分组 section header.
             }
         },
         // No default FAB — we draw dual FABs manually at bottom
@@ -1435,8 +1404,8 @@ fun SessionListScreen(
                                     val isLast = closesFolder && session.id == rows.last().id
                                     Modifier
                                         .padding(
-                                            start = LIST_GUTTER, end = LIST_GUTTER,
-                                            bottom = if (isLast) 4.dp else 0.dp,
+                                            start = CONTAINER_GUTTER, end = CONTAINER_GUTTER,
+                                            bottom = if (isLast) 12.dp else 0.dp,
                                         )
                                         .folderSurface(
                                             segment = if (isLast) FolderSegment.BOTTOM
@@ -1454,7 +1423,7 @@ fun SessionListScreen(
                                         .clip(
                                             if (isLast) {
                                                 RoundedCornerShape(
-                                                    bottomStart = 16.dp, bottomEnd = 16.dp,
+                                                    bottomStart = 13.dp, bottomEnd = 13.dp,
                                                 )
                                             } else {
                                                 RoundedCornerShape(0.dp)
@@ -1537,7 +1506,18 @@ fun SessionListScreen(
                                 // floating under the glyph. Skipped on the last
                                 // row of a run — a trailing rule would double up
                                 // with the section header below it.
-                                if (session.id != rows.last().id) {
+                                if (inFolder) {
+                                    if (session.id != rows.last().id) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.BottomCenter)
+                                                .fillMaxWidth()
+                                                .padding(start = 16.dp)
+                                                .height(0.5.dp)
+                                                .background(groupHairline()),
+                                        )
+                                    }
+                                } else if (session.id != rows.last().id) {
                                     Box(
                                         modifier = Modifier
                                             .align(Alignment.BottomCenter)
@@ -1587,63 +1567,82 @@ fun SessionListScreen(
 
                         if (folderBlocks.isNotEmpty()) {
                             item(key = "header_groups") {
-                                SectionHeader(title = stringResource(R.string.group_section_header))
-                            }
-                            folderBlocks.forEach { block ->
-                                item(key = "folder_${block.folder.id}") {
-                                    Box(Modifier.animateItem(placementSpec = tween(250))) {
-                                    FolderCard(
-                                        block = block,
-                                        searchQuery = if (searchResultsActive) searchQuery else null,
-                                        onToggle = {
-                                            // [T-search-folder-collapse] In a result set the tap
-                                            // folds this folder for this search only: the saved
-                                            // open folder is left alone (nothing is persisted)
-                                            // and there is no accordion, so other results stay open.
-                                            if (searchResultsActive) {
-                                                viewModel.toggleSearchFolderCollapsed(block.folder.id)
-                                                return@FolderCard
-                                            }
-                                            // Capture BEFORE the toggle — after it
-                                            // the block still holds the old state.
-                                            val willExpand = block.isCollapsed
-                                            viewModel.toggleFolderCollapsed(block.folder.id)
-                                            if (willExpand) {
-                                                pendingExpandFolderId = block.folder.id
-                                            }
-                                        },
-                                        onTogglePin = { viewModel.toggleFolderPin(block.folder.id) },
-                                        onRename = { folderToRename = block.folder },
-                                        onDissolve = { folderToDissolve = block.folder },
-                                        onNewChatInGroup = {
-                                            // iOS newChatInFolder: auto-expand
-                                            // first so the new session doesn't
-                                            // vanish into a collapsed group.
-                                            // [T-search-folder-collapse] In a result set only
-                                            // reopen a folder the user folded there.
-                                            if (searchResultsActive) {
-                                                viewModel.reopenSearchFolder(block.folder.id)
-                                            } else if (block.isCollapsed) {
-                                                viewModel.toggleFolderCollapsed(block.folder.id)
-                                            }
-                                            val sessionId = viewModel.createNewSession(
-                                                folderId = block.folder.id,
-                                            )
-                                            if (sessionId != null) onNewChatGuarded(sessionId)
-                                        },
-                                        onDeleteWithSessions = {
-                                            folderToDelete = block.folder to block.totalCount
-                                        },
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = CONTAINER_GUTTER, end = CONTAINER_GUTTER, top = 12.dp, bottom = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.group_section_header),
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                     )
+                                    if (!isSelecting) {
+                                        Text(
+                                            text = stringResource(R.string.group_new_short),
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable { showCreateFolder = true }
+                                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                                        )
                                     }
                                 }
-                                // Collapsed groups contribute no rows; the card
-                                // still reports the real member count.
+                            }
+                            folderBlocks.forEach { block ->
+                                val visibleRows = if (!block.isCollapsed) {
+                                    block.ids.mapNotNull { id -> sessions.firstOrNull { it.id == id } }
+                                } else emptyList()
+                                item(key = "folder_${block.folder.id}") {
+                                    Box(Modifier.animateItem(placementSpec = tween(250))) {
+                                        FolderCard(
+                                            block = block,
+                                            searchQuery = if (searchResultsActive) searchQuery else null,
+                                            onToggle = {
+                                                if (searchResultsActive) {
+                                                    viewModel.toggleSearchFolderCollapsed(block.folder.id)
+                                                    return@FolderCard
+                                                }
+                                                val willExpand = block.isCollapsed
+                                                viewModel.toggleFolderCollapsed(block.folder.id)
+                                                if (willExpand) {
+                                                    pendingExpandFolderId = block.folder.id
+                                                }
+                                            },
+                                            onLongPress = { folderActionTarget = block.folder },
+                                        )
+                                    }
+                                }
+                                // Collapsed groups contribute no rows.
                                 renderSessionRows(
-                                    block.ids.mapNotNull { id -> sessions.firstOrNull { it.id == id } },
+                                    visibleRows,
                                     inFolder = true,
                                     closesFolder = block.hiddenCount == 0,
                                 )
+                                if (!block.isCollapsed && visibleRows.isEmpty() && block.hiddenCount == 0) {
+                                    item(key = "folder_empty_${block.folder.id}") {
+                                        Box(Modifier.animateItem(placementSpec = tween(250))) {
+                                            FolderEmptyRow(
+                                                onNewChat = {
+                                                    if (searchResultsActive) {
+                                                        viewModel.reopenSearchFolder(block.folder.id)
+                                                    } else if (block.isCollapsed) {
+                                                        viewModel.toggleFolderCollapsed(block.folder.id)
+                                                    }
+                                                    val sessionId = viewModel.createNewSession(
+                                                        folderId = block.folder.id,
+                                                    )
+                                                    if (sessionId != null) onNewChatGuarded(sessionId)
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
                                 // [T-folder-pages] The rest, a page per tap.
                                 if (block.hiddenCount > 0) {
                                     item(key = "folder_more_${block.folder.id}") {
@@ -1959,6 +1958,9 @@ fun SessionListScreen(
         // the picker only; the list above keeps its own group order.
         val lastActivity by viewModel.folderLastActivity.collectAsState()
         val pickerFolders = remember(folders, lastActivity) { groupPickerOrder(folders, lastActivity) }
+        val pickerSessionTitle = if (request.sessionIds.size == 1) {
+            sessions.firstOrNull { it.id == request.sessionIds.first() }?.title ?: "New Chat"
+        } else null
         GroupPickerSheet(
             folders = pickerFolders,
             memberCounts = folderMemberCounts,
@@ -1970,117 +1972,70 @@ fun SessionListScreen(
             suggestFailed = suggestFailed,
             suggestion = suggestion,
             onSuggest = { viewModel.suggestGroup() },
+            sessionTitle = pickerSessionTitle,
         )
     }
 
+    folderActionTarget?.let { folder ->
+        val block = folderBlocks.firstOrNull { it.folder.id == folder.id }
+        if (block != null) {
+            FolderActionSheet(
+                block = block,
+                onDismiss = { folderActionTarget = null },
+                onNewChatInGroup = {
+                    if (searchResultsActive) {
+                        viewModel.reopenSearchFolder(folder.id)
+                    } else if (block.isCollapsed) {
+                        viewModel.toggleFolderCollapsed(folder.id)
+                    }
+                    val sessionId = viewModel.createNewSession(folderId = folder.id)
+                    if (sessionId != null) onNewChatGuarded(sessionId)
+                },
+                onTogglePin = { viewModel.toggleFolderPin(folder.id) },
+                onRename = { folderToRename = folder },
+                onDissolve = { folderToDissolve = folder },
+                onDeleteWithSessions = {
+                    folderToDelete = folder to block.totalCount
+                },
+            )
+        }
+    }
+
     folderToRename?.let { folder ->
-        // Both fields are SEEDED from the current group. The rename always
-        // writes the description through, so an unseeded field would silently
-        // wipe a description the user never touched.
-        var name by remember(folder.id) { mutableStateOf(folder.name) }
-        var desc by remember(folder.id) { mutableStateOf(folder.description.orEmpty()) }
-        // A plain AlertDialog rather than MinisAlertDialog: this one needs two
-        // text fields, and MinisAlertDialog is a title/text/buttons component.
-        // Widening it for a single caller would push layout complexity into
-        // every other dialog in the app.
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { folderToRename = null },
-            title = { Text(stringResource(R.string.group_rename)) },
-            text = {
-                Column {
-                    // SectionTextField is built for settings screens: it draws
-                    // NO border and uses horizontal contentPadding = 0, because
-                    // there its parent (SettingsCardBlock) supplies both the
-                    // 16dp inset and the card surface that bounds it. A dialog
-                    // has neither, so used bare the glyphs sat flush against
-                    // the fill and the two fields read as one block. Wrap each
-                    // one the way a settings card would, plus a hairline border
-                    // so the input edge is visible on the dialog's own surface.
-                    DialogTextFieldFrame {
-                        SectionTextField(
-                            value = name,
-                            onValueChange = { name = it },
-                            placeholder = stringResource(R.string.group_name_hint),
-                        )
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    DialogTextFieldFrame {
-                        SectionTextField(
-                            value = desc,
-                            onValueChange = { desc = it.take(FolderEntity.DESC_MAX_CHARS) },
-                            placeholder = stringResource(R.string.group_desc_hint),
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                MinisTextButton(onClick = {
-                    viewModel.renameFolder(folder.id, name, desc)
-                    folderToRename = null
-                }) { Text(stringResource(R.string.common_save)) }
-            },
-            dismissButton = {
-                MinisTextButton(onClick = { folderToRename = null }) {
-                    Text(stringResource(R.string.cancel))
-                }
+        GroupInputAlertDialog(
+            title = stringResource(R.string.group_rename),
+            initialValue = folder.name,
+            placeholder = stringResource(R.string.group_name_hint),
+            confirmText = stringResource(R.string.common_save),
+            onDismiss = { folderToRename = null },
+            onConfirm = { name ->
+                viewModel.renameFolder(folder.id, name, folder.description.orEmpty())
+                folderToRename = null
             },
         )
     }
 
     if (showCreateFolder) {
-        var name by remember { mutableStateOf("") }
-        var desc by remember { mutableStateOf("") }
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showCreateFolder = false },
-            title = { Text(stringResource(R.string.sessionlist_new_group)) },
-            text = {
-                Column {
-                    // Same frame the rename dialog uses: SectionTextField has
-                    // no border of its own, and a bare one reads as an
-                    // unlabelled band of text on the dialog surface.
-                    DialogTextFieldFrame {
-                        SectionTextField(
-                            value = name,
-                            onValueChange = { name = it },
-                            placeholder = stringResource(R.string.group_new_name_hint),
-                        )
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    DialogTextFieldFrame {
-                        SectionTextField(
-                            value = desc,
-                            onValueChange = { desc = it.take(FolderEntity.DESC_MAX_CHARS) },
-                            placeholder = stringResource(R.string.group_desc_hint),
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                MinisTextButton(
-                    onClick = {
-                        viewModel.createEmptyFolder(name, desc)
-                        showCreateFolder = false
-                    },
-                    enabled = name.isNotBlank(),
-                ) { Text(stringResource(R.string.group_create)) }
-            },
-            dismissButton = {
-                MinisTextButton(onClick = { showCreateFolder = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
+        GroupInputAlertDialog(
+            title = stringResource(R.string.sessionlist_new_group),
+            message = stringResource(R.string.group_create_subtitle),
+            initialValue = "",
+            placeholder = stringResource(R.string.group_new_name_hint),
+            confirmText = stringResource(R.string.group_create),
+            onDismiss = { showCreateFolder = false },
+            onConfirm = { name ->
+                viewModel.createEmptyFolder(name, "")
+                showCreateFolder = false
             },
         )
     }
 
     folderToDissolve?.let { folder ->
-        val count = folderMemberCounts[folder.id] ?: 0
-        MinisAlertDialog(
-            onDismissRequest = { folderToDissolve = null },
-            title = stringResource(R.string.group_dissolve_confirm_title),
-            // Spells out that nothing is deleted — dissolve is deliberately NOT
-            // styled destructive, because it touches no user data.
-            text = stringResource(R.string.group_dissolve_confirm_message, count),
+        GroupAlertDialog(
+            title = stringResource(R.string.group_dissolve_confirm_title_named, folder.name),
+            message = stringResource(R.string.group_dissolve_confirm_message_keep),
             confirmText = stringResource(R.string.group_dissolve),
+            onDismiss = { folderToDissolve = null },
             onConfirm = {
                 viewModel.dissolveFolder(folder.id)
                 folderToDissolve = null
@@ -2088,15 +2043,13 @@ fun SessionListScreen(
         )
     }
 
-    // iOS "Delete Group & N Sessions" confirmation — the one destructive
-    // folder action, so isDestructive here where dissolve deliberately isn't.
     folderToDelete?.let { (folder, count) ->
-        MinisAlertDialog(
-            onDismissRequest = { folderToDelete = null },
-            title = stringResource(R.string.group_delete_confirm_title),
-            text = stringResource(R.string.group_delete_confirm_message, count),
+        GroupAlertDialog(
+            title = stringResource(R.string.group_delete_confirm_title_named, count),
+            message = stringResource(R.string.group_delete_confirm_message_named, folder.name, count),
             confirmText = stringResource(R.string.delete),
-            isDestructive = true,
+            destructive = true,
+            onDismiss = { folderToDelete = null },
             onConfirm = {
                 viewModel.deleteFolderWithSessions(folder.id)
                 folderToDelete = null
@@ -2695,30 +2648,21 @@ private enum class FolderSegment { LONE, TOP, MIDDLE, BOTTOM }
  * iOS `folderEdgeHighlight` verbatim.
  */
 @Composable
-private fun folderEdgeColor(): Color =
-    if (ChatColors.isDark) Color.White.copy(alpha = 0.30f)
-    else Color.Black.copy(alpha = 0.08f)
+private fun folderEdgeColor(): Color = groupHairline()
 
 @Composable
-private fun folderFillColor(): Color = MaterialTheme.colorScheme.surfaceContainerLow
+private fun folderFillColor(): Color = groupContainerFill()
 
-/**
- * [chats-v2-folder] The group header sits on warm beige while its members stay
- * on the white card fill — the card reads as "a folder lid over its contents"
- * instead of one flat white block. Same two-tone rule as the previews
- * (header #F3E7CD, members white); dark uses a deep warm brown so the lid still
- * separates from the #171510 card without glowing.
- */
+/** v4: group lid and member rows share one warm neutral container fill. */
 @Composable
-private fun folderHeaderFillColor(): Color =
-    if (ChatColors.isDark) Color(0xFF211C12) else Color(0xFFF3E7CD)
+private fun folderHeaderFillColor(): Color = groupContainerFill()
 
 private fun Modifier.folderSurface(
     segment: FolderSegment,
     fill: Color,
     edge: Color,
 ): Modifier = drawWithContent {
-    val r = 16.dp.toPx()
+    val r = 13.dp.toPx()
     val w = size.width
     val h = size.height
     val cr = CornerRadius(r, r)
@@ -2778,7 +2722,7 @@ private fun Modifier.folderSurface(
             }
         }
     }
-    drawPath(border, edge, style = Stroke(width = 0.75.dp.toPx()))
+    drawPath(border, edge, style = Stroke(width = 0.5.dp.toPx()))
 }
 
 /**
@@ -2790,19 +2734,19 @@ private fun Modifier.folderSurface(
 private fun FolderShowMoreRow(hidden: Int, onClick: () -> Unit) {
     Row(
         modifier = Modifier
-            .padding(start = LIST_GUTTER, end = LIST_GUTTER, bottom = 4.dp)
+            .padding(start = CONTAINER_GUTTER, end = CONTAINER_GUTTER, bottom = 12.dp)
             .folderSurface(FolderSegment.BOTTOM, fill = folderFillColor(), edge = folderEdgeColor())
-            .clip(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))
+            .clip(RoundedCornerShape(bottomStart = 13.dp, bottomEnd = 13.dp))
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = AVATAR_INSET, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(
-            AppIcons.KeyboardArrowDown,
+            GroupLineIcons.Folder,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
             modifier = Modifier.size(16.dp),
         )
         Text(
@@ -2814,183 +2758,56 @@ private fun FolderShowMoreRow(hidden: Int, onClick: () -> Unit) {
     }
 }
 
-/**
- * Port of iOS GroupGlyphShape: the "grouped list" glyph — two rounded-square
- * rings on the left, four list lines on the right — traced from the same
- * 1024-unit SVG. Rings are even-odd so the whole glyph is a single fill.
- */
-private fun groupGlyphPath(side: Float): Path = Path().apply {
-    fillType = PathFillType.EvenOdd
-    val u = side / 1024f
-
-    fun ring(x: Float, y: Float) {
-        // Outer 325.8×325.8 with r 93; inner inset by the 46.5 stroke.
-        val outer = Rect(x * u, y * u, (x + 325.8f) * u, (y + 325.8f) * u)
-        addRoundRect(RoundRect(outer, CornerRadius(93f * u)))
-        val inner = Rect(
-            outer.left + 46.5f * u, outer.top + 46.5f * u,
-            outer.right - 46.5f * u, outer.bottom - 46.5f * u,
-        )
-        addRoundRect(RoundRect(inner, CornerRadius(46.5f * u)))
-    }
-
-    fun line(cy: Float) {
-        val rect = Rect(
-            558.5f * u, (cy - 23.27f) * u,
-            (558.5f + 325.8f) * u, (cy + 23.27f) * u,
-        )
-        addRoundRect(RoundRect(rect, CornerRadius(23.27f * u)))
-    }
-
-    ring(139.6f, 139.6f)
-    ring(139.6f, 511.9f)
-    line(209.5f)
-    line(395.6f)
-    line(581.8f)
-    line(768.0f)
-}
-
-/**
- * [PAR-261022-02] A group's avatar, WeChat style (Windows UI-261022-02..04):
- * a rounded square of side [size], lightly tinted, holding the avatars of
- * its most recently updated members, newest first, laid out by
- * [memberTileCells]. It follows [FolderGroupBlock.tileMembers], so it
- * changes as the members do. Chats stay circles, so the square reads as a
- * different kind of thing. An empty group shows the group glyph.
- * [loadingColor]: non-null while a member is working, so a comet of that
- * colour runs round the tile's edge ([GroupLoadingBorder], UI-261023-03).
- * The member cells never spin.
- */
+/** v4 expanded-empty state: same container, centered line icon + hint + text action. */
 @Composable
-private fun FolderMemberTile(members: List<FolderTileMember>, size: Dp = 44.dp, loadingColor: Color? = null) {
-    val scale = size.value / 44f
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Box(
+private fun FolderEmptyRow(onNewChat: () -> Unit) {
+    Column(
         modifier = Modifier
-            .size(size)
-            .background(
-                muted.copy(alpha = if (ChatColors.isDark) 0.22f else 0.16f),
-                RoundedCornerShape((12f * scale).dp),
-            ),
-        contentAlignment = Alignment.Center,
+            .padding(start = CONTAINER_GUTTER, end = CONTAINER_GUTTER, bottom = 12.dp)
+            .folderSurface(FolderSegment.BOTTOM, fill = folderFillColor(), edge = folderEdgeColor())
+            .clip(RoundedCornerShape(bottomStart = 13.dp, bottomEnd = 13.dp))
+            .fillMaxWidth()
+            .padding(top = 22.dp, bottom = 20.dp, start = 16.dp, end = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (loadingColor != null) {
-            GroupLoadingBorder(
-                cornerRadius = (12f * scale).dp,
-                color = loadingColor,
-                modifier = Modifier.matchParentSize(),
-            )
-        }
-        if (members.isEmpty()) {
-            Canvas(Modifier.size(size * 0.5f)) {
-                drawPath(groupGlyphPath(this.size.width), muted)
-            }
-            return@Box
-        }
-        memberTileCells(members.size).zip(members).forEach { (cell, member) ->
-            val style = categoryStyle(member.category)
-            val side = (cell.side * scale).dp
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .offset(x = (cell.x * scale).dp, y = (cell.y * scale).dp)
-                    .size(side)
-                    // 35 %: a row's highlighted tint - a cell is small, the
-                    // 18 % resting tint would wash out on the tile's grey.
-                    .background(style.color.copy(alpha = 0.35f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = style.icon,
-                    contentDescription = null,
-                    tint = style.color,
-                    modifier = Modifier.size(side * 0.55f),
-                )
-            }
-        }
-    }
-}
-
-/** [PAR-261022-02] Where a group tile's member cell sits on the 44dp tile, in dp. */
-internal data class MemberTileCell(val x: Float, val y: Float, val side: Float)
-
-/**
- * [PAR-261022-02] The cells of a 44dp group tile, newest member first (Windows
- * `member_tile_cells`): 4dp inset, 2dp between cells. One member at a cell's
- * size in the middle (filling the tile, it read as a chat, not a group); two
- * side by side; three as one centred on top and two below; four in a 2 x 2.
- */
-internal fun memberTileCells(n: Int): List<MemberTileCell> {
-    val pad = 4f
-    val gap = 2f
-    val inner = 44f - 2 * pad
-    val cell = (inner - gap) / 2
-    val far = pad + cell + gap
-    val mid = pad + (inner - cell) / 2
-    return when {
-        n <= 0 -> emptyList()
-        n == 1 -> listOf(MemberTileCell(mid, mid, cell))
-        n == 2 -> listOf(MemberTileCell(pad, mid, cell), MemberTileCell(far, mid, cell))
-        n == 3 -> listOf(MemberTileCell(mid, pad, cell), MemberTileCell(pad, far, cell), MemberTileCell(far, far, cell))
-        else -> listOf(
-            MemberTileCell(pad, pad, cell), MemberTileCell(far, pad, cell),
-            MemberTileCell(pad, far, cell), MemberTileCell(far, far, cell),
+        Icon(
+            imageVector = GroupLineIcons.Folder,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+            modifier = Modifier.size(28.dp),
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = stringResource(R.string.group_empty_state_message),
+            fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = stringResource(R.string.group_new_chat_here),
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onNewChat)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
         )
     }
 }
 
-/**
- * [PAR-261022-02] How far a row's avatar stays from its fill's left, top and
- * bottom edges (and the time from its right), and the group tile from its
- * card's inner edges: one gap all round, as on Windows (UI-261022-04). 12dp
- * keeps Android's 68dp row (44dp avatar) and, with [LIST_GUTTER], the 16dp
- * content keyline.
- */
-// [T-android-row-height-64] 10dp, not 12: the 44dp avatar plus two insets is
-// the row's height, so 12 made every row 68dp. Frame 01 of the entry-layer
-// spec is a 64dp row, and the avatar is still equidistant from its fill's
-// left, top and bottom — only the ring of padding moved in by 2dp.
-private val AVATAR_INSET = 10.dp
-
-/** [PAR-261022-02] The space between the screen edge and a row's fill or a group card. */
-private val LIST_GUTTER = 4.dp
-
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FolderCard(
     block: FolderGroupBlock,
-    /**
-     * [T-search-folder-expand] The query while a result set is on screen, else
-     * null: the name highlights its hit and the count line reads "N matching
-     * chats".
-     */
     searchQuery: String? = null,
     onToggle: () -> Unit,
-    onTogglePin: () -> Unit,
-    onRename: () -> Unit,
-    onDissolve: () -> Unit,
-    /** iOS "New Chat in Group": start a chat that files into this folder. */
-    onNewChatInGroup: () -> Unit,
-    /** iOS "Delete Group & N Sessions": destructive, folder + all members. */
-    onDeleteWithSessions: () -> Unit,
+    onLongPress: () -> Unit,
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
-    // [T-android-menu-press-side] Anchor the long-press menu at the FINGER,
-    // not the card. combinedClickable gave no press coordinates, so the menu
-    // anchored to the whole card Box and always opened at the card's LEFT
-    // edge — pressing the right side popped the menu on the left (captured
-    // on-device: left-press and right-press produced pixel-identical menu
-    // positions). Same press-point + half-side rule as SessionItemContent.
-    var pressOffset by remember { mutableStateOf(DpOffset.Zero) }
-    var menuAlignEnd by remember { mutableStateOf(false) }
-    val headerPressInteractions = remember { MutableInteractionSource() }
-    val density = LocalDensity.current
     val expandLabel = stringResource(
         if (block.isCollapsed) R.string.group_expand else R.string.group_collapse,
     )
-    // Expanded-with-members: the card is the container's TOP segment and
-    // welds onto the first member row (no bottom gap). Collapsed or empty:
-    // a lone floating card. Mirrors iOS FolderCardBackground.
-    val isExpandedWithRows = !block.isCollapsed && block.ids.isNotEmpty()
+    val hasBody = !block.isCollapsed
     val chevronRotation by animateFloatAsState(
         targetValue = if (block.isCollapsed) -90f else 0f,
         animationSpec = tween(250),
@@ -3000,103 +2817,56 @@ private fun FolderCard(
     val dateText = remember(block.latestUpdatedAt, ctx) {
         relativeDate(ctx, block.latestUpdatedAt)
     }
-    val headerHaptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val containerFill = groupContainerFill()
     Box(
         modifier = Modifier
-            // The outer inset floats the rounded card inside the list width
-            // (iOS: the inset frame is what separates it from the full-bleed
-            // session rows at a glance). [PAR-261022-02] LIST_GUTTER outside +
-            // AVATAR_INSET inside = 16dp, the tile on the rows' avatar column.
             .padding(
-                start = LIST_GUTTER, end = LIST_GUTTER, top = 4.dp,
-                bottom = if (isExpandedWithRows) 0.dp else 4.dp,
+                start = CONTAINER_GUTTER,
+                end = CONTAINER_GUTTER,
+                bottom = if (hasBody) 0.dp else 12.dp,
             )
             .folderSurface(
-                segment = if (isExpandedWithRows) FolderSegment.TOP else FolderSegment.LONE,
-                fill = folderHeaderFillColor(),
+                segment = if (hasBody) FolderSegment.TOP else FolderSegment.LONE,
+                fill = containerFill,
                 edge = folderEdgeColor(),
             ),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                // Clip BEFORE the clickable so the press ripple takes the
-                // card's own rounded shape — an unclipped ripple paints a
-                // square highlight over the rounded surface. Expanded: only
-                // the top corners are round (the card is the container's TOP
-                // segment), so the ripple must stay square at the weld.
                 .clip(
-                    if (isExpandedWithRows) {
-                        RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
-                    } else {
-                        RoundedCornerShape(16.dp)
+                    if (hasBody) RoundedCornerShape(topStart = 13.dp, topEnd = 13.dp)
+                    else RoundedCornerShape(13.dp),
+                )
+                .combinedClickable(
+                    onClick = onToggle,
+                    onLongClick = {
+                        haptics.performHapticFeedback(
+                            androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress,
+                        )
+                        onLongPress()
                     },
                 )
-                // detectTapGestures instead of combinedClickable so the
-                // long-press OFFSET is available for menu anchoring; the
-                // ripple is driven by hand through the InteractionSource
-                // (same pattern as SessionRow's press indication).
-                .indication(headerPressInteractions, LocalIndication.current)
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onPress = { offset ->
-                            val press = PressInteraction.Press(offset)
-                            headerPressInteractions.emit(press)
-                            val released = tryAwaitRelease()
-                            headerPressInteractions.emit(
-                                if (released) PressInteraction.Release(press)
-                                else PressInteraction.Cancel(press),
-                            )
-                        },
-                        onTap = { onToggle() },
-                        onLongPress = { offset ->
-                            // detectTapGestures gives no haptic of its own —
-                            // see the SessionRow note; fired by hand so the
-                            // group header matches every other long-press menu.
-                            headerHaptics.performHapticFeedback(
-                                androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress
-                            )
-                            pressOffset = with(density) {
-                                DpOffset(offset.x.toDp(), offset.y.toDp())
-                            }
-                            menuAlignEnd = offset.x > size.width / 2f
-                            menuOpen = true
-                        },
-                    )
-                }
                 .semantics(mergeDescendants = true) {
                     onClick(label = expandLabel) { onToggle(); true }
                 }
-                // [PAR-261022-02] The tile is as far from the card's inner
-                // left, top and bottom edges as a row's avatar from its fill's.
-                .padding(AVATAR_INSET),
+                .height(64.dp)
+                .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // [T-android-group-pause-badge-restamp] Collapsed-only paused
-            // badge, in the same bottom-end corner and the same visual
-            // language as the session rows' SessionBadgeOverlay — the symbol
-            // the user already knows, in the position they know it. Expanded
-            // groups show their members' own row badges instead, so a header
-            // copy would leave the user guessing which row it refers to.
-            // `anyPaused` already carries the 24h freshness filter; rows are
-            // deliberately unfiltered.
-            Box(modifier = Modifier.size(44.dp)) {
-                // [UI-261023-03] A closed group with a working member: a comet
-                // runs round the tile's edge, in the newest working member's
-                // avatar colour. Open, the member rows show their own rings,
-                // so the tile stays still (no track either).
+            Box(modifier = Modifier.size(40.dp)) {
                 FolderMemberTile(
                     members = block.tileMembers,
+                    size = 40.dp,
                     loadingColor = if (block.isCollapsed && block.anyActive) groupLoadingColor(block.activeCategory) else null,
                 )
                 if (block.isCollapsed && block.anyUnread) {
                     UnreadDot(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            // [UI-261023-07] iOS's group dot corner, 2dp
-                            // further left and down (UI-261023-09).
-                            .offset(x = 2.5.dp, y = (-2.5).dp),
-                        ringColor = folderFillColor(),
+                            .offset(x = 2.dp, y = (-2).dp),
+                        ringColor = containerFill,
                     )
                 }
                 if (block.isCollapsed && block.anyPaused) {
@@ -3104,56 +2874,34 @@ private fun FolderCard(
                         state = com.openminis.app.service.SessionBadgeStore
                             .SessionBadgeState.PAUSED,
                         modifier = Modifier.align(Alignment.BottomEnd),
-                        // Ringed in the card's fill: the tile under it is busy
-                        // with member cells.
-                        ringColor = folderFillColor(),
+                        ringColor = containerFill,
                     )
                 }
             }
-            // [PAR-261022-02] A row's avatar-to-title gap, so the group name
-            // starts where its members' titles do.
             Spacer(Modifier.width(12.dp))
             Column(
                 modifier = Modifier.weight(1f),
-                // [T-android-group-header-spacing] Match the session row's
-                // title→lastMessage gap (SessionRow uses spacedBy(1.dp)). The
-                // group name→summary line is the same 16sp-SemiBold → 14sp-
-                // onSurfaceVariant pattern, so a wider 4dp gap here made the
-                // group header look inconsistently loose next to plain rows.
-                verticalArrangement = Arrangement.spacedBy(1.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                // User data — rendered verbatim, never a string lookup.
                 Text(
-                    // [T-search-folder-expand] A folder-name hit is highlighted like a title hit.
                     if (searchQuery != null) highlightedAnnotatedString(block.folder.name, searchQuery)
                     else androidx.compose.ui.text.AnnotatedString(block.folder.name),
-                    fontSize = 15.5.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    // totalCount, not ids.size — a collapsed group renders no
-                    // rows but must still report its real membership. iOS
-                    // summary line: "N chats · <newest member title>".
                     when {
-                        // [T-search-folder-collapse] Folded for this search: how many
-                        // matches the fold hides (the count line, as on iOS).
                         searchQuery != null && block.isCollapsed && block.totalCount > 0 ->
                             stringResource(R.string.sessionlist_folder_matches_hidden, block.totalCount)
-                        // In a result set the members are the matches.
                         searchQuery != null ->
                             stringResource(R.string.sessionlist_folder_matching_chats, block.totalCount)
-                        block.totalCount > 0 && block.summaryTitle != null ->
-                            stringResource(R.string.group_n_chats, block.totalCount) +
-                                " · " + block.summaryTitle
-                        block.totalCount > 0 ->
-                            stringResource(R.string.group_n_chats, block.totalCount)
-                        else -> stringResource(R.string.group_empty)
+                        else -> stringResource(R.string.group_n_chats, block.totalCount)
                     },
-                    fontSize = 12.5.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -3161,120 +2909,41 @@ private fun FolderCard(
             Spacer(Modifier.width(8.dp))
             Column(
                 horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text(
-                    dateText,
-                    fontSize = 11.5.sp,
-                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.8f),
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    if (block.folder.isPinned) {
-                        Icon(
-                            AppIcons.PushPin,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.outline,
-                            modifier = Modifier.size(12.dp),
-                        )
-                    }
-                    Icon(
-                        AppIcons.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.outline,
-                        modifier = Modifier
-                            .size(18.dp)
-                            .rotate(chevronRotation),
+                if (block.folder.isPinned) {
+                    Text(
+                        text = stringResource(R.string.group_pinned_short),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Text(
+                        text = dateText,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                     )
                 }
+                Icon(
+                    AppIcons.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    modifier = Modifier
+                        .size(16.dp)
+                        .rotate(chevronRotation),
+                )
             }
         }
-        // Invisible zero-size anchor at the press position — the menu opens
-        // from the finger, right-edge-anchored when the press was on the
-        // card's right half (see menuAlignEnd above).
-        Box(
-            modifier = Modifier
-                .offset(x = pressOffset.x, y = pressOffset.y)
-                .size(1.dp),
-        ) {
-            MinisMenu(
-                expanded = menuOpen,
-                onDismissRequest = { menuOpen = false },
-                alignEnd = menuAlignEnd,
-            ) {
-                // [T-android-folder-menu-icons] One icon FAMILY and one frame
-                // for every item: Outlined variants in a 20dp box. The old mix
-                // (filled PushPin / filled Edit / filled FolderOff at default
-                // 24dp) had three different visual weights and optical sizes
-                // in a four-item menu.
-                val menuIcon: @Composable (androidx.compose.ui.graphics.vector.ImageVector) -> Unit =
-                    { image ->
-                        Icon(
-                            image,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            stringResource(
-                                if (block.folder.isPinned) R.string.sessionlist_unpin
-                                else R.string.sessionlist_pin,
-                            ),
-                        )
-                    },
-                    onClick = { menuOpen = false; onTogglePin() },
-                    leadingIcon = { menuIcon(AppIcons.PushPin) },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.group_rename)) },
-                    onClick = { menuOpen = false; onRename() },
-                    leadingIcon = { menuIcon(AppIcons.Edit) },
-                )
-                // iOS folder menu parity: "New Chat in Group" (plus.bubble)
-                // sits between Rename and the divider.
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.group_new_chat_in)) },
-                    onClick = { menuOpen = false; onNewChatInGroup() },
-                    leadingIcon = { menuIcon(AppIcons.AddComment) },
-                )
-                MinisMenuDivider()
-                // Dissolve is deliberately NOT destructive-tinted (iOS note):
-                // it touches no user data — sessions move back to the main
-                // list. Tinting it red would train the eye to read it as the
-                // deleting item.
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.group_dissolve)) },
-                    onClick = { menuOpen = false; onDissolve() },
-                    leadingIcon = { menuIcon(AppIcons.FolderOff) },
-                )
-                MinisMenuDivider()
-                // The one destructive item, last, with the count in the title
-                // so the consequence is visible in the menu itself, not only
-                // in the confirmation dialog (iOS parity).
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            stringResource(
-                                R.string.group_delete_with_sessions, block.totalCount,
-                            ),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    },
-                    onClick = { menuOpen = false; onDeleteWithSessions() },
-                    leadingIcon = {
-                        Icon(
-                            AppIcons.Delete,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    },
-                )
-            }
+        if (hasBody) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(start = 16.dp)
+                    .height(0.5.dp)
+                    .background(groupHairline()),
+            )
         }
     }
 }
@@ -3404,7 +3073,7 @@ private fun SessionRow(
             // (loose rows) or the wrapper's gutter (folder members) + 12 puts
             // every avatar - the group tile's too - on one 16dp column.
             .height(64.dp)
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -3426,38 +3095,43 @@ private fun SessionRow(
         val badgeMap by com.openminis.app.service.SessionBadgeStore.byId.collectAsState()
         val badgeHead = badgeMap[session.id]?.firstOrNull()
         val unreadIds by com.openminis.app.service.SessionUnreadStore.ids.collectAsState()
+        val muted = MaterialTheme.colorScheme.onSurfaceVariant
         Box(
-            modifier = Modifier.size(36.dp),
+            modifier = Modifier
+                .size(44.dp)
+                .then(
+                    if (inFolder) Modifier
+                    else Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(groupTileFill()),
+                ),
+            contentAlignment = Alignment.Center,
         ) {
-            SessionCategoryBadge(
-                category = session.category,
-                boxSize = 36.dp,
-                iconSize = 20.dp,
-                cornerRadius = 11.dp,
+            Icon(
+                imageVector = GroupLineIcons.Chat,
+                contentDescription = null,
+                tint = muted.copy(alpha = 0.78f),
+                modifier = Modifier.size(if (inFolder) 19.dp else 21.dp),
             )
             if (isActive) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .align(Alignment.Center),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    SpinningRing(
-                        color = sessionCategoryAccentColor(session.category),
-                        modifier = Modifier.size(30.dp),
-                    )
-                }
+                SpinningRing(
+                    color = sessionCategoryAccentColor(session.category),
+                    modifier = Modifier.size(36.dp),
+                )
             }
             if (badgeHead != null) {
                 SessionBadgeOverlay(
                     state = badgeHead,
                     modifier = Modifier.align(Alignment.BottomEnd),
+                    ringColor = if (inFolder) groupContainerFill() else groupTileFill(),
                 )
             }
-            // [UI-261023-07] Unread reply: iOS SessionRow's top-trailing dot,
-            // apart from the bottom corner badge so both can show.
-            if (session.id in unreadIds) {
-                UnreadDot(modifier = Modifier.align(Alignment.TopEnd).offset(x = 1.dp, y = (-1).dp))
+            // Unread reply dot on the tile for loose rows; members put it by the time.
+            if (!inFolder && session.id in unreadIds) {
+                UnreadDot(
+                    modifier = Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp),
+                    ringColor = if (inFolder) groupContainerFill() else MaterialTheme.colorScheme.background,
+                )
             }
         }
 
@@ -3467,11 +3141,17 @@ private fun SessionRow(
             verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             val titleText = session.title ?: "New Chat"
-            val titleWeight = if (session.id in unreadIds) FontWeight.Bold else FontWeight.SemiBold
+            val isUnread = session.id in unreadIds
+            val titleWeight = when {
+                isUnread -> FontWeight.SemiBold
+                inFolder -> FontWeight.Medium
+                else -> FontWeight.SemiBold
+            }
+            val titleSize = if (inFolder) 15.5.sp else 16.sp
             if (searchQuery.isNotBlank()) {
                 Text(
                     text = highlightedAnnotatedString(titleText, searchQuery),
-                    fontSize = 15.sp,
+                    fontSize = titleSize,
                     fontWeight = titleWeight,
                     letterSpacing = (-0.15).sp,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -3481,7 +3161,7 @@ private fun SessionRow(
             } else {
                 Text(
                     text = titleText,
-                    fontSize = 15.sp,
+                    fontSize = titleSize,
                     fontWeight = titleWeight,
                     letterSpacing = (-0.15).sp,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -3495,16 +3175,16 @@ private fun SessionRow(
             if (searchQuery.isNotBlank() && searchSnippet != null) {
                 Text(
                     text = highlightedAnnotatedString(searchSnippet, searchQuery),
-                    fontSize = 12.5.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                    fontSize = if (inFolder) 13.sp else 14.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             } else {
                 Text(
                     text = session.lastMessage ?: "No messages yet",
-                    fontSize = 12.5.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                    fontSize = if (inFolder) 13.sp else 14.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -3515,16 +3195,35 @@ private fun SessionRow(
         // level with the title's cap height, instead of centred on the two-line
         // block. Frame 01 of the entry-layer spec puts the age beside the title
         // and leaves the preview line running full width underneath.
-        Text(
-            text = timeText,
-            fontSize = 10.5.sp,
-            fontWeight = if (session.id in unreadIds) FontWeight.SemiBold else FontWeight.Normal,
-            color = (if (session.id in unreadIds) MaterialTheme.colorScheme.onSurfaceVariant
-                else MaterialTheme.colorScheme.outline).copy(alpha = 0.85f),
-            modifier = Modifier
-                .align(Alignment.Top)
-                .padding(top = 12.dp),
-        )
+        if (inFolder) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .align(Alignment.Top)
+                    .padding(top = 14.dp),
+            ) {
+                Text(
+                    text = timeText,
+                    fontSize = 12.sp,
+                    fontWeight = if (session.id in unreadIds) FontWeight.Medium else FontWeight.Normal,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                )
+                if (session.id in unreadIds) {
+                    UnreadDot()
+                }
+            }
+        } else {
+            Text(
+                text = timeText,
+                fontSize = 12.sp,
+                fontWeight = if (session.id in unreadIds) FontWeight.Medium else FontWeight.Normal,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                modifier = Modifier
+                    .align(Alignment.Top)
+                    .padding(top = 14.dp),
+            )
+        }
     }
 }
 
@@ -3686,12 +3385,12 @@ private fun SpinningRing(
  */
 @Composable
 private fun UnreadDot(modifier: Modifier = Modifier, ringColor: Color? = null) {
-    val red = if (ChatColors.isDark) Color(0xFFFF453A) else Color(0xFFFF3B30)
+    val accent = MaterialTheme.colorScheme.primary
     Box(
         modifier = modifier
             .then(if (ringColor != null) Modifier.background(ringColor, CircleShape).padding(1.5.dp) else Modifier)
-            .size(8.dp)
-            .background(red, CircleShape),
+            .size(7.dp)
+            .background(accent, CircleShape),
     )
 }
 
@@ -4799,56 +4498,65 @@ private fun EntryChip(
 // Single new-chat FAB (was a pair of 56dp circles + drag-to-swap). The search
 // entry moved into the header, so only one control is left at the bottom.
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun NewChatFab(
     onNewChat: () -> Unit,
-    onNewChatWithGroup: (String) -> Unit,
+    onNewChatWithGroup: (String?) -> Unit,
     modelGroups: List<com.openminis.app.data.model.ModelGroup>,
     modifier: Modifier = Modifier,
 ) {
-    var showGroupMenu by remember { mutableStateOf(false) }
-    val topGroups = remember(modelGroups) { modelGroups.take(10) }
+    var showGroupSheet by remember { mutableStateOf(false) }
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val fill = if (ChatColors.isDark) Color(0xFFF5F1E7) else Color(0xFF15140F)
+    val content = if (ChatColors.isDark) Color(0xFF15140F) else Color(0xFFFDFBF5)
     Box(modifier = modifier) {
         Row(
             modifier = Modifier
-                .height(58.dp)
-                .shadow(8.dp, RoundedCornerShape(29.dp))
-                .clip(RoundedCornerShape(29.dp))
-                .background(minisFabColor())
+                .height(54.dp)
+                .shadow(
+                    elevation = 3.dp,
+                    shape = RoundedCornerShape(27.dp),
+                    ambientColor = Color.Black.copy(alpha = 0.10f),
+                    spotColor = Color.Black.copy(alpha = 0.14f),
+                )
+                .clip(RoundedCornerShape(27.dp))
+                .background(fill)
                 .combinedClickable(
                     onClick = onNewChat,
-                    onLongClick = { if (topGroups.isNotEmpty()) showGroupMenu = true },
+                    onLongClick = {
+                        haptics.performHapticFeedback(
+                            androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress,
+                        )
+                        showGroupSheet = true
+                    },
                 )
                 .padding(start = 16.dp, end = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // [chats-v2-dock] Warm CTA reads as the one primary action: ink on
-            // beige instead of white on beige, which never cleared 3:1 contrast.
             Icon(
                 imageVector = AppIcons.Add,
                 contentDescription = null,
-                tint = Color(0xFF3B3121),
+                tint = content,
                 modifier = Modifier.size(18.dp),
             )
             Spacer(Modifier.width(8.dp))
             Text(
                 text = stringResource(R.string.sessionlist_new_chat),
-                color = Color(0xFF3B3121),
-                fontSize = 14.sp,
+                color = content,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
             )
         }
-        DropdownMenu(expanded = showGroupMenu, onDismissRequest = { showGroupMenu = false }) {
-            topGroups.forEach { group ->
-                DropdownMenuItem(
-                    text = { Text(group.name) },
-                    leadingIcon = { Icon(AppIcons.AddComment, contentDescription = null) },
-                    onClick = {
-                        showGroupMenu = false
-                        onNewChatWithGroup(group.id)
-                    },
-                )
-            }
-        }
+    }
+    if (showGroupSheet) {
+        NewChatModelGroupSheet(
+            modelGroups = modelGroups,
+            onDismiss = { showGroupSheet = false },
+            onSelect = { groupId ->
+                showGroupSheet = false
+                onNewChatWithGroup(groupId)
+            },
+        )
     }
 }

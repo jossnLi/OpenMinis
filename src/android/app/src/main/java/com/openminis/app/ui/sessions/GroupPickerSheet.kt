@@ -1,7 +1,5 @@
 package com.openminis.app.ui.sessions
 
-import com.openminis.app.ui.theme.AppIcons
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -22,24 +21,21 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openminis.app.R
 import com.openminis.app.data.db.FolderEntity
-import com.openminis.app.ui.components.MinisSmallButton
-import com.openminis.app.ui.components.SectionDesign
-import com.openminis.app.ui.components.SectionTextField
+import com.openminis.app.ui.theme.AppIcons
 
 /**
  * [T-android-session-grouping] What the user chose in the group picker.
@@ -65,10 +61,6 @@ sealed interface GroupChoice {
  * made). So an empty group ranks by its own record time. Ties keep [folders]'
  * incoming order — the sort is stable — so the result never jitters between
  * opens.
- *
- * The picker is where the user is most likely filing into a group they are
- * working in right now; the session list's own group order (pins first) is a
- * different question and is deliberately left as it is.
  */
 internal fun groupPickerOrder(folders: List<FolderEntity>, lastActivity: Map<String, Long>): List<FolderEntity> =
     folders.sortedByDescending { f ->
@@ -76,15 +68,9 @@ internal fun groupPickerOrder(folders: List<FolderEntity>, lastActivity: Map<Str
     }
 
 /**
- * The group picker. ONE sheet serves both the single-session context menu and
- * the multi-select toolbar, deliberately — iOS keeps them unified so the two
- * flows cannot drift apart, and the same applies here.
- *
- * @param sessionCount how many sessions are being filed; drives the title.
- * @param anyFiled true when at least ONE of them currently has a group. Gates
- *   the "No Group" row: offering it for an already-ungrouped session is a
- *   no-op control, which reads as broken. "Any" rather than "all" so a mixed
- *   multi-selection still gets the option.
+ * v4 "Move to Group" bottom sheet: top bar with Cancel, centered title,
+ * single-session title hint, one grouped container of choices, a separate
+ * "＋ New group…" row, and the bottom hint. Choosing a row files immediately.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,22 +81,19 @@ fun GroupPickerSheet(
     anyFiled: Boolean,
     onChoose: (GroupChoice) -> Unit,
     onDismiss: () -> Unit,
-    // [T-android-group-ai-suggest] AI Suggest wiring. Defaulted so the sheet
-    // still composes without it (previews / any future caller that has no VM).
     suggesting: Boolean = false,
     suggestFailed: Boolean = false,
     suggestion: SessionListViewModel.GroupSuggestion? = null,
     onSuggest: (() -> Unit)? = null,
+    sessionTitle: String? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var createMode by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
     var newDesc by remember { mutableStateOf("") }
 
-    // A create suggestion PREFILLS the fields and waits for the user's Create
-    // tap — it never files anything on its own. Keyed on the suggestion so a
-    // re-run overwrites, while ordinary typing in between is left alone.
     val createSuggestion = suggestion as? SessionListViewModel.GroupSuggestion.Create
-    androidx.compose.runtime.LaunchedEffect(createSuggestion) {
+    LaunchedEffect(createSuggestion) {
         if (createSuggestion != null) {
             newName = createSuggestion.name
             createSuggestion.description?.let { newDesc = it.take(FolderEntity.DESC_MAX_CHARS) }
@@ -118,13 +101,11 @@ fun GroupPickerSheet(
     }
 
     val trimmedName = newName.trim()
-    // Case- and whitespace-insensitive, so "Work" and "work " collide. Names
-    // are not unique in the schema, but silently minting a second identical
-    // group is never what the user meant — we offer the existing one instead.
     val duplicate = remember(trimmedName, folders) {
         if (trimmedName.isEmpty()) null
         else folders.firstOrNull { it.name.trim().equals(trimmedName, ignoreCase = true) }
     }
+    val canCreate = trimmedName.isNotEmpty() && duplicate == null
 
     val title = when {
         sessionCount > 1 && anyFiled -> stringResource(R.string.group_picker_title_change_n, sessionCount)
@@ -133,139 +114,166 @@ fun GroupPickerSheet(
         else -> stringResource(R.string.group_picker_title_move)
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-            // [chats-v2-sheet] Same header as the edit sheet: 20sp/700 flush
-            // left at the 20dp column, 30dp circular close on the right. The
-            // picker used to open on a bare titleMedium line, which read as a
-            // different product from every other sheet in the flow.
-            Row(
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.background,
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        tonalElevation = 0.dp,
+        dragHandle = { GroupSheetDragHandle() },
+    ) {
+        if (!createMode) {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 14.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .padding(bottom = 16.dp),
             ) {
-                Text(
-                    text = title,
-                    fontSize = 20.sp,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                    letterSpacing = (-0.3).sp,
-                    color = MaterialTheme.colorScheme.onSurface,
+                GroupSheetTopBar(
+                    title = title,
+                    leftText = stringResource(R.string.common_cancel),
+                    onLeft = onDismiss,
                 )
-                Spacer(Modifier.weight(1f))
-                androidx.compose.foundation.layout.Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(androidx.compose.foundation.shape.CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .clickable(onClick = onDismiss),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        AppIcons.Close,
-                        contentDescription = stringResource(R.string.common_cancel),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp),
+                if (sessionCount == 1 && !sessionTitle.isNullOrBlank()) {
+                    Text(
+                        text = sessionTitle,
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 32.dp, end = 32.dp, bottom = 12.dp),
                     )
                 }
+
+                GroupSheetContainer(Modifier.padding(horizontal = 16.dp)) {
+                    LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                        item(key = "no_group") {
+                            GroupSelectRow(
+                                title = stringResource(R.string.group_none_short),
+                                selected = !anyFiled,
+                                onClick = {
+                                    if (anyFiled) onChoose(GroupChoice.RemoveFromGroup)
+                                    else onDismiss()
+                                },
+                            )
+                        }
+                        items(folders, key = { it.id }) { folder ->
+                            GroupSheetDivider()
+                            val count = memberCounts[folder.id] ?: 0
+                            GroupSelectRow(
+                                title = folder.name,
+                                subtitle = stringResource(R.string.group_n_chats, count),
+                                onClick = { onChoose(GroupChoice.Existing(folder.id)) },
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+                GroupSheetContainer(Modifier.padding(horizontal = 16.dp)) {
+                    GroupCenteredActionRow(
+                        text = "＋ " + stringResource(R.string.group_new_row),
+                        color = MaterialTheme.colorScheme.primary,
+                        onClick = { createMode = true },
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.group_move_hint),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
-
-            // ── Create a new group inline ──────────────────────────────────
-            SectionTextField(
-                value = newName,
-                onValueChange = { newName = it },
-                placeholder = stringResource(R.string.group_new_name_hint),
-                modifier = Modifier.padding(horizontal = 20.dp),
-                containerColor = SectionDesign.screenBackgroundColor(),
-                // [T-android-sheet-textfield-inset] The modifier padding above
-                // insets the CARD; without this the glyphs still sit flush
-                // against the card's own left edge (user-reported).
-                contentHorizontalPadding = 16.dp,
-            )
-            Spacer(Modifier.height(8.dp))
-            SectionTextField(
-                value = newDesc,
-                // Hard-cap at the storage limit as the user types, so the field
-                // can never hold text the repository would silently truncate.
-                onValueChange = { newDesc = it.take(FolderEntity.DESC_MAX_CHARS) },
-                placeholder = stringResource(R.string.group_desc_hint),
-                modifier = Modifier.padding(horizontal = 20.dp),
-                containerColor = SectionDesign.screenBackgroundColor(),
-                contentHorizontalPadding = 16.dp,
-            )
-
-            if (duplicate != null) {
-                // Not a hard block: the warning doubles as a shortcut into the
-                // group that already exists, which is what the user almost
-                // always wanted.
-                Row(
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp),
+            ) {
+                GroupSheetTopBar(
+                    title = stringResource(R.string.sessionlist_new_group),
+                    leftText = stringResource(R.string.common_cancel),
+                    onLeft = onDismiss,
+                )
+                Text(
+                    text = stringResource(R.string.group_create_subtitle),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onChoose(GroupChoice.Existing(duplicate.id)) }
-                        .padding(horizontal = 20.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        AppIcons.Warning,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.tertiary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.size(12.dp))
-                    Column {
-                        Text(
-                            stringResource(R.string.group_duplicate_exists, duplicate.name),
-                            style = MaterialTheme.typography.bodyMedium,
+                        .padding(start = 24.dp, end = 24.dp, bottom = 14.dp),
+                )
+                GroupInputField(
+                    value = newName,
+                    onValueChange = { newName = it },
+                    placeholder = stringResource(R.string.group_new_name_hint),
+                    autoFocus = true,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+
+                if (duplicate != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onChoose(GroupChoice.Existing(duplicate.id)) }
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            AppIcons.Warning,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.size(20.dp),
                         )
+                        Spacer(Modifier.size(12.dp))
+                        Column {
+                            Text(
+                                stringResource(R.string.group_duplicate_exists, duplicate.name),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                stringResource(R.string.group_duplicate_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
+                (suggestion as? SessionListViewModel.GroupSuggestion.Merge)?.let { merge ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onChoose(GroupChoice.Existing(merge.folderId)) }
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            AppIcons.AutoAwesome,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.size(12.dp))
                         Text(
-                            stringResource(R.string.group_duplicate_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            stringResource(R.string.group_suggest_merge, merge.folderName),
+                            style = MaterialTheme.typography.bodyMedium,
                         )
                     }
                 }
-            }
 
-            // ── ✨ AI Suggest merge proposal ────────────────────────────────
-            // A merge is NOT prefilled into the fields (there is nothing to
-            // create), so it gets its own confirm row — one tap files into the
-            // proposed group, ignoring it costs nothing.
-            (suggestion as? SessionListViewModel.GroupSuggestion.Merge)?.let { merge ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onChoose(GroupChoice.Existing(merge.folderId)) }
-                        .padding(horizontal = 20.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        AppIcons.AutoAwesome,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.size(12.dp))
-                    Text(
-                        // Group name is user data — interpolated, not a key.
-                        stringResource(R.string.group_suggest_merge, merge.folderName),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-            }
-
-            // Bottom row of the create area: AI Suggest leading, Create
-            // trailing — same layout and same two independent tap targets as
-            // iOS FolderPickerSheet.
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
                 if (onSuggest != null) {
                     Row(
                         modifier = Modifier
+                            .fillMaxWidth()
                             .clickable(enabled = !suggesting) { onSuggest() }
-                            .padding(vertical = 6.dp, horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                     ) {
                         if (suggesting) {
                             CircularProgressIndicator(
@@ -282,113 +290,37 @@ fun GroupPickerSheet(
                         }
                         Spacer(Modifier.size(8.dp))
                         Text(
-                            // Failure degrades to the manual flow (this sheet
-                            // already IS the manual flow) — the label just
-                            // invites a retry rather than blocking anything.
                             stringResource(
                                 if (suggestFailed) R.string.group_suggest_failed
                                 else R.string.group_suggest,
                             ),
-                            style = MaterialTheme.typography.bodyMedium,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
                 }
-                Spacer(Modifier.weight(1f))
-                MinisSmallButton(
-                    onClick = {
-                        onChoose(
-                            GroupChoice.Create(
-                                name = trimmedName,
-                                description = newDesc.trim().ifBlank { null },
-                            ),
-                        )
-                    },
-                    // Disabled on duplicate: the warning row above is the way
-                    // forward, so Create never produces a confusing twin.
-                    enabled = trimmedName.isNotEmpty() && duplicate == null,
-                ) { Text(stringResource(R.string.group_create)) }
-            }
 
-            // ── Existing groups ────────────────────────────────────────────
-            // "No Group" leads the list as its FIRST row (user request): it is
-            // a peer filing choice, not a destructive action, and trailing the
-            // whole group list buried it below the fold once the list grew.
-            if (folders.isNotEmpty() || anyFiled) {
-                Text(
-                    text = stringResource(R.string.group_section_header),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 4.dp),
-                )
-                LazyColumn(Modifier.heightIn(max = 320.dp)) {
-                    if (anyFiled) {
-                        item(key = "no_group") {
-                            val label = stringResource(R.string.group_none)
-                            val hint = stringResource(R.string.group_none_subtitle)
-                            GroupRow(
-                                title = label,
-                                subtitle = hint,
-                                icon = AppIcons.FolderOff,
-                                onClick = { onChoose(GroupChoice.RemoveFromGroup) },
-                                // Merge the two lines for screen readers;
-                                // announced separately they read as unrelated
-                                // fragments.
-                                modifier = Modifier.semantics(mergeDescendants = true) {
-                                    contentDescription = label
-                                    stateDescription = hint
-                                },
-                            )
-                        }
-                    }
-                    items(folders, key = { it.id }) { folder ->
-                        val count = memberCounts[folder.id] ?: 0
-                        GroupRow(
-                            // Group names are user data — rendered verbatim,
-                            // never through a string lookup.
-                            title = folder.name,
-                            subtitle = folder.description?.takeIf { it.isNotBlank() }
-                                ?: if (count > 0) stringResource(R.string.group_n_chats, count)
-                                else stringResource(R.string.group_empty),
-                            icon = AppIcons.Folder,
-                            onClick = { onChoose(GroupChoice.Existing(folder.id)) },
-                        )
-                    }
+                Spacer(Modifier.height(10.dp))
+                GroupSheetContainer(Modifier.padding(horizontal = 16.dp)) {
+                    GroupCenteredActionRow(
+                        text = stringResource(R.string.group_create),
+                        color = if (canCreate) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                        fontWeight = FontWeight.SemiBold,
+                        onClick = {
+                            if (canCreate) {
+                                onChoose(
+                                    GroupChoice.Create(
+                                        name = trimmedName,
+                                        description = newDesc.trim().ifBlank { null },
+                                    ),
+                                )
+                            }
+                        },
+                    )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun GroupRow(
-    title: String,
-    subtitle: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(24.dp),
-        )
-        Spacer(Modifier.size(16.dp))
-        Column(Modifier.fillMaxWidth()) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
