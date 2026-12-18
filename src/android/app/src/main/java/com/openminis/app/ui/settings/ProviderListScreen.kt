@@ -37,11 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -237,16 +233,6 @@ fun ProviderListScreen(
                     }
                 }
             }
-        }
-
-        // Ghost "add provider" row at the tail of the list: the header "+" does
-        // the same thing, but the flow of the page (read providers → add one)
-        // deserves a target at the end of the list, where the eye already is.
-        // Suppressed while the list is empty: the empty state already offers the
-        // same action as a primary button, and two entries stacked on one screen
-        // read as a duplicated control.
-        if (instances.isNotEmpty()) {
-            AddProviderGhostRow(onClick = onAddProvider)
         }
 
         if (instances.isNotEmpty()) {
@@ -727,48 +713,6 @@ private fun ShadowVoiceRow(
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.32f),
             modifier = Modifier.size(18.dp),
-        )
-    }
-}
-
-/** Dashed hairline row that appends "add provider" to the end of the list. */
-@Composable
-private fun AddProviderGhostRow(onClick: () -> Unit) {
-    // [T-provider-list-paper] A 1dp dashed blue box with a 14dp radius — the
-    // one dashed stroke in the app, in the one colour the app does not use.
-    // Now a 0.5dp dashed hairline at 18% ink, radius 16, and the label sits at
-    // 55% ink: it reads as an empty slot in the ladder rather than a button
-    // that lost its fill.
-    val border = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)
-    val accent = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .padding(top = 20.dp)
-            .drawBehind {
-                drawRoundRect(
-                    color = border,
-                    cornerRadius = CornerRadius(16.dp.toPx()),
-                    style = Stroke(
-                        width = 0.5.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(
-                            floatArrayOf(5.dp.toPx(), 4.dp.toPx()),
-                        ),
-                    ),
-                )
-            }
-            .clickable(onClick = onClick)
-            .height(48.dp)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(AppIcons.Add, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
-        Text(
-            text = stringResource(R.string.provider_list_add_provider),
-            style = MaterialTheme.typography.bodyMedium,
-            color = accent,
         )
     }
 }
