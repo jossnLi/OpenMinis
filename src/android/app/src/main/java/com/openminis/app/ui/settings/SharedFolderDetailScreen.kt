@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import com.openminis.app.R
 import com.openminis.app.ui.theme.AppIcons
 
@@ -80,12 +81,20 @@ fun SharedFolderDetailScreen(
             )
             SettingsRow(
                 title = stringResource(R.string.shared_folder_copy_path),
-                icon = AppIcons.ContentCopy,
                 onClick = {
                     clipboard.setText(AnnotatedString(folder.linuxPath))
                     Toast.makeText(context, copiedLabel, Toast.LENGTH_SHORT).show()
                 },
+                showChevron = false,
                 showDivider = false,
+                trailing = {
+                    Text(
+                        text = stringResource(R.string.common_copy),
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                },
             )
         }
 

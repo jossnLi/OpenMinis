@@ -95,9 +95,10 @@ fun EnvironmentVariablesScreen(
         // T75-part1 moved Add off a FAB onto the top-bar action slot;
         // kept here for visual continuity.
         actions = {
-            IconButton(onClick = { showAddSheet = true }) {
-                Icon(AppIcons.Add, contentDescription = stringResource(R.string.env_var_add))
-            }
+            SettingsTopBarTextAction(
+                text = stringResource(R.string.common_add),
+                onClick = { showAddSheet = true },
+            )
         },
     ) {
         SettingsSection(

@@ -26,8 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.openminis.app.R
 import com.openminis.app.data.model.ProviderInstance
 import com.openminis.app.data.repository.ProviderRepository
@@ -180,8 +182,6 @@ fun ThinkingRulesSection(
         // --- Add rule ---
         SettingsRow(
             title = stringResource(R.string.thinking_rules_add_rule),
-            icon = AppIcons.Add,
-            iconColor = MaterialTheme.colorScheme.primary,
             onClick = {
                 editorRequest = ThinkingRuleEditorRequest(
                     existingId = null,
@@ -194,7 +194,16 @@ fun ThinkingRulesSection(
                     isNew = true,
                 )
             },
+            showChevron = false,
             showDivider = false,
+            trailing = {
+                Text(
+                    text = stringResource(R.string.common_add),
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            },
         )
     }
 

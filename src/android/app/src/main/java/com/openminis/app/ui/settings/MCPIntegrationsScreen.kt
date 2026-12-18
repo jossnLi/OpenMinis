@@ -102,22 +102,14 @@ fun MCPIntegrationsScreen(
         title = stringResource(R.string.mcp_title),
         onBack = onBack,
         actions = {
-            IconButton(onClick = { showMarketplace = true }) {
-                Icon(
-                    AppIcons.Apps,
-                    contentDescription = "MCP 广场",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-            IconButton(onClick = { showAddSheet = true }) {
-                Icon(
-                    AppIcons.Add,
-                    contentDescription = stringResource(R.string.mcp_add),
-                    // [T-paper-icons] Same ink as the glyphs inside the cards;
-                    // the default onSurfaceVariant read lighter than the rows.
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
-            }
+            SettingsTopBarTextAction(
+                text = stringResource(R.string.mcp_marketplace_short),
+                onClick = { showMarketplace = true },
+            )
+            SettingsTopBarTextAction(
+                text = stringResource(R.string.common_add),
+                onClick = { showAddSheet = true },
+            )
         },
     ) {
         SettingsSection {

@@ -416,33 +416,57 @@ fun RootfsManagementScreen(
                         if (!state.isInstalled) {
                             SettingsRow(
                                 title = stringResource(R.string.rootfs_install_label),
-                                icon = AppIcons.Download,
                                 onClick = {
                                     showMaintenanceSheet = false
                                     if (!state.isProcessing) viewModel.install(context)
                                 },
+                                showChevron = false,
                                 showDivider = false,
+                                trailing = {
+                                    Text(
+                                        text = "安装",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                },
                             )
                         } else {
                             SettingsRow(
                                 title = stringResource(R.string.rootfs_reset_label),
                                 subtitle = stringResource(R.string.rootfs_reset_description),
-                                icon = AppIcons.Refresh,
                                 onClick = {
                                     showMaintenanceSheet = false
                                     if (!state.isProcessing) showResetDialog = true
                                 },
+                                showChevron = false,
                                 showDivider = true,
+                                trailing = {
+                                    Text(
+                                        text = "重置",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                },
                             )
                             SettingsRow(
                                 title = stringResource(R.string.rootfs_reset_backup_label),
                                 subtitle = stringResource(R.string.rootfs_reset_backup_description),
-                                icon = AppIcons.Archive,
                                 onClick = {
                                     showMaintenanceSheet = false
                                     if (!state.isProcessing) showResetBackupDialog = true
                                 },
+                                showChevron = false,
                                 showDivider = state.hasBackup,
+                                trailing = {
+                                    Text(
+                                        text = "重置并备份",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                },
                             )
                         }
 
@@ -450,14 +474,22 @@ fun RootfsManagementScreen(
                             SettingsRow(
                                 title = stringResource(R.string.rootfs_restore_label),
                                 subtitle = stringResource(R.string.rootfs_restore_description),
-                                icon = AppIcons.Restore,
                                 onClick = {
                                     showMaintenanceSheet = false
                                     if (!state.isProcessing && state.isInstalled) {
                                         viewModel.restoreBackup(context)
                                     }
                                 },
+                                showChevron = false,
                                 showDivider = false,
+                                trailing = {
+                                    Text(
+                                        text = "恢复",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                },
                             )
                         }
                     }
@@ -805,18 +837,12 @@ private fun ActiveDistroCockpitCard(
                             .clip(RoundedCornerShape(12.dp))
                             .clickable(onClick = onOpenMaintenance),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier.padding(vertical = 9.dp),
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 9.dp),
                         ) {
-                            Icon(
-                                AppIcons.Refresh,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "重置与备份",
                                 style = MaterialTheme.typography.labelLarge,

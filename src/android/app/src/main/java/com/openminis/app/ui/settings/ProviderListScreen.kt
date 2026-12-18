@@ -122,16 +122,10 @@ fun ProviderListScreen(
         title = stringResource(R.string.provider_list_providers),
         onBack = onBack,
         actions = {
-            IconButton(onClick = { showMenu = true }) {
-                Icon(
-                    AppIcons.Add,
-                    contentDescription = stringResource(R.string.provider_list_add_provider),
-                    // [T-provider-list-paper] Was iOS system blue (0A84FF) on a
-                    // page whose only accent is the warm ink. A single saturated
-                    // blue glyph in the top bar read as a different app's chrome.
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-                )
-            }
+            SettingsTopBarTextAction(
+                text = stringResource(R.string.common_add),
+                onClick = { showMenu = true },
+            )
         },
     ) {
         if (instances.isEmpty()) {

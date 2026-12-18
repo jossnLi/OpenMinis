@@ -159,15 +159,10 @@ fun SkillsManagementScreen(
             // (sort-key items with check marks, divider, direction toggle).
             Box {
                 var sortMenuExpanded by remember { mutableStateOf(false) }
-                IconButton(onClick = { sortMenuExpanded = true }) {
-                    Icon(
-                        AppIcons.Sort,
-                        contentDescription = stringResource(R.string.filebrowser_sort_by),
-                        // [T-paper-topbar-scale] Full ink, like the back arrow
-                        // on the same bar: at 72% the two ends disagreed.
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
+                SettingsTopBarTextAction(
+                    text = stringResource(R.string.common_sort),
+                    onClick = { sortMenuExpanded = true },
+                )
                 com.openminis.app.ui.components.MinisMenu(
                     expanded = sortMenuExpanded,
                     onDismissRequest = { sortMenuExpanded = false },
@@ -218,20 +213,14 @@ fun SkillsManagementScreen(
                     )
                 }
             }
-            IconButton(onClick = { showMarketplace = true }) {
-                Icon(
-                    AppIcons.Apps,
-                    contentDescription = "技能广场",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-            IconButton(onClick = { showAddMenu = true }) {
-                Icon(
-                    AppIcons.Add,
-                    contentDescription = stringResource(R.string.skill_add),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
-            }
+            SettingsTopBarTextAction(
+                text = stringResource(R.string.skill_marketplace_short),
+                onClick = { showMarketplace = true },
+            )
+            SettingsTopBarTextAction(
+                text = stringResource(R.string.common_add),
+                onClick = { showAddMenu = true },
+            )
         },
     ) {
         // Search bar — filters by skill name + description. Sits above the
@@ -762,7 +751,7 @@ fun SkillDetailScreen(
             // the system share sheet — the round-trip partner of the existing
             // zip import, and the Android equivalent of iOS's top-bar share
             // button.
-            MinisTopBarIconButton(
+            MinisTextButton(
                 onClick = {
                     isExporting = true
                     scope.launch {
@@ -781,10 +770,14 @@ fun SkillDetailScreen(
                         }
                     }
                 },
-                icon = AppIcons.IosShare,
-                contentDescription = stringResource(R.string.skill_export_share),
                 enabled = !isExporting,
-            )
+            ) {
+                Text(
+                    text = stringResource(R.string.common_export),
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
         },
     ) {
         // ── Identity card ──
@@ -878,8 +871,8 @@ fun SkillDetailScreen(
         SettingsSection(header = stringResource(R.string.skill_detail_section_update)) {
             if (skill.importSource == SkillRepository.ImportSource.URL) {
                 SettingsRow(
-                    icon = AppIcons.Refresh,
                     title = stringResource(R.string.skill_detail_update_url),
+                    subtitle = "${stringResource(R.string.skill_detail_label_modified)} · ${relativeTime(skill.updatedAt)}",
                     showChevron = false,
                     onClick = {
                         if (isBusy) return@SettingsRow
@@ -898,26 +891,33 @@ fun SkillDetailScreen(
                     },
                     trailing = {
                         Text(
-                            text = relativeTime(skill.updatedAt),
-                            fontSize = 11.5.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                            text = stringResource(R.string.skill_detail_action_update),
+                            fontSize = 13.5.sp,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = if (isBusy) 0.4f else 1f),
+                            fontWeight = FontWeight.Medium,
                         )
                     },
                 )
             }
 
             SettingsRow(
-                icon = AppIcons.Description,
                 title = stringResource(R.string.skill_detail_update_file),
                 showChevron = false,
                 onClick = {
                     if (isBusy) return@SettingsRow
                     fileUpdateLauncher.safeLaunchPicker("*/*", context, "SkillsManagement")
                 },
+                trailing = {
+                    Text(
+                        text = stringResource(R.string.skill_detail_action_choose_file),
+                        fontSize = 13.5.sp,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = if (isBusy) 0.4f else 1f),
+                        fontWeight = FontWeight.Medium,
+                    )
+                },
             )
 
             SettingsRow(
-                icon = AppIcons.Refresh,
                 title = stringResource(R.string.skill_detail_rescan),
                 showChevron = false,
                 showDivider = updateStatus !is UpdateStatus.Idle,
@@ -927,6 +927,14 @@ fun SkillDetailScreen(
                     val refreshed = skillRepository.rescanFromDisk(skill.id)
                     updateStatus = if (refreshed != null) UpdateStatus.Done
                         else UpdateStatus.Failed(context.getString(R.string.skill_detail_error_missing))
+                },
+                trailing = {
+                    Text(
+                        text = stringResource(R.string.skill_detail_action_rescan),
+                        fontSize = 13.5.sp,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = if (isBusy) 0.4f else 1f),
+                        fontWeight = FontWeight.Medium,
+                    )
                 },
             )
 

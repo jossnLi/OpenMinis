@@ -3355,4 +3355,19 @@
     <string name="provider_hidden_models_sheet_subtitle">These models won\'t appear in the model picker. You can restore them anytime.</string>
     <string name="provider_hidden_models_show">Show</string>
     <string name="provider_hidden_models_done">Done</string>
+
+    <!-- Shared text actions for top bars and action rows (replaces icon-only controls) -->
+    <string name="common_add">Add</string>
+    <string name="common_sort">Sort</string>
+    <string name="action_settings_short">Settings</string>
+    <string name="skill_marketplace_short">Store</string>
+    <string name="mcp_marketplace_short">Store</string>
+    <string name="memory_add_short">New</string>
+    <string name="memory_settings_short">Settings</string>
+    <string name="common_export">Export</string>
+    <string name="skill_detail_action_update">Update</string>
+    <string name="skill_detail_action_choose_file">Choose file</string>
+    <string name="skill_detail_action_rescan">Scan</string>
+    <string name="quota_refresh_short">Refresh</string>
+    <string name="quota_refreshing_short">Refreshing…</string>
 </resources>

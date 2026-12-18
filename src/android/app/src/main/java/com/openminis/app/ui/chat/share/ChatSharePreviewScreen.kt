@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -220,15 +221,15 @@ private fun ChatSharePreviewContent(
             onLeading = onDismiss,
             trailingContent = {
                 if (current != null) {
-                    Icon(
-                        AppIcons.Share,
-                        contentDescription = stringResource(R.string.common_share),
-                        tint = MaterialTheme.colorScheme.primary,
+                    Text(
+                        text = stringResource(R.string.common_share),
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Medium,
                         modifier = Modifier
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(10.dp))
                             .clickable { shareExport(context, current.result.file, key.format) }
-                            .padding(10.dp)
-                            .size(22.dp),
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
                     )
                 }
             },

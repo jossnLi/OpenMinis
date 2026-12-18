@@ -55,6 +55,7 @@ import com.openminis.app.quota.QuotaState
 import com.openminis.app.quota.QuotaStore
 import com.openminis.app.quota.QuotaSubject
 import com.openminis.app.quota.QuotaSubjectID
+import com.openminis.app.ui.components.MinisSmallTextButton
 import com.openminis.app.ui.components.MinisTextButton
 import com.openminis.app.ui.components.UrlPreviewSheet
 import com.openminis.app.ui.theme.ChatColors
@@ -101,9 +102,13 @@ fun ProviderQuotaSection(instance: ProviderInstance) {
             Spacer(Modifier.weight(1f))
             if (canRefresh(display)) {
                 if (st.isRefreshing(instance.id)) {
-                    CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 1.5.dp)
+                    Text(
+                        text = stringResource(R.string.quota_refreshing_short),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                    )
                 } else {
-                    IconButton(
+                    MinisSmallTextButton(
                         onClick = {
                             scope.launch {
                                 QuotaStore.noteViewed(instance.id)
@@ -111,13 +116,12 @@ fun ProviderQuotaSection(instance: ProviderInstance) {
                                 blockedMessage = QuotaText.blocked(context, r)
                             }
                         },
-                        modifier = Modifier.size(28.dp),
                     ) {
-                        Icon(
-                            AppIcons.Refresh,
-                            contentDescription = stringResource(R.string.quota_refresh),
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp),
+                        Text(
+                            text = stringResource(R.string.quota_refresh_short),
+                            color = MaterialTheme.colorScheme.primary,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
                         )
                     }
                 }
@@ -377,13 +381,19 @@ fun QuotaDetailSheet(
                 )
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                     if (st.isRefreshing(instanceId)) {
-                        CircularProgressIndicator(Modifier.padding(12.dp).size(18.dp), strokeWidth = 2.dp)
+                        Text(
+                            text = stringResource(R.string.quota_refreshing_short),
+                            fontSize = 12.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
                     } else {
-                        IconButton(onClick = { refresh() }) {
-                            Icon(
-                                AppIcons.Refresh,
-                                contentDescription = stringResource(R.string.quota_refresh),
-                                tint = MaterialTheme.colorScheme.primary,
+                        MinisSmallTextButton(onClick = { refresh() }) {
+                            Text(
+                                text = stringResource(R.string.quota_refresh_short),
+                                color = MaterialTheme.colorScheme.primary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
                             )
                         }
                     }

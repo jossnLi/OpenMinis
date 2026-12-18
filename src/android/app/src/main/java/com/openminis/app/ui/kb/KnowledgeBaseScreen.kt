@@ -428,22 +428,38 @@ fun KnowledgeBaseDetailScreen(
             SettingsRow(
                 title = "上传本地文档",
                 subtitle = "支持 PDF、DOCX、Markdown、TXT 与代码文件",
-                icon = AppIcons.Add,
                 onClick = { filePicker.launch(arrayOf("*/*")) },
+                showChevron = false,
                 showDivider = true,
+                trailing = {
+                    Text(
+                        text = "上传",
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                },
             )
             SettingsRow(
                 title = "绑定或同步本地目录",
                 subtitle = currentKb.boundMountPath?.ifBlank { null } ?: "未绑定目录",
-                icon = AppIcons.Folder,
                 onClick = { showBindMountDialog = true },
+                showChevron = false,
                 showDivider = true,
+                trailing = {
+                    Text(
+                        text = "绑定",
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                },
             )
             SettingsRow(
                 title = "刷新 / 重建索引",
                 subtitle = "共 ${currentKb.docCount} 份文档，${currentKb.chunkCount} 个切片",
-                icon = AppIcons.Refresh,
                 onClick = {
+                    if (isBusy) return@SettingsRow
                     val mount = currentKb.boundMountPath
                     if (mount.isNullOrBlank()) {
                         reload()
@@ -458,7 +474,16 @@ fun KnowledgeBaseDetailScreen(
                         }
                     }
                 },
+                showChevron = false,
                 showDivider = false,
+                trailing = {
+                    Text(
+                        text = if (isBusy) "刷新中…" else "刷新",
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = if (isBusy) 0.4f else 1f),
+                    )
+                },
             )
         }
 

@@ -173,12 +173,14 @@ fun MemoryManagementScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showAddMemoryDialog = true }) {
-                        Icon(AppIcons.Add, contentDescription = "新增长期记忆")
-                    }
-                    IconButton(onClick = { showSettingsSheet = true }) {
-                        Icon(AppIcons.Settings, contentDescription = "记忆引擎设置")
-                    }
+                    SettingsTopBarTextAction(
+                        text = stringResource(R.string.memory_add_short),
+                        onClick = { showAddMemoryDialog = true },
+                    )
+                    SettingsTopBarTextAction(
+                        text = stringResource(R.string.memory_settings_short),
+                        onClick = { showSettingsSheet = true },
+                    )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = pageBg),
             )

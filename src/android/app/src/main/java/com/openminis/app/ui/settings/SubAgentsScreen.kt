@@ -144,10 +144,8 @@ fun SubAgentsScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
         }
         if (roster.size < SubAgentLimits.MAX_COUNT) {
             SettingsSection {
-                SettingsValueRow(
+                SettingsRow(
                     title = stringResource(R.string.sub_agents_add),
-                    value = "",
-                    icon = AppIcons.Add,
                     onClick = {
                         // [T-sub-agents-v1] Nothing is persisted yet: a
                         // nameless definition is dropped by normalize (the name
@@ -157,7 +155,16 @@ fun SubAgentsScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
                         // first valid save instead.
                         onOpen(DRAFT_AGENT_ID)
                     },
+                    showChevron = false,
                     showDivider = false,
+                    trailing = {
+                        Text(
+                            text = stringResource(R.string.common_add),
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    },
                 )
             }
         } else {

@@ -148,7 +148,8 @@ fun MountedFoldersScreen(
         title = stringResource(R.string.settings_mount_external_folders),
         onBack = onBack,
         actions = {
-            IconButton(
+            SettingsTopBarTextAction(
+                text = stringResource(R.string.common_add),
                 onClick = {
                     // On Android 10, a folder can readdir but still EACCES on
                     // write unless WRITE_EXTERNAL_STORAGE is granted at runtime
@@ -171,9 +172,7 @@ fun MountedFoldersScreen(
                     }
                 },
                 enabled = !isAtCapacity,
-            ) {
-                Icon(AppIcons.Add, contentDescription = null)
-            }
+            )
         },
     ) {
         if (!hasAllFilesAccess) {

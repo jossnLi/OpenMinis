@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import com.openminis.app.R
+import com.openminis.app.ui.components.MinisSmallTextButton
 import com.openminis.app.ui.components.SectionDesign
 import com.openminis.app.i18n.uppercaseForDisplay
 
@@ -72,6 +74,30 @@ import com.openminis.app.i18n.uppercaseForDisplay
  */
 
 // ─── Scaffold ──────────────────────────────────────────────────────────────────
+
+
+/** Text action for the top bar, matching the shared paper/ink action style. */
+@Composable
+fun SettingsTopBarTextAction(
+    text: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
+    MinisSmallTextButton(
+        onClick = onClick,
+        enabled = enabled,
+        contentPadding = PaddingValues(horizontal = 8.dp),
+    ) {
+        Text(
+            text = text,
+            color = if (enabled) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+        )
+    }
+}
 
 @Composable
 fun SettingsScaffold(

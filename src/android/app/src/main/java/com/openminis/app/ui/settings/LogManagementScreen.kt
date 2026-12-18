@@ -486,12 +486,13 @@ fun LogDetailScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = {
-                        val file = File(File(context.filesDir, "logs"), fileName)
-                        if (file.exists()) shareLogFile(context, file)
-                    }) {
-                        Icon(AppIcons.Share, contentDescription = stringResource(R.string.common_share))
-                    }
+                    SettingsTopBarTextAction(
+                        text = stringResource(R.string.common_share),
+                        onClick = {
+                            val file = File(File(context.filesDir, "logs"), fileName)
+                            if (file.exists()) shareLogFile(context, file)
+                        },
+                    )
                 },
             )
         },

@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.openminis.app.R
 import com.openminis.app.auth.OAuthTabLauncher
 import com.openminis.app.network.NetworkDiagnostics
@@ -245,8 +246,16 @@ fun NetworkSettingsScreen(
                         val clipboard = LocalClipboardManager.current
                         SettingsRow(
                             title = stringResource(R.string.network_copy_login_link),
-                            icon = AppIcons.ContentCopy,
                             onClick = { clipboard.setText(AnnotatedString(url)) },
+                            showChevron = false,
+                            trailing = {
+                                Text(
+                                    text = stringResource(R.string.common_copy),
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            },
                         )
                     }
                     SettingsRow(
@@ -338,10 +347,17 @@ fun NetworkSettingsScreen(
             }
             SettingsRow(
                 title = stringResource(R.string.network_add_proxy),
-                icon = AppIcons.Add,
                 onClick = { editingProxy = ProxyServer() },
                 showChevron = false,
                 showDivider = false,
+                trailing = {
+                    Text(
+                        text = stringResource(R.string.common_add),
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                },
             )
         }
 
@@ -386,10 +402,17 @@ fun NetworkSettingsScreen(
             }
             if (unrouted.isNotEmpty()) SettingsRow(
                 title = stringResource(R.string.network_add_providers),
-                icon = AppIcons.Add,
                 onClick = { addingProviderRoutes = true },
                 showChevron = false,
                 showDivider = false,
+                trailing = {
+                    Text(
+                        text = stringResource(R.string.common_add),
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                },
             )
         }
 
@@ -865,10 +888,17 @@ private fun DiagnosticsSection() {
             }
             SettingsRow(
                 title = stringResource(if (copied) R.string.network_copied else R.string.network_diagnostics_copy),
-                icon = AppIcons.ContentCopy,
                 onClick = { clipboard.setText(AnnotatedString(r.toText())); copied = true },
                 showChevron = false,
                 showDivider = false,
+                trailing = {
+                    Text(
+                        text = stringResource(R.string.common_copy),
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                },
             )
         }
     }

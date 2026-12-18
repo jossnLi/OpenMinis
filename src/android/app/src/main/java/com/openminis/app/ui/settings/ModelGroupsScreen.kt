@@ -199,9 +199,10 @@ fun ModelGroupsScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showNewGroupDialog = true }) {
-                        Icon(AppIcons.Add, contentDescription = stringResource(R.string.model_groups_new_group))
-                    }
+                    SettingsTopBarTextAction(
+                        text = stringResource(R.string.common_add),
+                        onClick = { showNewGroupDialog = true },
+                    )
                 },
             )
         },

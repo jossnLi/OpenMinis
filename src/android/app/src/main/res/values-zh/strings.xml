@@ -3152,4 +3152,19 @@
     <string name="provider_hidden_models_sheet_subtitle">这些模型不会出现在模型选择器中，随时可以恢复。</string>
     <string name="provider_hidden_models_show">显示</string>
     <string name="provider_hidden_models_done">完成</string>
+
+    <!-- 顶栏与操作行统一样式：文字操作 -->
+    <string name="common_add">添加</string>
+    <string name="common_sort">排序</string>
+    <string name="action_settings_short">设置</string>
+    <string name="skill_marketplace_short">广场</string>
+    <string name="mcp_marketplace_short">广场</string>
+    <string name="memory_add_short">新增</string>
+    <string name="memory_settings_short">设置</string>
+    <string name="common_export">导出</string>
+    <string name="skill_detail_action_update">更新</string>
+    <string name="skill_detail_action_choose_file">选择文件</string>
+    <string name="skill_detail_action_rescan">扫描</string>
+    <string name="quota_refresh_short">刷新</string>
+    <string name="quota_refreshing_short">刷新中…</string>
 </resources>
