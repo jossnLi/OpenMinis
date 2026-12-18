@@ -826,7 +826,7 @@ internal fun ToolCallPill(
                     } else null,
                 )
                 .padding(horizontal = 12.dp)
-                .height(32.dp),
+                .heightIn(min = 32.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Status icon — always the typed tool icon. Color shifts to

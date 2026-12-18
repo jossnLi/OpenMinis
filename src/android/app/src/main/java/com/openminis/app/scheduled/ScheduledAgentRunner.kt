@@ -404,6 +404,12 @@ object ScheduledAgentRunner {
 
                 // Derive the seed modelId for the session row (must be valid
                 // even before restoreFromBinding runs).
+                // When the task has no binding of its own and the app has no
+                // default model group (or that group has no usable member),
+                // fall back instead of stopping an unattended run: last-used
+                // model → first group with a usable member → newest text
+                // model, and write the choice as the session's binding.
+                var fallbackBinding: String? = null
                 val seedModelId: String = pinnedModelId
                     ?: run {
                         // Try to peek a member from whichever binding we'll
@@ -427,17 +433,37 @@ object ScheduledAgentRunner {
                                 ?.let { g -> app.providerRepository.availableMemberEntries(g).firstOrNull()?.model?.id }
                     }
                     ?: run {
-                        // [OpenMinis#647] No pinned model, and the binding
-                        // (the task's own, or the app default group) names
-                        // nothing usable - or no default is set at all.
-                        // Abort; never seed the first visible entry.
-                        val why = when {
-                            explicitBinding != null -> "its model binding resolves to no usable model"
-                            defaultGroupId != null -> "the default model group has no usable member"
-                            else -> "it uses the app default and no default model group is set"
+                        // [OpenMinis#647] An explicit binding that resolves to
+                        // nothing stays an abort — the user configured a
+                        // specific model and it is gone.
+                        if (explicitBinding != null) {
+                            AppLogger.warning(TAG, "task ${task.id}: its model binding resolves to no usable model - abort, no model is guessed")
+                            return null
                         }
-                        AppLogger.warning(TAG, "task ${task.id}: $why - abort, no model is guessed")
-                        return null
+                        // No default group / unusable default: unattended tasks
+                        // used to stop here forever. Fall back to a model that
+                        // is actually usable right now, and record it as the
+                        // session binding so the chip and reload agree.
+                        val fallback = app.providerRepository.lastUsedVisibleEntry()
+                            ?.let { e -> e to """{"type":"entry","entryId":"${e.id}"}""" }
+                            ?: app.providerRepository.config.value.modelGroups
+                                .firstNotNullOfOrNull { g ->
+                                    app.providerRepository.availableMemberEntries(g).firstOrNull()
+                                        ?.let { _ -> g }
+                                }
+                                ?.let { g ->
+                                    app.providerRepository.availableMemberEntries(g).firstOrNull()
+                                        ?.let { e -> e to """{"type":"group","groupId":"${g.id}"}""" }
+                                }
+                            ?: app.providerRepository.newestProviderNewestTextEntry()
+                                ?.let { e -> e to """{"type":"entry","entryId":"${e.id}"}""" }
+                        if (fallback == null) {
+                            AppLogger.warning(TAG, "task ${task.id}: no usable model for a new scheduled session - abort")
+                            return null
+                        }
+                        AppLogger.info(TAG, "task ${task.id}: no default model group; falling back to ${fallback.first.id} (${fallback.first.model.id})")
+                        fallbackBinding = fallback.second
+                        fallback.first.model.id
                     }
                 val title = task.label.ifBlank { "Scheduled task" }
                 val memoryOn = com.openminis.app.data.MemoryGlobalPrefs.isGlobalEnabled(app)
@@ -453,6 +479,7 @@ object ScheduledAgentRunner {
                 // binding) leaves modelBinding null so the chat layer treats
                 // it as a hard-pinned entry, matching what the user picked.
                 val bindingToWrite: String? = explicitBinding
+                    ?: fallbackBinding
                     ?: defaultGroupId?.let { """{"type":"group","groupId":"$it"}""" }
                 if (bindingToWrite != null) {
                     app.chatRepository.updateSessionBinding(session.id, bindingToWrite, seedModelId)

@@ -405,7 +405,14 @@ class AgentForegroundService : Service() {
      * down deterministically.
      */
     private var overlayController: ToolOverlayController? = null
-    private val overlayScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val overlayScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Main +
+            kotlinx.coroutines.CoroutineExceptionHandler { _, t ->
+                // An overlay/notification refresh error at turn end must not
+                // reach the default handler and crash the process.
+                Log.e(TAG, "overlay coroutine failed: ${t.javaClass.simpleName}: ${t.message}", t)
+            },
+    )
 
     // [T-android-live-update-chip] See ensureChipTicker().
     private var chipTickerJob: Job? = null
@@ -1205,11 +1212,13 @@ class AgentForegroundService : Service() {
      * runs. Reported as "实际执行的只有一个任务，怎么展示 2 of 2".
      */
     private fun hideOverlay() {
-        overlayController?.let { if (it.isShown) it.hide() }
+        runCatching { overlayController?.let { if (it.isShown) it.hide() } }
+            .onFailure { Log.w(TAG, "hideOverlay failed: ${it.message}") }
         // [T-android-overlay-hide-keeps-running-slots] Finished slots only: a
         // hide is often a foreground/camera/island transition while tasks
         // still run, and their slots are never re-registered mid-run.
-        SessionActivityTracker.dropFinishedOverlayTasks()
+        runCatching { SessionActivityTracker.dropFinishedOverlayTasks() }
+            .onFailure { Log.w(TAG, "dropFinishedOverlayTasks failed: ${it.message}") }
     }
 
     /**

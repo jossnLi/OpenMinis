@@ -560,7 +560,13 @@ class MainActivity : ComponentActivity() {
                     // edges. Per-screen `isAppearanceLightStatusBars` overrides
                     // (e.g. FilePreviewScreen DisposableEffect) still control
                     // icon contrast.
-                    SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
+                    // icons follow the APP theme, not the system dark-mode
+                    // flag: with the phone in dark mode and Minis set to a
+                    // light theme, the default auto detector picked light
+                    // icons on our light background. Passing detectDarkMode
+                    // makes the icon color track `darkTheme` while keeping
+                    // the transparent scrims.
+                    SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme }
                 }
                 enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
             }

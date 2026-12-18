@@ -1116,6 +1116,84 @@ fun coalesceMarkdownFragments(fragments: List<String>, maxChars: Int = 2000): Li
 }
 
 /**
+ * Bound the size of any single markdown fragment before it becomes one
+ * LazyColumn row. Opening a conversation whose reply contains one huge
+ * paragraph / code fence / table used to compose and lay out the whole
+ * megabyte on the main thread in a single frame — a visible freeze. Each
+ * emitted piece is self-contained markdown, and LazyColumn only composes the
+ * pieces that are actually on screen, so cold-open cost scales with the
+ * viewport instead of the reply length.
+ *
+ * Fenced code is re-wrapped in its own fence, a table repeats its header row,
+ * and an unbroken single line is split on code-point boundaries (never
+ * through a surrogate pair).
+ */
+fun capOversizedMarkdownFragments(fragments: List<String>, maxChars: Int = 2000): List<String> {
+    if (fragments.none { it.length > maxChars }) return fragments
+    val out = ArrayList<String>(fragments.size)
+    for (frag in fragments) {
+        if (frag.length <= maxChars) {
+            out.add(frag)
+            continue
+        }
+        val lines = frag.lines()
+        val firstIdx = lines.indexOfFirst { it.isNotBlank() }
+        val first = if (firstIdx >= 0) lines[firstIdx].trimStart() else ""
+        when {
+            first.startsWith("```") -> {
+                val fenceIdxs = lines.indices.filter { lines[it].trimStart().startsWith("```") }
+                val openIdx = fenceIdxs.first()
+                val closeIdx = fenceIdxs.lastOrNull()?.takeIf { it > openIdx }
+                val body = lines.subList(openIdx + 1, closeIdx ?: lines.size)
+                val closing = if (closeIdx != null) lines[closeIdx] else lines[openIdx]
+                val chunks = chunkLines(body, maxChars)
+                for (c in chunks) out.add(lines[openIdx] + "\n" + c + "\n" + closing)
+            }
+            firstIdx >= 0 && firstIdx + 1 < lines.size && first.contains('|') &&
+                lines[firstIdx + 1].trim().matches(tableSeparatorRegex) -> {
+                val header = lines[firstIdx] + "\n" + lines[firstIdx + 1]
+                val rows = lines.subList(firstIdx + 2, lines.size)
+                val chunks = chunkLines(rows, (maxChars - header.length).coerceAtLeast(200))
+                for (c in chunks) out.add(header + "\n" + c)
+            }
+            else -> {
+                for (c in chunkLines(lines, maxChars)) out.add(c)
+            }
+        }
+    }
+    return out
+}
+
+private fun chunkLines(lines: List<String>, maxChars: Int): List<String> {
+    val budget = maxChars.coerceAtLeast(200)
+    val out = ArrayList<String>()
+    val cur = StringBuilder()
+    fun flushCur() {
+        if (cur.isNotEmpty()) {
+            out.add(cur.toString().trimEnd('\n'))
+            cur.clear()
+        }
+    }
+    for (line in lines) {
+        if (line.length > budget) {
+            flushCur()
+            var i = 0
+            while (i < line.length) {
+                var end = (i + budget).coerceAtMost(line.length)
+                if (end < line.length && end > i + 1 && Character.isHighSurrogate(line[end - 1])) end--
+                out.add(line.substring(i, end))
+                i = end
+            }
+            continue
+        }
+        if (cur.isNotEmpty() && cur.length + line.length + 1 > budget) flushCur()
+        cur.append(line).append('\n')
+    }
+    flushCur()
+    if (out.isEmpty() && lines.isNotEmpty()) out.add(lines.joinToString("\n"))
+    return out
+}
+/**
  * Render a single markdown fragment (one or a few related blocks) inside
  * its own composable. Designed to be used as the body of an independent
  * LazyColumn item — each fragment is one item, so its height changes
@@ -2211,6 +2289,18 @@ private suspend fun parseMarkdownIncremental(
     state.prefixBlocks + liveTail
 }
 
+/**
+ * ATX heading test shared by the heading branch and the paragraph break
+ * condition. Both must agree: when the paragraph loop breaks on a line that
+ * the heading branch rejects, the outer loop makes no progress and spins.
+ */
+internal fun isMarkdownHeadingLine(trimmed: String): Boolean {
+    if (!trimmed.startsWith("#")) return false
+    val level = trimmed.takeWhile { it == '#' }.length
+    if (level !in 1..6) return false
+    return level == trimmed.length || trimmed[level] == ' ' || trimmed[level] == '\t'
+}
+
 private suspend fun parseMarkdownBlocks(content: String): List<MdBlock> {
     val blocks = mutableListOf<MdBlock>()
     val lines = content.lines()
@@ -2323,8 +2413,12 @@ private suspend fun parseMarkdownBlocks(content: String): List<MdBlock> {
                 blocks.add(MdBlock.CodeBlock(rawLines.joinToString("\n"), lang, fencedCodeContent(line, codeLines)))
             }
 
-            // Heading
-            trimmed.startsWith("#") && (trimmed.length == 1 || trimmed[trimmed.indexOfFirst { it != '#' }.coerceAtLeast(0)] == ' ') -> {
+            // Heading. Uses the same predicate the paragraph loop breaks on:
+            // when the two disagreed (`#hashtag`, `##title`, `#######`), the
+            // paragraph loop broke on `startsWith("#")` without consuming the
+            // line, then re-entered the same iteration forever — pegging a CPU
+            // core as soon as a reply contained such a line.
+            isMarkdownHeadingLine(trimmed) -> {
                 val level = trimmed.takeWhile { it == '#' }.length.coerceAtMost(6)
                 val text = trimmed.drop(level).trimStart()
                 blocks.add(MdBlock.Heading(line, level, text))
@@ -2457,7 +2551,7 @@ private suspend fun parseMarkdownBlocks(content: String): List<MdBlock> {
                 while (i < lines.size) {
                     val l = lines[i]
                     val t = l.trimStart()
-                    if (t.isEmpty() || t.startsWith("#") || t.startsWith("```") ||
+                    if (t.isEmpty() || isMarkdownHeadingLine(t) || t.startsWith("```") ||
                         isBlockquoteLine(t) || t.matches(thematicBreakRegex) ||
                         t.matches(bulletListItemRegex) || t.matches(numberedListItemRegex) ||
                         t.matches(standaloneImageLineRegex) ||
@@ -2468,7 +2562,13 @@ private suspend fun parseMarkdownBlocks(content: String): List<MdBlock> {
                     i++
                 }
                 val text = paraLines.joinToString("\n")
-                if (text.isNotBlank()) {
+                if (paraLines.isEmpty()) {
+                    // Progress guarantee: never re-enter the same line. Any
+                    // line that broke the loop above without matching a block
+                    // branch (e.g. `####### x`, `#tag`) becomes a paragraph.
+                    blocks.add(MdBlock.Paragraph(line))
+                    i++
+                } else if (text.isNotBlank()) {
                     // Split out inline media (`![alt](url)` that's a .mp4/.mp3/etc)
                     // so videos/audio that the LLM emits adjacent to text still
                     // get their dedicated preview card. Image extensions stay

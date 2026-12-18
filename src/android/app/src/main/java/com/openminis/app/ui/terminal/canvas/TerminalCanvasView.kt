@@ -77,9 +77,31 @@ fun TerminalCanvasView(
     var cols by remember { mutableIntStateOf(emulator.cols) }
     var rows by remember { mutableIntStateOf(emulator.rows) }
 
-    // Cursor blink — flips every 500ms
+    // [T-android-idle-cpu] Cursor blink used to invalidate the WHOLE terminal
+// Canvas every 500 ms: the draw lambda read `cursorVisible`, so each blink
+// re-ran the cell loop, re-resolved palettes and allocated a Paint per cell.
+// Now the blink lives on its own overlay Canvas (only the caret is redrawn)
+// and pauses whenever the screen is not STARTED, so an idle terminal costs
+// virtually nothing.
     var cursorVisible by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var screenStarted by remember { mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) }
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_START -> screenStarted = true
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> screenStarted = false
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(screenStarted, emulator.cursorVisible) {
+        if (!screenStarted || !emulator.cursorVisible) {
+            cursorVisible = true
+            return@LaunchedEffect
+        }
         while (true) {
             delay(500)
             cursorVisible = !cursorVisible
@@ -88,6 +110,17 @@ fun TerminalCanvasView(
 
     // Redraw trigger: bump when emulator version changes
     val version by emulator.version
+    val baseTypeface = terminalTypeface ?: Typeface.MONOSPACE
+    val monoTypefaces = remember(baseTypeface) {
+        Triple(
+            baseTypeface,
+            Typeface.create(baseTypeface, Typeface.BOLD),
+            Typeface.create(baseTypeface, Typeface.ITALIC),
+        )
+    }
+    val boldItalicTypeface = remember(baseTypeface) {
+        Typeface.create(baseTypeface, Typeface.BOLD_ITALIC)
+    }
 
     // Scroll state with built-in fling. Drag delta in px is accumulated into a
     // float; whole rows are committed to emulator.scrollOffset. Drag down (+px)
@@ -115,8 +148,11 @@ fun TerminalCanvasView(
     }
     val scope = rememberCoroutineScope()
 
+    androidx.compose.foundation.layout.Box(
+        modifier = modifier.fillMaxSize(),
+    ) {
     Canvas(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .background(TerminalPalette.defaultBackground)
             // Single pointerInput handles both: vertical drag → scroll w/ fling,
@@ -164,6 +200,11 @@ fun TerminalCanvasView(
 
         drawIntoCanvas { canvas ->
             val nc = canvas.nativeCanvas
+            // [T-android-idle-cpu] One scratch Paint per draw pass instead of
+            // allocating two Per-cell on every frame (the terminal has
+            // thousands of cells).
+            val glyphPaint = Paint(paint)
+            val cellBgPaint = Paint().apply { style = Paint.Style.FILL }
             // Paint each cell row-by-row
             for (r in lines.indices) {
                 val row = lines[r]
@@ -171,7 +212,10 @@ fun TerminalCanvasView(
                 for (c in row.indices) {
                     val cell = row[c]
                     if (cell.isWideTrailer) continue  // drawn together with leader
-                    drawCell(nc, paint, cell, c * cellWidth, y, cellWidth, cellHeight, baselineOffset)
+                    drawCell(
+                        nc, paint, glyphPaint, cellBgPaint, monoTypefaces, boldItalicTypeface,
+                        cell, c * cellWidth, y, cellWidth, cellHeight, baselineOffset,
+                    )
                 }
             }
             // T194: selection highlight (drawn between cells and cursor so it
@@ -203,51 +247,61 @@ fun TerminalCanvasView(
                 }
             }
 
-            // Cursor
-            if (emulator.cursorVisible && cursorVisible) {
-                val (cc, cr) = emulator.cursorPos()
-                // Only draw cursor when viewing live (not scrolled back)
-                if (emulator.scrollOffset == 0 && cr in 0 until rows && cc in 0 until cols) {
-                    val cx = cc * cellWidth
-                    val cy = cr * cellHeight
-                    val cursorPaint = Paint().apply {
-                        color = TerminalPalette.defaultForeground.toArgb()
-                        style = Paint.Style.FILL
+            }
+    }
+    // [T-android-idle-cpu] Caret-only overlay layer: blinking invalidates
+    // just this small Canvas instead of re-running the whole cell grid.
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        if (!(emulator.cursorVisible && cursorVisible)) return@Canvas
+        @Suppress("UNUSED_EXPRESSION") version
+        val (cc, cr) = emulator.cursorPos()
+        // Only draw cursor when viewing live (not scrolled back)
+        if (emulator.scrollOffset != 0 || cr !in 0 until rows || cc !in 0 until cols) return@Canvas
+        drawIntoCanvas { canvas ->
+            val nc = canvas.nativeCanvas
+            val cx = cc * cellWidth
+            val cy = cr * cellHeight
+            val cursorPaint = Paint().apply {
+                color = TerminalPalette.defaultForeground.toArgb()
+                style = Paint.Style.FILL
+            }
+            when (emulator.cursorShape) {
+                CursorShape.BLOCK -> {
+                    nc.drawRect(cx, cy, cx + cellWidth, cy + cellHeight, cursorPaint)
+                    // Redraw glyph in bg color over cursor
+                    val cell = emulator.visibleLines().getOrNull(cr)?.getOrNull(cc)
+                    if (cell != null && cell.char != ' '.code) {
+                        val textPaint = Paint(paint).apply {
+                            color = TerminalPalette.defaultBackground.toArgb()
+                        }
+                        nc.drawText(
+                            String(intArrayOf(cell.char), 0, 1),
+                            cx, cy + baselineOffset, textPaint,
+                        )
                     }
-                    when (emulator.cursorShape) {
-                        CursorShape.BLOCK -> {
-                            nc.drawRect(cx, cy, cx + cellWidth, cy + cellHeight, cursorPaint)
-                            // Redraw glyph in bg color over cursor
-                            val cell = lines.getOrNull(cr)?.getOrNull(cc)
-                            if (cell != null && cell.char != ' '.code) {
-                                val textPaint = Paint(paint).apply {
-                                    color = TerminalPalette.defaultBackground.toArgb()
-                                }
-                                nc.drawText(
-                                    String(intArrayOf(cell.char), 0, 1),
-                                    cx, cy + baselineOffset, textPaint,
-                                )
-                            }
-                        }
-                        CursorShape.UNDERLINE -> {
-                            nc.drawRect(
-                                cx, cy + cellHeight - 2f,
-                                cx + cellWidth, cy + cellHeight, cursorPaint,
-                            )
-                        }
-                        CursorShape.BAR -> {
-                            nc.drawRect(cx, cy, cx + 2f, cy + cellHeight, cursorPaint)
-                        }
-                    }
+                }
+                CursorShape.UNDERLINE -> {
+                    nc.drawRect(
+                        cx, cy + cellHeight - 2f,
+                        cx + cellWidth, cy + cellHeight, cursorPaint,
+                    )
+                }
+                CursorShape.BAR -> {
+                    nc.drawRect(cx, cy, cx + 2f, cy + cellHeight, cursorPaint)
                 }
             }
         }
+    }
     }
 }
 
 private fun drawCell(
     canvas: android.graphics.Canvas,
     basePaint: Paint,
+    glyphPaint: Paint,
+    bgPaint: Paint,
+    monoTypefaces: Triple<Typeface, Typeface, Typeface>,
+    boldItalicTypeface: Typeface,
     cell: TerminalCell,
     x: Float,
     y: Float,
@@ -271,10 +325,7 @@ private fun drawCell(
 
     // Background fill (skip default bg — Canvas is already black)
     if (bgColor != TerminalPalette.defaultBackground) {
-        val bgPaint = Paint().apply {
-            color = bgColor.toArgb()
-            style = Paint.Style.FILL
-        }
+        bgPaint.color = bgColor.toArgb()
         canvas.drawRect(x, y, x + cellW, y + h, bgPaint)
     }
 
@@ -284,26 +335,26 @@ private fun drawCell(
         return
     }
 
-    val glyphPaint = Paint(basePaint).apply {
-        color = fgColor.toArgb()
-        isFakeBoldText = bold
-        val italic = attrs.has(TextAttributes.ITALIC)
-        // T138: derive italic/bold from the *base* typeface (JetBrains
-        // Mono) so we don't fall back to the OEM monospace for styled
-        // runs. Typeface.create(<jbmono>, BOLD/ITALIC) keeps the family
-        // and synthesizes the style — JetBrains Mono ships a real bold
-        // file too, but Typeface.create handles both cases transparently.
-        val base = basePaint.typeface ?: Typeface.MONOSPACE
-        typeface = when {
-            bold && italic -> Typeface.create(base, Typeface.BOLD_ITALIC)
-            bold -> Typeface.create(base, Typeface.BOLD)
-            italic -> Typeface.create(base, Typeface.ITALIC)
-            else -> base
-        }
-        if (attrs.has(TextAttributes.UNDERLINE)) isUnderlineText = true
-        if (attrs.has(TextAttributes.STRIKETHROUGH)) isStrikeThruText = true
-        if (attrs.has(TextAttributes.DIM)) alpha = 128
-        if (attrs.has(TextAttributes.HIDDEN)) alpha = 0
+    // [T-android-idle-cpu] Reset the single scratch Paint instead of
+    // allocating one per glyph (and Typeface.create per styled glyph).
+    val italic = attrs.has(TextAttributes.ITALIC)
+    glyphPaint.textSize = basePaint.textSize
+    glyphPaint.isAntiAlias = true
+    glyphPaint.isSubpixelText = true
+    glyphPaint.color = fgColor.toArgb()
+    glyphPaint.isFakeBoldText = bold
+    glyphPaint.typeface = when {
+        bold && italic -> boldItalicTypeface
+        bold -> monoTypefaces.second
+        italic -> monoTypefaces.third
+        else -> monoTypefaces.first
+    }
+    glyphPaint.isUnderlineText = attrs.has(TextAttributes.UNDERLINE)
+    glyphPaint.isStrikeThruText = attrs.has(TextAttributes.STRIKETHROUGH)
+    glyphPaint.alpha = when {
+        attrs.has(TextAttributes.HIDDEN) -> 0
+        attrs.has(TextAttributes.DIM) -> 128
+        else -> 255
     }
 
     val s = String(intArrayOf(ch), 0, 1)

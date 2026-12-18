@@ -1012,21 +1012,27 @@ object SessionActivityTracker {
             }
         }
         if (!shouldRunService()) {
-            stopService()
+            runCatching { stopService() }
+                .onFailure { Log.w(TAG, "stopService failed at turn end: ${it.message}") }
         } else {
-            updateService()
+            runCatching { updateService() }
+                .onFailure { Log.w(TAG, "updateService failed at turn end: ${it.message}") }
         }
         // T180-bg-notif: fire the completion listener AFTER service state
         // is settled so the notifier sees a stable activeSessions count.
         // Skip if the session was never marked active (defensive — keeps
         // the "completed" semantic honest).
         if (wasActive) {
-            completionListener?.invoke(
-                sessionId,
-                BackgroundTurnOutcome.decide(
-                    streamError = wasError, turnError = false, canResume = wasInterrupted, userStopped = false,
-                ),
-            )
+            // A notifier / overlay failure at turn end must never crash the
+            // process or abort the stream cleanup that still follows.
+            runCatching {
+                completionListener?.invoke(
+                    sessionId,
+                    BackgroundTurnOutcome.decide(
+                        streamError = wasError, turnError = false, canResume = wasInterrupted, userStopped = false,
+                    ),
+                )
+            }.onFailure { Log.w(TAG, "completionListener failed at turn end: ${it.message}") }
         }
     }
 

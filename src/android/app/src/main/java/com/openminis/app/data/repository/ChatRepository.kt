@@ -519,6 +519,14 @@ class ChatRepository(internal val dao: ChatDao) {
     suspend fun updateMessageParts(id: String, partsJson: String) =
         dao.updateMessageParts(id, partsJson)
 
+    suspend fun updateAssistantTurnContent(
+        id: String,
+        partsJson: String,
+        tokenUsage: String?,
+        reasoningContent: String?,
+        updatedAt: Long = System.currentTimeMillis(),
+    ) = dao.updateAssistantTurnContent(id, partsJson, tokenUsage, reasoningContent, updatedAt)
+
     /** [T-error-persist-android] Set/clear the error sticker on a row by id. */
     suspend fun updateMessageErrorInfo(messageId: String, errorInfo: String?) =
         dao.updateMessageErrorInfo(messageId, errorInfo)

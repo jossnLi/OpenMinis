@@ -3524,7 +3524,7 @@ fun ChatScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp),
+                        .heightIn(min = 56.dp),
                 ) {
                     Box(
                         modifier = Modifier

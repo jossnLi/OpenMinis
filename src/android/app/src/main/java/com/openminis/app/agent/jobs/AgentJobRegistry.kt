@@ -226,6 +226,15 @@ object AgentJobRegistry {
     @Volatile
     var followUpDispatcher: ((parentSessionId: String, text: String, jobId: String) -> Unit)? = null
 
+    /**
+     * [T-android-subagent-detached-delivery] Process-level scope for work that
+     * must outlive the parent ViewModel: a background helper's completion hook
+     * and its budget watcher. Scoped to viewModelScope they were cancelled the
+     * moment the parent screen closed, so the child's result was never
+     * delivered and the job never finished.
+     */
+    val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     fun register(
         title: String,
         label: String? = null,

@@ -536,40 +536,67 @@ class MinisApp : Application(), ImageLoaderFactory {
         // [T-subagent-termination] Sub agent termination records live in filesDir
         // so `minis-sessions-cli status` can read them after a restart.
         com.openminis.app.agent.jobs.SubAgentTerminationStore.install(filesDir)
-        com.openminis.app.agent.jobs.AgentJobRegistry.followUpDispatcher = { parentId, text, jobId ->
-            // [T-agent-port-round2] HeadlessChatRunner.prompt (not a bare
-            // submitPrompt): it waits up to 5 s for the parent's provider to
-            // resolve when the VM is freshly created (a scheduled child firing
-            // while the parent chat is not open), and reports a real outcome.
-            // A parent that no longer exists gets nothing — submitting would
-            // re-create rows for a deleted session.
-            // [T-subagent-termination] Each outcome lands on the child's
-            // termination record as its delivery state (no-op for jobs that
-            // have none): delivered / queued / failed.
+        // [T-android-subagent-followup-outbox] A completion callback is written
+        // to disk before the first delivery attempt and retried with backoff
+        // (2s / 5s / 10s) when the parent is temporarily unable to accept it
+        // (VM still booting, provider resolution timeout, context full).
+        // Anything still pending is replayed on the next app start / onStart.
+        com.openminis.app.agent.jobs.SubAgentFollowUpOutbox.install(filesDir)
+        val followUp: (String, String, String) -> Unit = { parentId, text, jobId ->
             val terminations = com.openminis.app.agent.jobs.SubAgentTerminationStore.shared
-            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                runCatching {
+            val outbox = com.openminis.app.agent.jobs.SubAgentFollowUpOutbox
+            outbox.enqueue(jobId, parentId, text)
+            val backoffMs = longArrayOf(2_000L, 5_000L, 10_000L)
+            fun attempt(index: Int) {
+                com.openminis.app.agent.jobs.AgentJobRegistry.appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                     if (chatRepository.getSession(parentId) == null) {
                         com.openminis.app.logging.AppLogger.warning("AgentJobRegistry", "followUp ${jobId.take(8)} dropped — parent ${parentId.take(8)} no longer exists")
                         terminations.setDeliveryForJob(jobId, com.openminis.app.agent.jobs.SubAgentTermination.Delivery.FAILED, "parent session no longer exists")
+                        outbox.remove(jobId)
                         return@launch
                     }
-                    val r = com.openminis.app.debug.HeadlessChatRunner.prompt(
-                        context = this@MinisApp, sessionId = parentId, text = text,
-                        attachments = emptyList(), thinkingLevel = null, wait = false, timeoutMs = 0L,
-                    )
-                    com.openminis.app.logging.AppLogger.info("AgentJobRegistry", "followUp ${jobId.take(8)} → parent ${parentId.take(8)} outcome=${r.status}")
-                    when (r.status) {
-                        "Running" -> terminations.setDeliveryForJob(jobId, com.openminis.app.agent.jobs.SubAgentTermination.Delivery.DELIVERED)
-                        "Queued" -> terminations.setDeliveryForJob(jobId, com.openminis.app.agent.jobs.SubAgentTermination.Delivery.QUEUED, "waiting behind the parent's running turn")
-                        else -> terminations.setDeliveryForJob(jobId, com.openminis.app.agent.jobs.SubAgentTermination.Delivery.FAILED, listOfNotNull(r.status, r.responseText).joinToString(": "))
+                    val outcome = runCatching {
+                        com.openminis.app.debug.HeadlessChatRunner.prompt(
+                            context = this@MinisApp, sessionId = parentId, text = text,
+                            attachments = emptyList(), thinkingLevel = null, wait = false, timeoutMs = 0L,
+                        )
                     }
-                }.onFailure {
-                    com.openminis.app.logging.AppLogger.warning("AgentJobRegistry", "followUp ${jobId.take(8)} failed: ${it.message}")
-                    terminations.setDeliveryForJob(jobId, com.openminis.app.agent.jobs.SubAgentTermination.Delivery.FAILED, it.message ?: "delivery threw")
+                    val r = outcome.getOrNull()
+                    if (r != null) {
+                        com.openminis.app.logging.AppLogger.info("AgentJobRegistry", "followUp ${jobId.take(8)} → parent ${parentId.take(8)} outcome=${r.status} attempt=$index")
+                        when (r.status) {
+                            "Running" -> {
+                                terminations.setDeliveryForJob(jobId, com.openminis.app.agent.jobs.SubAgentTermination.Delivery.DELIVERED)
+                                outbox.remove(jobId)
+                                return@launch
+                            }
+                            "Queued" -> {
+                                terminations.setDeliveryForJob(jobId, com.openminis.app.agent.jobs.SubAgentTermination.Delivery.QUEUED, "waiting behind the parent's running turn")
+                                outbox.remove(jobId)
+                                return@launch
+                            }
+                        }
+                    }
+                    val reason = if (r != null) {
+                        listOfNotNull(r.status, r.responseText).joinToString(": ")
+                    } else {
+                        outcome.exceptionOrNull()?.message ?: "delivery threw"
+                    }
+                    if (index < backoffMs.size) {
+                        com.openminis.app.logging.AppLogger.info("AgentJobRegistry", "followUp ${jobId.take(8)} failed ($reason) — retry ${index + 1}/${backoffMs.size} in ${backoffMs[index]}ms")
+                        kotlinx.coroutines.delay(backoffMs[index])
+                        attempt(index + 1)
+                    } else {
+                        // Keep the outbox file: the next app start / onStart
+                        // replays it so the child's result is never lost.
+                        com.openminis.app.logging.AppLogger.warning("AgentJobRegistry", "followUp ${jobId.take(8)} failed after ${index + 1} attempts: $reason (kept in outbox for replay)")
+                        terminations.setDeliveryForJob(jobId, com.openminis.app.agent.jobs.SubAgentTermination.Delivery.FAILED, reason)
+                    }
                 }
             }
+            attempt(0)
         }
+        com.openminis.app.agent.jobs.AgentJobRegistry.followUpDispatcher = followUp
         com.openminis.app.agent.jobs.AgentCallbackLabels.install(this)
         providerRepository = ProviderRepository(this)
         // [T-provider-quota] Upstream balance / quota cache; refreshes only while
@@ -590,6 +617,15 @@ class MinisApp : Application(), ImageLoaderFactory {
             object : androidx.lifecycle.DefaultLifecycleObserver {
                 override fun onStart(owner: androidx.lifecycle.LifecycleOwner) {
                     skillRepository.requestReload("foreground")
+                    // [T-android-subagent-followup-outbox] Replay any sub
+                    // agent completion callbacks whose delivery failed/was
+                    // interrupted while the app was away.
+                    com.openminis.app.agent.jobs.AgentJobRegistry.appScope.launch {
+                        val dispatcher = com.openminis.app.agent.jobs.AgentJobRegistry.followUpDispatcher ?: return@launch
+                        com.openminis.app.agent.jobs.SubAgentFollowUpOutbox.pending().forEach { p ->
+                            runCatching { dispatcher(p.parentId, p.text, p.jobId) }
+                        }
+                    }
                 }
             }
         )

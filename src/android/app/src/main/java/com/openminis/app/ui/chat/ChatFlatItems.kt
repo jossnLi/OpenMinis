@@ -878,11 +878,16 @@ internal fun buildFlatChatItems(
                         // Neither answer can change when later messages
                         // arrive.
                         val keepSplit = message.isStreaming || message.id in liveMessageIds
-                        val fragments = if (keepSplit) {
+                        val merged = if (keepSplit) {
                             rawFragments
                         } else {
                             coalesceMarkdownFragments(rawFragments)
                         }
+                        // Cap each row so a reply containing one enormous
+                        // paragraph / code fence / table is laid out piece by
+                        // piece as rows scroll into view instead of freezing
+                        // on the first frame when the conversation opens.
+                        val fragments = capOversizedMarkdownFragments(merged)
                         if (fragments.isEmpty()) {
                             // Defensive: if the splitter returns nothing for
                             // a non-empty input (shouldn't happen), fall back

@@ -617,6 +617,19 @@ interface ChatDao {
     @Query("UPDATE messages SET parts_json = :partsJson, updated_at = :updatedAt WHERE id = :id")
     suspend fun updateMessageParts(id: String, partsJson: String, updatedAt: Long = System.currentTimeMillis())
 
+    // [T-android-resume-continues-same-row] Rewrite a cancelled partial
+    // assistant row in place when the user taps Continue, instead of appending
+    // a second row for the same reply (which rendered the reply twice/three
+    // times after a reload merged consecutive assistant rows).
+    @Query("UPDATE messages SET parts_json = :partsJson, token_usage = :tokenUsage, reasoning_content = :reasoningContent, updated_at = :updatedAt WHERE id = :id")
+    suspend fun updateAssistantTurnContent(
+        id: String,
+        partsJson: String,
+        tokenUsage: String?,
+        reasoningContent: String?,
+        updatedAt: Long,
+    )
+
     // [T-error-persist-android] Write/clear the terminal error sticker on a
     // specific message row by id. Used when the persisted DB id is known
     // (clear-on-retry via sourceDbIds).

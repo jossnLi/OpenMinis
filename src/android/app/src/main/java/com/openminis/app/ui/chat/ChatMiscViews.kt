@@ -1172,7 +1172,7 @@ internal fun SwipeToSendHint(
         // "you're almost there" confirmation cue.
         Box(
             modifier = Modifier
-                .height(34.dp)
+                .heightIn(min = 34.dp)
                 .background(chipBg, RoundedCornerShape(50))
                 .padding(horizontal = 14.dp)
                 .graphicsLayer { alpha = capsuleAlpha },

@@ -940,6 +940,15 @@ class ChatViewModel(
     /** [T-stop-choice] The cancel cleanup's last write, so a note stored after it lands after it. */
     private var cleanupPersistJob: Job? = null
 
+    // [T-android-resume-continues-same-row] Set when Stop commits a partial
+    // assistant turn, consumed by resume(): the continuation reuses the same
+    // UI bubble id and rewrites the same DB row instead of appending a new
+    // bubble/row for the same reply. Cleared on every fresh send / load.
+    private var pendingResumeBubbleId: String? = null
+    private var pendingResumeRowId: String? = null
+    private var resumeBubbleId: String? = null
+    private var resumeReplaceRowId: String? = null
+
     /**
      * [T-port-user-ask] Whether this run offers user_ask, decided once when the
      * run starts (UserAskExposure) and read by both the tool list and the
@@ -5484,8 +5493,18 @@ class ChatViewModel(
             TAG,
             "[Compact] segment stream done: $chunks chunks, ${textBuf.length} chars",
         )
+        // An empty (or whitespace-only) summary is a failure, not a valid
+        // result: storing it would wipe the context. Throw so the splitter
+        // retries this segment in smaller halves instead of accepting blank.
+        if (textBuf.isBlank()) {
+            throw EmptyCompactionSummaryException(
+                "compaction stream finished with empty content ($chunks chunks)"
+            )
+        }
         return textBuf.toString()
     }
+
+    private class EmptyCompactionSummaryException(message: String) : Exception(message)
 
     /**
      * Should a failed summary attempt be retried by splitting the input in half?
@@ -8865,6 +8884,7 @@ class ChatViewModel(
                     uri = uri,
                     mimeType = guessMimeType(name, fallback = "image/*"),
                     kind = InputAttachment.Kind.IMAGE,
+                    reuseStored = true,
                 ),
             )
         }
@@ -8879,6 +8899,7 @@ class ChatViewModel(
                     uri = uri,
                     mimeType = guessMimeType(name, fallback = "application/octet-stream"),
                     kind = InputAttachment.Kind.DOCUMENT,
+                    reuseStored = true,
                 ),
             )
         }
@@ -9639,7 +9660,7 @@ class ChatViewModel(
         // send: either compact silently (auto-compact on) or ask first. The
         // whole point is that the request which tripped the threshold must not
         // be the one that goes out over-length.
-        if (!skipContextCheck) {
+        if (!skipContextCheck && headless) {
             when (checkContextBeforeSend()) {
                 PreSendContextAction.PROCEED -> {}
                 PreSendContextAction.COMPACT_THEN_SEND -> {
@@ -9675,6 +9696,10 @@ class ChatViewModel(
         // A fresh send supersedes any pending resume — mirror iOS which clears
         // canResume at the top of send().
         _canResume.value = false
+        pendingResumeBubbleId = null
+        pendingResumeRowId = null
+        resumeBubbleId = null
+        resumeReplaceRowId = null
         // T185: clear the share-injected flag the moment the user actually
         // sends. Without this, the "Move to…" capsule (gated on
         // hasInjectedShareContent) keeps floating over the user-message row
@@ -9741,11 +9766,48 @@ class ChatViewModel(
         // truncates the conversation from the message being edited. The user
         // stays in edit mode and their own next send applies the edit.
         val editingId = if (headless) null else _editingMessageId.value
-        if (editingId != null) _editingMessageId.value = null
+
+        // The pre-send context check walks the entire history, re-plans
+        // trimming and may offload content to disk. Doing that synchronously
+        // on the main thread froze the tap on a long conversation; run it off
+        // the main thread inside the send coroutine and only touch composer
+        // / edit state once the verdict is PROCEED.
+        val pendingEditId = editingId
+        if (pendingEditId != null) _editingMessageId.value = null
 
         viewModelScope.launch {
             var streamLaunched = false
             try {
+            if (!skipContextCheck && !headless) {
+                val action = withContext(Dispatchers.Default) { checkContextBeforeSend() }
+                when (action) {
+                    PreSendContextAction.PROCEED -> {}
+                    PreSendContextAction.COMPACT_THEN_SEND -> {
+                        pendingSendText = text
+                        pendingSendPrefill = prefill
+                        pendingSendHeadless = false
+                        pendingSendAttachments = emptyList()
+                        _isStreaming.value = false
+                        // Composer was cleared before the check ran; put the
+                        // pending edit's files back so compacting still sends
+                        // with them / cancel leaves them in place.
+                        if (currentAttachments.isNotEmpty()) _attachments.value = currentAttachments
+                        if (pendingEditId != null) _editingMessageId.value = pendingEditId
+                        compactAndSendPending()
+                        return@launch
+                    }
+                    PreSendContextAction.ASK_USER -> {
+                        pendingSendText = text
+                        pendingSendHeadless = false
+                        _isStreaming.value = false
+                        if (currentAttachments.isNotEmpty()) _attachments.value = currentAttachments
+                        if (pendingEditId != null) _editingMessageId.value = pendingEditId
+                        _showCompactBeforeSendPrompt.value = true
+                        return@launch
+                    }
+                }
+                _inputText.value = ""
+            }
             // [T-android-send-before-load] Never write this turn into the
             // transcript while loadSession is still reading it. loadSession
             // snapshots the DB, then REPLACES agentHistory and _messages with
@@ -11129,6 +11191,7 @@ class ChatViewModel(
         // toolInputMap)` continues to slice only the current turn's blocks
         // (turnStartBlockIndex is captured at iteration start to 0 after reset).
         var assistantId = precreatedAssistantId ?: "assistant_${System.currentTimeMillis()}"
+        val continuingExistingBubble = resumeBubbleId != null && assistantId == resumeBubbleId
         liveTurn.markAssistant(turnGen, assistantId)
         // [T-android-concurrent-tools] Synchronized because the tool-dispatch
         // loop now runs its calls concurrently on Dispatchers.IO, and each of
@@ -11157,7 +11220,19 @@ class ChatViewModel(
         // thread) and only READ afterwards by the one slot that owns that id.
         val toolInputChunkRings: MutableMap<String, MutableList<String>> =
             java.util.concurrent.ConcurrentHashMap()
-        var accumulatedText = ""
+        var accumulatedText = if (continuingExistingBubble) {
+            _messages.value.firstOrNull { it.id == assistantId }?.let { msg ->
+                buildString {
+                    if (msg.content.isNotEmpty()) append(msg.content)
+                    for (b in msg.toolBlocks) {
+                        if (b.kind == "text" && b.content.isNotEmpty()) {
+                            if (isNotEmpty()) append('\n')
+                            append(b.content)
+                        }
+                    }
+                }
+            } ?: ""
+        } else ""
         var lastContextTokens = 0  // updated each turn from API usage
 
         // T94 fix 2: throttle text-delta UI updates to ~20fps (50ms).
@@ -11287,6 +11362,14 @@ class ChatViewModel(
                     isAwaitingModelResponse = true,
                     thinkingLevel = turnThinkingLevel,
                 )
+            } else if (continuingExistingBubble) {
+                // Reuse the stopped reply's bubble: flip it back to streaming
+                // instead of stacking a second bubble for the same reply.
+                _messages.value = _messages.value.map { m ->
+                    if (m.id == assistantId) {
+                        m.copy(isStreaming = true, isAwaitingModelResponse = true, thinkingLevel = turnThinkingLevel)
+                    } else m
+                }
             }
         }
 
@@ -13011,7 +13094,7 @@ class ChatViewModel(
                             }
                             val leakParts = buildTurnParts(allToolBlocks, turnStartBlockIndex, toolInputMap)
                             val leakMeta = allToolBlocks.filter { it.kind == "tool_use" }.associateBy { it.id }
-                            persistAssistantTurn(leakParts, lastUsage, null, leakMeta, uiAssistantId = assistantId, streamMs = turnStreamMs)
+                            persistAssistantTurn(leakParts, lastUsage, null, leakMeta, uiAssistantId = assistantId, streamMs = turnStreamMs, replaceRowId = resumeReplaceRowId)
                             withContext(Dispatchers.Main) {
                                 setInlineError(context.getString(R.string.chat_error_dsml_tool_call_leak))
                             }
@@ -13029,7 +13112,7 @@ class ChatViewModel(
                 }
                 val turnParts = buildTurnParts(allToolBlocks, turnStartBlockIndex, toolInputMap)
                 val blockMeta = allToolBlocks.filter { it.kind == "tool_use" }.associateBy { it.id }
-                persistAssistantTurn(turnParts, lastUsage, turnReasoningContent, blockMeta, uiAssistantId = assistantId, streamMs = turnStreamMs)
+                persistAssistantTurn(turnParts, lastUsage, turnReasoningContent, blockMeta, uiAssistantId = assistantId, streamMs = turnStreamMs, replaceRowId = resumeReplaceRowId)
                 // [T-error-persist-android] Empty-response hint: the model ended a
                 // turn (finish=stop/end_turn) with no visible text anywhere in the
                 // reply and no tool blocks — the user just sees a blank bubble.
@@ -13940,7 +14023,7 @@ class ChatViewModel(
             // assistant entry — compact-marker boundary resolution depends on it.
             val turnParts = buildTurnParts(allToolBlocks, turnStartBlockIndex, toolInputMap)
             val blockMeta = allToolBlocks.filter { it.kind == "tool_use" }.associateBy { it.id }
-            val assistantDbId = persistAssistantTurn(turnParts, lastUsage, turnReasoningContent, blockMeta, uiAssistantId = assistantId, streamMs = turnStreamMs)
+            val assistantDbId = persistAssistantTurn(turnParts, lastUsage, turnReasoningContent, blockMeta, uiAssistantId = assistantId, streamMs = turnStreamMs, replaceRowId = resumeReplaceRowId)
             if (assistantDbId != null) {
                 val lastIdx = agentHistory.indexOfLast { it.role == LLMMessage.Role.ASSISTANT && it.dbMessageId == null }
                 if (lastIdx >= 0) {
@@ -14961,7 +15044,7 @@ class ChatViewModel(
                 resultText = finished.resultText ?: "",
                 delivery = com.openminis.app.agent.jobs.SubAgentTermination.Delivery.PENDING,
             )
-            viewModelScope.launch(Dispatchers.IO) {
+            com.openminis.app.agent.jobs.AgentJobRegistry.appScope.launch(Dispatchers.IO) {
                 val facts = hr.childRunFacts(chatRepository.dao.loadMessages(childId))
                 val summary = hr.runSummaryLine(facts.toolNames, facts.turns, facts.input, facts.output, facts.cacheRead)
                 registry.setSummaryLine(finished.id, summary)
@@ -15014,7 +15097,7 @@ class ChatViewModel(
         }
 
         // Budget watcher: wrap-up first, cancel only if that does not land.
-        viewModelScope.launch(Dispatchers.Default) {
+        com.openminis.app.agent.jobs.AgentJobRegistry.appScope.launch(Dispatchers.Default) {
             val finishedInTime = withTimeoutOrNull(args.minutes * 60_000L) { childVm.isStreaming.first { !it }; true }
             var timedOut = false
             if (finishedInTime == null && childVm.isStreaming.value) {
@@ -16256,19 +16339,45 @@ class ChatViewModel(
         // "not measured", which is also what every row written before this
         // change reads as — hence a NEW key rather than a changed one.
         streamMs: Long = 0L,
+        // [T-android-resume-continues-same-row] Rewrite this row in place
+        // instead of appending — used when a continued turn must merge into
+        // the cancelled partial row of the same reply.
+        replaceRowId: String? = null,
     ): String? {
         if (parts.isEmpty()) return null
         val partsJson = buildAssistantPartsJson(parts, toolBlockMeta)
         val tokenJson = usage?.let {
             """{"inputTokens":${it.inputTokens},"outputTokens":${it.outputTokens},"cacheCreationTokens":${it.cacheCreationInputTokens ?: 0},"cacheReadTokens":${it.cacheReadInputTokens ?: 0},"latestContextTokens":${it.latestContextTokens},"streamMs":$streamMs${com.openminis.app.usage.StoredUsageJson.extraFields(it)}${calibrationJsonFields()}}"""
         }
-        val entity = chatRepository.appendMessage(
-            realSessionId.ifEmpty { sessionId }, "assistant", partsJson, tokenJson,
-            reasoningContent = reasoningContent,
-            // [T-token-attribution-snapshot] From the live request context, not
-            // the session row — see currentModelSnapshot().
-            modelSnapshot = currentModelSnapshot(),
-        )
+        val entity = if (replaceRowId != null) {
+            val now = System.currentTimeMillis()
+            chatRepository.updateAssistantTurnContent(
+                id = replaceRowId,
+                partsJson = partsJson,
+                tokenUsage = tokenJson,
+                reasoningContent = reasoningContent,
+                updatedAt = now,
+            )
+            com.openminis.app.data.db.MessageEntity(
+                id = replaceRowId,
+                sessionId = realSessionId.ifEmpty { sessionId },
+                role = "assistant",
+                partsJson = partsJson,
+                createdAt = now,
+                tokenUsage = tokenJson,
+                sortOrder = 0,
+                reasoningContent = reasoningContent,
+                updatedAt = now,
+            )
+        } else {
+            chatRepository.appendMessage(
+                realSessionId.ifEmpty { sessionId }, "assistant", partsJson, tokenJson,
+                reasoningContent = reasoningContent,
+                // [T-token-attribution-snapshot] From the live request context, not
+                // the session row — see currentModelSnapshot().
+                modelSnapshot = currentModelSnapshot(),
+            )
+        }
 
         // [T-android-usage-capsule-live] Stamp the usage capsule's data onto
         // the LIVE bubble, not just the DB row.
@@ -18109,9 +18218,12 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
                     contentParts = parts,
                 )
             )
+            pendingResumeBubbleId = last.id
+            pendingResumeRowId = null
             cleanupPersistJob = viewModelScope.launch(Dispatchers.IO) {
                 val partsJson = buildAssistantPartsJson(parts)
-                chatRepository.appendMessage(activeSessionId, "assistant", partsJson)
+                val row = chatRepository.appendMessage(activeSessionId, "assistant", partsJson)
+                pendingResumeRowId = row.id
             }
             // [T-android-group-pause-badge-restamp] A LIVE interruption just
             // happened: this is a real entry into the paused state, so the
@@ -18192,6 +18304,11 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
         // a valid starting point for the next API call — no reminder needed.
         val historyEndsWithAssistant =
             agentHistory.lastOrNull()?.role == LLMMessage.Role.ASSISTANT
+        // Continue inside the stopped reply's own bubble + DB row.
+        resumeBubbleId = if (historyEndsWithAssistant) pendingResumeBubbleId else null
+        resumeReplaceRowId = null
+        pendingResumeBubbleId = null
+
         if (historyEndsWithAssistant) {
             val reminder =
                 "<system-reminder>The user stopped the previous response but now wants to continue. Pick up exactly where you left off.</system-reminder>"
@@ -18243,12 +18360,21 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
                     }
                     val fallbackProviders = buildFallbackProviders(provider)
                     try {
+                        // The stop-time partial row write runs in its own IO
+                        // job; wait for it so the continuation can rewrite that
+                        // exact row instead of racing ahead and appending.
+                        cleanupPersistJob?.join()
+                        if (resumeBubbleId != null) {
+                            resumeReplaceRowId = pendingResumeRowId
+                        }
+                        pendingResumeRowId = null
                         AppLogger.info(TAG_STREAM, "resume runAgentLoop CALL")
                         runAgentLoop(
                             provider = provider,
                             systemPrompt = systemPrompt,
                             fallbackProviders = fallbackProviders,
                             fallbackStrategy = activeFallbackStrategy,
+                            precreatedAssistantId = resumeBubbleId,
                         )
                         AppLogger.info(TAG_STREAM, "resume runAgentLoop RETURN normal")
                         drainQueuedPrompts(provider, systemPrompt, fallbackProviders, activeFallbackStrategy)
@@ -18272,6 +18398,8 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
                         publishOverlayReplyExcerpt(activeSessionId)
                         markRunOutcomeForNotification(activeSessionId)
                         SessionActivityTracker.setInactive(activeSessionId)
+                        resumeBubbleId = null
+                        resumeReplaceRowId = null
                         if (holdsSlot) SessionConcurrencyManager.releaseSlot(activeSessionId)
                         AppLogger.info(TAG_STREAM, "resume streamJob FINALLY exit")
                     }
@@ -19148,6 +19276,37 @@ internal data class PreparedAttachments(
 internal object ChatAttachmentIngest {
     private const val TAG = ChatViewModel.TAG
 
+    private fun reusedMediaFile(
+        attachment: InputAttachment,
+        mediaStore: com.openminis.app.data.storage.MediaStore,
+    ): java.io.File? {
+        if (!attachment.reuseStored) return null
+        val uri = attachment.uri
+        val scheme = uri.scheme
+        if (scheme != null && scheme != "file") return null
+        val path = uri.path ?: return null
+        return runCatching {
+            val f = java.io.File(path)
+            if (!f.isFile) return@runCatching null
+            val base = mediaStore.mediaBaseDir.canonicalFile
+            val canonical = f.canonicalFile
+            val prefix = base.path + java.io.File.separator
+            if (canonical.path == base.path || canonical.path.startsWith(prefix)) canonical else null
+        }.getOrNull()
+    }
+
+    private fun findExistingUpload(
+        uploadsHostDir: java.io.File,
+        original: String,
+    ): java.io.File? {
+        val raw = original.substringAfterLast('/').substringAfterLast('\\').ifBlank { "image.jpg" }
+        val sanitized = raw.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val exact = java.io.File(uploadsHostDir, sanitized)
+        if (exact.isFile) return exact
+        val stem = sanitized.substringBeforeLast('.', sanitized)
+        return uploadsHostDir.listFiles()?.firstOrNull { it.isFile && it.nameWithoutExtension == stem }
+    }
+
     fun uniqueUploadFileName(dir: java.io.File, original: String): String {
         val raw = original.substringAfterLast('/').substringAfterLast('\\').ifBlank { "image.jpg" }
         // Sanitize control / path-hostile chars without going overboard;
@@ -19338,7 +19497,43 @@ internal object ChatAttachmentIngest {
         val nowStr = isoFormatter.format(java.util.Date(nowMs))
 
         for (attachment in attachments) {
+            val reusedFile = reusedMediaFile(attachment, mediaStore)
             if (attachment.isImage) {
+                // [T-android-edit-resend-dedup] A restored attachment re-sent
+                // by editMessage already lives in MediaStore (and usually in
+                // uploads too). Reuse those files instead of creating a second
+                // media entry + another uploads copy.
+                if (reusedFile != null) {
+                    val rawBytes = runCatching { reusedFile.readBytes() }.getOrNull() ?: continue
+                    val rel = runCatching {
+                        reusedFile.canonicalFile.relativeTo(mediaStore.mediaBaseDir.canonicalFile).invariantSeparatorsPath
+                    }.getOrNull() ?: continue
+                    val ref = com.openminis.app.data.model.MediaRef(
+                        id = reusedFile.nameWithoutExtension,
+                        relativePath = rel,
+                        mimeType = attachment.mimeType,
+                        originalFileName = attachment.fileName,
+                    )
+                    var uploadFile = findExistingUpload(uploadsHostDir, attachment.fileName)
+                    if (uploadFile == null) {
+                        val f = java.io.File(uploadsHostDir, uniqueUploadFileName(uploadsHostDir, attachment.fileName))
+                        if (runCatching { f.writeBytes(rawBytes) }.isSuccess) uploadFile = f
+                    }
+                    val linuxPath = uploadFile?.let { "/var/minis/attachments/uploads/${it.name}" }
+                    if (linuxPath != null) {
+                        imageUploadPaths.add(linuxPath)
+                        metas.add(UploadMeta(linuxPath = linuxPath, size = rawBytes.size.toLong(), modifiedIso = nowStr))
+                    }
+                    val downscaled = ImageBudget.downscaleForModel(rawBytes)
+                    val inferenceBytes = downscaled?.bytes ?: rawBytes
+                    val inferenceMime = ImageBudget.sniffFormat(inferenceBytes).mimeType ?: attachment.mimeType
+                    imageParts.add(LLMMessage.ImagePart(inferenceBytes, inferenceMime, linuxPath = linuxPath))
+                    imageModelNotes.add(downscaled?.let { ImageBudget.downscaleNote(it, linuxPath) })
+                    imageUris.add(fileUri(reusedFile))
+                    imageNames.add(attachment.fileName)
+                    imageMediaRefPartsJson.add(ChatPartsJson.buildMediaRefPartJson(ref, linuxPath = linuxPath))
+                    continue
+                }
                 // T209: read the original image bytes once and reuse them
                 // for storage + uploads dir; only the LLM inference payload
                 // gets the resized copy. Pre-T209 the resized JPEG was used
@@ -19385,6 +19580,39 @@ internal object ChatAttachmentIngest {
             // Stream-copy to the uploads dest first, then hand that
             // file to MediaStore.saveMediaStreamed so a second
             // streaming pass produces the durable mediaRef.
+            if (reusedFile != null) {
+                val rel = runCatching {
+                    reusedFile.canonicalFile.relativeTo(mediaStore.mediaBaseDir.canonicalFile).invariantSeparatorsPath
+                }.getOrNull()
+                if (rel != null) {
+                    val ref = com.openminis.app.data.model.MediaRef(
+                        id = reusedFile.nameWithoutExtension,
+                        relativePath = rel,
+                        mimeType = attachment.mimeType,
+                        originalFileName = attachment.fileName,
+                    )
+                    var uploadFile = findExistingUpload(uploadsHostDir, attachment.fileName)
+                    if (uploadFile == null) {
+                        val f = java.io.File(uploadsHostDir, uniqueUploadFileName(uploadsHostDir, attachment.fileName))
+                        val copied = runCatching {
+                            reusedFile.inputStream().use { input -> f.outputStream().use { output -> input.copyTo(output) } }
+                            true
+                        }.getOrDefault(false)
+                        if (copied) uploadFile = f else runCatching { f.delete() }
+                    }
+                    if (uploadFile != null) {
+                        nonImageNames.add(attachment.fileName)
+                        nonImageMediaRefPartsJson.add(ChatPartsJson.buildMediaRefPartJson(ref))
+                        nonImageUris.add(fileUri(reusedFile))
+                        metas.add(UploadMeta(
+                            linuxPath = "/var/minis/attachments/uploads/${uploadFile.name}",
+                            size = uploadFile.length(),
+                            modifiedIso = nowStr,
+                        ))
+                        continue
+                    }
+                }
+            }
             nonImageNames.add(attachment.fileName)
             val safeName = uniqueUploadFileName(uploadsHostDir, attachment.fileName)
             val dest = java.io.File(uploadsHostDir, safeName)
