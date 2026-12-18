@@ -1,5 +1,9 @@
 package com.openminis.app.ui.settings
 
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -16,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.openminis.app.R
@@ -47,6 +52,7 @@ fun MountDetailScreen(
     onBack: () -> Unit,
     onBrowseFiles: () -> Unit,
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val entries by store.entries.collectAsState()
     val entry = entries.firstOrNull { it.id == mountId }
@@ -55,6 +61,26 @@ fun MountDetailScreen(
         // Entry was removed (e.g. unmount + back-stack pop race). Pop out.
         LaunchedEffect(Unit) { onBack() }
         return
+    }
+
+    val isReachable = remember(entry.hostPath, entry.sourceDisplayName) {
+        val dir = java.io.File(entry.hostPath)
+        entry.hostPath.isNotBlank() && dir.exists() && dir.isDirectory && dir.canRead()
+    }
+    val reselectLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree(),
+    ) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                val persisted = store.handlePickerResult(context, uri)
+                val updated = if (persisted) store.reauthorize(entry.id, uri) else null
+                Toast.makeText(
+                    context,
+                    if (updated != null) "已重新关联目录：${updated.sourceDisplayName}" else "无法读取所选目录，请重试",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
     }
 
     var nameText by remember(entry.id) { mutableStateOf(entry.name) }
@@ -138,6 +164,15 @@ fun MountDetailScreen(
         }
 
         SettingsSection {
+            if (!isReachable) {
+                SettingsRow(
+                    title = "重新选择目录",
+                    subtitle = "当前挂载目录不可访问，点击重新授权目录",
+                    icon = AppIcons.Folder,
+                    onClick = { reselectLauncher.launch(null) },
+                    showDivider = true,
+                )
+            }
             SettingsRow(
                 title = stringResource(R.string.mount_detail_browse_files),
                 icon = AppIcons.Folder,

@@ -138,6 +138,7 @@ const val KEY_AUTO_EXPAND_THINKING = "chat.autoExpandThinking"  // Boolean, defa
 // chat into a group the user already created, only when the model is confident,
 // only once per chat, and never over a hand-filed session (setFolderIfUnfiled).
 const val KEY_AUTO_GROUPING = "autoGroupingEnabled"  // Boolean, default true
+const val KEY_SHOW_RECENT_SECTION = "appearance.show_recent_section"  // Boolean, default true
 const val KEY_FONT_CHAT_INPUT = "font_chat_input"  // Int scale level -2..3
 const val KEY_FONT_MESSAGE = "font_message"        // Int scale level -2..3
 const val KEY_FONT_APP_BASE = "font_app_base"      // Int scale level -2..3
@@ -164,6 +165,9 @@ fun autoGroupingEnabled(context: Context): Boolean =
 /** Default ON — pill shows up on scroll for everyone unless explicitly disabled. */
 fun showChatTitleEnabled(context: Context): Boolean =
     getAppearancePrefs(context).getBoolean(KEY_SHOW_CHAT_TITLE, true)
+
+fun isShowRecentSection(context: Context): Boolean =
+    getAppearancePrefs(context).getBoolean(KEY_SHOW_RECENT_SECTION, true)
 
 /** [T-thinking-auto-expand-toggle] Default ON = historical behavior: a new
  *  streaming thinking block opens expanded. Off = it stays collapsed until the
@@ -342,6 +346,7 @@ fun AppearanceScreen(
     var autoExpandThinking by remember { mutableStateOf(prefs.getBoolean(KEY_AUTO_EXPAND_THINKING, true)) }
     var showChatTitle by remember { mutableStateOf(prefs.getBoolean(KEY_SHOW_CHAT_TITLE, true)) }
     var autoGrouping by remember { mutableStateOf(prefs.getBoolean(KEY_AUTO_GROUPING, true)) }
+    var showRecentSection by remember { mutableStateOf(prefs.getBoolean(KEY_SHOW_RECENT_SECTION, true)) }
     var chatInputLevel by remember { mutableIntStateOf(prefs.getInt(KEY_FONT_CHAT_INPUT, 0)) }
     var messageLevel by remember { mutableIntStateOf(prefs.getInt(KEY_FONT_MESSAGE, 0)) }
     var appBaseLevel by remember { mutableIntStateOf(prefs.getInt(KEY_FONT_APP_BASE, 0)) }
@@ -1052,6 +1057,18 @@ fun AppearanceScreen(
                 subtitle = stringResource(R.string.floating_settings_desc),
                 checked = com.openminis.app.ui.floating.FloatingStore.enabled,
                 onCheckedChange = { com.openminis.app.ui.floating.FloatingStore.updateEnabled(it) },
+                showDivider = true,
+            )
+            SettingsSwitchRow(
+                icon = AppIcons.Schedule,
+                iconColor = inkIcon,
+                title = "首页显示最近对话（Recent）",
+                subtitle = "在首页顶部展示未读、运行中及 12 小时内活跃的对话（最多 10 条）",
+                checked = showRecentSection,
+                onCheckedChange = {
+                    showRecentSection = it
+                    prefs.edit().putBoolean(KEY_SHOW_RECENT_SECTION, it).apply()
+                },
                 showDivider = false,
             )
         }

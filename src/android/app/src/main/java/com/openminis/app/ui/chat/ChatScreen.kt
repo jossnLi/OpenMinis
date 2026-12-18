@@ -8449,6 +8449,18 @@ fun ChatScreen(
                     )
                 )
         )
+        PendingQuestionJumpPill(
+            sessionId = sessionId,
+            onJumpToAsk = { _ ->
+                coroutineScope.launch {
+                    runCatching { listState.animateScrollToItem(0) }
+                }
+            },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 64.dp),
+        )
         FloatingIconLayer(null)
         }
     }

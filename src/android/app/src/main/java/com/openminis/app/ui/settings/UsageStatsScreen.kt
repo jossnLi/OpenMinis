@@ -77,6 +77,7 @@ import com.openminis.app.usage.UsageBucket
 import com.openminis.app.usage.UsageDisplay
 import com.openminis.app.usage.UsageGranularity
 import com.openminis.app.usage.UsageGroup
+import com.openminis.app.usage.UsageCountingPrefs
 import com.openminis.app.usage.UsageGroupBy
 import com.openminis.app.usage.UsageQuery
 import com.openminis.app.usage.UsageRange
@@ -195,6 +196,12 @@ fun UsageStatsScreen(
     providerConfig: ProviderConfig? = null,
     onBack: () -> Unit,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val countingPrefs = remember(context) { UsageCountingPrefs(context) }
+    var countFromMs by remember { mutableStateOf(countingPrefs.countFromMs) }
+    var hideRemoved by remember { mutableStateOf(countingPrefs.hideRemovedInstances) }
+    var showNewPeriodDialog by remember { mutableStateOf(false) }
+
     var range by rememberSaveable { mutableStateOf(UsageRange.LAST_7_DAYS) }
     var groupBy by rememberSaveable { mutableStateOf(UsageGroupBy.PROVIDER) }
     var mergeModels by rememberSaveable { mutableStateOf(true) }
@@ -220,7 +227,7 @@ fun UsageStatsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(range, groupBy, mergeModels, reloadKey, live) {
+    LaunchedEffect(range, groupBy, mergeModels, reloadKey, live, countFromMs, hideRemoved) {
         loading = true
         failed = false
         val zone = ZoneId.systemDefault()
@@ -233,6 +240,8 @@ fun UsageStatsScreen(
             firstWeekday = WeekFields.of(Locale.getDefault()).firstDayOfWeek,
             liveInstances = live.first,
             liveModels = live.second,
+            countFromMs = countFromMs,
+            hideRemovedInstances = hideRemoved,
         )
         try {
             val fresh = readForReload != reloadKey
@@ -266,11 +275,42 @@ fun UsageStatsScreen(
             failed && r == null -> ErrorState { reloadKey++ }
             r == null -> Unit
             // Judged on the range the report was built for, not the tab just tapped.
-            r.totals.tokens.total == 0L && (r.rangeStartMs == null || r.query.range == UsageRange.ALL) ->
+            r.totals.tokens.total == 0L && (r.rangeStartMs == null || r.query.range == UsageRange.ALL) -> {
                 EmptyState(stringResource(R.string.usage_empty_all), null)
+                UsageCountingSection(
+                    countFromMs = countFromMs,
+                    hideRemoved = hideRemoved,
+                    onToggleHideRemoved = { checked ->
+                        countingPrefs.hideRemovedInstances = checked
+                        hideRemoved = checked
+                        reloadKey++
+                    },
+                    onStartNewPeriod = { showNewPeriodDialog = true },
+                    onResetPeriod = {
+                        countingPrefs.countFromMs = null
+                        countFromMs = null
+                        reloadKey++
+                    },
+                )
+            }
             r.totals.tokens.total == 0L -> {
                 RangeCaption(r)
                 EmptyState(stringResource(R.string.usage_empty_range)) { range = UsageRange.ALL }
+                UsageCountingSection(
+                    countFromMs = countFromMs,
+                    hideRemoved = hideRemoved,
+                    onToggleHideRemoved = { checked ->
+                        countingPrefs.hideRemovedInstances = checked
+                        hideRemoved = checked
+                        reloadKey++
+                    },
+                    onStartNewPeriod = { showNewPeriodDialog = true },
+                    onResetPeriod = {
+                        countingPrefs.countFromMs = null
+                        countFromMs = null
+                        reloadKey++
+                    },
+                )
             }
             else -> {
                 RangeCaption(r)
@@ -278,10 +318,91 @@ fun UsageStatsScreen(
                 TrendCard(r)
                 DimensionBar(groupBy, mergeModels, onGroupBy = { groupBy = it }, onMerge = { mergeModels = it })
                 GroupList(r)
+                UsageCountingSection(
+                    countFromMs = countFromMs,
+                    hideRemoved = hideRemoved,
+                    onToggleHideRemoved = { checked ->
+                        countingPrefs.hideRemovedInstances = checked
+                        hideRemoved = checked
+                        reloadKey++
+                    },
+                    onStartNewPeriod = { showNewPeriodDialog = true },
+                    onResetPeriod = {
+                        countingPrefs.countFromMs = null
+                        countFromMs = null
+                        reloadKey++
+                    },
+                )
                 Footer()
             }
         }
         Spacer(Modifier.height(24.dp))
+    }
+
+    if (showNewPeriodDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showNewPeriodDialog = false },
+            title = { Text("开启新统计周期") },
+            text = { Text("将从此刻开始统计新的用量周期。历史消息记录不会被删除，随时可以恢复统计全部历史。") },
+            confirmButton = {
+                com.openminis.app.ui.components.MinisTextButton(onClick = {
+                    showNewPeriodDialog = false
+                    val now = System.currentTimeMillis()
+                    countingPrefs.countFromMs = now
+                    countFromMs = now
+                    reloadKey++
+                }) {
+                    Text("开启新周期")
+                }
+            },
+            dismissButton = {
+                com.openminis.app.ui.components.MinisTextButton(onClick = { showNewPeriodDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun UsageCountingSection(
+    countFromMs: Long?,
+    hideRemoved: Boolean,
+    onToggleHideRemoved: (Boolean) -> Unit,
+    onStartNewPeriod: () -> Unit,
+    onResetPeriod: () -> Unit,
+) {
+    val periodSubtitle = remember(countFromMs) {
+        if (countFromMs == null) {
+            "当前统计全部历史记录"
+        } else {
+            val fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.getDefault())
+            "自 " + Instant.ofEpochMilli(countFromMs).atZone(ZoneId.systemDefault()).format(fmt) + " 起"
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    SettingsSection(header = "统计口径") {
+        SettingsSwitchRow(
+            title = "隐藏已删除供应商",
+            subtitle = "不统计已从服务商列表移除的实例用量",
+            checked = hideRemoved,
+            onCheckedChange = onToggleHideRemoved,
+            showDivider = true,
+        )
+        SettingsRow(
+            title = "开启新统计周期",
+            subtitle = periodSubtitle,
+            onClick = onStartNewPeriod,
+            showDivider = countFromMs != null,
+        )
+        if (countFromMs != null) {
+            SettingsRow(
+                title = "恢复统计全部历史",
+                subtitle = "清除新周期起点标记",
+                onClick = onResetPeriod,
+                showDivider = false,
+            )
+        }
     }
 }
 

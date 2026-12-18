@@ -111,6 +111,15 @@ internal fun StorageManagementScreen(
     val state by vm.state.collectAsState()
     val result by vm.result.collectAsState()
     var showClearLogsDialog by remember { mutableStateOf(false) }
+    var showClearTempDialog by remember { mutableStateOf(false) }
+    var isClearingTemp by remember { mutableStateOf(false) }
+    var tempBytes by remember { mutableLongStateOf(0L) }
+    val tempScope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        tempBytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            measureTemporaryFilesBytes(context)
+        }
+    }
     // [T-storage-orphan-cleanup] Bytes the preview found removable; non-null = confirm.
     var orphanConfirmBytes by remember { mutableStateOf<Long?>(null) }
     val orphanResult by vm.orphanResult.collectAsState()
@@ -301,7 +310,39 @@ internal fun StorageManagementScreen(
                         }
                     }
                 }
-
+            }
+            item(key = "temp-files") {
+                SettingsSection(footer = "清理应用缓存与沙盒临时目录中不再使用的临时文件，不会影响聊天记录和已保存文档。") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = !isClearingTemp && tempBytes > 0L) { showClearTempDialog = true }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (isClearingTemp) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                "正在清理临时文件…",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else {
+                            Text(
+                                "清理临时文件",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (tempBytes > 0L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                Formatter.formatFileSize(context, tempBytes),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
             }
             item(key = "fileguard") {
                 com.openminis.app.ui.fileguard.FileGuardSettingsSection()
@@ -368,6 +409,37 @@ internal fun StorageManagementScreen(
             }
             item(key = "bottom") { Spacer(Modifier.height(24.dp)) }
         }
+    }
+
+    if (showClearTempDialog) {
+        MinisAlertDialog(
+            onDismissRequest = { showClearTempDialog = false },
+            title = "清理临时文件",
+            text = "将清理沙盒与系统临时目录中的过期缓存文件（约 ${Formatter.formatFileSize(context, tempBytes)}），不会删除会话与已保存文件。",
+            confirmText = "清理",
+            isDestructive = true,
+            onConfirm = {
+                showClearTempDialog = false
+                isClearingTemp = true
+                tempScope.launch {
+                    val freed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val before = measureTemporaryFilesBytes(context)
+                        clearTemporaryFiles(context)
+                        val after = measureTemporaryFilesBytes(context)
+                        (before - after).coerceAtLeast(0L)
+                    }
+                    tempBytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        measureTemporaryFilesBytes(context)
+                    }
+                    isClearingTemp = false
+                    Toast.makeText(
+                        context,
+                        "已释放 ${Formatter.formatFileSize(context, freed)} 临时空间",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            },
+        )
     }
 
     // [T-storage-orphan-cleanup] With nothing removable now (all of it changed
@@ -899,5 +971,33 @@ internal object LogsAndCachesCleaner {
     fun clear(context: Context) {
         com.openminis.app.logging.AppLogger.clearLogs()
         clearCaches(context.cacheDir)
+    }
+}
+
+private fun temporaryDirectories(context: Context): List<File> = buildList {
+    add(File(context.filesDir, "tmp"))
+    add(File(context.filesDir, "rootfs/tmp"))
+    add(File(context.filesDir, "rootfs/var/tmp"))
+    context.externalCacheDir?.let(::add)
+    add(File(context.cacheDir, "image_cache"))
+    add(File(context.cacheDir, "coil_cache"))
+    add(File(context.cacheDir, "webview"))
+}
+
+private fun measureTemporaryFilesBytes(context: Context): Long {
+    var total = 0L
+    for (dir in temporaryDirectories(context)) {
+        if (!dir.exists() || !dir.isDirectory) continue
+        total += directorySize(dir)
+    }
+    return total
+}
+
+private fun clearTemporaryFiles(context: Context) {
+    for (dir in temporaryDirectories(context)) {
+        if (!dir.exists() || !dir.isDirectory) continue
+        dir.listFiles()?.forEach { child ->
+            runCatching { child.deleteRecursively() }
+        }
     }
 }

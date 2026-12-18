@@ -121,6 +121,12 @@ fun BrowserSheet(
     // [T-android-browser-download-ux] Downloads panel + badge state.
     var showDownloads by remember { mutableStateOf(false) }
     val downloadEntries by tabPool.downloads.collectAsState()
+    val userTakeover by tabPool.userTakeover.collectAsState()
+    var isFullScreen by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        onDispose { tabPool.setUserTakeover(false) }
+    }
 
     val accent = MaterialTheme.colorScheme.primary
     val secondaryBg = MaterialTheme.colorScheme.surfaceContainer
@@ -153,7 +159,7 @@ fun BrowserSheet(
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val configuration = LocalConfiguration.current
-    val sheetHeight = (configuration.screenHeightDp * 0.9f).dp
+    val sheetHeight = if (isFullScreen) configuration.screenHeightDp.dp else (configuration.screenHeightDp * 0.9f).dp
     val isDesktopUa = userAgentProfile == UserAgentProfile.DESKTOP_CHROME
 
     ModalBottomSheet(
@@ -227,6 +233,17 @@ fun BrowserSheet(
                         .padding(horizontal = 6.dp),
                 )
                 IconButton(
+                    onClick = { isFullScreen = !isFullScreen },
+                    modifier = Modifier.size(30.dp),
+                ) {
+                    Icon(
+                        imageVector = if (isFullScreen) AppIcons.FullscreenExit else AppIcons.Fullscreen,
+                        contentDescription = if (isFullScreen) "退出全屏" else "全屏显示",
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                IconButton(
                     onClick = onDismiss,
                     modifier = Modifier.size(30.dp),
                 ) {
@@ -239,14 +256,16 @@ fun BrowserSheet(
                 }
             }
 
-            // ── 顶部单行悬浮地址胶囊（去除冗余标签行，释放网页空间） ──
-            Box(
+            // ── 顶部单行悬浮地址胶囊 + 接管控制按钮 ──
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(999.dp),
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
@@ -266,7 +285,7 @@ fun BrowserSheet(
                                 value = urlInput,
                                 onValueChange = { urlInput = it },
                                 singleLine = true,
-                                enabled = !isAgentBusy,
+                                enabled = !isAgentBusy || userTakeover,
                                 textStyle = LocalTextStyle.current.copy(
                                     fontSize = 13.sp,
                                     fontFamily = FontFamily.Monospace,
@@ -306,7 +325,7 @@ fun BrowserSheet(
                                     modifier = Modifier.size(14.dp),
                                 )
                             }
-                        } else if (urlInput.isNotEmpty() && !isAgentBusy) {
+                        } else if (urlInput.isNotEmpty() && (!isAgentBusy || userTakeover)) {
                             IconButton(
                                 onClick = { urlInput = "" },
                                 modifier = Modifier.size(26.dp),
@@ -319,6 +338,44 @@ fun BrowserSheet(
                                 )
                             }
                         }
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (userTakeover) {
+                        accent.copy(alpha = 0.16f)
+                    } else {
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                    },
+                    border = BorderStroke(
+                        0.75.dp,
+                        if (userTakeover) accent.copy(alpha = 0.5f)
+                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+                    ),
+                    shadowElevation = 2.dp,
+                    modifier = Modifier
+                        .height(36.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable { tabPool.setUserTakeover(!userTakeover) },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.TouchApp,
+                            contentDescription = null,
+                            tint = if (userTakeover) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text(
+                            text = if (userTakeover) "交还" else "接管",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (userTakeover) accent else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                        )
                     }
                 }
             }
@@ -595,7 +652,7 @@ fun BrowserSheet(
                             )
                             TabSwitcherButton(
                                 count = tabs.size,
-                                enabled = !isAgentBusy,
+                                enabled = !isAgentBusy || userTakeover,
                                 accent = accent,
                                 onClick = { showTabSwitcher = true },
                             )
@@ -621,7 +678,7 @@ fun BrowserSheet(
                                 ToolbarIcon(
                                     icon = AppIcons.Close,
                                     contentDesc = stringResource(R.string.browser_stop),
-                                    enabled = !isAgentBusy,
+                                    enabled = !isAgentBusy || userTakeover,
                                     tint = accent,
                                     onClick = { selectedTab?.manager?.stopLoading() },
                                 )
@@ -629,7 +686,7 @@ fun BrowserSheet(
                                 ToolbarIcon(
                                     icon = AppIcons.Refresh,
                                     contentDesc = stringResource(R.string.browser_reload),
-                                    enabled = !isAgentBusy,
+                                    enabled = !isAgentBusy || userTakeover,
                                     tint = accent,
                                     onClick = { selectedTab?.manager?.reload() },
                                 )
@@ -637,10 +694,48 @@ fun BrowserSheet(
                             ToolbarIcon(
                                 icon = AppIcons.Settings,
                                 contentDesc = stringResource(R.string.browser_settings_title),
-                                enabled = !isAgentBusy,
+                                enabled = !isAgentBusy || userTakeover,
                                 onClick = { showSettings = true },
                             )
                         }
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (userTakeover) {
+                        accent.copy(alpha = 0.16f)
+                    } else {
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                    },
+                    border = BorderStroke(
+                        0.75.dp,
+                        if (userTakeover) accent.copy(alpha = 0.5f)
+                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+                    ),
+                    shadowElevation = 2.dp,
+                    modifier = Modifier
+                        .height(36.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable { tabPool.setUserTakeover(!userTakeover) },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.TouchApp,
+                            contentDescription = null,
+                            tint = if (userTakeover) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text(
+                            text = if (userTakeover) "交还" else "接管",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (userTakeover) accent else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                        )
                     }
                 }
             }
@@ -896,6 +991,44 @@ private fun BrowserTabSwitcherSheet(
                         )
                     }
                 }
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (userTakeover) {
+                        accent.copy(alpha = 0.16f)
+                    } else {
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                    },
+                    border = BorderStroke(
+                        0.75.dp,
+                        if (userTakeover) accent.copy(alpha = 0.5f)
+                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+                    ),
+                    shadowElevation = 2.dp,
+                    modifier = Modifier
+                        .height(36.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable { tabPool.setUserTakeover(!userTakeover) },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.TouchApp,
+                            contentDescription = null,
+                            tint = if (userTakeover) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text(
+                            text = if (userTakeover) "交还" else "接管",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (userTakeover) accent else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                        )
+                    }
+                }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     tabs.forEach { tab ->
@@ -1008,6 +1141,44 @@ private fun BrowserTabSwitcherSheet(
                                 }
                             }
                         }
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (userTakeover) {
+                        accent.copy(alpha = 0.16f)
+                    } else {
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                    },
+                    border = BorderStroke(
+                        0.75.dp,
+                        if (userTakeover) accent.copy(alpha = 0.5f)
+                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+                    ),
+                    shadowElevation = 2.dp,
+                    modifier = Modifier
+                        .height(36.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable { tabPool.setUserTakeover(!userTakeover) },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.TouchApp,
+                            contentDescription = null,
+                            tint = if (userTakeover) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text(
+                            text = if (userTakeover) "交还" else "接管",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (userTakeover) accent else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                        )
                     }
                 }
             }

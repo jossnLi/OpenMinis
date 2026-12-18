@@ -13,6 +13,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -182,6 +183,13 @@ class BrowserTabPool(private val context: Context) : BrowserTabPoolRegistry.Regi
 
     /** Whether any tab is currently executing an agent action. */
     val isAgentBusy: Boolean get() = _tabs.value.any { it.inUse }
+
+    private val _userTakeover = MutableStateFlow(false)
+    val userTakeover: StateFlow<Boolean> = _userTakeover.asStateFlow()
+
+    fun setUserTakeover(active: Boolean) {
+        _userTakeover.value = active
+    }
 
     /** Currently selected tab's manager, or the first tab's if none selected — mirrors iOS activeManager. */
     val activeManager: BrowserUseManager?
@@ -670,6 +678,9 @@ class BrowserTabPool(private val context: Context) : BrowserTabPoolRegistry.Regi
         singleTab: Boolean = false,
         owner: String? = null,
     ): BrowserActionResult {
+        if (_userTakeover.value && owner != null) {
+            _userTakeover.first { !it }
+        }
         // [T-android-browser-tab-ownership-newtab] The ownership check is
         // PER ACTION, not a blanket pre-check, matching iOS
         // (BrowserTabPool.swift:823-836 handles newTab / listTabs before any

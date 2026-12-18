@@ -260,8 +260,8 @@ object SoulStore {
     // paragraph with a few inline English terms still counts as CJK.
 
     const val CJK_RATIO_THRESHOLD: Double = 0.3
-    const val CHINESE_CHAR_LIMIT: Int = 1600
-    const val ENGLISH_WORD_LIMIT: Int = 1000
+    const val CHINESE_CHAR_LIMIT: Int = 2400
+    const val ENGLISH_WORD_LIMIT: Int = 1500
 
     /**
      * Classify [body] under the language-aware length rules above. Empty
@@ -603,10 +603,13 @@ object SystemPromptBuilder {
             return "\n\nResponse style (from SOUL.md `style` — apply to every reply unless the user explicitly asks otherwise; if it prescribes a reply language, it overrides the default match-the-user's-language rule):\n$s"
         }
 
+        val profileFrag = SoulUserProfileStore.promptFragment(context)
+        val profileSuffix = if (profileFrag.isNotEmpty()) "\n\n$profileFrag" else ""
+
         val body = file?.body
         val trimmed = body?.trim().orEmpty()
         if (trimmed.isEmpty()) {
-            return identityTrimmed + styleBlock(style) + "\n\n" + soulEditHint + "\n\n"
+            return identityTrimmed + styleBlock(style) + profileSuffix + "\n\n" + soulEditHint + "\n\n"
         }
 
         // Reject (NOT truncate) bodies that exceed the language-aware
@@ -620,7 +623,7 @@ object SystemPromptBuilder {
         val check = SoulStore.isOverLimit(trimmed)
         if (check.isOverLimit) {
             AppLogger.warning(TAG, "personality body is over the language-aware limit ($check) — falling back to identity-only system prompt.")
-            return identityTrimmed + styleBlock(style) + "\n\n" + soulEditHint + "\n\n"
+            return identityTrimmed + styleBlock(style) + profileSuffix + "\n\n" + soulEditHint + "\n\n"
         }
 
         val personality = scrubInjections(trimmed)
@@ -631,6 +634,7 @@ object SystemPromptBuilder {
             "\n\nPersonality (from SOUL.md — your character and voice; defer to the user's latest message when it conflicts with anything here):\n" +
             personality +
             styleBlock(style) +
+            profileSuffix +
             "\n\n" +
             soulEditHint +
             "\n\n"
@@ -646,4 +650,101 @@ object SystemPromptBuilder {
         s.split("\n")
             .filter { line -> INJECTION_PATTERNS.none { it.containsMatchIn(line) } }
             .joinToString("\n")
+}
+
+data class SoulUserProfile(
+    val displayName: String = "",
+    val callMe: String = "",
+    val avatarPath: String = "",
+)
+
+/**
+ * Local storage for the user's own Soul profile (display name, preferred form of address,
+ * and circular cropped avatar PNG under `filesDir/soul/user_avatar.png`).
+ */
+object SoulUserProfileStore {
+    private const val PREF_FILE = "soul_user_profile"
+    private const val KEY_DISPLAY_NAME = "display_name"
+    private const val KEY_CALL_ME = "call_me"
+    private const val KEY_AVATAR_PATH = "avatar_path"
+
+    fun load(context: Context): SoulUserProfile {
+        val prefs = context.applicationContext.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
+        val path = prefs.getString(KEY_AVATAR_PATH, "").orEmpty()
+        val validPath = if (path.isNotBlank() && java.io.File(path).exists()) path else ""
+        return SoulUserProfile(
+            displayName = prefs.getString(KEY_DISPLAY_NAME, "").orEmpty(),
+            callMe = prefs.getString(KEY_CALL_ME, "").orEmpty(),
+            avatarPath = validPath,
+        )
+    }
+
+    fun save(context: Context, profile: SoulUserProfile) {
+        val prefs = context.applicationContext.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_DISPLAY_NAME, profile.displayName.trim())
+            .putString(KEY_CALL_ME, profile.callMe.trim())
+            .putString(KEY_AVATAR_PATH, profile.avatarPath.trim())
+            .apply()
+    }
+
+    fun saveCroppedAvatar(
+        context: Context,
+        source: android.graphics.Bitmap,
+        zoom: Float,
+        offsetXFraction: Float,
+        offsetYFraction: Float,
+    ): String {
+        val outSize = 256
+        val output = android.graphics.Bitmap.createBitmap(
+            outSize,
+            outSize,
+            android.graphics.Bitmap.Config.ARGB_8888,
+        )
+        val canvas = android.graphics.Canvas(output)
+        val path = android.graphics.Path().apply {
+            addCircle(outSize / 2f, outSize / 2f, outSize / 2f, android.graphics.Path.Direction.CW)
+        }
+        canvas.clipPath(path)
+
+        val srcW = source.width.toFloat().coerceAtLeast(1f)
+        val srcH = source.height.toFloat().coerceAtLeast(1f)
+        val baseScale = maxOf(outSize / srcW, outSize / srcH)
+        val totalScale = baseScale * zoom.coerceIn(1f, 4f)
+        val drawnW = srcW * totalScale
+        val drawnH = srcH * totalScale
+        val maxShiftX = ((drawnW - outSize) / 2f).coerceAtLeast(0f)
+        val maxShiftY = ((drawnH - outSize) / 2f).coerceAtLeast(0f)
+        val left = (outSize - drawnW) / 2f + offsetXFraction.coerceIn(-1f, 1f) * maxShiftX
+        val top = (outSize - drawnH) / 2f + offsetYFraction.coerceIn(-1f, 1f) * maxShiftY
+
+        val destRect = android.graphics.RectF(left, top, left + drawnW, top + drawnH)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+        canvas.drawBitmap(source, null, destRect, paint)
+
+        val dir = java.io.File(context.applicationContext.filesDir, "soul").apply { mkdirs() }
+        val file = java.io.File(dir, "user_avatar.png")
+        java.io.FileOutputStream(file).use { out ->
+            output.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+        }
+        output.recycle()
+        return file.absolutePath
+    }
+
+    fun clearAvatar(context: Context) {
+        val dir = java.io.File(context.applicationContext.filesDir, "soul")
+        runCatching { java.io.File(dir, "user_avatar.png").delete() }
+        val current = load(context)
+        save(context, current.copy(avatarPath = ""))
+    }
+
+    fun promptFragment(context: Context): String {
+        val p = load(context)
+        if (p.displayName.isBlank() && p.callMe.isBlank()) return ""
+        return buildString {
+            append("User profile:")
+            if (p.displayName.isNotBlank()) append(" Display name: ${p.displayName}.")
+            if (p.callMe.isNotBlank()) append(" Preferred name / how to address the user: ${p.callMe}.")
+        }
+    }
 }

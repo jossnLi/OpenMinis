@@ -852,13 +852,27 @@ fun SessionListScreen(
     // effect and the mini-bar can reconstruct each folder header's flat item
     // index. MUST stay in lockstep with the item builder below — same data,
     // same order, one item per header/row.
+    val showRecentSection = com.openminis.app.ui.settings.isShowRecentSection(context)
+    var pinnedCollapsed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val recentSessions = remember(sessions, unreadIds, activeSessionIds, showRecentSection, isSearchActive, searchQuery) {
+        if (!showRecentSection || (isSearchActive && searchQuery.isNotBlank())) {
+            emptyList()
+        } else {
+            val cutoff = System.currentTimeMillis() - 12L * 3600_000L
+            sessions
+                .filter { it.id in unreadIds || it.id in activeSessionIds || it.updatedAt >= cutoff }
+                .sortedByDescending { it.updatedAt }
+                .take(10)
+        }
+    }
     val pinnedFirst = groupedSessions.firstOrNull()?.first == DatePeriod.PINNED
     val leadingDateGroups = if (pinnedFirst) groupedSessions.take(1) else emptyList()
     val trailingDateGroups = if (pinnedFirst) groupedSessions.drop(1) else groupedSessions
-    val folderHeaderIndices = remember(leadingDateGroups, folderBlocks) {
+    val folderHeaderIndices = remember(recentSessions, leadingDateGroups, pinnedCollapsed, folderBlocks) {
         buildMap {
             var idx = 0
-            leadingDateGroups.forEach { (_, rows) -> idx += 1 + rows.size }
+            if (recentSessions.isNotEmpty()) idx += 1 + recentSessions.size
+            leadingDateGroups.forEach { (_, rows) -> idx += 1 + (if (pinnedCollapsed) 0 else rows.size) }
             if (folderBlocks.isNotEmpty()) {
                 idx += 1 // the "分组" section header item
                 folderBlocks.forEach { b ->
@@ -1412,8 +1426,9 @@ fun SessionListScreen(
                             // [T-folder-pages] False while a "Show N more" row
                             // follows: that row is the container's bottom then.
                             closesFolder: Boolean = true,
+                            keyPrefix: String = "",
                         ) {
-                            items(rows, key = { it.id }) { session ->
+                            items(rows, key = { "${keyPrefix}${it.id}" }) { session ->
                                 val activeQuery =
                                     if (isSearchActive && searchQuery.isNotBlank()) searchQuery else ""
                                 val rowModifier = if (inFolder) {
@@ -1481,6 +1496,7 @@ fun SessionListScreen(
                                         showDeleteDialog = true
                                     },
                                     onMoveToGroup = { viewModel.requestGroupPicker(it) },
+                                    onScheduleRequest = { onScheduledTasksClick() },
                                     isFiled = session.folderId != null &&
                                         session.folderId in existingFolderIds,
                                     isRegenerating = session.id in regeneratingIds,
@@ -1538,11 +1554,35 @@ fun SessionListScreen(
                             }
                         }
 
+                        if (recentSessions.isNotEmpty()) {
+                            item(key = "header_recent") {
+                                SectionHeader(title = "最近")
+                            }
+                            renderSessionRows(recentSessions, keyPrefix = "recent_")
+                        }
+
                         leadingDateGroups.forEach { (period, periodSessions) ->
                             item(key = "header_${period.name}") {
-                                SectionHeader(title = stringResource(R.string.sessionlist_section_pinned))
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { pinnedCollapsed = !pinnedCollapsed }
+                                        .padding(end = 16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    SectionHeader(title = stringResource(R.string.sessionlist_section_pinned))
+                                    Icon(
+                                        imageVector = if (pinnedCollapsed) AppIcons.KeyboardArrowDown else AppIcons.KeyboardArrowUp,
+                                        contentDescription = if (pinnedCollapsed) "展开置顶" else "收起置顶",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
                             }
-                            renderSessionRows(periodSessions)
+                            if (!pinnedCollapsed) {
+                                renderSessionRows(periodSessions)
+                            }
                         }
 
                         if (folderBlocks.isNotEmpty()) {
@@ -2317,6 +2357,7 @@ private fun SessionItemContent(
      */
     isFiled: Boolean,
     isRegenerating: Boolean = false,
+    onScheduleRequest: () -> Unit = {},
     searchQuery: String = "",
     searchSnippet: String? = null,
     /**
@@ -2522,6 +2563,16 @@ private fun SessionItemContent(
                     },
                     leadingIcon = {
                         Icon(AppIcons.RotateCcw, contentDescription = null, modifier = Modifier.size(20.dp))
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.scheduled_tasks_title)) },
+                    onClick = {
+                        showContextMenu = false
+                        onScheduleRequest()
+                    },
+                    leadingIcon = {
+                        Icon(AppIcons.Schedule, contentDescription = null, modifier = Modifier.size(20.dp))
                     },
                 )
                 // Duplicate
@@ -3992,6 +4043,7 @@ internal fun SessionEditSheet(
     // button a no-op when a caller doesn't wire them up.
     liveSession: ChatSessionEntity = session,
     isRegenerating: Boolean = false,
+    onScheduleRequest: () -> Unit = {},
     onRegenerate: () -> Unit = {},
 ) {
     var title by remember { mutableStateOf(session.title ?: "") }

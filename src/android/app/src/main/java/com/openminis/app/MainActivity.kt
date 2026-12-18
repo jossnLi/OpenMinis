@@ -625,6 +625,7 @@ class MainActivity : ComponentActivity() {
                 com.openminis.app.ui.fileguard.FileGuardPromptHost()
                 com.openminis.app.ui.fileguard.TrashConfirmHost()
                 com.openminis.app.ui.fileguard.TrashCopyBannerHost()
+                com.openminis.app.ui.chat.CrossChatPendingAskBannerHost(navController)
             }
         }
     }

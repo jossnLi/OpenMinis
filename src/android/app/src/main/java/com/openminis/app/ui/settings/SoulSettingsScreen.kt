@@ -73,6 +73,8 @@ import com.openminis.app.agent.SoulFile
 import com.openminis.app.agent.SoulMDParser
 import com.openminis.app.agent.SoulMetadata
 import com.openminis.app.agent.SoulStore
+import com.openminis.app.agent.SoulUserProfile
+import com.openminis.app.agent.SoulUserProfileStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -117,6 +119,32 @@ fun SoulSettingsScreen(onBack: () -> Unit) {
     var showIconMenu by remember { mutableStateOf(false) }
     var showEmojiSheet by remember { mutableStateOf(false) }
     var iconError by remember { mutableStateOf<String?>(null) }
+
+    var userDisplayName by remember { mutableStateOf("") }
+    var userCallMe by remember { mutableStateOf("") }
+    var userAvatarPath by remember { mutableStateOf("") }
+    var baselineUserProfile by remember { mutableStateOf(SoulUserProfile()) }
+    var pendingCropBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+
+    val userAvatarPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val bmp = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        BitmapFactory.decodeStream(stream)
+                    }
+                }.getOrNull()
+            }
+            if (bmp != null) {
+                pendingCropBitmap = bmp
+            } else {
+                iconError = iconUnreadableMsg
+            }
+        }
+    }
 
     // [T-android-soul-save-in-appbar] What was loaded from disk, kept so
     // "has the user changed anything" is a comparison rather than a flag.
@@ -192,6 +220,11 @@ fun SoulSettingsScreen(onBack: () -> Unit) {
             ),
             body = parsed.body,
         )
+        val loadedProfile = withContext(Dispatchers.IO) { SoulUserProfileStore.load(context) }
+        userDisplayName = loadedProfile.displayName
+        userCallMe = loadedProfile.callMe
+        userAvatarPath = loadedProfile.avatarPath
+        baselineUserProfile = loadedProfile
         loaded = true
     }
 
@@ -209,13 +242,21 @@ fun SoulSettingsScreen(onBack: () -> Unit) {
         ),
         body = body,
     )
-    val isDirty = loaded && baseline != null && currentFile != baseline
+    val currentUserProfile = SoulUserProfile(
+        displayName = userDisplayName.trim(),
+        callMe = userCallMe.trim(),
+        avatarPath = userAvatarPath,
+    )
+    val isDirty = loaded && baseline != null && (currentFile != baseline || currentUserProfile != baselineUserProfile)
     var showDiscardDialog by remember { mutableStateOf(false) }
 
     val save: () -> Unit = {
         scope.launch {
             try {
-                withContext(Dispatchers.IO) { SoulStore.save(context, currentFile) }
+                withContext(Dispatchers.IO) {
+                    SoulStore.save(context, currentFile)
+                    SoulUserProfileStore.save(context, currentUserProfile)
+                }
                 onBack()
             } catch (t: Throwable) {
                 saveError = t.message ?: "save failed"
@@ -331,6 +372,93 @@ fun SoulSettingsScreen(onBack: () -> Unit) {
                     }
                 }
             }
+        }
+
+        SettingsSection(
+            header = "你的个人资料",
+            footer = "设置你的显示名称、希望助手如何称呼你，以及圆形裁剪头像。",
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val userBmp = remember(userAvatarPath) {
+                    if (userAvatarPath.isNotBlank()) {
+                        runCatching { BitmapFactory.decodeFile(userAvatarPath) }.getOrNull()
+                    } else null
+                }
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                        .clickable {
+                            userAvatarPicker.safeLaunchPicker(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                context,
+                                "SoulUserAvatar",
+                            )
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (userBmp != null) {
+                        Image(
+                            bitmap = userBmp.asImageBitmap(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(48.dp).clip(CircleShape),
+                        )
+                    } else {
+                        Icon(
+                            imageVector = AppIcons.Person,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "个人头像",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = if (userAvatarPath.isNotBlank()) "点击重新选择并圆形裁剪" else "点击从相册选择头像",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (userAvatarPath.isNotBlank()) {
+                    MinisTextButton(onClick = {
+                        SoulUserProfileStore.clearAvatar(context)
+                        userAvatarPath = ""
+                    }) {
+                        Text("清除", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+            SettingsHairline()
+            SectionTextField(
+                rowLabel = "显示名称",
+                value = userDisplayName,
+                onValueChange = { userDisplayName = it },
+                singleLine = true,
+                placeholder = "例如：阿明",
+            )
+            SettingsHairline()
+            SectionTextField(
+                rowLabel = "助手称呼你",
+                value = userCallMe,
+                onValueChange = { userCallMe = it },
+                singleLine = true,
+                placeholder = "例如：主人 / 老板 / 你的名字",
+            )
         }
 
         SettingsSection(
@@ -496,6 +624,31 @@ fun SoulSettingsScreen(onBack: () -> Unit) {
             },
             dismissText = stringResource(R.string.soul_cancel),
             isDestructive = true,
+        )
+    }
+
+    pendingCropBitmap?.let { cropSrc ->
+        UserProfileAvatarCropDialog(
+            bitmap = cropSrc,
+            onDismiss = {
+                pendingCropBitmap = null
+            },
+            onConfirm = { zoom, offsetXFraction, offsetYFraction ->
+                val src = cropSrc
+                pendingCropBitmap = null
+                scope.launch {
+                    val savedPath = withContext(Dispatchers.IO) {
+                        SoulUserProfileStore.saveCroppedAvatar(
+                            context = context,
+                            source = src,
+                            zoom = zoom,
+                            offsetXFraction = offsetXFraction,
+                            offsetYFraction = offsetYFraction,
+                        )
+                    }
+                    userAvatarPath = savedPath
+                }
+            },
         )
     }
 
@@ -854,4 +1007,80 @@ private fun LangPicker(lang: String, onLangChange: (String) -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun UserProfileAvatarCropDialog(
+    bitmap: android.graphics.Bitmap,
+    onDismiss: () -> Unit,
+    onConfirm: (zoom: Float, offsetXFraction: Float, offsetYFraction: Float) -> Unit,
+) {
+    var zoom by remember { mutableStateOf(1f) }
+    var offsetX by remember { mutableStateOf(0f) }
+    var offsetY by remember { mutableStateOf(0f) }
+
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("裁剪个人头像") },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(200.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .border(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        bitmap = bitmap.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(200.dp)
+                            .graphicsLayer {
+                                scaleX = zoom
+                                scaleY = zoom
+                                translationX = offsetX * 80f * (zoom - 1f).coerceAtLeast(0.2f)
+                                translationY = offsetY * 80f * (zoom - 1f).coerceAtLeast(0.2f)
+                            },
+                    )
+                }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text("缩放", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    androidx.compose.material3.Slider(
+                        value = zoom,
+                        onValueChange = { zoom = it },
+                        valueRange = 1f..3f,
+                    )
+                    Text("左右位置", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    androidx.compose.material3.Slider(
+                        value = offsetX,
+                        onValueChange = { offsetX = it },
+                        valueRange = -1f..1f,
+                    )
+                    Text("上下位置", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    androidx.compose.material3.Slider(
+                        value = offsetY,
+                        onValueChange = { offsetY = it },
+                        valueRange = -1f..1f,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            MinisTextButton(onClick = { onConfirm(zoom, offsetX, offsetY) }) {
+                Text("确认")
+            }
+        },
+        dismissButton = {
+            MinisTextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+    )
 }
