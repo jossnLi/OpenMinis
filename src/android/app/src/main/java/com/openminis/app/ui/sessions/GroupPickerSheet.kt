@@ -1,15 +1,18 @@
 package com.openminis.app.ui.sessions
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,7 +20,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -26,7 +28,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -36,6 +41,8 @@ import androidx.compose.ui.unit.sp
 import com.openminis.app.R
 import com.openminis.app.data.db.FolderEntity
 import com.openminis.app.ui.theme.AppIcons
+import com.openminis.app.ui.theme.ChatColors
+import com.openminis.app.ui.theme.MinisModalBottomSheet
 
 /**
  * [T-android-session-grouping] What the user chose in the group picker.
@@ -68,9 +75,8 @@ internal fun groupPickerOrder(folders: List<FolderEntity>, lastActivity: Map<Str
     }
 
 /**
- * v4 "Move to Group" bottom sheet: top bar with Cancel, centered title,
- * single-session title hint, one grouped container of choices, a separate
- * "＋ New group…" row, and the bottom hint. Choosing a row files immediately.
+ * Move-to-group / create-group sheet, restyled to share SessionEditSheet's
+ * sheet chrome, paper fields, header and primary ink button.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -114,40 +120,38 @@ fun GroupPickerSheet(
         else -> stringResource(R.string.group_picker_title_move)
     }
 
-    ModalBottomSheet(
+    MinisModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.background,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        tonalElevation = 0.dp,
-        dragHandle = { GroupSheetDragHandle() },
+        fallbackContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         if (!createMode) {
+            val showSessionTitle = sessionCount == 1 && !sessionTitle.isNullOrBlank()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 16.dp),
+                    .navigationBarsPadding()
+                    .padding(bottom = 14.dp),
             ) {
-                GroupSheetTopBar(
+                GroupEditSheetHeader(
                     title = title,
-                    leftText = stringResource(R.string.common_cancel),
-                    onLeft = onDismiss,
+                    onClose = onDismiss,
+                    bottomPadding = if (showSessionTitle) 4.dp else 16.dp,
                 )
-                if (sessionCount == 1 && !sessionTitle.isNullOrBlank()) {
+                if (showSessionTitle) {
                     Text(
-                        text = sessionTitle,
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
+                        text = sessionTitle.orEmpty(),
+                        fontSize = 13.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 32.dp, end = 32.dp, bottom = 12.dp),
+                            .padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
                     )
                 }
 
-                GroupSheetContainer(Modifier.padding(horizontal = 16.dp)) {
+                GroupSheetContainer(Modifier.padding(horizontal = 20.dp)) {
                     LazyColumn(Modifier.heightIn(max = 360.dp)) {
                         item(key = "no_group") {
                             GroupSelectRow(
@@ -160,7 +164,7 @@ fun GroupPickerSheet(
                             )
                         }
                         items(folders, key = { it.id }) { folder ->
-                            GroupSheetDivider()
+                            GroupSheetDivider(startInset = 16.dp)
                             val count = memberCounts[folder.id] ?: 0
                             GroupSelectRow(
                                 title = folder.name,
@@ -172,10 +176,11 @@ fun GroupPickerSheet(
                 }
 
                 Spacer(Modifier.height(10.dp))
-                GroupSheetContainer(Modifier.padding(horizontal = 16.dp)) {
+                GroupSheetContainer(Modifier.padding(horizontal = 20.dp)) {
                     GroupCenteredActionRow(
                         text = "＋ " + stringResource(R.string.group_new_row),
                         color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Medium,
                         onClick = { createMode = true },
                     )
                 }
@@ -183,142 +188,166 @@ fun GroupPickerSheet(
                 Text(
                     text = stringResource(R.string.group_move_hint),
                     fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
                 )
             }
         } else {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 16.dp),
+                    .navigationBarsPadding()
+                    .padding(bottom = 14.dp),
             ) {
-                GroupSheetTopBar(
+                GroupEditSheetHeader(
                     title = stringResource(R.string.sessionlist_new_group),
-                    leftText = stringResource(R.string.common_cancel),
-                    onLeft = onDismiss,
+                    onClose = onDismiss,
+                    bottomPadding = 4.dp,
                 )
                 Text(
                     text = stringResource(R.string.group_create_subtitle),
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 24.dp, end = 24.dp, bottom = 14.dp),
-                )
-                GroupInputField(
-                    value = newName,
-                    onValueChange = { newName = it },
-                    placeholder = stringResource(R.string.group_new_name_hint),
-                    autoFocus = true,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    fontSize = 13.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
                 )
 
-                if (duplicate != null) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onChoose(GroupChoice.Existing(duplicate.id)) }
-                            .padding(horizontal = 20.dp, vertical = 10.dp),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            AppIcons.Warning,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.size(12.dp))
-                        Column {
-                            Text(
-                                stringResource(R.string.group_duplicate_exists, duplicate.name),
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                            Text(
-                                stringResource(R.string.group_duplicate_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-
-                (suggestion as? SessionListViewModel.GroupSuggestion.Merge)?.let { merge ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onChoose(GroupChoice.Existing(merge.folderId)) }
-                            .padding(horizontal = 20.dp, vertical = 10.dp),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            AppIcons.AutoAwesome,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.size(12.dp))
-                        Text(
-                            stringResource(R.string.group_suggest_merge, merge.folderName),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
-
-                if (onSuggest != null) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(enabled = !suggesting) { onSuggest() }
-                            .padding(horizontal = 20.dp, vertical = 10.dp),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    ) {
-                        if (suggesting) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            Icon(
-                                AppIcons.AutoAwesome,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                        Spacer(Modifier.size(8.dp))
-                        Text(
-                            stringResource(
-                                if (suggestFailed) R.string.group_suggest_failed
-                                else R.string.group_suggest,
-                            ),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(10.dp))
-                GroupSheetContainer(Modifier.padding(horizontal = 16.dp)) {
-                    GroupCenteredActionRow(
-                        text = stringResource(R.string.group_create),
-                        color = if (canCreate) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
-                        fontWeight = FontWeight.SemiBold,
-                        onClick = {
-                            if (canCreate) {
-                                onChoose(
-                                    GroupChoice.Create(
-                                        name = trimmedName,
-                                        description = newDesc.trim().ifBlank { null },
-                                    ),
+                Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    GroupInputField(
+                        value = newName,
+                        onValueChange = { newName = it },
+                        placeholder = stringResource(R.string.group_new_name_hint),
+                        autoFocus = true,
+                        trailing = if (onSuggest != null) {
+                            {
+                                Box(
+                                    Modifier
+                                        .width(0.5.dp)
+                                        .height(20.dp)
+                                        .background(
+                                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                                        ),
                                 )
+                                Spacer(Modifier.width(10.dp))
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable(enabled = !suggesting) { onSuggest?.invoke() }
+                                        .padding(horizontal = 4.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (suggesting) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(12.dp),
+                                            strokeWidth = 1.5.dp,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                    }
+                                    Text(
+                                        text = stringResource(
+                                            when {
+                                                suggesting -> R.string.group_suggesting
+                                                suggestFailed -> R.string.group_suggest_retry
+                                                else -> R.string.group_suggest
+                                            },
+                                        ),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = when {
+                                            suggesting -> MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                                            suggestFailed -> MaterialTheme.colorScheme.tertiary
+                                            else -> MaterialTheme.colorScheme.primary
+                                        },
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
                             }
-                        },
+                        } else null,
                     )
+
+                    if (duplicate != null) {
+                        Spacer(Modifier.height(10.dp))
+                        GroupSheetContainer {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onChoose(GroupChoice.Existing(duplicate.id)) }
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    AppIcons.Warning,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        stringResource(R.string.group_duplicate_exists, duplicate.name),
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        stringResource(R.string.group_duplicate_hint),
+                                        fontSize = 12.5.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    (suggestion as? SessionListViewModel.GroupSuggestion.Merge)?.let { merge ->
+                        Spacer(Modifier.height(10.dp))
+                        GroupSheetContainer {
+                            GroupCenteredActionRow(
+                                text = stringResource(R.string.group_suggest_merge, merge.folderName),
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Medium,
+                                onClick = { onChoose(GroupChoice.Existing(merge.folderId)) },
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(20.dp))
+                    val inkFill = if (ChatColors.isDark) Color(0xFFF5F1E7) else Color(0xFF15140F)
+                    val inkText = if (ChatColors.isDark) Color(0xFF15140F) else Color(0xFFF7F5F0)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(
+                                if (canCreate) inkFill
+                                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                            )
+                            .clickable(enabled = canCreate) {
+                                if (canCreate) {
+                                    onChoose(
+                                        GroupChoice.Create(
+                                            name = trimmedName,
+                                            description = newDesc.trim().ifBlank { null },
+                                        ),
+                                    )
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.group_create),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (canCreate) inkText
+                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+                        )
+                    }
                 }
             }
         }

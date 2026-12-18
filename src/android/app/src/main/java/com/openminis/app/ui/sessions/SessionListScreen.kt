@@ -13,6 +13,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -3174,11 +3175,10 @@ private fun SessionRow(
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = GroupLineIcons.Chat,
+            Image(
+                imageVector = sessionCategoryDuotoneVector(session.category),
                 contentDescription = null,
-                tint = muted.copy(alpha = 0.78f),
-                modifier = Modifier.size(if (inFolder) 19.dp else 21.dp),
+                modifier = Modifier.size(if (inFolder) 22.dp else 26.dp),
             )
             if (isActive) {
                 SpinningRing(

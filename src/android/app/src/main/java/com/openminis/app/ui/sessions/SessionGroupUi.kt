@@ -1,5 +1,6 @@
 package com.openminis.app.ui.sessions
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,7 +25,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -58,6 +59,7 @@ import com.openminis.app.R
 import com.openminis.app.data.model.ModelGroup
 import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.ui.theme.ChatColors
+import com.openminis.app.ui.theme.MinisModalBottomSheet
 
 // ── Approved session-list colour tokens (light / dark) ──────────────────────
 
@@ -114,6 +116,47 @@ internal object GroupLineIcons {
 }
 
 // ── Reusable sheet / dialog chrome ──────────────────────────────────────────
+
+/** Sheet header matching SessionEditSheet: title left, 28dp close circle right. */
+@Composable
+internal fun GroupEditSheetHeader(
+    title: String,
+    onClose: () -> Unit,
+    bottomPadding: Dp = 16.dp,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 16.dp, top = 0.dp, bottom = bottomPadding),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.2).sp,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(12.dp))
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .clickable(onClick = onClose),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                AppIcons.Close,
+                contentDescription = stringResource(R.string.common_close),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(14.dp),
+            )
+        }
+    }
+}
 
 @Composable
 internal fun GroupSheetDragHandle() {
@@ -188,12 +231,12 @@ internal fun GroupSheetContainer(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(13.dp)
-    val hairline = groupHairline()
+    val hairline = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(groupContainerFill())
+            .background(MaterialTheme.colorScheme.surface)
             .border(0.5.dp, hairline, shape),
         content = content,
     )
@@ -244,39 +287,59 @@ internal fun GroupSelectRow(
     height: Dp = if (subtitle != null) 56.dp else 52.dp,
     onClick: () -> Unit,
 ) {
+    val rowShape = RoundedCornerShape(10.dp)
+    val rowFill by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.09f)
+        else Color.Transparent,
+        label = "groupSelectRowFill",
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = 6.dp, vertical = 3.dp)
             .height(height)
+            .clip(rowShape)
+            .background(rowFill)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                fontSize = 16.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 15.5.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (selected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
             )
             if (subtitle != null) {
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = subtitle,
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.5.sp,
+                    color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                 )
             }
         }
+        Spacer(Modifier.width(10.dp))
         when {
-            selected -> Icon(
-                imageVector = AppIcons.Check,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp),
-            )
+            selected -> Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = AppIcons.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
             showArrow -> Icon(
                 imageVector = AppIcons.KeyboardArrowRight,
                 contentDescription = null,
@@ -295,10 +358,11 @@ internal fun GroupInputField(
     modifier: Modifier = Modifier,
     singleLine: Boolean = true,
     autoFocus: Boolean = false,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(13.dp)
     val focusRequester = remember { FocusRequester() }
-    val fieldFill = if (ChatColors.isDark) Color(0xFF221F17) else Color(0xFFF1EDE4)
+    val hairline = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)
     if (autoFocus) {
         LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
     }
@@ -308,30 +372,42 @@ internal fun GroupInputField(
         singleLine = singleLine,
         textStyle = TextStyle(
             color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 16.sp,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
         ),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         modifier = modifier
             .fillMaxWidth()
-            .height(if (singleLine) 40.dp else 72.dp)
+            .height(if (singleLine) 56.dp else 84.dp)
             .focusRequester(focusRequester),
         decorationBox = { inner ->
-            Box(
+            Row(
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(shape)
-                    .background(fieldFill)
-                    .padding(horizontal = 12.dp, vertical = if (singleLine) 0.dp else 10.dp),
-                contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(0.5.dp, hairline, shape)
+                    .padding(horizontal = 14.dp, vertical = if (singleLine) 0.dp else 10.dp),
+                verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
             ) {
-                if (value.isEmpty()) {
-                    Text(
-                        text = placeholder,
-                        fontSize = 16.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                    )
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,
+                ) {
+                    if (value.isEmpty()) {
+                        Text(
+                            text = placeholder,
+                            fontSize = 15.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.68f),
+                            maxLines = 1,
+                        )
+                    }
+                    Box(Modifier.fillMaxWidth()) { inner() }
                 }
-                inner()
+                if (trailing != null) {
+                    Spacer(Modifier.width(8.dp))
+                    trailing()
+                }
             }
         },
     )
@@ -545,37 +621,28 @@ internal fun FolderActionSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val danger = groupDanger()
-    ModalBottomSheet(
+    MinisModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.background,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        tonalElevation = 0.dp,
-        dragHandle = { GroupSheetDragHandle() },
+        fallbackContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 16.dp),
+                .navigationBarsPadding()
+                .padding(bottom = 14.dp),
         ) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = block.folder.name,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
+            GroupEditSheetHeader(
+                title = block.folder.name,
+                onClose = onDismiss,
+                bottomPadding = 4.dp,
             )
-            Spacer(Modifier.height(4.dp))
             Text(
                 text = stringResource(R.string.group_n_chats, block.totalCount),
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
+                fontSize = 13.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
             )
-            Spacer(Modifier.height(16.dp))
             GroupSheetContainer(Modifier.padding(horizontal = 16.dp)) {
                 GroupCenteredActionRow(
                     text = stringResource(R.string.group_new_chat_here),
@@ -635,34 +702,29 @@ internal fun NewChatModelGroupSheet(
     onSelect: (String?) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
+    MinisModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.background,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        tonalElevation = 0.dp,
-        dragHandle = { GroupSheetDragHandle() },
+        fallbackContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 16.dp),
+                .navigationBarsPadding()
+                .padding(bottom = 14.dp),
         ) {
-            GroupSheetTopBar(
+            GroupEditSheetHeader(
                 title = stringResource(R.string.group_select_model_title),
-                leftText = stringResource(R.string.common_cancel),
-                onLeft = onDismiss,
+                onClose = onDismiss,
+                bottomPadding = 4.dp,
             )
             Text(
                 text = stringResource(R.string.group_select_model_subtitle),
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
+                fontSize = 13.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
             )
-            GroupSheetContainer(Modifier.padding(horizontal = 16.dp)) {
+            GroupSheetContainer(Modifier.padding(horizontal = 20.dp)) {
                 GroupSelectRow(
                     title = stringResource(R.string.group_model_default),
                     subtitle = stringResource(R.string.group_model_default_subtitle),

@@ -589,6 +589,8 @@
     <string name="group_duplicate_hint">Rename to something else, or tap to use it</string>
     <string name="group_suggest">AI Suggest</string>
     <string name="group_suggest_failed">AI Suggest (failed — try again)</string>
+    <string name="group_suggesting">Suggesting…</string>
+    <string name="group_suggest_retry">AI Suggest · Retry</string>
     <string name="group_suggest_merge">Move into “%1$s”?</string>
     <string name="group_pinned_short">Pinned</string>
     <string name="group_new_short">New</string>

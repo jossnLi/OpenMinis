@@ -526,6 +526,8 @@
     <string name="group_duplicate_hint">请换一个名称，或点此使用已存在的分组</string>
     <string name="group_suggest">AI 建议</string>
     <string name="group_suggest_failed">AI 建议（失败，请重试）</string>
+    <string name="group_suggesting">建议中…</string>
+    <string name="group_suggest_retry">AI 建议 · 重试</string>
     <string name="group_suggest_merge">移入“%1$s”？</string>
     <string name="group_pinned_short">置顶</string>
     <string name="group_new_short">新建</string>
