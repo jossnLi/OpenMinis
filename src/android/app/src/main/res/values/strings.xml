@@ -3323,4 +3323,36 @@
     <string name="empty_chat_hint_per_chat">Each chat gets its own **workspace**, **attachments**, **offloads**, and **browser** folders — wiped when the session ends.</string>
     <string name="empty_chat_hint_shared">All chats share **shared**, **skills**, **memory**, and **mounts** — persistent across sessions.</string>
     <string name="chat_link_session_missing">This chat no longer exists</string>
+
+    <!-- Provider detail redesign: model long-press management, hidden models sheet, export sheet, sync states -->
+    <string name="provider_detail_sync_models">Sync models from provider</string>
+    <string name="provider_action_sync">Sync</string>
+    <string name="provider_action_add">Add</string>
+    <string name="provider_sync_in_progress_title">Syncing models from provider…</string>
+    <string name="provider_sync_in_progress_hint">Fetching the latest model list, please wait</string>
+    <string name="provider_sync_result_ok">Sync complete · %1$d new models</string>
+    <string name="provider_sync_result_up_to_date">Sync complete · Up to date</string>
+    <string name="provider_sync_failed">Sync failed · %1$s</string>
+    <string name="provider_sync_retry">Retry</string>
+    <string name="provider_export_sheet_title">Export provider</string>
+    <string name="provider_export_sheet_subtitle">%1$s · %2$d models</string>
+    <string name="provider_export_info">Includes API address, model list and custom settings. Does not include API Key.</string>
+    <string name="provider_export_json_title">Export as JSON file</string>
+    <string name="provider_export_json_subtitle">Save locally or share with others</string>
+    <string name="provider_export_copy_title">Copy config to clipboard</string>
+    <string name="provider_export_copy_subtitle">Great for moving to another device</string>
+    <string name="provider_export_copied">Config copied to clipboard</string>
+    <string name="provider_model_hide_subtitle">Hide from model picker</string>
+    <string name="provider_model_show_subtitle">Show in model picker</string>
+    <string name="provider_model_delete_subtitle">Remove this model from the provider</string>
+    <string name="provider_delete_model_title_named">Delete %1$s?</string>
+    <string name="provider_delete_api_model_body">This model will be removed from this provider. You can sync models again later to restore it.</string>
+    <string name="provider_model_hidden_feedback">Hidden %1$s</string>
+    <string name="provider_model_hidden_undo">Undo</string>
+    <string name="provider_detail_hidden_models_row">Hidden models</string>
+    <string name="provider_detail_hidden_models_count">%1$d</string>
+    <string name="provider_hidden_models_sheet_title">Hidden models</string>
+    <string name="provider_hidden_models_sheet_subtitle">These models won\'t appear in the model picker. You can restore them anytime.</string>
+    <string name="provider_hidden_models_show">Show</string>
+    <string name="provider_hidden_models_done">Done</string>
 </resources>

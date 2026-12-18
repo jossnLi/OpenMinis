@@ -35,6 +35,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -58,8 +59,13 @@ import com.openminis.app.data.model.ProviderType
 import com.openminis.app.data.repository.ProviderRepository
 import com.openminis.app.logging.AppLogger
 import com.openminis.app.ui.components.MinisAlertDialog
+import com.openminis.app.ui.theme.MinisModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.openminis.app.ui.util.bringIntoViewOnFocus
 import com.openminis.app.R
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.openminis.app.ui.components.contextWindowLabel
 import com.openminis.app.ui.components.MinisOutlinedButton
@@ -93,11 +99,20 @@ fun ProviderDetailScreen(
     // the CURRENT entry after a hide toggle — holding a stale copy would leave
     // the item labelled "Hide" right after hiding it.
     var menuEntryId by remember { mutableStateOf<String?>(null) }
+    var showExportSheet by remember { mutableStateOf(false) }
+    var hiddenSheetOpen by remember(instanceId) { mutableStateOf(false) }
+    var hideFeedback by remember(instanceId) { mutableStateOf<Pair<String, String>?>(null) }
     var deleted by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     if (instance == null && !deleted) { onBack(); return }
     if (instance == null) return
+
+    LaunchedEffect(hideFeedback?.first) {
+        val hiddenId = hideFeedback?.first ?: return@LaunchedEffect
+        delay(4500)
+        if (hideFeedback?.first == hiddenId) hideFeedback = null
+    }
 
     var label by remember { mutableStateOf(instance.label) }
     val labelChanged = label != instance.label
@@ -159,7 +174,6 @@ fun ProviderDetailScreen(
     // models in use. They now live in a collapsible group at the bottom, the
     // same split as iOS ProviderInstanceDetailView.
     val (visibleEntries, hiddenEntries) = entries.partition { !it.isHidden }
-    var hiddenExpanded by remember(instanceId) { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
     // [T-codex-dynamic-discovery GH#319] Set when the Codex discovery endpoint
     // rejects the stored credential. Shown as a dialog rather than silently
@@ -205,11 +219,14 @@ fun ProviderDetailScreen(
         // the double-line title duplicated the hero's job and put a left-aligned
         // block on a header that every other page centres.
         actions = {
-            IconButton(onClick = {
-                AppLogger.info(TAG, "Export instance ${instance.id} (${instance.label})")
-                exportProviderInstance(exportContext, providerRepository, instance)
-            }) {
-                Icon(AppIcons.IosShare, contentDescription = stringResource(R.string.provider_detail_export))
+            MinisSmallTextButton(onClick = { showExportSheet = true }) {
+                Text(
+                    text = stringResource(R.string.provider_detail_export),
+                    color = MaterialTheme.colorScheme.primary,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                )
             }
         },
     ) {
@@ -833,64 +850,6 @@ fun ProviderDetailScreen(
                         },
                     )
 
-                    // [T-android-model-row-hide-action] Row context menu. Anchored
-                    // inside the row's Box so it opens over the entry the user
-                    // pressed. [T-android-hidden-models-group] Delete is offered
-                    // for every entry, custom or API-listed, as on iOS.
-                    DropdownMenu(
-                        expanded = menuEntryId == entry.id,
-                        onDismissRequest = { menuEntryId = null },
-                    ) {
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    stringResource(
-                                        if (entry.isHidden) R.string.provider_detail_show_model
-                                        else R.string.provider_detail_hide_model,
-                                    ),
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    if (entry.isHidden) AppIcons.Visibility
-                                    else AppIcons.VisibilityOff,
-                                    contentDescription = null,
-                                )
-                            },
-                            onClick = {
-                                menuEntryId = null
-                                // Write straight through — no Save step. This is
-                                // the whole point of the affordance, and it
-                                // mirrors iOS, whose eye button calls
-                                // store.updateEntry immediately.
-                                providerRepository.updateEntry(entry.copy(isHidden = !entry.isHidden))
-                                AppLogger.info(
-                                    TAG,
-                                    "Model entry ${entry.id} (${entry.model.displayName}) " +
-                                        "isHidden ${entry.isHidden} -> ${!entry.isHidden}",
-                                )
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    stringResource(R.string.common_delete),
-                                    color = MaterialTheme.colorScheme.error,
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    AppIcons.Delete,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error,
-                                )
-                            },
-                            onClick = {
-                                menuEntryId = null
-                                entryToDelete = entry
-                            },
-                        )
-                    }
                 }
             }
 
@@ -898,28 +857,47 @@ fun ProviderDetailScreen(
                 key(entry.id) { modelRow(entry, idx != visibleEntries.lastIndex || hiddenEntries.isNotEmpty()) }
             }
 
-            // [T-android-hidden-models-group] Collapsed by default; Show Model
-            // in a row's menu moves it back up to the main list at once.
+            if (hideFeedback != null) {
+                val (feedbackId, feedbackName) = hideFeedback!!
+                SettingsRow(
+                    title = stringResource(R.string.provider_model_hidden_feedback, feedbackName),
+                    showChevron = false,
+                    showDivider = hiddenEntries.isNotEmpty(),
+                    trailing = {
+                        MinisSmallTextButton(onClick = {
+                            entries.firstOrNull { it.id == feedbackId }?.let { restored ->
+                                providerRepository.updateEntry(restored.copy(isHidden = false))
+                            }
+                            hideFeedback = null
+                        }) {
+                            Text(
+                                text = stringResource(R.string.provider_model_hidden_undo),
+                                color = MaterialTheme.colorScheme.primary,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    },
+                )
+            }
+
+            // [T-android-hidden-models-group] Hidden entries stay out of the
+            // main list and are managed from a dedicated bottom sheet.
             if (hiddenEntries.isNotEmpty()) {
                 SettingsRow(
-                    title = stringResource(R.string.provider_detail_hidden_models_group, hiddenEntries.size),
-                    onClick = { hiddenExpanded = !hiddenExpanded },
-                    showChevron = false,
-                    showDivider = hiddenExpanded,
+                    title = stringResource(R.string.provider_detail_hidden_models_row),
+                    onClick = { hiddenSheetOpen = true },
+                    showChevron = true,
+                    showDivider = false,
                     trailing = {
-                        Icon(
-                            if (hiddenExpanded) AppIcons.ExpandMore
-                            else AppIcons.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Text(
+                            text = stringResource(R.string.provider_detail_hidden_models_count, hiddenEntries.size),
+                            fontSize = 12.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                            modifier = Modifier.padding(end = 2.dp),
                         )
                     },
                 )
-                if (hiddenExpanded) {
-                    hiddenEntries.forEachIndexed { idx, entry ->
-                        key(entry.id) { modelRow(entry, idx != hiddenEntries.lastIndex) }
-                    }
-                }
             }
         }
 
@@ -947,40 +925,138 @@ fun ProviderDetailScreen(
                 else -> stringResource(R.string.provider_refresh_result_fallback, error, o.total)
             }
         }
-        SettingsSection(footer = refreshFooter) {
+        SettingsSection {
+            if (refreshOutcome != null) {
+                val o = refreshOutcome!!
+                val error = o.vendorError
+                val success = error == null
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (success) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF5B8C6E)),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = if (success) {
+                                if (o.added > 0) stringResource(R.string.provider_sync_result_ok, o.added)
+                                else stringResource(R.string.provider_sync_result_up_to_date)
+                            } else {
+                                stringResource(R.string.provider_sync_failed, error.orEmpty())
+                            },
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            lineHeight = 18.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        if (!success && refreshFooter != null) {
+                            Text(
+                                text = refreshFooter,
+                                fontSize = 11.5.sp,
+                                lineHeight = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                            )
+                        }
+                    }
+                    if (!success) {
+                        MinisSmallTextButton(onClick = { refreshModels() }) {
+                            Text(
+                                text = stringResource(R.string.provider_sync_retry),
+                                color = MaterialTheme.colorScheme.primary,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    }
+                }
+                SettingsHairline(startInset = 12.dp)
+            }
+            if (isRefreshing) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.provider_sync_in_progress_title),
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(2.dp)
+                            .clip(RoundedCornerShape(1.dp))
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.66f)
+                                .height(2.dp)
+                                .clip(RoundedCornerShape(1.dp))
+                                .background(MaterialTheme.colorScheme.primary),
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.provider_sync_in_progress_hint),
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                    )
+                }
+                SettingsHairline(startInset = 12.dp)
+            } else {
+                SettingsRow(
+                    title = stringResource(R.string.provider_detail_sync_models),
+                    onClick = { refreshModels() },
+                    showChevron = false,
+                    showDivider = true,
+                    trailing = {
+                        Text(
+                            text = stringResource(R.string.provider_action_sync),
+                            color = MaterialTheme.colorScheme.primary,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    },
+                )
+            }
             SettingsRow(
-                title = stringResource(
-                    if (isRefreshing) R.string.provider_refreshing_models
-                    else R.string.provider_detail_fetch_models,
-                ),
-                icon = AppIcons.Refresh,
-                iconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-                onClick = if (isRefreshing) null else ({ refreshModels() }),
+                title = stringResource(R.string.provider_detail_add_custom_model),
+                onClick = if (isRefreshing) null else onAddCustomModel,
                 showChevron = false,
-                showDivider = true,
+                showDivider = false,
                 titleColor = if (isRefreshing) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 },
-                trailing = if (isRefreshing) {
-                    {
-                        androidx.compose.material3.CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    }
-                } else {
-                    null
+                trailing = {
+                    Text(
+                        text = stringResource(R.string.provider_action_add),
+                        color = if (isRefreshing) {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f)
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
                 },
-            )
-            SettingsRow(
-                title = stringResource(R.string.provider_detail_add_custom_model),
-                icon = AppIcons.Add,
-                iconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-                onClick = onAddCustomModel,
-                showChevron = false,
-                showDivider = false,
             )
         }
 
@@ -1051,19 +1127,15 @@ fun ProviderDetailScreen(
     // from any modelGroups it belongs to (see ProviderRepository L304-306),
     // so the StateFlow update propagates the row removal everywhere.
     entryToDelete?.let { e ->
-        MinisAlertDialog(
+        ProviderFlatConfirmDialog(
             onDismissRequest = { entryToDelete = null },
-            title = stringResource(R.string.provider_detail_delete_model),
-            // [T-android-hidden-models-group] An API-listed model is only gone
-            // until the provider lists it again; say so rather than "cannot be
-            // undone". The 7-day absence grace is unchanged and does not apply
-            // here: that is for models the provider stopped listing.
-            text = stringResource(
-                if (e.isCustom) R.string.provider_detail_delete_model_confirm
-                else R.string.provider_detail_delete_api_model_confirm,
-                e.model.displayName,
-            ),
-            confirmText = stringResource(R.string.common_delete),
+            title = stringResource(R.string.provider_delete_model_title_named, e.model.displayName),
+            text = if (e.isCustom) {
+                stringResource(R.string.provider_detail_delete_model_confirm, e.model.displayName)
+            } else {
+                stringResource(R.string.provider_delete_api_model_body)
+            },
+            confirmText = stringResource(R.string.provider_detail_delete_model),
             isDestructive = true,
             onConfirm = {
                 providerRepository.removeEntry(e.id)
@@ -1071,6 +1143,367 @@ fun ProviderDetailScreen(
                 entryToDelete = null
             },
         )
+    }
+
+    // Model long-press action sheet.
+    val actionEntry = menuEntryId?.let { id -> entries.firstOrNull { it.id == id } }
+    if (actionEntry != null) {
+        MinisModalBottomSheet(onDismissRequest = { menuEntryId = null }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 4.dp, bottom = 28.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .padding(horizontal = 4.dp)
+                        .padding(bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = actionEntry.model.displayName,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    val meta = buildString {
+                        append(actionEntry.model.id)
+                        val ctx = actionEntry.model.contextWindowTokens
+                        if (ctx > 0) {
+                            append(" · ")
+                            append(
+                                stringResource(
+                                    R.string.provider_detail_context_length,
+                                    contextWindowLabel(ctx),
+                                ),
+                            )
+                        }
+                        val caps = modelCapabilityLabels(actionEntry)
+                        if (caps.isNotEmpty()) {
+                            append(" · ")
+                            append(caps.joinToString(" · "))
+                        }
+                    }
+                    Text(
+                        text = meta,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                    )
+                }
+                SettingsRow(
+                    title = stringResource(
+                        if (actionEntry.isHidden) R.string.provider_detail_show_model
+                        else R.string.provider_detail_hide_model,
+                    ),
+                    subtitle = stringResource(
+                        if (actionEntry.isHidden) R.string.provider_model_show_subtitle
+                        else R.string.provider_model_hide_subtitle,
+                    ),
+                    icon = if (actionEntry.isHidden) AppIcons.Visibility else AppIcons.VisibilityOff,
+                    onClick = {
+                        val willHide = !actionEntry.isHidden
+                        providerRepository.updateEntry(actionEntry.copy(isHidden = willHide))
+                        if (willHide) {
+                            hideFeedback = actionEntry.id to actionEntry.model.displayName
+                        }
+                        AppLogger.info(
+                            TAG,
+                            "Model entry ${actionEntry.id} (${actionEntry.model.displayName}) " +
+                                "isHidden ${actionEntry.isHidden} -> $willHide",
+                        )
+                        menuEntryId = null
+                    },
+                    showChevron = true,
+                    showDivider = true,
+                )
+                SettingsRow(
+                    title = stringResource(R.string.provider_detail_delete_model),
+                    subtitle = stringResource(R.string.provider_model_delete_subtitle),
+                    icon = AppIcons.Delete,
+                    iconColor = MaterialTheme.colorScheme.error,
+                    titleColor = MaterialTheme.colorScheme.error,
+                    onClick = {
+                        menuEntryId = null
+                        entryToDelete = actionEntry
+                    },
+                    showChevron = true,
+                    showDivider = false,
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    MinisSmallTextButton(onClick = { menuEntryId = null }) {
+                        Text(
+                            text = stringResource(R.string.cancel),
+                            color = MaterialTheme.colorScheme.primary,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // Hidden models management sheet.
+    if (hiddenSheetOpen && hiddenEntries.isNotEmpty()) {
+        MinisModalBottomSheet(onDismissRequest = { hiddenSheetOpen = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 4.dp, bottom = 28.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .padding(horizontal = 4.dp)
+                        .padding(bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.provider_hidden_models_sheet_title),
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.provider_hidden_models_sheet_subtitle),
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                    )
+                }
+                hiddenEntries.forEachIndexed { idx, hidden ->
+                    SettingsRow(
+                        title = hidden.model.displayName,
+                        subtitle = buildString {
+                            append(hidden.model.id)
+                            val ctx = hidden.model.contextWindowTokens
+                            if (ctx > 0) {
+                                append(" · ")
+                                append(
+                                    stringResource(
+                                        R.string.provider_detail_context_length,
+                                        contextWindowLabel(ctx),
+                                    ),
+                                )
+                            }
+                        },
+                        showChevron = false,
+                        showDivider = idx != hiddenEntries.lastIndex,
+                        trailing = {
+                            MinisSmallTextButton(onClick = {
+                                providerRepository.updateEntry(hidden.copy(isHidden = false))
+                                if (hiddenEntries.size == 1) hiddenSheetOpen = false
+                            }) {
+                                Text(
+                                    text = stringResource(R.string.provider_hidden_models_show),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                        },
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    MinisSmallTextButton(onClick = { hiddenSheetOpen = false }) {
+                        Text(
+                            text = stringResource(R.string.provider_hidden_models_done),
+                            color = MaterialTheme.colorScheme.primary,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // Export provider sheet.
+    if (showExportSheet) {
+        val exportSubtitle = stringResource(
+            R.string.provider_export_sheet_subtitle,
+            instance.label,
+            entries.size,
+        )
+        val copiedMessage = stringResource(R.string.provider_export_copied)
+        MinisModalBottomSheet(onDismissRequest = { showExportSheet = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 4.dp, bottom = 28.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .padding(horizontal = 4.dp)
+                        .padding(bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.provider_export_sheet_title),
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = exportSubtitle,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.provider_export_info),
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                    )
+                }
+                SettingsRow(
+                    title = stringResource(R.string.provider_export_json_title),
+                    subtitle = stringResource(R.string.provider_export_json_subtitle),
+                    icon = AppIcons.Download,
+                    onClick = {
+                        showExportSheet = false
+                        AppLogger.info(TAG, "Export instance ${instance.id} (${instance.label})")
+                        exportProviderInstance(exportContext, providerRepository, instance)
+                    },
+                    showChevron = true,
+                    showDivider = true,
+                )
+                SettingsRow(
+                    title = stringResource(R.string.provider_export_copy_title),
+                    subtitle = stringResource(R.string.provider_export_copy_subtitle),
+                    icon = AppIcons.ContentCopy,
+                    onClick = {
+                        val ok = copyProviderConfigToClipboard(exportContext, providerRepository, instance.id)
+                        if (ok) {
+                            android.widget.Toast.makeText(
+                                exportContext,
+                                copiedMessage,
+                                android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                        showExportSheet = false
+                    },
+                    showChevron = true,
+                    showDivider = false,
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    MinisSmallTextButton(onClick = { showExportSheet = false }) {
+                        Text(
+                            text = stringResource(R.string.cancel),
+                            color = MaterialTheme.colorScheme.primary,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProviderFlatConfirmDialog(
+    onDismissRequest: () -> Unit,
+    title: String,
+    text: String,
+    confirmText: String,
+    onConfirm: () -> Unit,
+    isDestructive: Boolean = false,
+    dismissText: String = stringResource(R.string.cancel),
+) {
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = true),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shadowElevation = 0.dp,
+            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = title,
+                    fontSize = 17.sp,
+                    lineHeight = 22.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 22.dp),
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = text,
+                    fontSize = 13.5.sp,
+                    lineHeight = 20.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                    modifier = Modifier.padding(horizontal = 22.dp),
+                )
+                Spacer(Modifier.height(18.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 22.dp)
+                        .height(0.5.dp)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.075f)),
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 46.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(onClick = onDismissRequest),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = dismissText,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 46.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(onClick = onConfirm),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = confirmText,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (isDestructive) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1477,6 +1910,18 @@ private fun exportProviderInstance(
         addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     context.startActivity(chooser)
+}
+
+private fun copyProviderConfigToClipboard(
+    context: android.content.Context,
+    providerRepository: ProviderRepository,
+    instanceId: String,
+): Boolean {
+    val json = providerRepository.exportInstanceJSON(instanceId) ?: return false
+    val manager = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+        ?: return false
+    manager.setPrimaryClip(android.content.ClipData.newPlainText("Minis provider config", json))
+    return true
 }
 
 /**
