@@ -756,6 +756,7 @@ private fun ColumnScope.ApiKeyConfigSection(
     onSaved: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var showApiKeyPlaintext by remember { mutableStateOf(false) }
     var appendV1Suffix by remember {
         mutableStateOf(initialAppendV1 ?: (providerType != ProviderType.gemini))
@@ -1109,13 +1110,6 @@ private fun ColumnScope.OAuthConfigSection(
                     credentialType = ProviderCredential.oauth,
                 )
                 providerRepository.addInstance(instance)
-            if (quotaConfig.isConfigured) {
-                CustomQuotaExtrasStore.save(
-                    context,
-                    instance.id,
-                    CustomQuotaExtras(quotaConfig.method, quotaConfig.headers, quotaConfig.scale),
-                )
-            }
                 // Auto-refresh models (fetches from API or falls back to models.dev).
                 // [T-provider-refresh-outlives-screen] (GH#265) Not on this
                 // screen's scope — onSaved() pops the screen and would cancel it,
@@ -1370,13 +1364,6 @@ private fun ColumnScope.OAuthConfigSection(
                     appendV1Suffix = appendV1Suffix,
                 )
                 providerRepository.addInstance(instance)
-            if (quotaConfig.isConfigured) {
-                CustomQuotaExtrasStore.save(
-                    context,
-                    instance.id,
-                    CustomQuotaExtras(quotaConfig.method, quotaConfig.headers, quotaConfig.scale),
-                )
-            }
                 // Store the manual token as API key — ProviderFactory uses loadApiKey() for all credential types
                 providerRepository.saveApiKey(instance.id, manualToken.trim())
                 // [T-provider-refresh-outlives-screen] (GH#265) Survives onSaved()'s pop.

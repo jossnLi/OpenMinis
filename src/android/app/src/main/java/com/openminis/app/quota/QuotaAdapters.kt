@@ -244,6 +244,7 @@ internal fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive
 internal fun JsonObject.bool(key: String): Boolean? =
     (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
 internal fun JsonObject.dec(key: String): BigDecimal? = QuotaDecimalParser.parse(this[key])
+internal fun JsonObject.long(key: String): Long? = (this[key] as? JsonPrimitive)?.contentOrNull?.toLongOrNull()
 internal fun JsonElement?.asObject(): JsonObject? = this as? JsonObject
 
 // MARK: - Credential-derived account key

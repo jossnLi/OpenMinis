@@ -701,44 +701,6 @@ fun BrowserSheet(
                         }
                     }
                 }
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = if (userTakeover) {
-                        accent.copy(alpha = 0.16f)
-                    } else {
-                        MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
-                    },
-                    border = BorderStroke(
-                        0.75.dp,
-                        if (userTakeover) accent.copy(alpha = 0.5f)
-                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
-                    ),
-                    shadowElevation = 2.dp,
-                    modifier = Modifier
-                        .height(36.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .clickable { tabPool.setUserTakeover(!userTakeover) },
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.TouchApp,
-                            contentDescription = null,
-                            tint = if (userTakeover) accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(15.dp),
-                        )
-                        Text(
-                            text = if (userTakeover) "交还" else "接管",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = if (userTakeover) accent else MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                        )
-                    }
-                }
             }
         }
     }
