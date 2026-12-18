@@ -48,6 +48,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -780,6 +781,8 @@ fun BrowserSheet(
             selectedTabId = selectedTabId,
             isAgentBusy = isAgentBusy,
             accent = accent,
+            userTakeover = userTakeover,
+            onToggleTakeover = { tabPool.setUserTakeover(!userTakeover) },
             onSelectTab = { tabId ->
                 tabPool.selectTab(tabId)
                 showTabSwitcher = false
@@ -888,6 +891,8 @@ private fun BrowserTabSwitcherSheet(
     selectedTabId: Int?,
     isAgentBusy: Boolean,
     accent: Color,
+    userTakeover: Boolean,
+    onToggleTakeover: () -> Unit,
     onSelectTab: (Int) -> Unit,
     onCloseTab: (Int) -> Unit,
     onNewTab: () -> Unit,
@@ -1007,7 +1012,7 @@ private fun BrowserTabSwitcherSheet(
                     modifier = Modifier
                         .height(36.dp)
                         .clip(RoundedCornerShape(999.dp))
-                        .clickable { tabPool.setUserTakeover(!userTakeover) },
+                        .clickable { onToggleTakeover() },
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp),
@@ -1159,7 +1164,7 @@ private fun BrowserTabSwitcherSheet(
                     modifier = Modifier
                         .height(36.dp)
                         .clip(RoundedCornerShape(999.dp))
-                        .clickable { tabPool.setUserTakeover(!userTakeover) },
+                        .clickable { onToggleTakeover() },
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp),

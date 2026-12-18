@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.openminis.app.R
 import com.openminis.app.data.MountedFoldersStore
+import com.openminis.app.data.SafMountHelper
 import com.openminis.app.ui.components.MinisTextButton
 import com.openminis.app.ui.components.SectionTextField
 import com.openminis.app.ui.theme.AppIcons
@@ -63,16 +64,17 @@ fun MountDetailScreen(
         return
     }
 
-    val isReachable = remember(entry.hostPath, entry.sourceDisplayName) {
-        val dir = java.io.File(entry.hostPath)
-        entry.hostPath.isNotBlank() && dir.exists() && dir.isDirectory && dir.canRead()
+    val isReachable = remember(entry.resolvedHostPath, entry.sourceDisplayName) {
+        val path = entry.resolvedHostPath
+        val dir = path?.let { java.io.File(it) }
+        !path.isNullOrBlank() && dir != null && dir.exists() && dir.isDirectory && dir.canRead()
     }
     val reselectLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
     ) { uri: Uri? ->
         if (uri != null) {
             scope.launch {
-                val persisted = store.handlePickerResult(context, uri)
+                val persisted = SafMountHelper.handlePickerResult(context, uri)
                 val updated = if (persisted) store.reauthorize(entry.id, uri) else null
                 Toast.makeText(
                     context,

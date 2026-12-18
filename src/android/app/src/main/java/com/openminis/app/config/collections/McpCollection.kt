@@ -9,6 +9,12 @@ import com.openminis.app.config.ConfigSchema
 import com.openminis.app.config.ConfigValue
 import com.openminis.app.config.fields.ClosureField
 import com.openminis.app.config.fields.ReadOnlyField
+import com.openminis.app.config.readable.ConfigReadable
+import com.openminis.app.config.readable.ConfigValueFormatter
+import com.openminis.app.config.readable.NumberUnit
+import com.openminis.app.config.readable.ReadableArg
+import com.openminis.app.config.readable.ReadableLine
+import com.openminis.app.config.readable.RedactedConfigValue
 import com.openminis.app.data.repository.MCPRepository
 
 /**
@@ -29,6 +35,22 @@ class McpCollection(
     override val risk: ConfigRisk get() = ConfigRisk.SENSITIVE
     override val addPayloadSchema: ConfigSchema get() = ConfigSchema.Json
 
+    override val readableSubjectFormat: String get() = "MCP server “%1\$@” – %2\$@"
+
+    override fun entityLabel(id: String): String? =
+        repo.servers.value.firstOrNull { it.id == id }?.id
+
+    override fun readableForAdd(payload: RedactedConfigValue): List<ReadableLine> {
+        val d = (payload.value as? ConfigValue.Obj)?.value ?: return emptyList()
+        val id = (d["id"] as? ConfigValue.Str)?.value?.takeIf(String::isNotBlank) ?: "?"
+        return listOf(ReadableLine("Add MCP server “%@”", listOf(ReadableArg.Text(id))))
+    }
+
+    override fun readableForRemove(id: String): List<ReadableLine> {
+        if (repo.servers.value.none { it.id == id }) return emptyList()
+        return listOf(ReadableLine("Delete MCP server “%@”", listOf(ReadableArg.Text(id))))
+    }
+
     override fun childIds(): List<String> {
         repo.reloadFromDisk()
         return repo.servers.value.map { it.id }
@@ -42,8 +64,8 @@ class McpCollection(
                 path = "mcp.$forId.transport",
                 displayName = "Transport",
                 description = "Transport mode (http or stdio).",
-                schema = ConfigSchema.StringType,
-                read = {
+                valueSchema = ConfigSchema.Str(),
+                reader = {
                     val mode = if (!server.command.isNullOrBlank()) "stdio" else "http"
                     ConfigValue.Str(mode)
                 },
@@ -52,15 +74,20 @@ class McpCollection(
                 path = "mcp.$forId.enabled",
                 displayName = "Enabled",
                 description = "Whether this MCP server is enabled globally.",
-                schema = ConfigSchema.Bool,
+                valueSchema = ConfigSchema.Bool,
                 risk = ConfigRisk.NORMAL,
-                read = {
+                revertable = true,
+                readable = ConfigReadable(
+                    ConfigValueFormatter.Bool(on = "Enabled", off = "Disabled"),
+                    label = "Status",
+                ),
+                reader = {
                     repo.reloadFromDisk()
                     val current = repo.servers.value.firstOrNull { it.id == forId }
                         ?: throw ConfigError.UnknownPath("mcp.$forId")
                     ConfigValue.Bool(current.enabled)
                 },
-                write = { v ->
+                writer = { v ->
                     val b = (v as? ConfigValue.Bool)?.value
                         ?: throw ConfigError.InvalidValue("expected boolean")
                     repo.reloadFromDisk()
@@ -74,15 +101,17 @@ class McpCollection(
                 path = "mcp.$forId.note",
                 displayName = "Note",
                 description = "Optional display note for this MCP server.",
-                schema = ConfigSchema.StringType,
+                valueSchema = ConfigSchema.Str(maxLength = 500),
                 risk = ConfigRisk.NORMAL,
-                read = {
+                revertable = true,
+                readable = ConfigReadable(ConfigValueFormatter.Text(preview = 60)),
+                reader = {
                     repo.reloadFromDisk()
                     val current = repo.servers.value.firstOrNull { it.id == forId }
                         ?: throw ConfigError.UnknownPath("mcp.$forId")
                     ConfigValue.Str(current.note.orEmpty())
                 },
-                write = { v ->
+                writer = { v ->
                     val text = (v as? ConfigValue.Str)?.value
                         ?: throw ConfigError.InvalidValue("expected string")
                     repo.reloadFromDisk()
@@ -95,8 +124,8 @@ class McpCollection(
                 path = "mcp.$forId.url",
                 displayName = "URL",
                 description = "Remote HTTP/SSE endpoint URL, if configured.",
-                schema = ConfigSchema.StringType,
-                read = {
+                valueSchema = ConfigSchema.Str(),
+                reader = {
                     repo.reloadFromDisk()
                     val current = repo.servers.value.firstOrNull { it.id == forId }
                         ?: throw ConfigError.UnknownPath("mcp.$forId")
@@ -107,8 +136,8 @@ class McpCollection(
                 path = "mcp.$forId.command",
                 displayName = "Command",
                 description = "STDIO executable command, if configured.",
-                schema = ConfigSchema.StringType,
-                read = {
+                valueSchema = ConfigSchema.Str(),
+                reader = {
                     repo.reloadFromDisk()
                     val current = repo.servers.value.firstOrNull { it.id == forId }
                         ?: throw ConfigError.UnknownPath("mcp.$forId")
@@ -119,16 +148,18 @@ class McpCollection(
                 path = "mcp.$forId.startup_timeout_seconds",
                 displayName = "Startup Timeout (s)",
                 description = "STDIO startup timeout in seconds (blank/0 resets to default 60s).",
-                schema = ConfigSchema.IntType,
+                valueSchema = ConfigSchema.Int(),
                 risk = ConfigRisk.NORMAL,
-                read = {
+                revertable = true,
+                readable = ConfigReadable(ConfigValueFormatter.Number(NumberUnit.SECONDS)),
+                reader = {
                     repo.reloadFromDisk()
                     val current = repo.servers.value.firstOrNull { it.id == forId }
                         ?: throw ConfigError.UnknownPath("mcp.$forId")
-                    ConfigValue.IntVal((current.startupTimeoutSeconds ?: 0).toLong())
+                    ConfigValue.Int(current.startupTimeoutSeconds ?: 0)
                 },
-                write = { v ->
-                    val n = (v as? ConfigValue.IntVal)?.value?.toInt()
+                writer = { v ->
+                    val n = (v as? ConfigValue.Int)?.value
                         ?: throw ConfigError.InvalidValue("expected integer")
                     repo.reloadFromDisk()
                     val current = repo.servers.value.firstOrNull { it.id == forId }
@@ -140,31 +171,29 @@ class McpCollection(
     }
 
     override fun add(payload: ConfigValue): String {
-        val obj = (payload as? ConfigValue.Json)?.value as? org.json.JSONObject
+        val obj = (payload as? ConfigValue.Obj)?.value
             ?: throw ConfigError.InvalidValue("expected JSON object with id and url/command")
-        val id = obj.optString("id").trim()
-        if (id.isEmpty()) throw ConfigError.InvalidValue("id is required")
-        val url = obj.optString("url").trim().ifEmpty { null }
-        val command = obj.optString("command").trim().ifEmpty { null }
+        fun str(key: String): String? = (obj[key] as? ConfigValue.Str)?.value?.trim()?.ifEmpty { null }
+        val id = str("id") ?: throw ConfigError.InvalidValue("id is required")
+        val url = str("url")
+        val command = str("command")
         if (url == null && command == null) {
             throw ConfigError.InvalidValue("either url or command must be provided")
         }
-        val argsArr = obj.optJSONArray("args")
-        val args = buildList {
-            if (argsArr != null) {
-                for (i in 0 until argsArr.length()) {
-                    argsArr.optString(i).takeIf { it.isNotEmpty() }?.let(::add)
-                }
-            }
-        }
+        val args = (obj["args"] as? ConfigValue.Arr)?.value
+            ?.mapNotNull { (it as? ConfigValue.Str)?.value?.takeIf(String::isNotEmpty) }
+            .orEmpty()
+        val enabled = (obj["enabled"] as? ConfigValue.Bool)?.value ?: true
+        val startupTimeoutSeconds = (obj["startup_timeout_seconds"] as? ConfigValue.Int)
+            ?.value?.takeIf { it > 0 }
         val server = MCPRepository.MCPServerConfig(
             id = id,
-            note = obj.optString("note").trim().ifEmpty { null },
-            enabled = obj.optBoolean("enabled", true),
+            note = str("note"),
+            enabled = enabled,
             url = url,
             command = command,
             args = args,
-            startupTimeoutSeconds = obj.optInt("startup_timeout_seconds", 0).takeIf { it > 0 },
+            startupTimeoutSeconds = startupTimeoutSeconds,
         )
         repo.reloadFromDisk()
         if (!repo.add(server)) {

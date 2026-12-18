@@ -126,6 +126,9 @@ fun SoulSettingsScreen(onBack: () -> Unit) {
     var baselineUserProfile by remember { mutableStateOf(SoulUserProfile()) }
     var pendingCropBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
 
+    val iconUnreadableMsg = stringResource(R.string.soul_icon_error_unreadable)
+    val iconTooLargeMsg = stringResource(R.string.soul_icon_error_too_large)
+
     val userAvatarPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
@@ -159,8 +162,6 @@ fun SoulSettingsScreen(onBack: () -> Unit) {
     // [T-android-soul-custom-icon] Image import: decode → reject opaque →
     // centre-crop → 96px → PNG → base64 data URI. Runs off the main thread
     // because a full-resolution camera photo is expensive to decode and scan.
-    val iconUnreadableMsg = stringResource(R.string.soul_icon_error_unreadable)
-    val iconTooLargeMsg = stringResource(R.string.soul_icon_error_too_large)
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
