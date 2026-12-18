@@ -1601,27 +1601,64 @@ object RelayQuotaAdapter : ProviderQuotaAdapter {
         val prov = provenance(RelayKind.androidGateway, relayHost)
         val pools = mutableListOf<QuotaPool>()
         val creditsKnown = o.bool("creditsKnown") == true
-        val totalCredits = o.dec("totalCredits")
-        if (creditsKnown && totalCredits != null) {
-            pools += QuotaPool(
-                id = QuotaPoolKey.of(subjectId, "gw_credits"),
-                subjectId = subjectId,
-                kind = QuotaPool.Kind.prepaidBalance,
-                unit = QuotaUnit.Custom("点数"),
-                vendorLabel = "网关聚合余额",
-                amounts = QuotaAmounts(remaining = totalCredits),
-                provenance = prov,
-                observedAt = now,
-            )
+        val rootTotalCredits = o.dec("totalCredits")
+        var aggregatedCredits = BigDecimal.ZERO
+        var hasKnownProviderCredits = false
+
+        fun parseExpireAt(pack: JsonObject): Long? {
+            for (key in listOf("expireAt", "resetsAt", "resetAt", "reset_at")) {
+                val v = pack[key] as? kotlinx.serialization.json.JsonPrimitive ?: continue
+                if (v.isString) {
+                    val s = v.content.trim()
+                    if (s.isEmpty()) continue
+                    runCatching { java.time.Instant.parse(s).toEpochMilli() }.getOrNull()?.let { return it }
+                    s.toDoubleOrNull()?.let { n ->
+                        if (n > 0) return if (n > 1e12) Math.round(n) else Math.round(n * 1000)
+                    }
+                    continue
+                }
+                pack.dec(key)?.toDouble()?.let { n ->
+                    if (n > 0) return if (n > 1e12) Math.round(n) else Math.round(n * 1000)
+                }
+            }
+            return null
         }
+
         val providersArr = o["providers"] as? kotlinx.serialization.json.JsonArray
         if (providersArr != null) {
             for ((pIdx, pEl) in providersArr.withIndex()) {
                 val pObj = pEl as? JsonObject ?: continue
                 val pName = pObj.str("displayName") ?: pObj.str("id") ?: "Provider $pIdx"
+                if (pObj.bool("creditsKnown") == true) {
+                    pObj.dec("totalCredits")?.let {
+                        aggregatedCredits += it
+                        hasKnownProviderCredits = true
+                    }
+                }
                 val accs = pObj["accounts"] as? kotlinx.serialization.json.JsonArray ?: continue
                 for ((aIdx, aEl) in accs.withIndex()) {
                     val aObj = aEl as? JsonObject ?: continue
+                    val accName = aObj.str("nickname") ?: aObj.str("uid") ?: aObj.str("id")
+                    if (aObj.str("unit") == "percent" && aObj.bool("creditsKnown") == true) {
+                        val pct = aObj.dec("credits")
+                        if (pct != null) {
+                            val hundred = BigDecimal(100)
+                            pools += QuotaPool(
+                                id = QuotaPoolKey.of(subjectId, "gw_acc_${pIdx}_${aIdx}"),
+                                subjectId = subjectId,
+                                kind = QuotaPool.Kind.allowance,
+                                unit = QuotaUnit.Custom("%"),
+                                vendorLabel = if (!accName.isNullOrBlank()) "$pName · $accName" else pName,
+                                amounts = QuotaAmounts(
+                                    total = hundred,
+                                    used = (hundred - pct).max(BigDecimal.ZERO),
+                                    remaining = pct,
+                                ),
+                                provenance = prov,
+                                observedAt = now,
+                            )
+                        }
+                    }
                     val packs = aObj["packs"] as? kotlinx.serialization.json.JsonArray
                     if (packs != null) {
                         for ((kIdx, kEl) in packs.withIndex()) {
@@ -1629,16 +1666,18 @@ object RelayQuotaAdapter : ProviderQuotaAdapter {
                             val label = pack.str("label") ?: pack.str("name") ?: pack.str("title") ?: "套餐"
                             val total = pack.dec("total") ?: pack.dec("limit")
                             val used = pack.dec("used")
-                            val remaining = pack.dec("remaining")
+                            val remaining = pack.dec("remain")
+                                ?: pack.dec("remaining")
                                 ?: if (total != null && used != null) (total - used).max(BigDecimal.ZERO) else null
                             if (total != null || remaining != null || used != null) {
                                 pools += QuotaPool(
                                     id = QuotaPoolKey.of(subjectId, "gw_pack_${pIdx}_${aIdx}_${kIdx}"),
                                     subjectId = subjectId,
                                     kind = QuotaPool.Kind.allowance,
-                                    unit = QuotaUnit.Custom(pack.str("unit").orEmpty().ifEmpty { "%" }),
+                                    unit = QuotaUnit.Custom(pack.str("unit").orEmpty().ifEmpty { "点数" }),
                                     vendorLabel = "$pName · $label",
                                     amounts = QuotaAmounts(total = total, used = used, remaining = remaining),
+                                    resetsAt = parseExpireAt(pack),
                                     provenance = prov,
                                     observedAt = now,
                                 )
@@ -1647,6 +1686,26 @@ object RelayQuotaAdapter : ProviderQuotaAdapter {
                     }
                 }
             }
+        }
+        val effectiveTotalCredits = when {
+            creditsKnown && rootTotalCredits != null -> rootTotalCredits
+            hasKnownProviderCredits -> aggregatedCredits
+            else -> null
+        }
+        if (effectiveTotalCredits != null) {
+            pools.add(
+                0,
+                QuotaPool(
+                    id = QuotaPoolKey.of(subjectId, "gw_credits"),
+                    subjectId = subjectId,
+                    kind = QuotaPool.Kind.prepaidBalance,
+                    unit = QuotaUnit.Custom("点数"),
+                    vendorLabel = "网关聚合余额",
+                    amounts = QuotaAmounts(remaining = effectiveTotalCredits),
+                    provenance = prov,
+                    observedAt = now,
+                ),
+            )
         }
         val limitObj = limitData?.let {
             runCatching { QuotaHttp.json.parseToJsonElement(it.decodeToString()) as? JsonObject }.getOrNull()
