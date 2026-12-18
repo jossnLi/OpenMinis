@@ -2730,6 +2730,73 @@ private fun Modifier.folderSurface(
  * members (iOS folderShowMoreRow): the container's BOTTOM segment, in the
  * accent colour, adding one page per tap.
  */
+/** [PAR-261022-02] Where a group tile's member cell sits on the 44dp tile, in dp. */
+internal data class MemberTileCell(val x: Float, val y: Float, val side: Float)
+
+/**
+ * [PAR-261022-02] The cells of a 44dp group tile, newest member first (Windows
+ * `member_tile_cells`). Kept for unit tests / compatibility even though v4
+ * draws a single neutral folder glyph for every group.
+ */
+internal fun memberTileCells(n: Int): List<MemberTileCell> {
+    val pad = 4f
+    val gap = 2f
+    val inner = 44f - 2 * pad
+    val cell = (inner - gap) / 2
+    val far = pad + cell + gap
+    val mid = pad + (inner - cell) / 2
+    return when {
+        n <= 0 -> emptyList()
+        n == 1 -> listOf(MemberTileCell(mid, mid, cell))
+        n == 2 -> listOf(MemberTileCell(pad, mid, cell), MemberTileCell(far, mid, cell))
+        n == 3 -> listOf(MemberTileCell(mid, pad, cell), MemberTileCell(pad, far, cell), MemberTileCell(far, far, cell))
+        else -> listOf(
+            MemberTileCell(pad, pad, cell), MemberTileCell(far, pad, cell),
+            MemberTileCell(pad, far, cell), MemberTileCell(far, far, cell),
+        )
+    }
+}
+
+private val AVATAR_INSET = 10.dp
+
+private val LIST_GUTTER = 4.dp
+
+/** v4 group-container inset from the screen edge. */
+private val CONTAINER_GUTTER = 16.dp
+
+/**
+ * v4 group tile: every group uses the same 40dp neutral rounded square with a
+ * fine folder outline; loading border / badges stay as overlays.
+ */
+@Composable
+private fun FolderMemberTile(members: List<FolderTileMember>, size: Dp = 44.dp, loadingColor: Color? = null) {
+    val scale = size.value / 44f
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Box(
+        modifier = Modifier
+            .size(size)
+            .background(
+                groupTileFill(),
+                RoundedCornerShape((10f * scale).dp),
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (loadingColor != null) {
+            GroupLoadingBorder(
+                cornerRadius = (10f * scale).dp,
+                color = loadingColor,
+                modifier = Modifier.matchParentSize(),
+            )
+        }
+        Icon(
+            imageVector = GroupLineIcons.Folder,
+            contentDescription = null,
+            tint = muted.copy(alpha = 0.75f),
+            modifier = Modifier.size((20f * scale).dp),
+        )
+    }
+}
+
 @Composable
 private fun FolderShowMoreRow(hidden: Int, onClick: () -> Unit) {
     Row(
