@@ -6209,12 +6209,19 @@ class ChatViewModel(
                             return@collect
                         }
                     }
-                    val effectiveGroupId = initialGroupId ?: providerRepository.defaultPrimaryGroupId
                     var resolved = false
-                    if (effectiveGroupId != null) {
-                        resolved = resolveProviderFromGroup(effectiveGroupId)
-                        if (resolved) {
-                            _selectedGroupId.value = effectiveGroupId
+                    if (isDraft && initialGroupId == null) {
+                        // Same priority as loadSession's draft branch: restore
+                        // the exact last-used model before the default group.
+                        resolved = applyLastUsedModel()
+                    }
+                    if (!resolved) {
+                        val effectiveGroupId = initialGroupId ?: providerRepository.defaultPrimaryGroupId
+                        if (effectiveGroupId != null) {
+                            resolved = resolveProviderFromGroup(effectiveGroupId)
+                            if (resolved) {
+                                _selectedGroupId.value = effectiveGroupId
+                            }
                         }
                     }
                     if (!resolved) {
@@ -6482,25 +6489,32 @@ class ChatViewModel(
             _availableGroups.value = config.modelGroups
 
             if (isDraft) {
-                // Draft session: just set up provider using default group or first entry
+                // Draft session: remember the exact model used last time so a
+                // new chat opens with the same model, unless this draft was
+                // opened for a specific group (long-press FAB "New chat in
+                // group"), which is an explicit per-draft choice.
                 _sessionTitle.value = UNTITLED_SESSION_TITLE
                 _sessionCategory.value = null
-                val effectiveGroupId = initialGroupId ?: providerRepository.defaultPrimaryGroupId
                 var resolved = false
-                if (effectiveGroupId != null) {
-                    resolved = resolveProviderFromGroup(effectiveGroupId)
-                    if (resolved) {
-                        _selectedGroupId.value = effectiveGroupId
-                        // T312: pull group session defaults onto the new draft.
-                        // ensureSession will persist the override once the
-                        // first message is sent and the DB row materialises.
-                        applyGroupSessionDefaults(effectiveGroupId)
+                if (initialGroupId == null) {
+                    resolved = applyLastUsedModel()
+                }
+                if (!resolved) {
+                    val effectiveGroupId = initialGroupId ?: providerRepository.defaultPrimaryGroupId
+                    if (effectiveGroupId != null) {
+                        resolved = resolveProviderFromGroup(effectiveGroupId)
+                        if (resolved) {
+                            _selectedGroupId.value = effectiveGroupId
+                            // T312: pull group session defaults onto the new draft.
+                            // ensureSession will persist the override once the
+                            // first message is sent and the DB row materialises.
+                            applyGroupSessionDefaults(effectiveGroupId)
+                        }
                     }
                 }
                 if (!resolved) {
-                    // [T-newchat-default-model-fallback-android] No default
-                    // group (or it had no usable model) → last-used model, then
-                    // newest-provider/newest-text-model. Was firstOrNull().
+                    // [T-newchat-default-model-fallback-android] Final
+                    // fallback: newest-provider/newest-text-model.
                     applyNewChatDefaultModel()
                 }
                 return@launch
@@ -7587,7 +7601,16 @@ class ChatViewModel(
         _selectedGroupName.value = providerRepository.group(groupId)?.name ?: ""
         val resolved = resolveProviderFromGroup(groupId)
         if (resolved) {
-            persistBinding("""{"type":"group","groupId":"$groupId"}""")
+            val activeId = _activeEntryId.value
+            if (activeId != null) {
+                // Remember the concrete member that this group actually
+                // resolved to, so reopening this session stays on that model
+                // and new chats remember it as the last-used model.
+                persistBinding("""{"type":"group","groupId":"$groupId","lastEntryId":"$activeId"}""")
+                providerRepository.lastUsedEntryId = activeId
+            } else {
+                persistBinding("""{"type":"group","groupId":"$groupId"}""")
+            }
             applyGroupSessionDefaults(groupId)
         }
     }
@@ -7600,12 +7623,17 @@ class ChatViewModel(
         _selectedGroupName.value = providerRepository.group(groupId)?.name ?: ""
         val resolved = resolveProviderFromGroup(groupId, entryId)
         if (resolved) {
-            persistBinding("""{"type":"group","groupId":"$groupId","lastEntryId":"$entryId"}""")
-            applyGroupSessionDefaults(groupId)
             // [T-newchat-default-model-fallback-android] Record the actually-
             // resolved active entry as last-used (resolveProviderFromGroup may
             // fall back off a disabled member, so _activeEntryId is the truth).
-            _activeEntryId.value?.let { providerRepository.lastUsedEntryId = it }
+            val activeId = _activeEntryId.value
+            if (activeId != null) {
+                persistBinding("""{"type":"group","groupId":"$groupId","lastEntryId":"$activeId"}""")
+                providerRepository.lastUsedEntryId = activeId
+            } else {
+                persistBinding("""{"type":"group","groupId":"$groupId","lastEntryId":"$entryId"}""")
+            }
+            applyGroupSessionDefaults(groupId)
         }
     }
 
@@ -7651,14 +7679,44 @@ class ChatViewModel(
     }
 
     /**
-     * [T-newchat-default-model-fallback-android] Resolve and apply the default
-     * model for a NEW chat when no default group produced a model. Fallback
-     * chain tiers 2→3 (tier 1, the default group, is handled by the caller
-     * before this runs):
+     * Apply a direct (non-group) model entry as the active model, clearing any
+     * stale group selection so the model seat shows this exact model.
+     */
+    private fun applyModelEntryAsCurrent(entry: ModelEntry): Boolean {
+        val instance = providerRepository.instance(entry.providerInstanceId) ?: return false
+        currentModel = entry.model
+        _modelName.value = entry.model.displayName
+        _activeEntryId.value = entry.id
+        _selectedGroupId.value = null
+        _selectedGroupName.value = ""
+        _providerName.value = instance.label.ifEmpty { entry.model.provider }
+        // [T-android-group-resolve-skip-uncredentialed] Build the provider for
+        // an OAuth instance too — otherwise this tier set the model name in the
+        // UI but left currentProvider null, and the first send failed.
+        if (providerRepository.hasAnyCredential(instance)) {
+            val apiKey = providerRepository.usableApiKey(instance) ?: ""
+            currentProvider = ProviderFactory.create(instance, apiKey, entry.model, context, sessionId = activeSessionId, overrides = entry.overrides)
+        }
+        return true
+    }
+
+    /**
+     * Restore the exact model entry the user last used (selected or sent a
+     * message with). Returns false when nothing usable was recorded, so the
+     * caller can continue down the default-group / newest-model chain.
+     */
+    private fun applyLastUsedModel(): Boolean {
+        val entry = providerRepository.lastUsedVisibleEntry() ?: return false
+        return applyModelEntryAsCurrent(entry)
+    }
+
+    /**
+     * [T-newchat-default-model-fallback-android] Final fallback for a NEW chat
+     * when neither an explicit group nor a last-used model applied:
      *
-     *   2) last-used model — the entry the user last actively selected / used,
+     *   1) last-used model — the entry the user last actively selected / used,
      *      if it still exists, is visible, and its provider is enabled.
-     *   3) newest provider's newest text-output model — the final catch-all so
+     *   2) newest provider's newest text-output model — the final catch-all so
      *      a first-ever chat with providers but no group/last-used still gets a
      *      sensible, text-capable default (image/audio-only models excluded).
      *
@@ -7671,19 +7729,7 @@ class ChatViewModel(
         val entry = providerRepository.lastUsedVisibleEntry()
             ?: providerRepository.newestProviderNewestTextEntry()
             ?: return false
-        val instance = providerRepository.instance(entry.providerInstanceId) ?: return false
-        currentModel = entry.model
-        _modelName.value = entry.model.displayName
-        _activeEntryId.value = entry.id
-        _providerName.value = instance.label.ifEmpty { entry.model.provider }
-        // [T-android-group-resolve-skip-uncredentialed] Build the provider for
-        // an OAuth instance too — otherwise this tier set the model name in the
-        // UI but left currentProvider null, and the first send failed.
-        if (providerRepository.hasAnyCredential(instance)) {
-            val apiKey = providerRepository.usableApiKey(instance) ?: ""
-            currentProvider = ProviderFactory.create(instance, apiKey, entry.model, context, sessionId = activeSessionId, overrides = entry.overrides)
-        }
-        return true
+        return applyModelEntryAsCurrent(entry)
     }
 
     /** Select a specific model entry (bypasses group selection). */
@@ -7826,6 +7872,7 @@ class ChatViewModel(
                 if (newInstance != null) {
                     _providerName.value = newInstance.label.ifEmpty { newEntry.model.provider }
                 }
+                providerRepository.lastUsedEntryId = newEntry.id
             }
             // Flash ONLY on a genuine model switch — never on a
             // transparent same-model endpoint retry.
@@ -7996,6 +8043,7 @@ class ChatViewModel(
         if (newEntry != null) {
             _activeEntryId.value = newEntry.id
             currentModel = newEntry.model
+            providerRepository.lastUsedEntryId = newEntry.id
             providerRepository.instance(newEntry.providerInstanceId)?.let { inst ->
                 _providerName.value = inst.label.ifEmpty { newEntry.model.provider }
             }
@@ -8038,6 +8086,7 @@ class ChatViewModel(
             currentModel = entry.model
             _modelName.value = entry.model.displayName
             _activeEntryId.value = entry.id
+            providerRepository.lastUsedEntryId = entry.id
             val provider = ProviderFactory.create(instance, apiKey, entry.model, context, sessionId = activeSessionId, overrides = entry.overrides)
             currentProvider = provider
             return provider
@@ -9829,6 +9878,9 @@ class ChatViewModel(
             // words. Its result row must land before this message, so it is
             // written now and mirrored into the in-memory history.
             if (!headless) {
+                // Remember the model this user-initiated turn actually uses,
+                // so the next new chat / app launch opens on the same model.
+                _activeEntryId.value?.let { providerRepository.lastUsedEntryId = it }
                 com.openminis.app.agent.userask.UserAskRecoveryCoordinator.supersedeRecovered(activeSessionId)?.let { parts ->
                     agentHistory.add(LLMMessage(role = LLMMessage.Role.USER, content = "", contentParts = parts))
                 }
