@@ -16810,8 +16810,24 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
             }
             // Runtime context goes last so the prefix above stays byte-stable
             // across requests within the same day. Keep ordering deterministic
-            // (date → tz → lang → model count) — any reorder defeats the cache.
+            // (model → date → tz → lang → model count) — any reorder defeats the cache.
             append("\n\nRuntime context:\n")
+            // The model has no native way to know which model the user picked
+            // (providers do not tell it, and self-reported identities are often
+            // outdated), so state it explicitly. Lets the agent answer "which
+            // model are you using?" with the app's actual active selection.
+            val activeModelName = _modelName.value.ifBlank { currentModel?.displayName.orEmpty() }
+            val activeModelId = currentModel?.id.orEmpty()
+            if (activeModelName.isNotBlank() || activeModelId.isNotBlank()) {
+                append("- Current model: ")
+                append(activeModelName.ifBlank { activeModelId })
+                append(" (")
+                if (activeModelId.isNotBlank() && activeModelId != activeModelName) {
+                    append("id: ").append(activeModelId).append(", ")
+                }
+                append("reasoning effort: ").append(_thinkingLevel.value.displayName).append(")")
+                append(". When the user asks which model you are using, answer with this exact model.\n")
+            }
             append("- Current date: ").append(dateStr).append(" (").append(tzId).append(")\n")
             append("- Device language: ").append(lang).append("\n")
             append("- minis-model-use models available: ").append(modelUseCount)
