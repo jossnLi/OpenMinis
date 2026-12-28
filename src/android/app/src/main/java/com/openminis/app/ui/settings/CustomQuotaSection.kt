@@ -310,17 +310,20 @@ fun CustomQuotaSection(
     var busy by remember(instance.id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    fun refresh() {
+    fun refresh(forced: Boolean = true) {
         if (busy) return
         busy = true
         scope.launch {
             snapshot = CustomQuotaApi.fetch(config, apiKey)
-            com.openminis.app.quota.QuotaStore.refresh(instance.id, forced = true, reason = "custom_quota_card")
+            com.openminis.app.quota.QuotaStore.refresh(instance.id, forced = forced, reason = "custom_quota_card")
             busy = false
         }
     }
 
-    LaunchedEffect(instance.id, config.url) { refresh() }
+    LaunchedEffect(instance.id, config.url) {
+        kotlinx.coroutines.delay(280)
+        refresh(forced = false)
+    }
 
     val unit = config.unit.ifBlank { stringResource(R.string.provider_quota_custom_value) }
     SettingsSection(

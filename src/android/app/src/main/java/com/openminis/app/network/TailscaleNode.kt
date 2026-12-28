@@ -53,6 +53,15 @@ object TailscaleNode {
     var entryTouched = false
         private set
 
+    private val noisyLogLastAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    private fun noisyCategory(line: String): String? = when {
+        line.contains("failed to force-set UDP") -> "udp_buf"
+        line.contains("health(warnable=warming-up)") -> "warming_up"
+        line.contains("getting OS base config is not supported") -> "os_dns_cfg"
+        else -> null
+    }
+
     /** Routes the Go node's log lines into AppLogger as `[Net][TS]`. */
     @Synchronized
     fun installLogger() {
@@ -63,6 +72,15 @@ object TailscaleNode {
                 NetworkAlertCenter.ingest(line)
                 // The entry's own lines already carry [Net][Entry|Policy|Proxy|Dial].
                 val text = if (line.startsWith("[Net][")) redact(line) else "[Net][TS] " + redact(line)
+                val noiseCat = noisyCategory(line)
+                if (noiseCat != null) {
+                    val now = System.currentTimeMillis()
+                    val prev = noisyLogLastAt[noiseCat] ?: 0L
+                    if (now - prev < 60_000L) return
+                    noisyLogLastAt[noiseCat] = now
+                    AppLogger.debug(TAG, text)
+                    return
+                }
                 // tailscale's verbose levels ([v1] / [v2] and its structured
                 // "[v\u0000JSON]" lines - dozens per netmap update) go to the
                 // Verbose log level only; Info keeps state changes and errors.

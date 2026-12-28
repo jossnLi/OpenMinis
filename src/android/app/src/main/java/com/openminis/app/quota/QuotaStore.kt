@@ -539,7 +539,12 @@ object QuotaStore {
                 AppLogger.info(TAG, "[Quota] 🔎 relay ${d.capabilityKey} detected as ${kind.displayName} (${kind.path})")
             }
             for (e in outcome.partialErrors) {
-                AppLogger.warning(TAG, "[Quota] partial failure $subjectId: ${e.kind.name} ${e.detail}")
+                val warnKey = "$subjectId|${e.kind.name}|${e.detail}"
+                if (loggedPartialWarnings.add(warnKey)) {
+                    AppLogger.warning(TAG, "[Quota] partial failure $subjectId: ${e.kind.name} ${e.detail}")
+                } else {
+                    AppLogger.debug(TAG, "[Quota] partial failure $subjectId: ${e.kind.name} ${e.detail}")
+                }
             }
             // [ISS-031] Field names + types only (no values), once per adapter
             // per launch: lets an installed build confirm an unverified shape.
@@ -562,6 +567,7 @@ object QuotaStore {
 
     /** [ISS-031] Adapters whose response shape was already logged this launch. */
     private val loggedResponseShapes: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+    private val loggedPartialWarnings: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
 
     /**
      * [ISS-031] DEV_TOOLS builds only: `<cacheDir>/quota-debug-endpoints.json`,
@@ -612,7 +618,16 @@ object QuotaStore {
         var record: QuotaRefreshRecord? = null
         _state.update { st ->
             val s = st.subjects[subjectId] ?: newSubject(subjectId)
-            val lastRefresh = QuotaRefreshGate.recordFailure(s.lastRefresh, err, now, forced, policy(subjectId.vendor))
+            var lastRefresh = QuotaRefreshGate.recordFailure(s.lastRefresh, err, now, forced, policy(subjectId.vendor))
+            if (!forced &&
+                (adapterId == "custom.endpoint" || subjectId.vendor == QuotaVendor.customRelay) &&
+                lastRefresh.consecutiveFailures >= 2
+            ) {
+                val minCooldown = now + 6L * 3600_000L
+                if (lastRefresh.nextAllowedAt < minCooldown) {
+                    lastRefresh = lastRefresh.copy(nextAllowedAt = minCooldown)
+                }
+            }
             record = lastRefresh
             val subject = s.copy(
                 lastRefresh = lastRefresh,
