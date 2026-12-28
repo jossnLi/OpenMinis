@@ -739,13 +739,13 @@ class RaccoonProvider(
         /** 桌面客户端标识（与 Buddy2api 一致：office-raccoon/1.0.0 + v1.0.0）。 */
         const val CLIENT_PLATFORM = "desktop-windows"
 
-        const val CLIENT_VERSION = "v1.0.0"
+        const val CLIENT_VERSION = "v1.3.0"
 
         /** 积分明细一次拉取的条数（官方客户端用 20）。 */
         const val POINTS_BILLS_LIMIT = 20
 
-        /** 伪装成官方桌面客户端的 UA（与 Buddy2api 的 office-raccoon/1.0.0 一致）。 */
-        const val CLIENT_UA = "office-raccoon/1.0.0"
+        /** 伪装成官方桌面客户端的 UA（对齐 magpie-community/plugins）。 */
+        const val CLIENT_UA = "office-raccoon/1.3.0"
 
         /** 对话默认停止符，与官方 Web 前端一致。 */
         const val DEFAULT_STOP = "<|endofmessage|>"

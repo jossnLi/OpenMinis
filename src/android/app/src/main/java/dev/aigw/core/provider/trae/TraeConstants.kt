@@ -109,9 +109,9 @@ object TraeConstants {
  * 因此做成可配置项而不是硬编码常量。
  */
 data class TraeVersion(
-    val ideVersion: String = "0.1.52",
-    val ideVersionCode: String = "20260811",
-    val pluginVersion: String = "2.3.62834",
+    val ideVersion: String = "0.1.69",
+    val ideVersionCode: String = "20260917",
+    val pluginVersion: String = "2.3.24254",
     val deviceBrand: String = "83DG",
     val osVersion: String = "Windows 11 Pro",
 )

@@ -105,5 +105,6 @@ class LoomyPointsClient(
         LoomyConstants.TOKEN_HEADER to session,
         LoomyConstants.TRACEPARENT_HEADER to LoomyTrace.newTraceparent(),
         LoomyConstants.VERSION_HEADER to LoomyConstants.CLIENT_VERSION,
+        "X-Loomy-Client" to "loomy-desktop/${LoomyConstants.CLIENT_VERSION}",
     )
 }

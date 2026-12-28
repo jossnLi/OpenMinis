@@ -24,8 +24,8 @@ object LoomyConstants {
     /** 签名用的 AccessKeySecret，随客户端分发。 */
     const val ACCESS_KEY_SECRET = "zsak6eadrbawz683wf5r3m2snrwj868r"
 
-    /** 上报的客户端版本；上游对未知版本较宽容，但仍按官方客户端的形态发。 */
-    const val CLIENT_VERSION = "0.9.38"
+    /** 上报的客户端版本（对齐 magpie-community/plugins loomy 2.0.0）。 */
+    const val CLIENT_VERSION = "2.0.0"
 
     // ------------------------------------------------------------------ 账号
 

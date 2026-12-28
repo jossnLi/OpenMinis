@@ -79,7 +79,7 @@ internal object CodeBuddyTaskComplete {
     const val DESKTOP_VERSION = "5.9.3"
     const val DESKTOP_COMMIT = "d46924219e79332f49c37ccebf27292f87001b19"
     const val DESKTOP_RELEASE_DATE = 1793093056315L
-    const val DESKTOP_UA = "WorkBuddy/5.9.3 WorkBuddy/5.9.3 CLI/2.165.0"
+    const val DESKTOP_UA = "WorkBuddy/5.13.2 WorkBuddy/5.13.2 CLI/2.185.0"
 
     /** 对话类任务用的模型（与埋点里声明的 requestModelId 保持一致）。 */
     const val GROWTH_CHAT_MODEL = "glm-5.2"

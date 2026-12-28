@@ -1565,7 +1565,7 @@ class CodeBuddyProvider internal constructor(
         internal fun endpointOf(region: String): Endpoint =
             if (region == REGION_GLOBAL) GLOBAL_ENDPOINT else CN_ENDPOINT
 
-        const val CLIENT_UA = "CLI/2.63.2 CodeBuddy/2.63.2"
+        const val CLIENT_UA = "CLI/2.185.0 WorkBuddy/5.13.2"
 
         /**
          * 刷新响应既没给过期时间、新 token 也不是 JWT 时的兜底有效期（秒）。

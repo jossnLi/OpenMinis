@@ -87,6 +87,7 @@ class LoomyModelCatalog(
             LoomyConstants.TOKEN_HEADER to session,
             LoomyConstants.TRACEPARENT_HEADER to LoomyTrace.newTraceparent(),
             LoomyConstants.VERSION_HEADER to LoomyConstants.CLIENT_VERSION,
+            "X-Loomy-Client" to "loomy-desktop/${LoomyConstants.CLIENT_VERSION}",
         )
         val (status, body) = httpJson("$apiBase${LoomyConstants.PATH_MODELS}", "GET", headers)
         val obj = decodeEnvelope(status, body)
