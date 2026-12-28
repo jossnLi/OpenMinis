@@ -2848,6 +2848,7 @@ class ProviderRepository(private val context: Context) {
                     }
                     ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
                     ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI -> {
+                        com.openminis.app.provider.gateway.GatewayCoreHost.registerRepository(this)
                         if (context == null) emptyList()
                         else com.openminis.app.provider.gateway.GatewayCoreHost.fetchModels(
                             context = context,

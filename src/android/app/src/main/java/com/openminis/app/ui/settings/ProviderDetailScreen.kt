@@ -428,7 +428,7 @@ fun ProviderDetailScreen(
                                                 gwActionMsg = res.getOrNull()?.message
                                                     ?: res.exceptionOrNull()?.message
                                                     ?: "签到完成"
-                                                com.openminis.app.quota.QuotaStore.refresh(instance.id)
+                                                com.openminis.app.quota.QuotaStore.refresh(instance.id, forced = true, reason = "gateway_action")
                                             }
                                         },
                                         enabled = !gwActionBusy,
@@ -456,7 +456,7 @@ fun ProviderDetailScreen(
                                                 gwActionMsg = res.getOrNull()?.message
                                                     ?: res.exceptionOrNull()?.message
                                                     ?: "任务执行完成"
-                                                com.openminis.app.quota.QuotaStore.refresh(instance.id)
+                                                com.openminis.app.quota.QuotaStore.refresh(instance.id, forced = true, reason = "gateway_action")
                                             }
                                         },
                                         enabled = !gwActionBusy,
@@ -490,7 +490,7 @@ fun ProviderDetailScreen(
                                     gwActionMsg = "账号凭证已更新"
                                     gwScope.launch {
                                         runCatching { providerRepository.refreshModels(instance) }
-                                        com.openminis.app.quota.QuotaStore.refresh(instance.id)
+                                        com.openminis.app.quota.QuotaStore.refresh(instance.id, forced = true, reason = "gateway_reauth")
                                     }
                                 },
                             )

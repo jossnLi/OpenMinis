@@ -1103,7 +1103,7 @@ object AppIcons {
             addPath(
                 pathData = addPathNodes("M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20zm-3 5.5h2.8v7.2h4.7v2.8H9v-10z"),
                 fill = SolidColor(Color(0xFF7C3AED)),
-                pathFillType = PathFillType.EvenOdd,
+                pathFillType = androidx.compose.ui.graphics.PathFillType.EvenOdd,
             )
         }.build()
     }
@@ -1148,7 +1148,7 @@ object AppIcons {
             addPath(
                 pathData = addPathNodes("M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20zm-5 5.5h10v2.6h-3.6v7.4h-2.8v-7.4H7V7.5z"),
                 fill = SolidColor(Color(0xFF0EA5E9)),
-                pathFillType = PathFillType.EvenOdd,
+                pathFillType = androidx.compose.ui.graphics.PathFillType.EvenOdd,
             )
         }.build()
     }

@@ -2,6 +2,7 @@ package com.openminis.app.provider.gateway
 
 import android.content.Context
 import android.util.Base64
+import com.openminis.app.data.model.AgentContentPart
 import com.openminis.app.data.model.AgentToolDefinition
 import com.openminis.app.data.model.LLMError
 import com.openminis.app.data.model.LLMMessage
@@ -78,28 +79,22 @@ class GatewayLLMProvider(
             if (!agg.isNullOrBlank()) {
                 return@withContext parseAggregatedResponse(agg)
             }
-            // 部分网关供应商即使 stream=false 也返回流，统一兼容收集
-            val chunks = mutableListOf<LLMStreamChunk>()
             val textBuf = StringBuilder()
+            var usage: LLMUsage? = null
+            var stopReason: String? = null
             val stream = call.stream ?: throw LLMError.ProviderError("上游未返回响应内容")
             consumeSseStream(stream) { chunk ->
-                chunks += chunk
-                if (chunk is LLMStreamChunk.Text) textBuf.append(chunk.text)
+                when (chunk) {
+                    is LLMStreamChunk.Text -> textBuf.append(chunk.text)
+                    is LLMStreamChunk.Usage -> usage = chunk.usage
+                    is LLMStreamChunk.Finished -> stopReason = chunk.stopReason
+                    else -> Unit
+                }
             }
-            val usage = chunks.filterIsInstance<LLMStreamChunk.Usage>().lastOrNull()?.usage
-            val toolCalls = chunks.filterIsInstance<LLMStreamChunk.ToolCallComplete>().map {
-                com.openminis.app.data.model.ToolCallRequest(
-                    id = it.id,
-                    name = it.name,
-                    arguments = it.args.toString(),
-                )
-            }
-            val stopReason = chunks.filterIsInstance<LLMStreamChunk.Finished>().lastOrNull()?.stopReason
             LLMResponse(
-                content = textBuf.toString(),
-                toolCalls = toolCalls,
-                usage = usage,
+                text = textBuf.toString(),
                 stopReason = stopReason,
+                usage = usage,
             )
         } finally {
             runCatching { call.close() }
@@ -134,12 +129,25 @@ class GatewayLLMProvider(
             if (stream != null) {
                 consumeSseStream(stream) { chunk -> emit(chunk) }
             } else if (!call.aggregated.isNullOrBlank()) {
-                val resp = parseAggregatedResponse(call.aggregated!!)
-                if (resp.content.isNotEmpty()) emit(LLMStreamChunk.Text(resp.content))
-                for (tc in resp.toolCalls) {
-                    emit(LLMStreamChunk.ToolUseStart(tc.id, tc.name))
-                    val argsObj = runCatching { JSONObject(tc.arguments) }.getOrDefault(JSONObject())
-                    emit(LLMStreamChunk.ToolCallComplete(tc.id, tc.name, argsObj))
+                val raw = call.aggregated!!
+                val resp = parseAggregatedResponse(raw)
+                if (resp.text.isNotEmpty()) emit(LLMStreamChunk.Text(resp.text))
+                val tcArr = runCatching {
+                    JSONObject(raw).optJSONArray("choices")?.optJSONObject(0)
+                        ?.optJSONObject("message")?.optJSONArray("tool_calls")
+                }.getOrNull()
+                if (tcArr != null) {
+                    for (i in 0 until tcArr.length()) {
+                        val tc = tcArr.optJSONObject(i) ?: continue
+                        val tcId = tc.optString("id", "call_$i")
+                        val fn = tc.optJSONObject("function") ?: continue
+                        val fnName = fn.optString("name", "")
+                        val argsObj = runCatching {
+                            JSONObject(fn.optString("arguments", "{}").ifBlank { "{}" })
+                        }.getOrDefault(JSONObject())
+                        emit(LLMStreamChunk.ToolUseStart(tcId, fnName))
+                        emit(LLMStreamChunk.ToolCallComplete(tcId, fnName, argsObj))
+                    }
                 }
                 resp.usage?.let { emit(LLMStreamChunk.Usage(it)) }
                 emit(LLMStreamChunk.Finished(resp.stopReason))
@@ -267,19 +275,6 @@ class GatewayLLMProvider(
         val choice = json.optJSONArray("choices")?.optJSONObject(0)
         val msg = choice?.optJSONObject("message")
         val content = msg?.optString("content", "") ?: ""
-        val toolCalls = mutableListOf<com.openminis.app.data.model.ToolCallRequest>()
-        val tcArr = msg?.optJSONArray("tool_calls")
-        if (tcArr != null) {
-            for (i in 0 until tcArr.length()) {
-                val tc = tcArr.optJSONObject(i) ?: continue
-                val fn = tc.optJSONObject("function") ?: continue
-                toolCalls += com.openminis.app.data.model.ToolCallRequest(
-                    id = tc.optString("id", "call_$i"),
-                    name = fn.optString("name", ""),
-                    arguments = fn.optString("arguments", "{}"),
-                )
-            }
-        }
         val usageObj = json.optJSONObject("usage")
         val usage = if (usageObj != null) {
             LLMUsage(
@@ -288,10 +283,9 @@ class GatewayLLMProvider(
             )
         } else null
         return LLMResponse(
-            content = content,
-            toolCalls = toolCalls,
-            usage = usage,
+            text = content,
             stopReason = choice?.optString("finish_reason", "stop"),
+            usage = usage,
         )
     }
 
@@ -299,8 +293,8 @@ class GatewayLLMProvider(
         val err = failure
         if (err != null) {
             when (err.kind) {
-                ErrorKind.AUTH -> throw LLMError.InvalidApiKey(err.message)
-                ErrorKind.RATE_LIMIT -> throw LLMError.RateLimited(detail = err.message)
+                ErrorKind.SESSION_DEAD -> throw LLMError.InvalidApiKey(err.message)
+                ErrorKind.SOFT_RATE -> throw LLMError.RateLimited(detail = err.message)
                 else -> throw LLMError.ProviderError(err.message, status)
             }
         }
@@ -352,78 +346,92 @@ class GatewayLLMProvider(
 
         for ((idx, msg) in messages.withIndex()) {
             when (msg.role) {
-                LLMMessage.Role.SYSTEM -> {
-                    msgsArr.put(
-                        JSONObject().apply {
-                            put("role", "system")
-                            put("content", msg.textContent)
-                        },
-                    )
-                }
                 LLMMessage.Role.USER -> {
-                    val attachedImages = if (idx == messages.lastIndex && imageParts.isNotEmpty()) {
-                        msg.images + imageParts
-                    } else {
-                        msg.images
-                    }
-                    if (attachedImages.isEmpty()) {
-                        msgsArr.put(
-                            JSONObject().apply {
-                                put("role", "user")
-                                put("content", msg.textContent)
-                            },
-                        )
-                    } else {
-                        val contentArr = JSONArray()
-                        if (msg.textContent.isNotEmpty()) {
-                            contentArr.put(
+                    val toolResults = msg.contentParts.filterIsInstance<AgentContentPart.ToolResult>()
+                    if (toolResults.isNotEmpty()) {
+                        for (tr in toolResults) {
+                            msgsArr.put(
                                 JSONObject().apply {
-                                    put("type", "text")
-                                    put("text", msg.textContent)
+                                    put("role", "tool")
+                                    put("tool_call_id", tr.id)
+                                    put("content", tr.content)
                                 },
                             )
                         }
-                        for (img in attachedImages) {
-                            val b64 = Base64.encodeToString(img.data, Base64.NO_WRAP)
-                            contentArr.put(
+                    } else {
+                        val attachedImages = if (idx == messages.lastIndex && imageParts.isNotEmpty()) {
+                            msg.imageParts + imageParts
+                        } else {
+                            msg.imageParts
+                        }
+                        if (attachedImages.isEmpty()) {
+                            msgsArr.put(
                                 JSONObject().apply {
-                                    put("type", "image_url")
-                                    put(
-                                        "image_url",
-                                        JSONObject().put("url", "data:${img.mimeType};base64,$b64"),
-                                    )
+                                    put("role", "user")
+                                    put("content", msg.content)
+                                },
+                            )
+                        } else {
+                            val contentArr = JSONArray()
+                            if (msg.content.isNotEmpty()) {
+                                contentArr.put(
+                                    JSONObject().apply {
+                                        put("type", "text")
+                                        put("text", msg.content)
+                                    },
+                                )
+                            }
+                            for (img in attachedImages) {
+                                val b64 = Base64.encodeToString(img.data, Base64.NO_WRAP)
+                                contentArr.put(
+                                    JSONObject().apply {
+                                        put("type", "image_url")
+                                        put(
+                                            "image_url",
+                                            JSONObject().put("url", "data:${img.mimeType};base64,$b64"),
+                                        )
+                                    },
+                                )
+                            }
+                            msgsArr.put(
+                                JSONObject().apply {
+                                    put("role", "user")
+                                    put("content", contentArr)
                                 },
                             )
                         }
-                        msgsArr.put(
-                            JSONObject().apply {
-                                put("role", "user")
-                                put("content", contentArr)
-                            },
-                        )
                     }
                 }
                 LLMMessage.Role.ASSISTANT -> {
+                    val toolUseParts = msg.contentParts.filterIsInstance<AgentContentPart.ToolUse>()
+                    val textParts = msg.contentParts.filterIsInstance<AgentContentPart.Text>()
+                    val txt = if (textParts.isNotEmpty()) {
+                        textParts.joinToString("\n") { it.text }
+                    } else {
+                        msg.content
+                    }
                     val assistantObj = JSONObject().apply {
                         put("role", "assistant")
-                        val txt = msg.textContent
-                        if (txt.isNotEmpty() || msg.toolCalls.isEmpty()) {
+                        if (txt.isNotEmpty() || toolUseParts.isEmpty()) {
                             put("content", txt)
                         } else {
                             put("content", JSONObject.NULL)
                         }
-                        if (msg.toolCalls.isNotEmpty()) {
+                        msg.reasoningContent?.takeIf { it.isNotEmpty() }?.let {
+                            put("reasoning_content", it)
+                        }
+                        if (toolUseParts.isNotEmpty()) {
                             val tcArr = JSONArray()
-                            for (tc in msg.toolCalls) {
+                            for (tu in toolUseParts) {
                                 tcArr.put(
                                     JSONObject().apply {
-                                        put("id", tc.id)
+                                        put("id", tu.id)
                                         put("type", "function")
                                         put(
                                             "function",
                                             JSONObject().apply {
-                                                put("name", tc.name)
-                                                put("arguments", tc.arguments)
+                                                put("name", tu.name)
+                                                put("arguments", tu.input.toString())
                                             },
                                         )
                                     },
@@ -434,17 +442,6 @@ class GatewayLLMProvider(
                     }
                     msgsArr.put(assistantObj)
                 }
-                LLMMessage.Role.TOOL -> {
-                    for (tr in msg.toolResults) {
-                        msgsArr.put(
-                            JSONObject().apply {
-                                put("role", "tool")
-                                put("tool_call_id", tr.toolCallId)
-                                put("content", tr.content)
-                            },
-                        )
-                    }
-                }
             }
         }
         root.put("messages", msgsArr)
@@ -452,6 +449,15 @@ class GatewayLLMProvider(
         if (tools.isNotEmpty()) {
             val toolsArr = JSONArray()
             for (t in tools) {
+                val props = JSONObject()
+                for ((key, param) in t.parameters) {
+                    props.put(key, param.toJson())
+                }
+                val schema = JSONObject().apply {
+                    put("type", "object")
+                    put("properties", props)
+                    if (t.required.isNotEmpty()) put("required", JSONArray(t.required))
+                }
                 toolsArr.put(
                     JSONObject().apply {
                         put("type", "function")
@@ -460,7 +466,7 @@ class GatewayLLMProvider(
                             JSONObject().apply {
                                 put("name", t.name)
                                 put("description", t.description)
-                                put("parameters", t.inputSchema)
+                                put("parameters", schema)
                             },
                         )
                     },

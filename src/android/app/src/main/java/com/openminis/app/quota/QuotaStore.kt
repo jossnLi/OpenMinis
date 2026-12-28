@@ -624,7 +624,7 @@ object QuotaStore {
                 lastRefresh.consecutiveFailures >= 2
             ) {
                 val minCooldown = now + 6L * 3600_000L
-                if (lastRefresh.nextAllowedAt < minCooldown) {
+                if ((lastRefresh.nextAllowedAt ?: 0L) < minCooldown) {
                     lastRefresh = lastRefresh.copy(nextAllowedAt = minCooldown)
                 }
             }
@@ -1022,7 +1022,15 @@ object QuotaStore {
                     context = appCtx,
                     instance = instance,
                     rawCredential = ctx.credential,
-                ) ?: throw QuotaFetchError(QuotaError.Kind.unsupportedResponse, "credits unavailable")
+                )
+                val packs = com.openminis.app.provider.gateway.GatewayCoreHost.fetchCreditPacks(
+                    context = appCtx,
+                    instance = instance,
+                    rawCredential = ctx.credential,
+                )
+                if (info == null && packs.isEmpty()) {
+                    throw QuotaFetchError(QuotaError.Kind.unsupportedResponse, "credits unavailable")
+                }
 
                 val prov = QuotaProvenance(
                     source = QuotaSource.relayAccountLedger,
@@ -1031,10 +1039,10 @@ object QuotaStore {
                     endpoint = instance.providerType.displayName,
                 )
                 val pools = mutableListOf<QuotaPool>()
-                val isPercent = info.unit == dev.aigw.core.provider.CreditUnit.PERCENT
-                if (info.known) {
+                val isPercent = info?.unit == dev.aigw.core.provider.CreditUnit.PERCENT
+                if (info != null && info.known) {
                     if (isPercent) {
-                        val rem = java.math.BigDecimal.valueOf(info.totalCredits)
+                        val rem = java.math.BigDecimal.valueOf(info.balance)
                         val hundred = java.math.BigDecimal(100)
                         pools += QuotaPool(
                             id = QuotaPoolKey.of(ctx.subjectId, "gw_total"),
@@ -1057,19 +1065,16 @@ object QuotaStore {
                             kind = QuotaPool.Kind.prepaidBalance,
                             unit = QuotaUnit.Custom("点数"),
                             vendorLabel = "${instance.providerType.displayName} 余额",
-                            amounts = QuotaAmounts(remaining = java.math.BigDecimal.valueOf(info.totalCredits)),
+                            amounts = QuotaAmounts(remaining = java.math.BigDecimal.valueOf(info.balance)),
                             provenance = prov,
                             observedAt = ctx.now,
                         )
                     }
                 }
-                for ((idx, pack) in info.packs.withIndex()) {
+                for ((idx, pack) in packs.withIndex()) {
                     val total = if (pack.limit > 0) java.math.BigDecimal.valueOf(pack.limit) else null
                     val used = if (pack.used > 0) java.math.BigDecimal.valueOf(pack.used) else null
                     val rem = java.math.BigDecimal.valueOf(pack.remain)
-                    val resetMs = if (pack.expireAt > 0) {
-                        if (pack.expireAt > 1_000_000_000_000L) pack.expireAt else pack.expireAt * 1000L
-                    } else null
                     pools += QuotaPool(
                         id = QuotaPoolKey.of(ctx.subjectId, "gw_pack_$idx"),
                         subjectId = ctx.subjectId,
@@ -1077,7 +1082,6 @@ object QuotaStore {
                         unit = QuotaUnit.Custom(if (isPercent) "%" else "点数"),
                         vendorLabel = if (pack.group.isNotBlank()) "${pack.group} · ${pack.name}" else pack.name,
                         amounts = QuotaAmounts(total = total, used = used, remaining = rem),
-                        resetsAt = resetMs,
                         provenance = prov,
                         observedAt = ctx.now,
                     )

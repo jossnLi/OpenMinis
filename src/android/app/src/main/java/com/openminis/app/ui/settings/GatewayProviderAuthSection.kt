@@ -91,8 +91,8 @@ internal fun ColumnScope.GatewayProviderAuthSection(
     }
 
     val regionSupport = provider as? RegionAwareSupport
-    val regions = remember(providerType) { regionSupport?.regions.orEmpty() }
-    var selectedRegion by remember(providerType) { mutableStateOf(regions.firstOrNull()?.id.orEmpty()) }
+    val regions = remember(providerType) { regionSupport?.regions().orEmpty() }
+    var selectedRegion by remember(providerType) { mutableStateOf(regions.firstOrNull().orEmpty()) }
 
     var isBusy by remember { mutableStateOf(false) }
     var statusText by remember { mutableStateOf<String?>(null) }
@@ -134,12 +134,17 @@ internal fun ColumnScope.GatewayProviderAuthSection(
         SettingsSection(header = "服务区域") {
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 regions.forEachIndexed { idx, opt ->
+                    val label = when (opt.lowercase()) {
+                        "cn", "trae.cn" -> "国内版"
+                        "global", "intl", "trae.ai" -> "国际版"
+                        else -> opt
+                    }
                     SegmentedButton(
-                        selected = selectedRegion == opt.id,
-                        onClick = { selectedRegion = opt.id },
+                        selected = selectedRegion == opt,
+                        onClick = { selectedRegion = opt },
                         shape = SegmentedButtonDefaults.itemShape(index = idx, count = regions.size),
                     ) {
-                        Text(opt.label)
+                        Text(label)
                     }
                 }
             }
@@ -311,14 +316,12 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                         value = countryCode,
                         onValueChange = { countryCode = it.filter { ch -> ch.isDigit() } },
                         placeholder = "86",
-                        showDivider = true,
                     )
                     SectionTextField(
                         rowLabel = "手机号",
                         value = phoneNumber,
                         onValueChange = { phoneNumber = it.trim() },
                         placeholder = "请输入手机号",
-                        showDivider = true,
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -330,7 +333,6 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                                 value = smsCode,
                                 onValueChange = { smsCode = it.trim() },
                                 placeholder = "6 位验证码",
-                                showDivider = false,
                             )
                         }
                         MinisTextButton(
@@ -475,7 +477,6 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                         value = manualPaste,
                         onValueChange = { manualPaste = it },
                         placeholder = "ksk_... 或粘贴 kiro-auth-token.json",
-                        showDivider = false,
                     )
                     Spacer(Modifier.height(8.dp))
                     MinisButton(
@@ -488,8 +489,8 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                                 val res = withContext(Dispatchers.IO) {
                                     runCatching {
                                         val kiro = provider as KiroProvider
-                                        if (raw.startsWith("{")) kiro.importAuthJson(raw)
-                                        else kiro.importApiKey(raw)
+                                        kiro.importCredentials(raw)
+                                            ?: throw IllegalArgumentException("无法识别 Kiro 凭证格式")
                                     }
                                 }
                                 isBusy = false
