@@ -1497,6 +1497,12 @@ private fun providerDotColor(providerType: ProviderType?): Color = when (provide
     ProviderType.xAI -> Color(0xFFFF7043)        // orange — Grok brand
     ProviderType.kimiCode -> Color(0xFF5C6BC0)   // indigo — Kimi accent
     ProviderType.githubCopilot -> Color(0xFF6E5494) // purple — GitHub accent
+    ProviderType.trae -> Color(0xFF00C48C)       // Trae teal-green
+    ProviderType.loomy -> Color(0xFF7C3AED)      // Loomy violet
+    ProviderType.workbuddy -> Color(0xFF0052D9)  // Tencent WorkBuddy blue
+    ProviderType.raccoon -> Color(0xFF2563EB)    // SenseTime Raccoon blue
+    ProviderType.kiro -> Color(0xFF8B5CF6)       // AWS Kiro purple
+    ProviderType.todayAI -> Color(0xFF0EA5E9)    // Today AI sky blue
     // [T-android-provider-type-parity] Responses API instances are
     // OpenAI under the hood — same green dot. Undrivable types share
     // the neutral gray used for "no provider".

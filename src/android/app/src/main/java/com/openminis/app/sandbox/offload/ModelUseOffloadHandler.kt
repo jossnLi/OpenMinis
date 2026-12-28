@@ -1408,6 +1408,8 @@ class ModelUseOffloadHandler(
             ProviderType.anthropic, ProviderType.xAI, ProviderType.kimiCode,
             // [T-copilot-provider] Copilot exposes no image-output model.
             ProviderType.githubCopilot,
+            ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
+            ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI,
             // [T-android-provider-type-parity] No image-param hint for types
             // this build cannot drive.
             ProviderType.antigravity, ProviderType.unsupported, null -> ""

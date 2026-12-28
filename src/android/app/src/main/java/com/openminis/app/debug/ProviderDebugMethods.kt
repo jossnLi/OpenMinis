@@ -88,6 +88,8 @@ internal object ProviderDebugMethods {
         // [T-android-provider-type-parity] Responses API shares the OpenAI
         // host; undrivable types have no canonical base to report.
         ProviderType.openAIResponses -> "https://api.openai.com"
+        ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
+        ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI,
         ProviderType.antigravity, ProviderType.unsupported -> ""
     }
 

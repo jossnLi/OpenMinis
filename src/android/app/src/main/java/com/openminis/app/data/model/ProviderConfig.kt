@@ -37,6 +37,14 @@ enum class ProviderType(val displayName: String) {
      */
     githubCopilot("GitHub Copilot"),
 
+    // Embedded gateway-backed providers (ported from Android-AI-gateway)
+    trae("Trae"),
+    loomy("Loomy"),
+    workbuddy("WorkBuddy"),
+    raccoon("小浣熊"),
+    kiro("Kiro"),
+    todayAI("Today AI"),
+
     // [T-android-provider-type-parity] The cases below exist on iOS but were
     // missing here. They are declared so a cross-platform restore or sync can
     // DECODE them: without a case, kotlinx.serialization throws on the unknown
@@ -82,12 +90,18 @@ enum class ProviderType(val displayName: String) {
      * working provider must check this rather than assuming every enum case is
      * usable.
      */
+    val isGatewayBacked: Boolean
+        get() = when (this) {
+            trae, loomy, workbuddy, raccoon, kiro, todayAI -> true
+            else -> false
+        }
+
     val isUsable: Boolean
         get() = when (this) {
             // openAIResponses included: it routes through the OpenAI provider
             // with the Responses endpoint forced on.
             anthropic, gemini, openAI, openRouter, xAI, kimiCode, openAIResponses,
-            githubCopilot -> true
+            githubCopilot, trae, loomy, workbuddy, raccoon, kiro, todayAI -> true
             antigravity, unsupported -> false
         }
 
@@ -104,7 +118,8 @@ enum class ProviderType(val displayName: String) {
             // [T-copilot-provider] Copilot's catalog is fetched live from
             // /models — a hardcoded list would offer models the signed-in
             // account may not be entitled to.
-            githubCopilot, openAIResponses, antigravity, unsupported -> emptyList()
+            githubCopilot, trae, loomy, workbuddy, raccoon, kiro, todayAI,
+            openAIResponses, antigravity, unsupported -> emptyList()
         }
 
     companion object {

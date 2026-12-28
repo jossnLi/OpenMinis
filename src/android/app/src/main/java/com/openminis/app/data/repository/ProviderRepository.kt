@@ -2846,6 +2846,15 @@ class ProviderRepository(private val context: Context) {
                                 }
                         }
                     }
+                    ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
+                    ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI -> {
+                        if (context == null) emptyList()
+                        else com.openminis.app.provider.gateway.GatewayCoreHost.fetchModels(
+                            context = context,
+                            instance = instance,
+                            rawCredential = apiKey,
+                        )
+                    }
                     // [T-android-provider-type-parity] No models endpoint to
                     // query for a type this build cannot drive; the instance
                     // keeps whatever entries the restore brought with it.
@@ -3128,6 +3137,8 @@ class ProviderRepository(private val context: Context) {
             ProviderType.githubCopilot -> com.openminis.app.auth.CopilotDeviceFlow.API_BASE
             // No canonical host for a type this build cannot drive. Callers
             // reaching here have already exhausted effectiveBaseURL.
+            ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
+            ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI,
             ProviderType.antigravity, ProviderType.unsupported -> "https://api.openai.com/v1"
         }
     }

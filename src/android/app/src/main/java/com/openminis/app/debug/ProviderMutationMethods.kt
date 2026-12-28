@@ -213,6 +213,8 @@ internal object ProviderMutationMethods {
             ProviderType.xAI -> "https://api.x.ai/v1"
             ProviderType.kimiCode -> "https://api.kimi.com/coding/v1"
             ProviderType.githubCopilot -> com.openminis.app.auth.CopilotDeviceFlow.API_BASE
+            ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
+            ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI,
             ProviderType.antigravity, ProviderType.unsupported -> ""
         }
         val probeURL = when (instance.providerType) {
@@ -228,6 +230,8 @@ internal object ProviderMutationMethods {
             // [T-copilot-provider] /models sits at the API root, no /v1.
             ProviderType.githubCopilot -> "$baseURL/models"
             // No probe endpoint for a type this build cannot drive.
+            ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
+            ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI,
             ProviderType.antigravity, ProviderType.unsupported -> baseURL
         }
         val client = okhttp3.OkHttpClient.Builder()
@@ -256,6 +260,8 @@ internal object ProviderMutationMethods {
             ProviderType.githubCopilot -> { /* session token not available here */ }
             // [T-android-provider-type-parity] No auth scheme known for a type
             // this build cannot drive; the probe will simply fail.
+            ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
+            ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI,
             ProviderType.antigravity, ProviderType.unsupported -> { /* no auth */ }
         }
         val start = System.currentTimeMillis()

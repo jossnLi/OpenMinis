@@ -358,10 +358,10 @@ object QuotaStore {
         }
         val d = descriptor(instance)
         val hasCustomQuota = !instance.quotaApiUrl.isNullOrBlank()
-        val adapter: ProviderQuotaAdapter = if (hasCustomQuota) {
-            customQuotaAdapter(instance, appContext)
-        } else {
-            QuotaAdapterRegistry.adapter(d)
+        val adapter: ProviderQuotaAdapter = when {
+            hasCustomQuota -> customQuotaAdapter(instance, appContext)
+            instance.providerType.isGatewayBacked -> gatewayQuotaAdapter(instance, appContext)
+            else -> QuotaAdapterRegistry.adapter(d)
         }
         if (!adapter.capability(d).active) return QuotaRefreshResult.Unsupported
         if (!instance.isEnabled) return note(instanceId, QuotaSubject.NotConfiguredReason.instanceDisabled)
@@ -899,6 +899,8 @@ object QuotaStore {
             ProviderType.xAI -> QuotaInstanceDescriptor.ProviderKind.xAI
             ProviderType.kimiCode -> QuotaInstanceDescriptor.ProviderKind.kimiCode
             ProviderType.githubCopilot -> QuotaInstanceDescriptor.ProviderKind.githubCopilot
+            ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
+            ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI,
             ProviderType.unsupported -> QuotaInstanceDescriptor.ProviderKind.unsupported
         },
         isOAuth = instance.credentialType == ProviderCredential.oauth,
@@ -918,7 +920,10 @@ object QuotaStore {
         ProviderType.openAI, ProviderType.openAIResponses, ProviderType.openRouter, ProviderType.xAI,
         ProviderType.kimiCode, ProviderType.githubCopilot ->
             com.openminis.app.provider.OpenCodeSessionHeader.matches(instance.customBaseURL)
-        ProviderType.anthropic, ProviderType.gemini, ProviderType.antigravity, ProviderType.unsupported -> false
+        ProviderType.anthropic, ProviderType.gemini, ProviderType.antigravity,
+        ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
+        ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI,
+        ProviderType.unsupported -> false
     }
 
     /**
@@ -984,6 +989,92 @@ object QuotaStore {
                     bindings = listOf(
                         QuotaPoolBinding(pool.id, QuotaPoolBinding.Target.Subject, QuotaPoolBinding.Evidence.assumedSubjectWide),
                     ),
+                )
+                return QuotaFetchOutcome(upstream, isComplete = true)
+            }
+        }
+
+    private fun gatewayQuotaAdapter(instance: ProviderInstance, context: Context?): ProviderQuotaAdapter =
+        object : ProviderQuotaAdapter {
+            override val adapterId: String = "gateway.${instance.providerType.name}"
+            override val vendor: QuotaVendor = QuotaVendor.customRelay
+            override fun capability(d: QuotaInstanceDescriptor): QuotaCapability =
+                QuotaCapability.activeQuery(QuotaSource.relayAccountLedger, QuotaConfidence.thirdParty)
+
+            override suspend fun fetch(ctx: QuotaFetchContext): QuotaFetchOutcome {
+                val appCtx = context ?: throw QuotaFetchError(QuotaError.Kind.missingCredential, "missing context")
+                val info = com.openminis.app.provider.gateway.GatewayCoreHost.fetchCredits(
+                    context = appCtx,
+                    instance = instance,
+                    rawCredential = ctx.credential,
+                ) ?: throw QuotaFetchError(QuotaError.Kind.unsupportedResponse, "credits unavailable")
+
+                val prov = QuotaProvenance(
+                    source = QuotaSource.relayAccountLedger,
+                    confidence = QuotaConfidence.thirdParty,
+                    adapterId = adapterId,
+                    endpoint = instance.providerType.displayName,
+                )
+                val pools = mutableListOf<QuotaPool>()
+                val isPercent = info.unit == dev.aigw.core.provider.CreditUnit.PERCENT
+                if (info.known) {
+                    if (isPercent) {
+                        val rem = java.math.BigDecimal.valueOf(info.totalCredits)
+                        val hundred = java.math.BigDecimal(100)
+                        pools += QuotaPool(
+                            id = QuotaPoolKey.of(ctx.subjectId, "gw_total"),
+                            subjectId = ctx.subjectId,
+                            kind = QuotaPool.Kind.allowance,
+                            unit = QuotaUnit.Custom("%"),
+                            vendorLabel = "${instance.providerType.displayName} 额度",
+                            amounts = QuotaAmounts(
+                                total = hundred,
+                                used = (hundred - rem).max(java.math.BigDecimal.ZERO),
+                                remaining = rem,
+                            ),
+                            provenance = prov,
+                            observedAt = ctx.now,
+                        )
+                    } else {
+                        pools += QuotaPool(
+                            id = QuotaPoolKey.of(ctx.subjectId, "gw_total"),
+                            subjectId = ctx.subjectId,
+                            kind = QuotaPool.Kind.prepaidBalance,
+                            unit = QuotaUnit.Custom("点数"),
+                            vendorLabel = "${instance.providerType.displayName} 余额",
+                            amounts = QuotaAmounts(remaining = java.math.BigDecimal.valueOf(info.totalCredits)),
+                            provenance = prov,
+                            observedAt = ctx.now,
+                        )
+                    }
+                }
+                for ((idx, pack) in info.packs.withIndex()) {
+                    val total = if (pack.limit > 0) java.math.BigDecimal.valueOf(pack.limit) else null
+                    val used = if (pack.used > 0) java.math.BigDecimal.valueOf(pack.used) else null
+                    val rem = java.math.BigDecimal.valueOf(pack.remain)
+                    val resetMs = if (pack.expireAt > 0) {
+                        if (pack.expireAt > 1_000_000_000_000L) pack.expireAt else pack.expireAt * 1000L
+                    } else null
+                    pools += QuotaPool(
+                        id = QuotaPoolKey.of(ctx.subjectId, "gw_pack_$idx"),
+                        subjectId = ctx.subjectId,
+                        kind = QuotaPool.Kind.allowance,
+                        unit = QuotaUnit.Custom(if (isPercent) "%" else "点数"),
+                        vendorLabel = if (pack.group.isNotBlank()) "${pack.group} · ${pack.name}" else pack.name,
+                        amounts = QuotaAmounts(total = total, used = used, remaining = rem),
+                        resetsAt = resetMs,
+                        provenance = prov,
+                        observedAt = ctx.now,
+                    )
+                }
+                val upstream = UpstreamQuotaSnapshot(
+                    subjectId = ctx.subjectId,
+                    provenance = prov,
+                    capturedAt = ctx.now,
+                    pools = pools,
+                    bindings = pools.map {
+                        QuotaPoolBinding(it.id, QuotaPoolBinding.Target.Subject, QuotaPoolBinding.Evidence.assumedSubjectWide)
+                    },
                 )
                 return QuotaFetchOutcome(upstream, isComplete = true)
             }

@@ -260,6 +260,9 @@ private fun availableCredentials(type: ProviderType): List<ProviderCredential> {
         // for the Copilot chat endpoint — offering a key field would invite
         // people to paste a GitHub PAT, which the endpoint rejects.
         ProviderType.githubCopilot -> listOf(ProviderCredential.oauth)
+        ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
+        ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI ->
+            listOf(ProviderCredential.oauth)
         // [T-android-provider-type-parity] Responses API instances authenticate
         // exactly like OpenAI ones (API key, or a Codex OAuth login).
         ProviderType.openAIResponses -> listOf(ProviderCredential.apiKey, ProviderCredential.oauth)
@@ -285,7 +288,15 @@ private fun ChooseProviderScreen(
     var query by remember { mutableStateOf("") }
     var voiceExpanded by remember { mutableStateOf(false) }
 
-    val offeredTypes = providerDisplayOrder + ProviderType.githubCopilot
+    val offeredTypes = providerDisplayOrder + listOf(
+        ProviderType.githubCopilot,
+        ProviderType.trae,
+        ProviderType.loomy,
+        ProviderType.workbuddy,
+        ProviderType.raccoon,
+        ProviderType.kiro,
+        ProviderType.todayAI,
+    )
     val templates = com.openminis.app.data.model.VoiceProviderTemplate.all
 
     // 先把「类型 → 标题 / 副标题」算成一张表：标题是产品名（保持英文，不翻译），
@@ -300,25 +311,37 @@ private fun ChooseProviderScreen(
             ProviderType.xAI -> "xAI (Grok)"
             ProviderType.kimiCode -> "Kimi Code"
             ProviderType.githubCopilot -> "GitHub Copilot"
+            ProviderType.trae -> "Trae"
+            ProviderType.loomy -> "Loomy"
+            ProviderType.workbuddy -> "WorkBuddy"
+            ProviderType.raccoon -> "小浣熊"
+            ProviderType.kiro -> "Kiro"
+            ProviderType.todayAI -> "Today AI"
             // [T-android-provider-type-parity] 未在精选列表里的类型回落到枚举自带的
             // 显示名，避免这里漏一个就编译不过。
             ProviderType.openAIResponses,
             ProviderType.antigravity,
             ProviderType.unsupported -> type.displayName
         }
-        val subtitleRes = when (type) {
-            ProviderType.openAI -> R.string.add_provider_subtitle_openai
-            ProviderType.anthropic -> R.string.add_provider_subtitle_anthropic
-            ProviderType.gemini -> R.string.add_provider_subtitle_gemini
-            ProviderType.openRouter -> R.string.add_provider_subtitle_openrouter
-            ProviderType.xAI -> R.string.add_provider_subtitle_xai
-            ProviderType.kimiCode -> R.string.add_provider_subtitle_kimi
-            ProviderType.githubCopilot -> R.string.add_provider_subtitle_copilot
+        val subtitle = when (type) {
+            ProviderType.openAI -> stringResource(R.string.add_provider_subtitle_openai)
+            ProviderType.anthropic -> stringResource(R.string.add_provider_subtitle_anthropic)
+            ProviderType.gemini -> stringResource(R.string.add_provider_subtitle_gemini)
+            ProviderType.openRouter -> stringResource(R.string.add_provider_subtitle_openrouter)
+            ProviderType.xAI -> stringResource(R.string.add_provider_subtitle_xai)
+            ProviderType.kimiCode -> stringResource(R.string.add_provider_subtitle_kimi)
+            ProviderType.githubCopilot -> stringResource(R.string.add_provider_subtitle_copilot)
+            ProviderType.trae -> "字节 Trae 网页授权登录（支持国内版 / 国际版、额度与每日签到）"
+            ProviderType.loomy -> "手机号短信验证码登录，支持点数余额与任务"
+            ProviderType.workbuddy -> "腾讯 WorkBuddy（CodeBuddy）设备扫码/网页授权"
+            ProviderType.raccoon -> "商汤小浣熊网页授权登录"
+            ProviderType.kiro -> "AWS Builder ID 登录或 ksk_ API Key / Token 导入"
+            ProviderType.todayAI -> "手机号短信验证码登录（支持国内 / 国际站点）"
             ProviderType.openAIResponses,
             ProviderType.antigravity,
-            ProviderType.unsupported -> R.string.add_provider_subtitle_openai
+            ProviderType.unsupported -> stringResource(R.string.add_provider_subtitle_openai)
         }
-        Triple(type, title, stringResource(subtitleRes))
+        Triple(type, title, subtitle)
     }
 
     // 过滤两个字段：名字和副标题。副标题里写着「能接哪几家」（DeepSeek / Groq），
@@ -596,6 +619,9 @@ private fun apiKeyDescription(type: ProviderType): String = when (type) {
     // [T-copilot-provider] Never offered (availableCredentials returns OAuth
     // only); present because this helper is total over the enum.
     ProviderType.githubCopilot -> "GitHub Copilot requires signing in with GitHub"
+    ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
+    ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI ->
+        "请通过账号授权或验证码登录接入"
     ProviderType.openAIResponses -> "Supports the OpenAI Responses API and compatible endpoints"
     ProviderType.antigravity,
     ProviderType.unsupported -> "This provider type is not supported on Android"
@@ -609,6 +635,9 @@ private fun oauthDescription(type: ProviderType): String = when (type) {
     ProviderType.openRouter -> "Sign in with OpenRouter"
     ProviderType.kimiCode -> "Sign in with your Kimi account (Coding Plan)"
     ProviderType.githubCopilot -> "Sign in with GitHub (requires a Copilot subscription)"
+    ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
+    ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI ->
+        "使用 ${type.displayName} 账号授权登录"
     ProviderType.openAIResponses -> "Sign in with OpenAI Codex"
     ProviderType.antigravity,
     ProviderType.unsupported -> "This provider type is not supported on Android"
@@ -722,12 +751,39 @@ private fun ConfigureProviderScreen(
                 keyApplyURL = voiceTemplate?.keyApplyURL,
                 onSaved = onSaved,
             )
-            ProviderCredential.oauth -> OAuthConfigSection(
-                providerType = providerType,
-                label = label,
-                providerRepository = providerRepository,
-                onSaved = onSaved,
-            )
+            ProviderCredential.oauth -> if (providerType.isGatewayBacked) {
+                GatewayProviderAuthSection(
+                    providerType = providerType,
+                    actionButtonLabel = null,
+                    onAccountReady = { account ->
+                        val instanceId = UUID.randomUUID().toString()
+                        val effectiveLabel = label.trim().ifEmpty {
+                            account.nickname.ifBlank { providerType.displayName }
+                        }
+                        val encoded = com.openminis.app.provider.gateway.GatewayCoreHost.encodeAccount(account)
+                        providerRepository.saveApiKey(instanceId, encoded)
+                        val newInst = ProviderInstance(
+                            id = instanceId,
+                            providerType = providerType,
+                            label = effectiveLabel,
+                            credentialType = ProviderCredential.oauth,
+                            customIcon = iconToken,
+                        )
+                        providerRepository.addInstance(newInst)
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                            runCatching { providerRepository.refreshModels(newInst) }
+                        }
+                        onSaved()
+                    },
+                )
+            } else {
+                OAuthConfigSection(
+                    providerType = providerType,
+                    label = label,
+                    providerRepository = providerRepository,
+                    onSaved = onSaved,
+                )
+            }
         }
 
         Spacer(Modifier.height(24.dp))
@@ -774,6 +830,8 @@ private fun ColumnScope.ApiKeyConfigSection(
         ProviderType.kimiCode -> "sk-..."
         // Unreachable: Copilot offers no API-key credential.
         ProviderType.githubCopilot -> ""
+        ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
+        ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI -> ""
         ProviderType.openAIResponses -> "sk-..."
         ProviderType.antigravity,
         ProviderType.unsupported -> "API Key..."
@@ -1007,6 +1065,8 @@ private fun ColumnScope.OAuthConfigSection(
         ProviderType.kimiCode -> "Sign in with Kimi Code"
         ProviderType.githubCopilot -> "Sign in with GitHub"
         ProviderType.openAIResponses -> "Sign in with OpenAI"
+        ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
+        ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI,
         ProviderType.antigravity,
         ProviderType.unsupported -> "Sign in"
     }
@@ -1315,6 +1375,8 @@ private fun ColumnScope.OAuthConfigSection(
             // /models both hang directly off it.
             ProviderType.githubCopilot -> com.openminis.app.auth.CopilotDeviceFlow.API_BASE
             ProviderType.openAIResponses -> "https://api.openai.com"
+            ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
+            ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI,
             ProviderType.antigravity,
             ProviderType.unsupported -> ""
         }

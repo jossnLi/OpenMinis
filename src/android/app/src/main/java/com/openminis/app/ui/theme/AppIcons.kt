@@ -1084,4 +1084,72 @@ object AppIcons {
             "m12 6 6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z",
         )
     }
+
+    val BrandTrae: ImageVector by lazy {
+        ImageVector.Builder("BrandTrae", 24.dp, 24.dp, 24f, 24f).apply {
+            addPath(
+                pathData = addPathNodes("M4 5h16v3.5h-6.2V19h-3.6V8.5H4V5z"),
+                fill = SolidColor(Color(0xFF00C48C)),
+            )
+            addPath(
+                pathData = addPathNodes("M16.5 13.5l3.5 2.5-3.5 2.5v-5z"),
+                fill = SolidColor(Color(0xFF10B981)),
+            )
+        }.build()
+    }
+
+    val BrandLoomy: ImageVector by lazy {
+        ImageVector.Builder("BrandLoomy", 24.dp, 24.dp, 24f, 24f).apply {
+            addPath(
+                pathData = addPathNodes("M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20zm-3 5.5h2.8v7.2h4.7v2.8H9v-10z"),
+                fill = SolidColor(Color(0xFF7C3AED)),
+                pathFillType = PathFillType.EvenOdd,
+            )
+        }.build()
+    }
+
+    val BrandWorkBuddy: ImageVector by lazy {
+        ImageVector.Builder("BrandWorkBuddy", 24.dp, 24.dp, 24f, 24f).apply {
+            addPath(
+                pathData = addPathNodes("M3.5 6h3.2l2.3 8.2L11.4 7h1.2l2.4 7.2L17.3 6h3.2l-3.7 12h-2.8L12 11.4 10 18H7.2L3.5 6z"),
+                fill = SolidColor(Color(0xFF0052D9)),
+            )
+        }.build()
+    }
+
+    val BrandRaccoon: ImageVector by lazy {
+        ImageVector.Builder("BrandRaccoon", 24.dp, 24.dp, 24f, 24f).apply {
+            addPath(
+                pathData = addPathNodes("M4 7l3.5-3 2.5 2.5h4L16.5 4 20 7v6.5c0 4.2-3.6 7-8 7s-8-2.8-8-7V7z"),
+                fill = SolidColor(Color(0xFF2563EB)),
+            )
+            addPath(
+                pathData = addPathNodes("M7.5 11.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0zm6 0a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0z"),
+                fill = SolidColor(Color.White),
+            )
+        }.build()
+    }
+
+    val BrandKiro: ImageVector by lazy {
+        ImageVector.Builder("BrandKiro", 24.dp, 24.dp, 24f, 24f).apply {
+            addPath(
+                pathData = addPathNodes("M12 2.5C7.6 2.5 4 6 4 10.4V20l2.8-2.2L9.6 20l2.4-2.2L14.4 20l2.8-2.2L20 20v-9.6C20 6 16.4 2.5 12 2.5z"),
+                fill = SolidColor(Color(0xFF8B5CF6)),
+            )
+            addPath(
+                pathData = addPathNodes("M9 10.2a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0zm3.4 0a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0z"),
+                fill = SolidColor(Color.White),
+            )
+        }.build()
+    }
+
+    val BrandTodayAI: ImageVector by lazy {
+        ImageVector.Builder("BrandTodayAI", 24.dp, 24.dp, 24f, 24f).apply {
+            addPath(
+                pathData = addPathNodes("M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20zm-5 5.5h10v2.6h-3.6v7.4h-2.8v-7.4H7V7.5z"),
+                fill = SolidColor(Color(0xFF0EA5E9)),
+                pathFillType = PathFillType.EvenOdd,
+            )
+        }.build()
+    }
 }

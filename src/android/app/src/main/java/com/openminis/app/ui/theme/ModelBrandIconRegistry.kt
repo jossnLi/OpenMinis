@@ -290,6 +290,12 @@ object ModelBrandIconRegistry {
             BrandRule(boundaryRegex("ollama"), AppIcons.BrandOllama),
             BrandRule(boundaryRegex("copilot"), AppIcons.BrandCopilot),
             BrandRule(boundaryRegex("openrouter"), AppIcons.BrandOpenRouter),
+            BrandRule(boundaryRegex("trae"), AppIcons.BrandTrae),
+            BrandRule(boundaryRegex("loomy"), AppIcons.BrandLoomy),
+            BrandRule(boundaryRegex("workbuddy|codebuddy"), AppIcons.BrandWorkBuddy),
+            BrandRule(boundaryRegex("raccoon|小浣熊"), AppIcons.BrandRaccoon),
+            BrandRule(boundaryRegex("kiro"), AppIcons.BrandKiro),
+            BrandRule(boundaryRegex("today"), AppIcons.BrandTodayAI),
         )
     }
 

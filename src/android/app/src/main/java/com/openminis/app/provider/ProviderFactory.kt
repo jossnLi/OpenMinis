@@ -276,6 +276,17 @@ object ProviderFactory {
                     }
                 }
             }
+            ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
+            ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI -> {
+                if (context == null) throw com.openminis.app.data.model.LLMError.InvalidApiKey()
+                com.openminis.app.provider.gateway.GatewayLLMProvider(
+                    context = context,
+                    instance = instance,
+                    rawCredential = apiKey,
+                    model = model,
+                    overrides = overrides,
+                )
+            }
             // [T-android-provider-type-parity] Types this build can decode and
             // display but not drive. Reaching here means the user selected a
             // model on an instance restored from another platform (or a newer

@@ -560,6 +560,8 @@ dependencies {
 
     // Kotlinx Serialization
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    // Gson (used by embedded gateway providers: Trae / Loomy / WorkBuddy / Raccoon / Kiro / Today AI)
+    implementation("com.google.code.gson:gson:2.11.0")
 
     // Coil (image loading)
     implementation("io.coil-kt:coil-compose:2.7.0")
