@@ -136,10 +136,19 @@ object KnowledgeSettings {
 }
 
 /**
- * 端侧知识库 SQLite 存储与混合检索引擎（BM25 + 中文 Bigram + 可选向量余弦相似度）。
+ * 端侧知识库 SQLite 存储与混合检索引擎（BM25 + 中文 Bigram + sqlite-vec 原生向量索引）。
  */
 class KnowledgeStore(context: Context) :
     SQLiteOpenHelper(context.applicationContext, DB_NAME, null, DB_VERSION) {
+
+    private val appContext = context.applicationContext
+    private val vecBridge: SqliteVecBridge by lazy {
+        SqliteVecBridge(appContext.getDatabasePath(VEC_DB_NAME))
+    }
+
+    fun isSqliteVecAvailable(): Boolean = vecBridge.isAvailable
+
+    fun getVecIndexedCount(): Int = vecBridge.count()
 
     override fun onConfigure(db: SQLiteDatabase) {
         super.onConfigure(db)
@@ -303,6 +312,7 @@ class KnowledgeStore(context: Context) :
     @Synchronized
     fun deleteKnowledgeBase(kbId: String) {
         writableDatabase.delete("knowledge_bases", "id = ?", arrayOf(kbId))
+        vecBridge.deleteByKbId(kbId)
     }
 
     // ------------------------------------------------------------------ 文档与切片 CRUD
@@ -515,6 +525,7 @@ class KnowledgeStore(context: Context) :
         } finally {
             db.endTransaction()
         }
+        vecBridge.deleteByDocId(docId)
 
         return KnowledgeDocument(
             id = docId,
@@ -535,6 +546,73 @@ class KnowledgeStore(context: Context) :
     @Synchronized
     fun deleteDocument(docId: String) {
         writableDatabase.delete("kb_documents", "id = ?", arrayOf(docId))
+        vecBridge.deleteByDocId(docId)
+    }
+
+    /**
+     * 批量更新切片向量，同时持久化到 SQLite BLOB 并同步至 sqlite-vec 原生向量索引。
+     */
+    @Synchronized
+    fun upsertChunkEmbeddings(embeddings: Map<String, FloatArray>): Int {
+        if (embeddings.isEmpty()) return 0
+        val db = writableDatabase
+        val chunksToVec = ArrayList<KnowledgeChunk>(embeddings.size)
+        db.beginTransaction()
+        try {
+            val chunkIds = embeddings.keys.toList()
+            val placeholders = chunkIds.joinToString(",") { "?" }
+            val metaMap = HashMap<String, Pair<String, String>>(chunkIds.size)
+            db.rawQuery(
+                "SELECT id, kb_id, doc_id FROM kb_chunks WHERE id IN ($placeholders)",
+                chunkIds.toTypedArray(),
+            ).use { c ->
+                while (c.moveToNext()) {
+                    metaMap[c.getString(0)] = c.getString(1) to c.getString(2)
+                }
+            }
+            for ((chunkId, vec) in embeddings) {
+                if (vec.isEmpty()) continue
+                val meta = metaMap[chunkId] ?: continue
+                val cv = ContentValues().apply {
+                    put("embedding", floatArrayToBytes(vec))
+                }
+                db.update("kb_chunks", cv, "id = ?", arrayOf(chunkId))
+                chunksToVec += KnowledgeChunk(
+                    id = chunkId,
+                    kbId = meta.first,
+                    docId = meta.second,
+                    docTitle = "",
+                    folderPath = "/",
+                    chunkIndex = 0,
+                    locationLabel = "",
+                    content = "",
+                    embedding = vec,
+                )
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return if (chunksToVec.isNotEmpty()) vecBridge.upsertChunks(chunksToVec) else 0
+    }
+
+    private fun ensureVecIndexSynced() {
+        if (!vecBridge.isAvailable || vecBridge.count() > 0) return
+        val pending = mutableListOf<KnowledgeChunk>()
+        readableDatabase.rawQuery(
+            "SELECT id, kb_id, doc_id, doc_title, folder_path, chunk_index, location_label, content, embedding FROM kb_chunks WHERE embedding IS NOT NULL",
+            null,
+        ).use { c ->
+            while (c.moveToNext()) {
+                val chunk = readChunkRow(c)
+                if (chunk.embedding != null && chunk.embedding.isNotEmpty()) {
+                    pending += chunk
+                }
+            }
+        }
+        if (pending.isNotEmpty()) {
+            vecBridge.upsertChunks(pending)
+        }
     }
 
     @Synchronized
@@ -644,19 +722,34 @@ class KnowledgeStore(context: Context) :
             if (score > maxBm25) maxBm25 = score
         }
 
+        val vecScores: Map<String, Double> = if (queryEmbedding != null && vecBridge.isAvailable) {
+            ensureVecIndexSynced()
+            vecBridge.search(
+                queryVector = queryEmbedding,
+                kbIds = targetIds,
+                topK = (topK * 4).coerceIn(20, 100),
+            )
+        } else {
+            emptyMap()
+        }
+
         val hits = ArrayList<KnowledgeSearchHit>()
         for (i in 0 until docCount) {
             val chunk = chunks[i]
             val normBm25 = if (maxBm25 > 0.0) bm25Raw[i] / maxBm25 else 0.0
-            val vecSim = if (queryEmbedding != null && chunk.embedding != null &&
-                queryEmbedding.size == chunk.embedding.size
-            ) {
-                cosineSimilarity(queryEmbedding, chunk.embedding).coerceIn(0.0, 1.0)
+            val vecSim = if (queryEmbedding != null) {
+                if (vecBridge.isAvailable) {
+                    vecScores[chunk.id] ?: 0.0
+                } else if (chunk.embedding != null && queryEmbedding.size == chunk.embedding.size) {
+                    cosineSimilarity(queryEmbedding, chunk.embedding).coerceIn(0.0, 1.0)
+                } else {
+                    0.0
+                }
             } else {
                 0.0
             }
 
-            val hasVector = queryEmbedding != null && chunk.embedding != null
+            val hasVector = queryEmbedding != null && (vecSim > 0.0 || chunk.embedding != null)
             val finalScore = if (hasVector) {
                 bm25Weight * normBm25 + vectorWeight * vecSim
             } else {
@@ -733,6 +826,7 @@ class KnowledgeStore(context: Context) :
 
     companion object {
         private const val DB_NAME = "openminis_knowledge_base.db"
+        private const val VEC_DB_NAME = "openminis_knowledge_vec.db"
         private const val DB_VERSION = 1
 
         @Volatile
@@ -815,6 +909,12 @@ class KnowledgeStore(context: Context) :
             }
             val denom = sqrt(normA) * sqrt(normB)
             return if (denom > 0.0) dot / denom else 0.0
+        }
+
+        fun floatArrayToBytes(values: FloatArray): ByteArray {
+            val buf = ByteBuffer.allocate(values.size * 4).order(ByteOrder.LITTLE_ENDIAN)
+            for (v in values) buf.putFloat(v)
+            return buf.array()
         }
 
         fun bytesToFloatArray(bytes: ByteArray): FloatArray {
