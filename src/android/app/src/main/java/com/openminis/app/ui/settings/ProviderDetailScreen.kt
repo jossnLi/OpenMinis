@@ -89,7 +89,11 @@ fun ProviderDetailScreen(
     onVoiceServiceClick: (String) -> Unit = {},
 ) {
     val config by providerRepository.config.collectAsState()
-    val instance = config.instances.find { it.id == instanceId }
+    val liveInstance = config.instances.find { it.id == instanceId }
+    var cachedInstance by remember(instanceId) { mutableStateOf(liveInstance) }
+    if (liveInstance != null) {
+        cachedInstance = liveInstance
+    }
     var showDeleteDialog by remember { mutableStateOf(false) }
     // T143: long-press → confirm delete on a single model entry.
     // [T-android-hidden-models-group] Offered for every entry, as on iOS: an
@@ -107,8 +111,12 @@ fun ProviderDetailScreen(
     var deleted by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    if (instance == null && !deleted) { onBack(); return }
-    if (instance == null) return
+    LaunchedEffect(liveInstance == null, deleted) {
+        if (liveInstance == null && !deleted && cachedInstance == null) {
+            onBack()
+        }
+    }
+    val instance = liveInstance ?: cachedInstance ?: return
 
     LaunchedEffect(hideFeedback?.first) {
         val hiddenId = hideFeedback?.first ?: return@LaunchedEffect
@@ -1470,10 +1478,10 @@ fun ProviderDetailScreen(
             isDestructive = true,
             onConfirm = {
                 deleted = true
-                providerRepository.removeInstance(instanceId)
-                AppLogger.info(TAG, "Deleted provider instance ${instance.id} (${instance.label})")
                 showDeleteDialog = false
                 onBack()
+                providerRepository.removeInstance(instanceId)
+                AppLogger.info(TAG, "Deleted provider instance ${instance.id} (${instance.label})")
             },
         )
     }
