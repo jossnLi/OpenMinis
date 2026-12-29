@@ -576,257 +576,537 @@ internal fun ColumnScope.GatewayProviderAuthSection(
         AuthKind.SMS_CODE -> {
             val smsSupport = provider as SmsLoginSupport
             val commonDialCodes = remember {
-                listOf("86" to "中国 +86", "852" to "香港 +852", "853" to "澳门 +853", "886" to "台湾 +886", "1" to "美国/加拿大 +1", "81" to "日本 +81", "82" to "韩国 +82", "65" to "新加坡 +65", "44" to "英国 +44")
+                listOf(
+                    Triple("86", "中国", "+86"),
+                    Triple("852", "中国香港", "+852"),
+                    Triple("853", "中国澳门", "+853"),
+                    Triple("886", "中国台湾", "+886"),
+                    Triple("1", "美国 / 加拿大", "+1"),
+                    Triple("81", "日本", "+81"),
+                    Triple("82", "韩国", "+82"),
+                    Triple("65", "新加坡", "+65"),
+                    Triple("44", "英国", "+44"),
+                    Triple("61", "澳大利亚", "+61"),
+                    Triple("49", "德国", "+49"),
+                    Triple("33", "法国", "+33"),
+                )
             }
-            var showCodeMenu by remember { mutableStateOf(false) }
+            var smsStep by remember(providerType) { mutableIntStateOf(0) }
+            var showCountrySheet by remember { mutableStateOf(false) }
+            var autoSubmittedCode by remember { mutableStateOf("") }
 
-            AuthContainer(
-                header = "手机号验证登录",
-                footer = if (smsCountdown > 0 && phoneNumber.isNotBlank()) {
-                    "验证码已发送至 +${countryCode.ifBlank { "86" }} ${phoneNumber.trim()}，请注意查收。凭证仅加密保存于本地设备。"
-                } else {
-                    "点击「获取验证码」接收短信登录，凭证仅加密保存于本地设备。"
-                },
-            ) {
-                Box(modifier = Modifier.fillMaxWidth()) {
+            fun submitSmsLogin(codeOverride: String = smsCode) {
+                val trimmedPhone = phoneNumber.trim()
+                val trimmedCode = codeOverride.trim()
+                if (trimmedPhone.isBlank() || trimmedCode.isBlank()) {
+                    errorMessage = "请输入手机号和验证码"
+                    return
+                }
+                errorMessage = null
+                isBusy = true
+                scope.launch {
+                    val res = withContext(Dispatchers.IO) {
+                        runCatching {
+                            smsSupport.loginBySmsCode(
+                                phone = trimmedPhone,
+                                code = trimmedCode,
+                                msgid = smsMsgId,
+                                ccode = countryCode.ifBlank { "86" },
+                            )
+                        }
+                    }
+                    isBusy = false
+                    res.onSuccess { onAccountReady(it) }
+                        .onFailure { errorMessage = it.message ?: "登录失败" }
+                }
+            }
+
+            fun requestSmsCode() {
+                if (phoneNumber.isBlank()) {
+                    errorMessage = "请先输入手机号"
+                    return
+                }
+                errorMessage = null
+                isBusy = true
+                scope.launch {
+                    val res = withContext(Dispatchers.IO) {
+                        runCatching {
+                            smsSupport.sendSmsCode(
+                                phone = phoneNumber.trim(),
+                                ccode = countryCode.ifBlank { "86" },
+                            )
+                        }
+                    }
+                    isBusy = false
+                    res.onSuccess { msgid ->
+                        smsMsgId = msgid
+                        smsCountdown = 60
+                        smsCode = ""
+                        autoSubmittedCode = ""
+                        smsStep = 1
+                        statusText = "验证码已发送，请注意查收"
+                    }.onFailure { err ->
+                        errorMessage = err.message ?: "发送验证码失败"
+                    }
+                }
+            }
+
+            if (smsStep == 0) {
+                AuthContainer(
+                    header = "手机号登录",
+                    footer = "将发送 6 位短信验证码，凭证仅加密保存于本地设备。",
+                ) {
+                    val selectedEntry = commonDialCodes.firstOrNull { it.first == countryCode.ifBlank { "86" } }
+                    val dialLabel = selectedEntry?.let { "${it.second} ${it.third}" } ?: "+${countryCode.ifBlank { "86" }}"
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 52.dp)
-                            .clickable { showCodeMenu = true }
+                            .clickable { showCountrySheet = true }
                             .padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "国家区号",
+                            text = "国家 / 地区",
                             fontSize = 14.5.sp,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-                            modifier = Modifier.width(76.dp),
+                            modifier = Modifier.width(88.dp),
                             maxLines = 1,
                         )
                         Spacer(Modifier.weight(1f))
-                        val dialName = commonDialCodes
-                            .firstOrNull { it.first == countryCode.ifBlank { "86" } }
-                            ?.second
-                            ?: "+${countryCode.ifBlank { "86" }}"
                         Text(
-                            text = dialName,
+                            text = dialLabel,
                             fontSize = 14.5.sp,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Spacer(Modifier.width(4.dp))
                         Icon(
-                            imageVector = AppIcons.ExpandMore,
-                            contentDescription = "选择区号",
+                            imageVector = AppIcons.ChevronRight,
+                            contentDescription = "选择国家或地区",
                             modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                         )
                     }
-                    DropdownMenu(
-                        expanded = showCodeMenu,
-                        onDismissRequest = { showCodeMenu = false },
-                    ) {
-                        commonDialCodes.forEach { (code, labelText) ->
-                            DropdownMenuItem(
-                                text = { Text(labelText, fontSize = 13.5.sp) },
-                                onClick = {
-                                    countryCode = code
-                                    showCodeMenu = false
-                                },
-                            )
-                        }
-                    }
-                }
-                SettingsHairline()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                        .padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "手机号",
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-                        modifier = Modifier.width(76.dp),
-                        maxLines = 1,
-                    )
-                    BasicTextField(
-                        value = phoneNumber,
-                        onValueChange = { phoneNumber = it.filter { ch -> ch.isDigit() } },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        textStyle = TextStyle(
-                            fontSize = 14.5.sp,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.End,
-                        ),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        decorationBox = { innerTextField ->
-                            Box(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentAlignment = Alignment.CenterEnd,
-                            ) {
-                                if (phoneNumber.isEmpty()) {
-                                    Text(
-                                        text = "请输入手机号",
-                                        fontSize = 14.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                                    )
-                                }
-                                innerTextField()
-                            }
-                        },
-                    )
-                    if (phoneNumber.isNotEmpty()) {
-                        Spacer(Modifier.width(6.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(22.dp)
-                                .clip(RoundedCornerShape(99.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                .clickable { phoneNumber = "" },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = AppIcons.Close,
-                                contentDescription = "清空",
-                                modifier = Modifier.size(12.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-                SettingsHairline()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                        .padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "验证码",
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-                        modifier = Modifier.width(68.dp),
-                        maxLines = 1,
-                    )
-                    BasicTextField(
-                        value = smsCode,
-                        onValueChange = { smsCode = it.filter { ch -> ch.isDigit() }.take(8) },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        textStyle = TextStyle(
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.End,
-                        ),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        decorationBox = { innerTextField ->
-                            Box(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentAlignment = Alignment.CenterEnd,
-                            ) {
-                                if (smsCode.isEmpty()) {
-                                    Text(
-                                        text = "6 位验证码",
-                                        fontSize = 14.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                                    )
-                                }
-                                innerTextField()
-                            }
-                        },
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    MinisSmallButton(
-                        onClick = {
-                            if (phoneNumber.isBlank()) {
-                                errorMessage = "请先输入手机号"
-                                return@MinisSmallButton
-                            }
-                            errorMessage = null
-                            isBusy = true
-                            scope.launch {
-                                val res = withContext(Dispatchers.IO) {
-                                    runCatching {
-                                        smsSupport.sendSmsCode(
-                                            phone = phoneNumber.trim(),
-                                            ccode = countryCode.ifBlank { "86" },
-                                        )
-                                    }
-                                }
-                                isBusy = false
-                                res.onSuccess { msgid ->
-                                    smsMsgId = msgid
-                                    smsCountdown = 60
-                                    statusText = "验证码已发送，请注意查收"
-                                }.onFailure { err ->
-                                    errorMessage = err.message ?: "发送验证码失败"
-                                }
-                            }
-                        },
-                        enabled = !isBusy && smsCountdown == 0,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                            contentColor = MaterialTheme.colorScheme.primary,
-                            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                        elevation = null,
+                    SettingsHairline()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = if (smsCountdown > 0) "${smsCountdown}s 后重发" else "获取验证码",
-                            fontSize = 12.sp,
+                            text = "手机号",
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                            modifier = Modifier.width(88.dp),
+                            maxLines = 1,
                         )
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            MinisButton(
-                onClick = {
-                    if (phoneNumber.isBlank() || smsCode.isBlank()) {
-                        errorMessage = "请输入手机号和验证码"
-                        return@MinisButton
-                    }
-                    errorMessage = null
-                    isBusy = true
-                    scope.launch {
-                        val res = withContext(Dispatchers.IO) {
-                            runCatching {
-                                smsSupport.loginBySmsCode(
-                                    phone = phoneNumber.trim(),
-                                    code = smsCode.trim(),
-                                    msgid = smsMsgId,
-                                    ccode = countryCode.ifBlank { "86" },
+                        BasicTextField(
+                            value = phoneNumber,
+                            onValueChange = { phoneNumber = it.filter { ch -> ch.isDigit() } },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            textStyle = TextStyle(
+                                fontSize = 14.5.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.End,
+                            ),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            decorationBox = { innerTextField ->
+                                Box(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    contentAlignment = Alignment.CenterEnd,
+                                ) {
+                                    if (phoneNumber.isEmpty()) {
+                                        Text(
+                                            text = "请输入手机号",
+                                            fontSize = 14.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                                        )
+                                    }
+                                    innerTextField()
+                                }
+                            },
+                        )
+                        if (phoneNumber.isNotEmpty()) {
+                            Spacer(Modifier.width(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                    .clickable { phoneNumber = "" },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Close,
+                                    contentDescription = "清空",
+                                    modifier = Modifier.size(12.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
-                        isBusy = false
-                        res.onSuccess { onAccountReady(it) }
-                            .onFailure { errorMessage = it.message ?: "登录失败" }
                     }
-                },
-                enabled = !isBusy && phoneNumber.isNotBlank() && smsCode.isNotBlank(),
-                modifier = buttonHorizontalModifier,
-            ) {
-                if (isBusy) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        strokeWidth = 2.dp,
-                    )
-                    Spacer(Modifier.width(8.dp))
                 }
-                Text(actionButtonLabel ?: "登录并同步模型")
+                Spacer(Modifier.height(12.dp))
+                MinisButton(
+                    onClick = { requestSmsCode() },
+                    enabled = !isBusy && phoneNumber.length >= 6,
+                    modifier = buttonHorizontalModifier,
+                ) {
+                    if (isBusy) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            strokeWidth = 2.dp,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text("获取短信验证码")
+                }
+            } else {
+                val maskedPhone = remember(phoneNumber, countryCode) {
+                    val raw = phoneNumber.trim()
+                    val display = if (raw.length >= 7) {
+                        raw.take(3) + "****" + raw.takeLast(4)
+                    } else {
+                        raw
+                    }
+                    "+${countryCode.ifBlank { "86" }} $display"
+                }
+
+                LaunchedEffect(smsCode) {
+                    if (smsCode.length == 6 && smsCode != autoSubmittedCode && !isBusy) {
+                        autoSubmittedCode = smsCode
+                        submitSmsLogin(smsCode)
+                    }
+                }
+
+                AuthContainer(
+                    header = "输入 6 位验证码",
+                    footer = "填满 6 位验证码后将自动验证并同步模型。",
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 46.dp)
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "已发送至 $maskedPhone",
+                            fontSize = 13.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = "更换手机号",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable {
+                                    smsStep = 0
+                                    smsCode = ""
+                                    autoSubmittedCode = ""
+                                }
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                        )
+                    }
+                    SettingsHairline()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            BasicTextField(
+                                value = smsCode,
+                                onValueChange = { next ->
+                                    smsCode = next.filter { ch -> ch.isDigit() }.take(6)
+                                },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                textStyle = TextStyle(color = Color.Transparent, fontSize = 1.sp),
+                                cursorBrush = SolidColor(Color.Transparent),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp),
+                                decorationBox = { innerTextField ->
+                                    Box(modifier = Modifier.fillMaxSize()) {
+                                        Row(
+                                            modifier = Modifier.fillMaxSize(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            repeat(6) { idx ->
+                                                val ch = smsCode.getOrNull(idx)
+                                                val isActive = idx == smsCode.length.coerceAtMost(5)
+                                                val boxShape = RoundedCornerShape(12.dp)
+                                                Box(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .height(50.dp)
+                                                        .clip(boxShape)
+                                                        .background(
+                                                            if (isActive && ch == null) {
+                                                                MaterialTheme.colorScheme.surface
+                                                            } else {
+                                                                MaterialTheme.colorScheme.surfaceContainerLow
+                                                            },
+                                                        )
+                                                        .then(
+                                                            if (isActive && ch == null) {
+                                                                Modifier.background(MaterialTheme.colorScheme.surface)
+                                                            } else {
+                                                                Modifier
+                                                            },
+                                                        ),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    Surface(
+                                                        modifier = Modifier.fillMaxSize(),
+                                                        shape = boxShape,
+                                                        color = if (isActive && ch == null) {
+                                                            MaterialTheme.colorScheme.surface
+                                                        } else {
+                                                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f)
+                                                        },
+                                                        border = androidx.compose.foundation.BorderStroke(
+                                                            width = if (isActive && ch == null) 1.5.dp else 0.8.dp,
+                                                            color = if (isActive && ch == null) {
+                                                                MaterialTheme.colorScheme.primary
+                                                            } else {
+                                                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                                                            },
+                                                        ),
+                                                    ) {
+                                                        Box(contentAlignment = Alignment.Center) {
+                                                            if (ch != null) {
+                                                                Text(
+                                                                    text = ch.toString(),
+                                                                    fontSize = 20.sp,
+                                                                    fontWeight = FontWeight.SemiBold,
+                                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                                )
+                                                            } else if (isActive) {
+                                                                Box(
+                                                                    modifier = Modifier
+                                                                        .width(2.dp)
+                                                                        .height(20.dp)
+                                                                        .background(
+                                                                            MaterialTheme.colorScheme.primary,
+                                                                            RoundedCornerShape(2.dp),
+                                                                        ),
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        Box(modifier = Modifier.matchParentSize()) {
+                                            innerTextField()
+                                        }
+                                    }
+                                },
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (smsCountdown > 0) {
+                                Text(
+                                    text = "${smsCountdown}s 后可重新发送",
+                                    fontSize = 12.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                )
+                            } else {
+                                Text(
+                                    text = "重新发送验证码",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .clickable(enabled = !isBusy) { requestSmsCode() }
+                                        .padding(vertical = 2.dp),
+                                )
+                            }
+                            Text(
+                                text = "粘贴验证码",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable {
+                                        val pasted = clipboard.getText()?.text
+                                            ?.filter { it.isDigit() }
+                                            ?.take(6)
+                                            .orEmpty()
+                                        if (pasted.isNotEmpty()) {
+                                            smsCode = pasted
+                                        } else {
+                                            errorMessage = "剪贴板中未检测到数字验证码"
+                                        }
+                                    }
+                                    .padding(vertical = 2.dp),
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                MinisButton(
+                    onClick = { submitSmsLogin() },
+                    enabled = !isBusy && smsCode.length >= 4,
+                    modifier = buttonHorizontalModifier,
+                ) {
+                    if (isBusy) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            strokeWidth = 2.dp,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(actionButtonLabel ?: "登录并同步模型")
+                }
+            }
+
+            if (showCountrySheet) {
+                var dialQuery by remember { mutableStateOf("") }
+                val filteredDialCodes = remember(dialQuery) {
+                    val q = dialQuery.trim()
+                    if (q.isEmpty()) commonDialCodes
+                    else commonDialCodes.filter { (code, name, plusCode) ->
+                        name.contains(q, ignoreCase = true) ||
+                            code.contains(q) ||
+                            plusCode.contains(q)
+                    }
+                }
+                ModalBottomSheet(
+                    onDismissRequest = { showCountrySheet = false },
+                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .padding(bottom = 28.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "选择国家或地区",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(onClick = { showCountrySheet = false }) {
+                                Icon(AppIcons.Close, contentDescription = "关闭")
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(42.dp)
+                                .clip(RoundedCornerShape(99.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.Search,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            BasicTextField(
+                                value = dialQuery,
+                                onValueChange = { dialQuery = it },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                                textStyle = TextStyle(
+                                    fontSize = 14.sp,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                ),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                decorationBox = { innerTextField ->
+                                    Box(contentAlignment = Alignment.CenterStart) {
+                                        if (dialQuery.isEmpty()) {
+                                            Text(
+                                                text = "搜索国家名称或区号…",
+                                                fontSize = 13.5.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                                            )
+                                        }
+                                        innerTextField()
+                                    }
+                                },
+                            )
+                        }
+                        SettingsCardBlock {
+                            filteredDialCodes.forEachIndexed { idx, (code, name, plusCode) ->
+                                val selected = countryCode.ifBlank { "86" } == code
+                                if (idx > 0) SettingsHairline()
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .background(
+                                            if (selected) {
+                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+                                            } else {
+                                                Color.Transparent
+                                            },
+                                        )
+                                        .clickable {
+                                            countryCode = code
+                                            showCountrySheet = false
+                                        }
+                                        .padding(horizontal = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = name,
+                                        fontSize = 14.5.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                    )
+                                    Text(
+                                        text = plusCode,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
