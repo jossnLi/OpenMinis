@@ -442,7 +442,27 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                     statusText = null
                     isBusy = true
                     scope.launch {
-                        val cb = "http://127.0.0.1:8790/auth/callback/${provider.id}"
+                        val (preferredPort, callbackPath) = when (providerType) {
+                            ProviderType.trae -> 51120 to "/authorize"
+                            ProviderType.raccoon -> 51122 to "/callback"
+                            else -> 8790 to "/auth/callback/${provider.id}"
+                        }
+                        activeLoopbackServer?.close()
+                        val server = GatewayLoopbackServer(
+                            port = preferredPort,
+                            expectedPath = callbackPath,
+                        )
+                        val boundRes = withContext(Dispatchers.IO) {
+                            runCatching { server.bind() }
+                        }
+                        val actualPort = boundRes.getOrElse { err ->
+                            server.close()
+                            isBusy = false
+                            errorMessage = "无法启动本地回调监听：${err.message}"
+                            return@launch
+                        }
+                        activeLoopbackServer = server
+                        val cb = "http://127.0.0.1:$actualPort$callbackPath"
                         val res = withContext(Dispatchers.IO) {
                             runCatching { webSupport.beginWebLogin(cb, selectedRegion) }
                         }
@@ -450,13 +470,14 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                         res.onSuccess { ticket ->
                             webCallbackPrefix = ticket.callbackUrl
                             webInterceptMode = true
-                            webDialogUrl = ticket.loginUrl
-                            val server = GatewayLoopbackServer(
-                                port = 8790,
-                                expectedPath = "/auth/callback/${provider.id}",
-                            )
-                            activeLoopbackServer?.close()
-                            activeLoopbackServer = server
+                            // Trae 授权页对回环路径有 ^http://127.0.0.1:\d+/authorize$ 校验且内置 WebView
+                            // 易受页面兼容性与本地代理影响，直接拉起系统浏览器可复用登录态并稳定跳回 /authorize。
+                            if (providerType == ProviderType.trae) {
+                                launchExternalBrowser(ticket.loginUrl)
+                                statusText = "已在浏览器中打开 ${providerType.displayName} 授权页，请完成登录"
+                            } else {
+                                webDialogUrl = ticket.loginUrl
+                            }
                             scope.launch {
                                 val cbRes = withContext(Dispatchers.IO) {
                                     runCatching { server.awaitCallbackUrl() }
@@ -480,6 +501,10 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                                 }
                             }
                         }.onFailure { err ->
+                            server.close()
+                            if (activeLoopbackServer === server) {
+                                activeLoopbackServer = null
+                            }
                             errorMessage = err.message ?: "启动登录页失败"
                         }
                     }
@@ -1473,11 +1498,12 @@ private fun GatewayLoginWebView(
                         request: WebResourceRequest?,
                         errorResponse: android.webkit.WebResourceResponse?,
                     ) {
-                        if (request?.isForMainFrame == true && !handled && !fallbackTriggered) {
+                        val targetUrl = request?.url?.toString()
+                        if (request?.isForMainFrame == true && !handled && !fallbackTriggered && !matchesCallback(targetUrl)) {
                             val code = errorResponse?.statusCode ?: 0
                             if (code >= 400) {
                                 fallbackTriggered = true
-                                onLoadFallbackExternal(request.url?.toString() ?: url)
+                                onLoadFallbackExternal(targetUrl ?: url)
                             }
                         }
                     }
@@ -1487,9 +1513,10 @@ private fun GatewayLoginWebView(
                         request: WebResourceRequest?,
                         error: android.webkit.WebResourceError?,
                     ) {
-                        if (request?.isForMainFrame == true && !handled && !fallbackTriggered) {
+                        val targetUrl = request?.url?.toString()
+                        if (request?.isForMainFrame == true && !handled && !fallbackTriggered && !matchesCallback(targetUrl)) {
                             fallbackTriggered = true
-                            onLoadFallbackExternal(request.url?.toString() ?: url)
+                            onLoadFallbackExternal(targetUrl ?: url)
                         }
                     }
                 }
