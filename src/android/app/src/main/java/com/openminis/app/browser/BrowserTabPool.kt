@@ -537,6 +537,7 @@ class BrowserTabPool(private val context: Context) : BrowserTabPoolRegistry.Regi
         contentDisposition: String?,
         mimeType: String?,
         contentLength: Long,
+        referer: String? = null,
     ) {
         val dir = sessionWorkspaceDir() ?: run {
             Log.w(TAG, "download rejected: no session bound to pool")
@@ -550,6 +551,8 @@ class BrowserTabPool(private val context: Context) : BrowserTabPoolRegistry.Regi
             try {
                 val headers = buildMap {
                     userAgent?.takeIf { it.isNotEmpty() }?.let { put("User-Agent", it) }
+                    referer?.takeIf { it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true) }
+                        ?.let { put("Referer", it) }
                     // Reuse the WebView's cookies so authenticated downloads work.
                     android.webkit.CookieManager.getInstance().getCookie(url)?.let { put("Cookie", it) }
                 }
@@ -643,7 +646,11 @@ class BrowserTabPool(private val context: Context) : BrowserTabPoolRegistry.Regi
 
     /** Route a manager's download callbacks into this pool's workspace saver. */
     private fun wireDownloadHandlers(manager: BrowserUseManager) {
-        manager.onDownloadStart = { url, ua, cd, mime, len -> startUrlDownload(url, ua, cd, mime, len) }
+        manager.onDownloadStart = { url, ua, cd, mime, len ->
+            val referer = manager.currentURL.value
+                .takeIf { it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true) }
+            startUrlDownload(url, ua, cd, mime, len, referer = referer)
+        }
         manager.onBlobDownloadData = { data, name, mime -> saveBlobDownload(data, name, mime) }
     }
 

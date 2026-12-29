@@ -101,7 +101,7 @@ object NetworkUrlRequest {
         )
     }
 
-    /** Exactly what the call sites did before the Network module. */
+    /** Follow up to 5 redirects (including HTTP <-> HTTPS cross-scheme hops). */
     private fun openDirect(
         url: String,
         method: String,
@@ -110,16 +110,47 @@ object NetworkUrlRequest {
         connectTimeoutMs: Int?,
         readTimeoutMs: Int?,
     ): Response {
-        val conn = URL(url).openConnection() as HttpURLConnection
-        if (method != "GET") conn.requestMethod = method
-        connectTimeoutMs?.let { conn.connectTimeout = it }
-        readTimeoutMs?.let { conn.readTimeout = it }
-        for ((k, v) in headers) conn.setRequestProperty(k, v)
-        if (body != null) {
-            conn.doOutput = true
-            conn.outputStream.write(body)
+        var currentUrl = url
+        var currentMethod = method
+        var currentBody = body
+        val maxRedirects = 5
+        for (hop in 0..maxRedirects) {
+            val conn = URL(currentUrl).openConnection() as HttpURLConnection
+            conn.instanceFollowRedirects = false
+            if (currentMethod != "GET") conn.requestMethod = currentMethod
+            connectTimeoutMs?.let { conn.connectTimeout = it }
+            readTimeoutMs?.let { conn.readTimeout = it }
+            for ((k, v) in headers) conn.setRequestProperty(k, v)
+            if (currentBody != null && currentMethod != "GET" && currentMethod != "HEAD") {
+                conn.doOutput = true
+                conn.outputStream.write(currentBody)
+            }
+            val code = conn.responseCode
+            if (code in 301..303 || code == 307 || code == 308) {
+                val location = conn.getHeaderField("Location")?.trim().orEmpty()
+                if (location.isNotEmpty() && hop < maxRedirects) {
+                    val nextUrl = runCatching { URL(URL(currentUrl), location).toString() }.getOrNull()
+                    if (nextUrl != null && (nextUrl.startsWith("http://", ignoreCase = true) || nextUrl.startsWith("https://", ignoreCase = true))) {
+                        conn.disconnect()
+                        currentUrl = nextUrl
+                        if (code == 303 || ((code == 301 || code == 302) && currentMethod != "GET" && currentMethod != "HEAD")) {
+                            currentMethod = "GET"
+                            currentBody = null
+                        }
+                        continue
+                    }
+                }
+            }
+            return Response(
+                code,
+                conn.contentLengthLong,
+                input = {
+                    if (code >= 400) throw IOException("HTTP $code")
+                    conn.inputStream
+                },
+                onClose = { conn.disconnect() },
+            )
         }
-        val code = conn.responseCode
-        return Response(code, conn.contentLengthLong, input = { conn.inputStream }, onClose = { conn.disconnect() })
+        throw IOException("Too many redirects")
     }
 }

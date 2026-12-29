@@ -207,6 +207,36 @@ class BrowserUseManager(
      */
     var onBlobDownloadData: ((data: ByteArray, filename: String, mimeType: String?) -> Unit)? = null
 
+    /** 长按图片或链接时通知 UI 弹出上下文下载/打开菜单。 */
+    data class LongPressTarget(
+        val imageUrl: String? = null,
+        val linkUrl: String? = null,
+    )
+
+    var onLongPressTarget: ((LongPressTarget) -> Unit)? = null
+
+    /**
+     * 手动触发指定 URL 的下载（供长按菜单等 UI 调用）。
+     */
+    fun triggerDownloadUrl(url: String) {
+        val trimmed = url.trim()
+        if (trimmed.isEmpty()) return
+        when {
+            trimmed.startsWith("blob:") -> fetchBlobDownload(trimmed, null, null)
+            trimmed.startsWith("data:") -> {
+                val name = android.webkit.URLUtil.guessFileName(trimmed, null, null)
+                jsBridge.saveBlobDownload(trimmed, name)
+            }
+            else -> onDownloadStart?.invoke(
+                trimmed,
+                webView.settings.userAgentString,
+                null,
+                null,
+                -1L,
+            )
+        }
+    }
+
     /** Deferred for awaiting navigation completion. */
     private var navigationDeferred: CompletableDeferred<Unit>? = null
 
@@ -286,6 +316,45 @@ class BrowserUseManager(
                     jsBridge.saveBlobDownload(url, name)
                 }
                 else -> onDownloadStart?.invoke(url, userAgent, contentDisposition, mimetype, contentLength)
+            }
+        }
+        webView.setOnLongClickListener {
+            val callback = onLongPressTarget ?: return@setOnLongClickListener false
+            val hit = webView.hitTestResult
+            val type = hit.type
+            val extra = hit.extra?.trim().orEmpty()
+            fun isSupportedUrl(u: String?): Boolean =
+                !u.isNullOrBlank() && (
+                    u.startsWith("http://", ignoreCase = true) ||
+                        u.startsWith("https://", ignoreCase = true) ||
+                        u.startsWith("blob:", ignoreCase = true) ||
+                        u.startsWith("data:", ignoreCase = true)
+                    )
+            when (type) {
+                WebView.HitTestResult.IMAGE_TYPE -> {
+                    if (!isSupportedUrl(extra)) return@setOnLongClickListener false
+                    callback(LongPressTarget(imageUrl = extra))
+                    true
+                }
+                WebView.HitTestResult.SRC_ANCHOR_TYPE -> {
+                    if (!isSupportedUrl(extra)) return@setOnLongClickListener false
+                    callback(LongPressTarget(linkUrl = extra))
+                    true
+                }
+                WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE -> {
+                    val handler = android.os.Handler(android.os.Looper.getMainLooper()) { msg ->
+                        val href = msg.data.getString("url")?.trim()?.takeIf { isSupportedUrl(it) }
+                        val src = msg.data.getString("src")?.trim()?.takeIf { isSupportedUrl(it) }
+                            ?: extra.takeIf { isSupportedUrl(it) }
+                        if (href != null || src != null) {
+                            callback(LongPressTarget(imageUrl = src, linkUrl = href))
+                        }
+                        true
+                    }
+                    webView.requestFocusNodeHref(handler.obtainMessage())
+                    true
+                }
+                else -> false
             }
         }
         // Track the on-screen WebView width so applyViewport() can compute a

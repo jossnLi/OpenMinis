@@ -1,8 +1,17 @@
 package com.openminis.app.ui.browser
 
 import com.openminis.app.ui.theme.AppIcons
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.widget.Toast
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -56,6 +65,7 @@ fun BrowserDownloadsSheet(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val downloads by tabPool.downloads.collectAsState()
 
@@ -103,6 +113,26 @@ fun BrowserDownloadsSheet(
                             entry = entry,
                             onCancel = { tabPool.cancelDownload(entry.id) },
                             onOpen = { openDownloadedFile(context, entry) },
+                            onSaveToDownloads = {
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        saveToSystemDownloads(context, entry)
+                                    }
+                                    result.onSuccess { savedName ->
+                                        Toast.makeText(
+                                            context,
+                                            "已保存到系统下载目录：$savedName",
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    }.onFailure { err ->
+                                        Toast.makeText(
+                                            context,
+                                            "保存失败：${err.message ?: "未知错误"}",
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    }
+                                }
+                            },
                         )
                         HorizontalDivider()
                     }
@@ -117,6 +147,7 @@ private fun DownloadRow(
     entry: BrowserTabPool.DownloadEntry,
     onCancel: () -> Unit,
     onOpen: () -> Unit,
+    onSaveToDownloads: () -> Unit,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -206,12 +237,21 @@ private fun DownloadRow(
                 }
             }
             BrowserTabPool.DownloadState.COMPLETED -> {
-                IconButton(onClick = onOpen) {
-                    Icon(
-                        AppIcons.OpenInNew,
-                        contentDescription = stringResource(R.string.browser_downloads_open),
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onSaveToDownloads) {
+                        Icon(
+                            AppIcons.Download,
+                            contentDescription = "保存到系统下载目录",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    IconButton(onClick = onOpen) {
+                        Icon(
+                            AppIcons.OpenInNew,
+                            contentDescription = stringResource(R.string.browser_downloads_open),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
             BrowserTabPool.DownloadState.FAILED -> Unit
@@ -239,5 +279,59 @@ private fun openDownloadedFile(context: Context, entry: BrowserTabPool.DownloadE
         context.startActivity(Intent.createChooser(intent, null))
     } catch (e: Exception) {
         android.util.Log.w("BrowserDownloads", "open failed: ${e.message}")
+    }
+}
+
+private fun saveToSystemDownloads(
+    context: Context,
+    entry: BrowserTabPool.DownloadEntry,
+): Result<String> = runCatching {
+    val src = entry.destination ?: error("源文件不存在")
+    if (!src.exists()) error("文件已被清理或移动")
+    val ext = src.extension.lowercase()
+    val mime = android.webkit.MimeTypeMap.getSingleton()
+        .getMimeTypeFromExtension(ext) ?: "application/octet-stream"
+    val filename = src.name
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val resolver = context.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, filename)
+            put(MediaStore.Downloads.MIME_TYPE, mime)
+            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+            put(MediaStore.Downloads.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: error("无法创建系统下载记录")
+        try {
+            resolver.openOutputStream(uri)?.use { out ->
+                src.inputStream().use { input -> input.copyTo(out) }
+            } ?: error("无法写入系统下载流")
+            values.clear()
+            values.put(MediaStore.Downloads.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+        } catch (t: Throwable) {
+            runCatching { resolver.delete(uri, null, null) }
+            throw t
+        }
+        "Download/$filename"
+    } else {
+        @Suppress("DEPRECATION")
+        val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        if (!dir.exists()) dir.mkdirs()
+        var dest = java.io.File(dir, filename)
+        if (dest.exists()) {
+            val base = filename.substringBeforeLast('.', filename)
+            val suffix = filename.substringAfterLast('.', "")
+            var idx = 1
+            while (dest.exists()) {
+                dest = java.io.File(dir, if (suffix.isEmpty()) "$base-$idx" else "$base-$idx.$suffix")
+                idx++
+            }
+        }
+        src.inputStream().use { input ->
+            dest.outputStream().use { out -> input.copyTo(out) }
+        }
+        "Download/${dest.name}"
     }
 }

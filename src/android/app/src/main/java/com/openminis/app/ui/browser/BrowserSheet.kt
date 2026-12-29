@@ -121,9 +121,20 @@ fun BrowserSheet(
     var showTabSwitcher by remember { mutableStateOf(false) }
     // [T-android-browser-download-ux] Downloads panel + badge state.
     var showDownloads by remember { mutableStateOf(false) }
+    var longPressTarget by remember { mutableStateOf<com.openminis.app.browser.BrowserUseManager.LongPressTarget?>(null) }
     val downloadEntries by tabPool.downloads.collectAsState()
     val userTakeover by tabPool.userTakeover.collectAsState()
     var isFullScreen by remember { mutableStateOf(false) }
+
+    DisposableEffect(selectedTab?.id) {
+        val manager = selectedTab?.manager
+        manager?.onLongPressTarget = { target -> longPressTarget = target }
+        onDispose {
+            if (manager?.onLongPressTarget != null) {
+                manager.onLongPressTarget = null
+            }
+        }
+    }
 
     DisposableEffect(Unit) {
         onDispose { tabPool.setUserTakeover(false) }
@@ -710,6 +721,126 @@ fun BrowserSheet(
             tabPool = tabPool,
             onDismiss = { showDownloads = false },
         )
+    }
+
+    longPressTarget?.let { target ->
+        val primaryUrl = target.imageUrl ?: target.linkUrl.orEmpty()
+        com.openminis.app.ui.theme.MinisModalBottomSheet(
+            onDismissRequest = { longPressTarget = null },
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (primaryUrl.isNotEmpty()) {
+                    Text(
+                        text = primaryUrl,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(bottom = 6.dp),
+                    )
+                }
+                if (target.imageUrl != null) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                selectedTab?.manager?.triggerDownloadUrl(target.imageUrl)
+                                android.widget.Toast.makeText(context, "开始下载图片…", android.widget.Toast.LENGTH_SHORT).show()
+                                longPressTarget = null
+                            },
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(AppIcons.Download, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                            Text("保存图片", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+                if (target.linkUrl != null) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                val link = target.linkUrl
+                                longPressTarget = null
+                                scope.launch {
+                                    val tab = tabPool.newTabFromUI()
+                                    tab?.manager?.loadURL(link)
+                                }
+                            },
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(AppIcons.OpenInNew, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+                            Text("在新标签页中打开", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                selectedTab?.manager?.triggerDownloadUrl(target.linkUrl)
+                                android.widget.Toast.makeText(context, "开始下载链接…", android.widget.Toast.LENGTH_SHORT).show()
+                                longPressTarget = null
+                            },
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(AppIcons.Download, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                            Text("下载链接内容", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+                if (primaryUrl.isNotEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                                cm?.setPrimaryClip(android.content.ClipData.newPlainText("url", primaryUrl))
+                                android.widget.Toast.makeText(context, "已复制链接", android.widget.Toast.LENGTH_SHORT).show()
+                                longPressTarget = null
+                            },
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(AppIcons.ContentCopy, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+                            Text("复制地址", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     if (showHistory) {
