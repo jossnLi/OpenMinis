@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import com.openminis.app.data.repository.ProviderRepository
+import com.openminis.app.util.HashUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -12,7 +13,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
-import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
@@ -128,8 +128,7 @@ object OpenRouterOAuthManager {
         // Match iOS: standard base64 → manual URL-safe replacement (no padding)
         val verifier = standardBase64ToUrlSafe(bytes)
 
-        val hash = MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.UTF_8))
-        val challenge = standardBase64ToUrlSafe(hash)
+        val challenge = HashUtils.sha256UrlSafeBase64(verifier, Charsets.UTF_8)
 
         // [T-android-oauth-log-redact] Length + first 4 chars only.
         Log.d(TAG, "PKCE verifier ${OAuthLogRedaction.secret(verifier)}")

@@ -1,6 +1,7 @@
 package com.openminis.app.backup
 
 import com.openminis.app.logging.AppLogger
+import com.openminis.app.util.HashUtils
 import java.io.File
 import java.io.InputStream
 import java.security.MessageDigest
@@ -148,7 +149,7 @@ class BackupBlobStore(stagingRoot: File, private val maxFileBytes: Long?) {
             skippedPaths.add(SkippedPath(logicalPath, size))
             return Outcome.SkippedTooLarge(size)
         }
-        val digest = MessageDigest.getInstance("SHA-256").digest(data).toHex()
+        val digest = HashUtils.sha256Hex(data)
         if (digest in seen) return Outcome.Duplicate(digest, size)
 
         val dest = blobFile(digest)
@@ -178,13 +179,10 @@ class BackupBlobStore(stagingRoot: File, private val maxFileBytes: Long?) {
                 if (n < 0) break
                 digest.update(buf, 0, n)
             }
-            return digest.digest().toHex()
+            return HashUtils.encodeHex(digest.digest())
         }
 
         fun sha256OfFile(file: File): String = file.inputStream().buffered().use { sha256(it) }
-
-        private fun ByteArray.toHex(): String =
-            joinToString("") { "%02x".format(it) }
 
         fun mimeType(path: String): String? =
             when (path.substringAfterLast('.', "").lowercase()) {

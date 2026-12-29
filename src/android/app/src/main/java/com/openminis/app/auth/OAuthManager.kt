@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
+import com.openminis.app.util.HashUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
@@ -13,7 +14,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
-import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
 import java.util.concurrent.TimeUnit
@@ -117,8 +117,7 @@ abstract class OAuthManager(
         private fun needsReauthKey(instanceId: String) = "oauth_needs_reauth_$instanceId"
 
         private fun tokenFingerprint(blob: String): String =
-            MessageDigest.getInstance("SHA-256").digest(blob.toByteArray())
-                .joinToString("") { "%02x".format(it) }
+            HashUtils.sha256Hex(blob)
 
         /**
          * The token bundle to save after a refresh: the [response], plus what
@@ -194,9 +193,7 @@ abstract class OAuthManager(
         SecureRandom().nextBytes(bytes)
         val verifier = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
         codeVerifier = verifier
-        val challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(
-            MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII))
-        )
+        val challenge = HashUtils.sha256UrlSafeBase64(verifier)
         return verifier to challenge
     }
 
@@ -205,9 +202,7 @@ abstract class OAuthManager(
         SecureRandom().nextBytes(bytes)
         val verifier = bytes.joinToString("") { "%02x".format(it) }
         codeVerifier = verifier
-        val challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(
-            MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII))
-        )
+        val challenge = HashUtils.sha256UrlSafeBase64(verifier)
         return verifier to challenge
     }
 

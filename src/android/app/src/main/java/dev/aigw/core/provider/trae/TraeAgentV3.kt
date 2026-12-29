@@ -270,7 +270,9 @@ object TraeAgentV3 {
         return body.toString()
     }
 
-    private fun extractText(content: JsonElement?): String {
+    private fun extractText(content: JsonElement?): String = extractMessageText(content, "[image]")
+
+    internal fun extractMessageText(content: JsonElement?, imagePlaceholder: String): String {
         if (content == null || content.isJsonNull) return ""
         if (content.isJsonPrimitive) return content.asString
         if (content.isJsonArray) {
@@ -281,8 +283,10 @@ object TraeAgentV3 {
                         val obj = part.asJsonObject
                         val type = obj.str("type")
                         when {
-                            type in listOf("text", "input_text", "output_text", "") && obj.has("text") -> obj.str("text")
-                            type in listOf("image_url", "image", "input_image") || obj.has("image_url") -> "[image]"
+                            type in listOf("text", "input_text", "output_text", "") && obj.has("text") ->
+                                obj.str("text").ifEmpty { obj.str("content") }
+                            type in listOf("image_url", "image", "input_image") || obj.has("image_url") ->
+                                imagePlaceholder
                             else -> null
                         }
                     }

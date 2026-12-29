@@ -1,10 +1,9 @@
 package com.openminis.app.mcp.oauth
 
+import com.openminis.app.util.HashUtils
 import java.net.URI
 import java.net.URLEncoder
-import java.security.MessageDigest
 import java.security.SecureRandom
-import java.util.Base64
 
 /**
  * [T-android-mcp-oauth] PKCE (RFC 7636, S256) + RFC 8707 resource-indicator
@@ -27,10 +26,8 @@ object McpPkce {
     }
 
     /** base64url(SHA-256(verifier)), no padding — the S256 code_challenge. */
-    fun codeChallengeS256(verifier: String): String {
-        val digest = MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.UTF_8))
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(digest)
-    }
+    fun codeChallengeS256(verifier: String): String =
+        HashUtils.sha256UrlSafeBase64(verifier, Charsets.UTF_8)
 
     /** One PKCE + state triple for an authorization request. */
     data class PkceParams(val verifier: String, val challenge: String, val state: String)

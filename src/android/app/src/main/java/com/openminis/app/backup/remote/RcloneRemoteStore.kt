@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.openminis.app.logging.AppLogger
 import com.openminis.app.util.EncryptedPrefsFactory
+import com.openminis.app.util.HashUtils
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -492,8 +493,7 @@ class RcloneRemoteStore internal constructor(
                 append(if (secret == null) "-" else "+" + secret).append('\u0000')
                 append(allowInsecureTLS)
             }
-            val digest = java.security.MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray(Charsets.UTF_8))
-            return digest.joinToString("") { "%02x".format(it) }
+            return HashUtils.sha256Hex(canonical)
         }
 
         /**

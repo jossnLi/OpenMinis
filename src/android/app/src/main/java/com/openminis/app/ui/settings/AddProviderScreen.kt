@@ -630,12 +630,8 @@ private fun apiKeyDescription(type: ProviderType): String = when (type) {
     // [T-copilot-provider] Never offered (availableCredentials returns OAuth
     // only); present because this helper is total over the enum.
     ProviderType.githubCopilot -> "GitHub Copilot requires signing in with GitHub"
-    ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
-    ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI ->
-        "请通过账号授权或验证码登录接入"
     ProviderType.openAIResponses -> "Supports the OpenAI Responses API and compatible endpoints"
-    ProviderType.antigravity,
-    ProviderType.unsupported -> "This provider type is not supported on Android"
+    else -> "This provider type does not use a standalone API key"
 }
 
 private fun oauthDescription(type: ProviderType): String = when (type) {
@@ -646,12 +642,8 @@ private fun oauthDescription(type: ProviderType): String = when (type) {
     ProviderType.openRouter -> "Sign in with OpenRouter"
     ProviderType.kimiCode -> "Sign in with your Kimi account (Coding Plan)"
     ProviderType.githubCopilot -> "Sign in with GitHub (requires a Copilot subscription)"
-    ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
-    ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI ->
-        "使用 ${type.displayName} 账号授权登录"
     ProviderType.openAIResponses -> "Sign in with OpenAI Codex"
-    ProviderType.antigravity,
-    ProviderType.unsupported -> "This provider type is not supported on Android"
+    else -> "Sign in with ${type.displayName}"
 }
 
 // -- Step 3: Configure & Save --
@@ -954,13 +946,9 @@ private fun ColumnScope.ApiKeyConfigSection(
         ProviderType.openRouter -> "sk-or-..."
         ProviderType.xAI -> "xai-..."
         ProviderType.kimiCode -> "sk-..."
-        // Unreachable: Copilot offers no API-key credential.
-        ProviderType.githubCopilot -> ""
-        ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
-        ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI -> ""
+        // Unreachable for OAuth-only / gateway-backed providers.
         ProviderType.openAIResponses -> "sk-..."
-        ProviderType.antigravity,
-        ProviderType.unsupported -> "API Key..."
+        else -> "API Key..."
     }
     SettingsSection(
         header = stringResource(R.string.add_provider_credential),
@@ -1191,10 +1179,7 @@ private fun ColumnScope.OAuthConfigSection(
         ProviderType.kimiCode -> "Sign in with Kimi Code"
         ProviderType.githubCopilot -> "Sign in with GitHub"
         ProviderType.openAIResponses -> "Sign in with OpenAI"
-        ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
-        ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI,
-        ProviderType.antigravity,
-        ProviderType.unsupported -> "Sign in"
+        else -> "Sign in"
     }
 
     // [T-kimi-oauth] Device-code dialog state: non-null while a Kimi login is
@@ -1501,10 +1486,7 @@ private fun ColumnScope.OAuthConfigSection(
             // /models both hang directly off it.
             ProviderType.githubCopilot -> com.openminis.app.auth.CopilotDeviceFlow.API_BASE
             ProviderType.openAIResponses -> "https://api.openai.com"
-            ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
-            ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI,
-            ProviderType.antigravity,
-            ProviderType.unsupported -> ""
+            else -> ""
         }
         SettingsSection(
             header = stringResource(R.string.add_provider_or_configure_manually),

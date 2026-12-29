@@ -1,5 +1,6 @@
 package com.openminis.app.data.model
 
+import com.openminis.app.util.HashUtils
 import org.json.JSONObject
 
 /**
@@ -110,9 +111,7 @@ fun wireToolId(raw: String): String {
         }
     }
     if (clean.isNotEmpty() && clean.length <= WIRE_TOOL_ID_MAX) return clean
-    val digest = java.security.MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
-    val hex = digest.joinToString("") { "%02x".format(it) }
-    return "call_" + hex.take(WIRE_TOOL_ID_MAX - "call_".length)
+    return "call_" + HashUtils.sha256Hex(raw).take(WIRE_TOOL_ID_MAX - "call_".length)
 }
 
 /**

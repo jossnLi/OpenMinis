@@ -1,9 +1,9 @@
 package com.openminis.app.agent
 
 import com.openminis.app.logging.AppLogger
+import com.openminis.app.util.HashUtils
 import org.json.JSONArray
 import org.json.JSONObject
-import java.security.MessageDigest
 
 /**
  * Per-session tool-call sliding window record. Filled in two passes:
@@ -484,17 +484,7 @@ class ToolLoopDetector(private val config: ToolLoopConfig = ToolLoopConfig()) {
         return null
     }
 
-    private fun sha256(s: String): String {
-        val md = MessageDigest.getInstance("SHA-256")
-        val bytes = md.digest(s.toByteArray(Charsets.UTF_8))
-        val sb = StringBuilder(bytes.size * 2)
-        for (b in bytes) {
-            val v = b.toInt() and 0xFF
-            sb.append(HEX[v ushr 4])
-            sb.append(HEX[v and 0x0F])
-        }
-        return sb.toString()
-    }
+    private fun sha256(s: String): String = HashUtils.sha256Hex(s)
 
     companion object {
         /**
@@ -512,6 +502,5 @@ class ToolLoopDetector(private val config: ToolLoopConfig = ToolLoopConfig()) {
             """tool\s+["']?([a-zA-Z0-9_.\-]+)["']?\s+(?:not found|is not available)""",
             RegexOption.IGNORE_CASE,
         )
-        private val HEX = "0123456789abcdef".toCharArray()
     }
 }

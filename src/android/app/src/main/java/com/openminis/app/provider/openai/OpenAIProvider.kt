@@ -4652,10 +4652,7 @@ class OpenAIProvider private constructor(
                 .joinToString("") { it.text }
                 .ifEmpty { msg.content }
             if (text.isNotEmpty()) {
-                val digest = java.security.MessageDigest.getInstance("SHA-256")
-                    .digest(text.toByteArray(Charsets.UTF_8))
-                val hex = digest.joinToString("") { "%02x".format(it) }
-                return "minis-${hex.take(32)}"
+                return PromptCacheKeys.hashed(text)
             }
         }
         return "minis-${java.util.UUID.randomUUID().toString().lowercase()}"

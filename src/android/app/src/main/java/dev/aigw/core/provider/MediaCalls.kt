@@ -1,35 +1,6 @@
 package dev.aigw.core.provider
 
 /**
- * `/v1/images/generations` 的请求，已从 OpenAI JSON 体解析成网关内部语义。
- *
- * [rawBody] 是客户端原始 JSON（未改写）：有原生图像端点的 provider 直接透传，
- * 只有多模态对话通道的 provider 用 [prompt] 自己构造上游请求。
- */
-data class ImageGenerationRequest(
-    val model: String,
-    val prompt: String,
-    val n: Int = 1,
-    val size: String = "",
-    val rawBody: String = "",
-)
-
-/** 一张生成的图：要么是 base64（`b64_json`），要么是可直接访问的 URL。 */
-data class GeneratedImage(
-    val b64Json: String = "",
-    val url: String = "",
-    val revisedPrompt: String = "",
-) {
-    val isUsable: Boolean get() = b64Json.isNotEmpty() || url.isNotEmpty()
-}
-
-/** 图像生成结果。`created` 为秒级时间戳。 */
-data class ImageGenerationResult(
-    val images: List<GeneratedImage>,
-    val created: Long = System.currentTimeMillis() / 1000,
-)
-
-/**
  * `/v1/audio/transcriptions` 的请求。
  *
  * [rawBody] / [rawContentType] 是客户端原始 multipart 请求体，供有原生转写端点的

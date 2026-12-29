@@ -29,6 +29,7 @@ import com.openminis.app.data.model.RoutingStrategy
 import com.openminis.app.data.model.SubAgentDefinition
 import com.openminis.app.data.model.SubAgentRoster
 import com.openminis.app.logging.AppLogger
+import com.openminis.app.util.HashUtils
 import com.openminis.app.data.model.SystemVoiceIds
 import com.openminis.app.data.model.ThinkingLevel
 import com.openminis.app.data.model.VoiceProviderTemplate
@@ -504,16 +505,7 @@ class ProviderRepository(private val context: Context) {
      * marker. SHA-256 hex so collisions are negligible. Returns null only
      * if [str] is null (caller normalizes).
      */
-    private fun hashJsonMirror(str: String): String {
-        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(str.toByteArray())
-        return buildString(digest.size * 2) {
-            for (b in digest) {
-                val v = b.toInt() and 0xFF
-                append(Character.forDigit(v shr 4, 16))
-                append(Character.forDigit(v and 0xF, 16))
-            }
-        }
-    }
+    private fun hashJsonMirror(str: String): String = HashUtils.sha256Hex(str)
 
     /**
      * Atomically persist [config] to (DB) + (legacy JSON mirror), with

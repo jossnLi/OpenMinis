@@ -16,7 +16,6 @@ import java.io.InputStream
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.nio.charset.StandardCharsets
-import java.security.SecureRandom
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.LinkedList
@@ -32,8 +31,6 @@ import java.util.UUID
  * 移植并精简自 `magpie-plugins/packages/trae/v5bridge.mjs` 与 `v5template.json`。
  */
 object TraeAgentV5 {
-
-    private val random = SecureRandom()
 
     private val V5_ALIAS = mapOf(
         "Doubao_1_6" to "Doubao-Seed-Code",
@@ -585,30 +582,8 @@ object TraeAgentV5 {
         return text.substring(idx.coerceIn(0, text.length))
     }
 
-    private fun extractText(content: JsonElement?): String {
-        if (content == null || content.isJsonNull) return ""
-        if (content.isJsonPrimitive) return content.asString
-        if (content.isJsonArray) {
-            return content.asJsonArray.mapNotNull { part ->
-                when {
-                    part.isJsonPrimitive -> part.asString
-                    part.isJsonObject -> {
-                        val obj = part.asJsonObject
-                        val type = obj.str("type")
-                        when {
-                            type in listOf("text", "input_text", "output_text", "") && obj.has("text") ->
-                                obj.str("text").ifEmpty { obj.str("content") }
-                            type in listOf("image_url", "image", "input_image") || obj.has("image_url") ->
-                                "[an image, which this model can't see]"
-                            else -> null
-                        }
-                    }
-                    else -> null
-                }
-            }.filter { it.isNotEmpty() }.joinToString("\n").trim()
-        }
-        return ""
-    }
+    private fun extractText(content: JsonElement?): String =
+        TraeAgentV3.extractMessageText(content, "[an image, which this model can't see]")
 
     private fun buildToolRule(tools: Map<String, DeclaredTool>): String {
         val first = tools.values.firstOrNull()

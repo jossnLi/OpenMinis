@@ -15,11 +15,11 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.math.BigDecimal
 import java.net.URI
-import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
+import com.openminis.app.util.HashUtils
 
 // [T-provider-quota] Vendor detection, the adapter contract / registry, and
 // the active-query adapters. Port of iOS QuotaAdapters.swift.
@@ -256,10 +256,8 @@ object QuotaAccountKey {
      * First 16 hex chars of SHA-256(credential). Enough to tell keys apart and
      * to share pools between two instances holding the same key; not reversible.
      */
-    fun derive(credential: String): String {
-        val digest = MessageDigest.getInstance("SHA-256").digest(credential.toByteArray(Charsets.UTF_8))
-        return digest.take(8).joinToString("") { "%02x".format(it) }
-    }
+    fun derive(credential: String): String =
+        HashUtils.sha256Hex(credential).take(16)
 
     /** "sk-...a1b2" - safe to persist / show. */
     fun mask(credential: String): String {

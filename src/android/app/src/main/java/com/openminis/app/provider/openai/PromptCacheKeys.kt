@@ -1,5 +1,7 @@
 package com.openminis.app.provider.openai
 
+import com.openminis.app.util.HashUtils
+
 /**
  * [FIX-261029-10] Who gets `prompt_cache_key`, and which key. Port of iOS
  * OpenAIAgentProvider `shouldSendPromptCacheKey` / `azureSharesPromptCacheKey`
@@ -41,10 +43,8 @@ object PromptCacheKeys {
     }
 
     /** "minis-" + the first 32 hex of the SHA-256 of [input]: iOS cacheKey(hashing:). */
-    fun hashed(input: String): String {
-        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
-        return "minis-" + digest.joinToString("") { "%02x".format(it) }.take(32)
-    }
+    fun hashed(input: String): String =
+        "minis-" + HashUtils.sha256Hex(input).take(32)
 
     /** The shared key: same input as iOS, so both platforms route alike. */
     fun azureSharedKey(modelId: String, systemPrompt: String?): String =
