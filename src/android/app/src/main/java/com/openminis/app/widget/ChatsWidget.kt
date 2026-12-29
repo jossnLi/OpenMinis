@@ -139,6 +139,26 @@ internal class ChatsWidgetFactory(
         }
         views.setViewVisibility(R.id.widget_row_pin, if (row.pinned) View.VISIBLE else View.GONE)
 
+        val statusLabel = when {
+            row.reason == WidgetChatsData.Reason.PENDING_ASK ->
+                if (WidgetUpdater.isChinese(text)) "待确认" else "Waiting"
+            row.reason == WidgetChatsData.Reason.INTERRUPTED -> text.getString(R.string.helper_status_interrupted)
+            row.running -> if (WidgetUpdater.isChinese(text)) "运行中" else "Running"
+            else -> null
+        }
+        if (statusLabel != null) {
+            views.setViewVisibility(R.id.widget_row_status_badge, View.VISIBLE)
+            views.setTextViewText(R.id.widget_row_status_badge, statusLabel)
+            val colorRes = if (row.reason == WidgetChatsData.Reason.INTERRUPTED) {
+                R.color.widget_danger
+            } else {
+                R.color.widget_accent
+            }
+            views.setTextColor(R.id.widget_row_status_badge, context.getColor(colorRes))
+        } else {
+            views.setViewVisibility(R.id.widget_row_status_badge, View.GONE)
+        }
+
         // "Unfinished" says WHY under the title. That line is the app's own
         // wording, not chat content, so the privacy switch leaves it.
         val second = when (row.reason) {

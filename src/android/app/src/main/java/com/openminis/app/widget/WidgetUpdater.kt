@@ -65,21 +65,29 @@ object WidgetUpdater {
     /** A context whose strings are in the app's language (Android 12 and older need the wrap). */
     fun strings(context: Context): Context = LocaleWrap.wrap(context.applicationContext)
 
+    internal fun isChinese(context: Context): Boolean =
+        context.resources.configuration.locales[0]?.language.orEmpty().startsWith("zh", ignoreCase = true)
+
     fun chatsViews(context: Context, appWidgetId: Int): RemoteViews {
         val text = strings(context)
         val views = RemoteViews(context.packageName, R.layout.widget_chats)
 
-        // [FEAT-WIDGET-V2-ANDROID] The header names what the list is: the app
-        // for "all recent chats", otherwise the group or the content type.
+        // [FEAT-WIDGET-V2-ANDROID] Branded header: official Minis icon + app name + subtle scope pill.
         val config = WidgetPrefs.chatsConfig(context, appWidgetId)
-        val title = when (config.content) {
+        val scopeLabel = when (config.content) {
             WidgetChatsData.Content.UNFINISHED -> text.getString(R.string.widget_unfinished)
             WidgetChatsData.Content.PINNED -> text.getString(R.string.sessionlist_section_pinned)
             WidgetChatsData.Content.RECENT -> config.folderId?.let { folderName(context, it) }
-                ?: text.getString(R.string.app_name)
+                ?: if (isChinese(text)) "最近" else "Recent"
         }
-        views.setTextViewText(R.id.widget_title, title)
+        WidgetIconRenderer.appLogoIcon(context, 20f)?.let {
+            views.setImageViewBitmap(R.id.widget_chats_logo, it)
+        }
+        views.setOnClickPendingIntent(R.id.widget_chats_logo, openApp(context))
+        views.setTextViewText(R.id.widget_title, text.getString(R.string.app_name))
         views.setOnClickPendingIntent(R.id.widget_title, openApp(context))
+        views.setTextViewText(R.id.widget_scope_chip, scopeLabel)
+        views.setViewVisibility(R.id.widget_scope_chip, View.VISIBLE)
         views.setContentDescription(R.id.widget_add, text.getString(R.string.new_chat))
         views.setOnClickPendingIntent(R.id.widget_add, deepLink(context, QuickAction.NEW_CHAT.deepLink))
 
@@ -123,20 +131,47 @@ object WidgetUpdater {
 
         val bar = config.barShown
         views.setViewVisibility(R.id.widget_bar, if (bar) View.VISIBLE else View.GONE)
-        // With the bar's own New Chat button there, the header's "+" would be a second one.
+        // With the bar's own Ask pill there, the header's "+" would duplicate it.
         views.setViewVisibility(R.id.widget_add, if (bar) View.GONE else View.VISIBLE)
         if (bar) {
             bindActions(context, text, views, QuickAction.entries)
-            // All three labels or none: a bar with one label cut to "New…" reads worse than icons alone.
-            val labels = if (barLabelsFit(context, text, appWidgetId)) View.VISIBLE else View.GONE
-            BAR_LABELS.forEach { views.setViewVisibility(it, labels) }
+            views.setTextViewText(
+                R.id.widget_action_new_label,
+                if (isChinese(text)) "向 Minis 提问…" else "Ask Minis…",
+            )
+            views.setViewVisibility(R.id.widget_action_new_label, View.VISIBLE)
+            views.setViewVisibility(R.id.widget_action_voice_label, View.GONE)
+            views.setViewVisibility(R.id.widget_action_camera_label, View.GONE)
         }
         return views
     }
 
     fun quickViews(context: Context, appWidgetId: Int): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_quick)
-        bindActions(context, strings(context), views, WidgetPrefs.quickActions(context, appWidgetId))
+        val text = strings(context)
+        val shown = WidgetPrefs.quickActions(context, appWidgetId)
+        val hasAskPill = QuickAction.NEW_CHAT in shown
+        val layoutRes = if (hasAskPill) R.layout.widget_quick else R.layout.widget_quick_buttons
+        val views = RemoteViews(context.packageName, layoutRes)
+        bindActions(context, text, views, shown)
+        if (hasAskPill) {
+            WidgetIconRenderer.appLogoIcon(context, 24f)?.let {
+                views.setImageViewBitmap(R.id.widget_quick_logo, it)
+            }
+            val widthDp = AppWidgetManager.getInstance(context)?.getAppWidgetOptions(appWidgetId)
+                ?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) ?: 0
+            val prompt = if (widthDp in 1..209) {
+                if (isChinese(text)) "新对话" else "Ask"
+            } else {
+                if (isChinese(text)) "向 Minis 提问…" else "Ask Minis…"
+            }
+            views.setTextViewText(R.id.widget_action_new_label, prompt)
+            views.setViewVisibility(R.id.widget_action_new_label, View.VISIBLE)
+            views.setViewVisibility(R.id.widget_action_voice_label, View.GONE)
+            views.setViewVisibility(R.id.widget_action_camera_label, View.GONE)
+        } else {
+            views.setViewVisibility(R.id.widget_action_voice_label, View.VISIBLE)
+            views.setViewVisibility(R.id.widget_action_camera_label, View.VISIBLE)
+        }
         return views
     }
 
@@ -236,12 +271,12 @@ object WidgetUpdater {
         }
     }
 
-    /** The provider's icon beside the label, or none. */
+    /** The provider's official icon beside the label, or none. */
     private fun bindProviderIcon(context: Context, views: RemoteViews, provider: WidgetUsageStore.Provider?) {
         if (provider == null) {
             views.setViewVisibility(R.id.widget_usage_icon, View.GONE)
         } else {
-            views.setImageViewBitmap(R.id.widget_usage_icon, WidgetIconRenderer.providerIcon(context, provider.icon))
+            views.setImageViewBitmap(R.id.widget_usage_icon, WidgetIconRenderer.providerBitmap(context, provider, 20f))
             views.setViewVisibility(R.id.widget_usage_icon, View.VISIBLE)
         }
     }
@@ -254,12 +289,13 @@ object WidgetUpdater {
      */
     fun changeText(
         context: Context, text: Context, change: WidgetUsageData.Change, narrow: Boolean = false,
+        includeLabel: Boolean = true,
     ): CharSequence {
         val label = text.getString(R.string.widget_usage_vs_previous)
         // In a narrow column the wording goes on a line of its own, so the
         // figures are never the part that gets cut.
         val gap = if (narrow) "\n" else " · "
-        val value = change as? WidgetUsageData.Change.Value ?: return "—$gap$label"
+        val value = change as? WidgetUsageData.Change.Value ?: return if (includeLabel) "—$gap$label" else "—"
         val arrow = when (value.direction) {
             WidgetUsageData.Direction.UP -> "↑"
             WidgetUsageData.Direction.DOWN -> "↓"
@@ -272,9 +308,9 @@ object WidgetUpdater {
             WidgetUsageData.Direction.DOWN -> "−$amount"
             WidgetUsageData.Direction.SAME -> null
         }
-        // The absolute difference is the optional part: a narrow column keeps
-        // the percent and the wording, each whole.
-        val line = listOfNotNull("$arrow $percent", signed.takeIf { !narrow }).joinToString(" · ") + gap + label
+        val core = listOfNotNull("$arrow $percent", signed.takeIf { !narrow }).joinToString(" · ")
+        if (!includeLabel) return core
+        val line = core + gap + label
         return android.text.SpannableString(line).apply {
             setSpan(
                 android.text.style.ForegroundColorSpan(context.getColor(R.color.widget_accent)),
@@ -296,24 +332,32 @@ object WidgetUpdater {
             provider != null -> provider.name
             else -> text.getString(R.string.usage_removed_instances)
         }
+        val period = periodName(text, config.period)
         bindProviderIcon(context, views, provider)
         views.setTextViewText(R.id.widget_usage_label, text.getString(R.string.settings_token_usage))
-        views.setTextViewText(R.id.widget_usage_sub, "${periodName(text, config.period)} · $scope")
+        views.setTextViewText(R.id.widget_usage_chip, period)
+        views.setTextColor(R.id.widget_usage_chip, context.getColor(R.color.widget_text_secondary))
+        views.setViewVisibility(R.id.widget_usage_chip, View.VISIBLE)
+        views.setTextViewText(
+            R.id.widget_usage_sub,
+            if (snapshot != null) "$scope · ${text.getString(R.string.widget_usage_vs_previous)}" else scope,
+        )
         views.setViewVisibility(R.id.widget_usage_sub, View.VISIBLE)
         views.setViewVisibility(R.id.widget_usage_delta, if (snapshot != null) View.VISIBLE else View.GONE)
-        views.setViewVisibility(R.id.widget_usage_bar, View.GONE)
-        views.setViewVisibility(R.id.widget_usage_updated, View.GONE)
-        views.setViewVisibility(R.id.widget_usage_pools, View.GONE)
-        views.setViewVisibility(R.id.widget_usage_pools_below, View.GONE)
+        listOf(
+            R.id.widget_usage_footer, R.id.widget_usage_bar, R.id.widget_usage_updated,
+            R.id.widget_usage_pools, R.id.widget_usage_pools_bmp,
+            R.id.widget_usage_pools_below, R.id.widget_usage_pools_below_bmp,
+        ).forEach { views.setViewVisibility(it, View.GONE) }
 
         // Wide: bars beside the figure. Narrow but tall (a 2x2 on a dense
         // grid): bars under it. Otherwise the figure alone.
         val accent = context.getColor(R.color.widget_accent)
+        val track = context.getColor(R.color.widget_chart_track)
         val beside = widthDp >= USAGE_CHART_MIN_WIDTH_DP
         val below = !beside && heightDp >= USAGE_CHART_BELOW_MIN_HEIGHT_DP
-        // Beside the bars the figure has three fifths of the width (the layout's weights).
         val value = com.openminis.app.usage.UsageDisplay.tokens(figures.of(config.period))
-        val valueRoomDp = if (beside) ((widthDp - 28 - 12) * 0.6f).toInt() else widthDp - 28
+        val valueRoomDp = if (beside) ((widthDp - 28 - 12) * 0.53f).toInt() else widthDp - 28
         views.setTextViewText(R.id.widget_usage_value, value)
         views.setTextViewTextSize(
             R.id.widget_usage_value, android.util.TypedValue.COMPLEX_UNIT_SP, fittingValueSp(context, value, valueRoomDp),
@@ -321,17 +365,21 @@ object WidgetUpdater {
         setValueColor(context, views, WidgetUsageData.BalanceLevel.NORMAL)
         views.setTextViewText(
             R.id.widget_usage_delta,
-            changeText(context, text, figures.change(config.period), narrow = valueRoomDp < CHANGE_ONE_LINE_MIN_DP),
+            changeText(
+                context, text, figures.change(config.period),
+                narrow = valueRoomDp < CHANGE_ONE_LINE_MIN_DP,
+                includeLabel = false,
+            ),
         )
         if (beside) {
-            val w = ((widthDp - 28 - 12) * 0.4f * density).toInt()
-            val h = ((heightDp - 22 - 18) * density).toInt().coerceAtLeast((24 * density).toInt())
-            views.setImageViewBitmap(R.id.widget_usage_chart, WidgetChartRenderer.bars(figures.buckets7d, w, h, accent))
+            val w = ((widthDp - 28 - 12) * 0.44f * density).toInt()
+            val h = ((heightDp - 24 - 20) * density).toInt().coerceAtLeast((36 * density).toInt())
+            views.setImageViewBitmap(R.id.widget_usage_chart, WidgetChartRenderer.bars(figures.buckets7d, w, h, accent, track))
         }
         if (below) {
-            val w = ((widthDp - 28) * density).toInt()
-            val h = ((heightDp - 22 - 112) * density).toInt().coerceAtLeast((24 * density).toInt())
-            views.setImageViewBitmap(R.id.widget_usage_chart_below, WidgetChartRenderer.bars(figures.buckets7d, w, h, accent))
+            val w = ((widthDp - 28 - 16) * density).toInt()
+            val h = ((heightDp - 24 - 118) * density).toInt().coerceAtLeast((28 * density).toInt())
+            views.setImageViewBitmap(R.id.widget_usage_chart_below, WidgetChartRenderer.bars(figures.buckets7d, w, h, accent, track))
         }
         views.setViewVisibility(R.id.widget_usage_side, if (beside) View.VISIBLE else View.GONE)
         views.setViewVisibility(R.id.widget_usage_chart, if (beside) View.VISIBLE else View.GONE)
@@ -425,14 +473,16 @@ object WidgetUpdater {
             // No cached figures (never loaded, provider deleted, signed out).
             // Say so plainly; nothing here can fetch them.
             views.setTextViewText(R.id.widget_usage_label, name)
+            views.setViewVisibility(R.id.widget_usage_chip, View.GONE)
             views.setTextViewText(R.id.widget_usage_value, "—")
             views.setTextViewTextSize(R.id.widget_usage_value, android.util.TypedValue.COMPLEX_UNIT_SP, VALUE_SIZES_SP.first())
             setValueColor(context, views, WidgetUsageData.BalanceLevel.NORMAL)
             views.setTextViewText(R.id.widget_usage_sub, text.getString(R.string.widget_usage_no_balance))
             views.setViewVisibility(R.id.widget_usage_sub, View.VISIBLE)
             listOf(
-                R.id.widget_usage_bar, R.id.widget_usage_updated, R.id.widget_usage_side,
-                R.id.widget_usage_pools, R.id.widget_usage_pools_below,
+                R.id.widget_usage_footer, R.id.widget_usage_bar, R.id.widget_usage_updated, R.id.widget_usage_side,
+                R.id.widget_usage_pools, R.id.widget_usage_pools_bmp,
+                R.id.widget_usage_pools_below, R.id.widget_usage_pools_below_bmp,
             ).forEach { views.setViewVisibility(it, View.GONE) }
             return
         }
@@ -462,16 +512,25 @@ object WidgetUpdater {
         val largeFont = context.resources.configuration.fontScale >= ChatsWidgetRows.LARGE_FONT_SCALE
         val below = !beside && !largeFont && heightDp >= USAGE_CHART_BELOW_MIN_HEIGHT_DP && others.isNotEmpty()
 
-        views.setTextViewText(
-            R.id.widget_usage_label,
-            // A chosen figure is named: the label alone no longer says which limit it is.
-            listOfNotNull(name, balance.planName, pick?.let { lineName(text, it, words) }).joinToString(" · "),
-        )
+        views.setTextViewText(R.id.widget_usage_label, name)
+        val chipLabel = pick?.let { lineName(text, it, words) } ?: balance.planName
+        if (!chipLabel.isNullOrBlank()) {
+            views.setTextViewText(R.id.widget_usage_chip, chipLabel)
+            val chipColor = when (level) {
+                WidgetUsageData.BalanceLevel.DANGER -> R.color.widget_danger
+                WidgetUsageData.BalanceLevel.WARNING -> R.color.widget_warning
+                WidgetUsageData.BalanceLevel.NORMAL -> R.color.widget_text_secondary
+            }
+            views.setTextColor(R.id.widget_usage_chip, context.getColor(chipColor))
+            views.setViewVisibility(R.id.widget_usage_chip, View.VISIBLE)
+        } else {
+            views.setViewVisibility(R.id.widget_usage_chip, View.GONE)
+        }
         // The figure a person looks for first: what is left, in its own
         // currency or unit; a provider that gives only a share shows that.
         val value = remaining ?: percent ?: "—"
         views.setTextViewText(R.id.widget_usage_value, value)
-        val valueRoomDp = if (beside) ((widthDp - 28 - 12) * 0.6f).toInt() else widthDp - 28
+        val valueRoomDp = if (beside) ((widthDp - 28 - 12) * 0.53f).toInt() else widthDp - 28
         views.setTextViewTextSize(
             R.id.widget_usage_value, android.util.TypedValue.COMPLEX_UNIT_SP, fittingValueSp(context, value, valueRoomDp),
         )
@@ -501,23 +560,72 @@ object WidgetUpdater {
         views.setTextViewText(R.id.widget_usage_sub, sub)
         views.setViewVisibility(R.id.widget_usage_sub, if (sub.isEmpty()) View.GONE else View.VISIBLE)
 
-        // The other pools, tightest first.
-        fun list(max: Int, side: Boolean = false): CharSequence {
+        fun buildPoolRows(max: Int): List<WidgetChartRenderer.PoolRowItem> {
             val shown = others.take(max)
             val namePool = shown.map { it.pool.id }.distinct().size > 1 || shown.any { it.pool.id != figurePool.id }
-            val out = android.text.SpannableStringBuilder()
-            shown.forEachIndexed { i, line ->
-                if (i > 0) out.append("\n")
-                out.append(poolLineText(context, text, line, locale, words, namePool, resetOnOwnLine = side))
+            return shown.map { line ->
+                fun amt(v: java.math.BigDecimal) =
+                    com.openminis.app.quota.QuotaFormat.amount(v, line.pool.unit, locale, words)
+                val f = line.fractionUsed
+                val fig = when {
+                    f != null -> "${Math.round(f * 100)}%"
+                    line.remaining != null && line.total != null -> "${amt(line.remaining)}/${amt(line.total)}"
+                    line.remaining != null -> amt(line.remaining)
+                    else -> "—"
+                }
+                val rst = line.resetsAt?.let {
+                    text.getString(R.string.quota_resets, com.openminis.app.ui.quota.QuotaText.relative(text, it))
+                }
+                val colorRes = when (line.level) {
+                    WidgetUsageData.BalanceLevel.DANGER -> R.color.widget_danger
+                    WidgetUsageData.BalanceLevel.WARNING -> R.color.widget_warning
+                    WidgetUsageData.BalanceLevel.NORMAL -> R.color.widget_accent
+                }
+                WidgetChartRenderer.PoolRowItem(
+                    name = lineName(text, line, words, namePool),
+                    figure = fig,
+                    reset = rst,
+                    fraction = f,
+                    levelColor = context.getColor(colorRes),
+                )
             }
-            return out
         }
-        views.setViewVisibility(R.id.widget_usage_side, if (beside) View.VISIBLE else View.GONE)
-        views.setViewVisibility(R.id.widget_usage_pools, if (beside) View.VISIBLE else View.GONE)
-        views.setViewVisibility(R.id.widget_usage_pools_below, if (below) View.VISIBLE else View.GONE)
-        if (beside) views.setTextViewText(R.id.widget_usage_pools, list(POOL_LINES_SIDE, side = true))
-        if (below) views.setTextViewText(R.id.widget_usage_pools_below, list(POOL_LINES_BELOW))
 
+        views.setViewVisibility(R.id.widget_usage_pools, View.GONE)
+        views.setViewVisibility(R.id.widget_usage_pools_below, View.GONE)
+        views.setViewVisibility(R.id.widget_usage_side, if (beside) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.widget_usage_pools_bmp, if (beside) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.widget_usage_pools_below_bmp, if (below) View.VISIBLE else View.GONE)
+
+        val primaryColor = context.getColor(R.color.widget_text)
+        val secondaryColor = context.getColor(R.color.widget_text_secondary)
+        val tertiaryColor = context.getColor(R.color.widget_text_tertiary)
+        val trackColor = context.getColor(R.color.widget_chart_track)
+
+        if (beside) {
+            val w = ((widthDp - 28 - 12 - 20) * 0.44f * density).toInt()
+            val h = ((heightDp - 24 - 24 - 20) * density).toInt().coerceAtLeast((44 * density).toInt())
+            views.setImageViewBitmap(
+                R.id.widget_usage_pools_bmp,
+                WidgetChartRenderer.poolRows(
+                    buildPoolRows(POOL_LINES_SIDE), w, h, density,
+                    primaryColor, secondaryColor, tertiaryColor, trackColor,
+                ),
+            )
+        }
+        if (below) {
+            val w = ((widthDp - 28) * density).toInt()
+            val h = ((heightDp - 24 - 118) * density).toInt().coerceAtLeast((36 * density).toInt())
+            views.setImageViewBitmap(
+                R.id.widget_usage_pools_below_bmp,
+                WidgetChartRenderer.poolRows(
+                    buildPoolRows(POOL_LINES_BELOW), w, h, density,
+                    primaryColor, secondaryColor, tertiaryColor, trackColor,
+                ),
+            )
+        }
+
+        views.setViewVisibility(R.id.widget_usage_footer, View.VISIBLE)
         if (fraction != null) {
             val fill = when (level) {
                 WidgetUsageData.BalanceLevel.DANGER -> R.color.widget_danger
@@ -527,8 +635,8 @@ object WidgetUpdater {
             views.setImageViewBitmap(
                 R.id.widget_usage_bar,
                 WidgetChartRenderer.progress(
-                    fraction, ((widthDp - 28) * density).toInt(), (8 * density).toInt(),
-                    context.getColor(R.color.widget_divider), context.getColor(fill),
+                    fraction, ((widthDp - 28 - 64) * density).toInt(), (7 * density).toInt(),
+                    trackColor, context.getColor(fill),
                 ),
             )
             views.setViewVisibility(R.id.widget_usage_bar, View.VISIBLE)

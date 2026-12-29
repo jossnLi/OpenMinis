@@ -1,12 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- [FEAT-WIDGET-V1-ANDROID] Home-screen widget colours, dark (Android 11 and older). -->
+<!-- [FEAT-WIDGET-V1-ANDROID] Home-screen widget colours, dark (Obsidian Dark palette). -->
 <resources>
-    <color name="widget_bg">#000000</color>
-    <color name="widget_card">#1C1C1E</color>
-    <color name="widget_card_elevated">#2C2C2E</color>
-    <color name="widget_divider">#38383A</color>
-    <color name="widget_text">#FFFFFF</color>
-    <color name="widget_text_secondary">#99EBEBF5</color>
-    <color name="widget_text_tertiary">#4DEBEBF5</color>
-    <color name="widget_accent">#6A94CE</color>
+    <color name="widget_bg">#16181D</color>
+    <color name="widget_card">#22252D</color>
+    <color name="widget_card_elevated">#2B2F39</color>
+    <color name="widget_card_border">#14FFFFFF</color>
+    <color name="widget_divider">#2D313B</color>
+    <color name="widget_text">#F4F5F8</color>
+    <color name="widget_text_secondary">#A1A6B3</color>
+    <color name="widget_text_tertiary">#686D7A</color>
+    <color name="widget_accent">#7AA7E8</color>
+    <color name="widget_pill_bg">#297AA7E8</color>
+    <color name="widget_chart_track">#297AA7E8</color>
+    <color name="widget_warning">#FFB020</color>
+    <color name="widget_warning_bg">#29FFB020</color>
+    <color name="widget_danger">#FF5A52</color>
+    <color name="widget_danger_bg">#29FF5A52</color>
 </resources>

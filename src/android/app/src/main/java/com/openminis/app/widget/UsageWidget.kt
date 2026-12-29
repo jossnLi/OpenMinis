@@ -67,6 +67,7 @@ object WidgetUsageStore {
         /** [FEAT-WIDGET-USAGE-POLISH-ANDROID] For the icon; null when it could not be worked out. */
         val vendor: com.openminis.app.quota.QuotaVendor? = null,
         val providerType: com.openminis.app.data.model.ProviderType? = null,
+        val customIcon: String? = null,
     ) {
         val icon: WidgetProviderIcons.Style get() = WidgetProviderIcons.style(vendor, providerType)
     }
@@ -109,6 +110,7 @@ object WidgetUsageStore {
                         com.openminis.app.quota.QuotaVendorDetector.vendor(QuotaStore.descriptor(instance))
                     }.getOrNull(),
                     providerType = instance.providerType,
+                    customIcon = instance.customIcon,
                 )
             }.orEmpty()
 
