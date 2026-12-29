@@ -1,11 +1,11 @@
 package dev.aigw.core.provider.today
 
-import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import dev.aigw.core.provider.today.TodayPure.str
 import dev.aigw.core.provider.today.TodayPure.unwrapData
 import dev.aigw.core.util.HttpSupport
+import dev.aigw.core.util.SHARED_GSON
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -17,8 +17,6 @@ import java.util.UUID
 class TodayHttp(
     private val nowMillis: () -> Long = System::currentTimeMillis,
 ) {
-    private val gson = Gson()
-
     data class TokenResult(val token: String, val expiresMs: Long)
     data class MeResult(val id: String, val name: String, val email: String)
     data class WsTicketResult(val ticket: String, val webSocketUrl: String)
@@ -27,7 +25,7 @@ class TodayHttp(
     fun exchangeToken(site: TodaySite, cookie: String): TokenResult {
         val jar = cookie.trim()
         if (jar.isEmpty()) throw TodayApiException("没有会话 cookie")
-        val body = gson.toJson(mapOf("audience" to site.audience, "expiresIn" to 3600))
+        val body = SHARED_GSON.toJson(mapOf("audience" to site.audience, "expiresIn" to 3600))
         var lastError: TodayApiException? = null
         for (url in site.tokenUrls) {
             val headers = mapOf(
@@ -80,22 +78,22 @@ class TodayHttp(
     }
 
     fun sendPhoneOtp(site: TodaySite, phoneNumber: String) {
-        val body = gson.toJson(mapOf("phoneNumber" to phoneNumber))
+        val body = SHARED_GSON.toJson(mapOf("phoneNumber" to phoneNumber))
         postAuthJson("${site.authBase}/api/auth/phone-number/send-otp", site, body, "发验证码失败")
     }
 
     fun verifyPhoneOtp(site: TodaySite, phoneNumber: String, code: String): String {
-        val body = gson.toJson(mapOf("phoneNumber" to phoneNumber, "code" to code.trim()))
+        val body = SHARED_GSON.toJson(mapOf("phoneNumber" to phoneNumber, "code" to code.trim()))
         return postAuthForCookie("${site.authBase}/api/auth/phone-number/verify", site, body, "验证码没通过")
     }
 
     fun sendEmailOtp(site: TodaySite, email: String) {
-        val body = gson.toJson(mapOf("email" to email, "type" to "sign-in"))
+        val body = SHARED_GSON.toJson(mapOf("email" to email, "type" to "sign-in"))
         postAuthJson("${site.authBase}/api/auth/email-otp/send-verification-otp", site, body, "发邮箱验证码失败")
     }
 
     fun verifyEmailOtp(site: TodaySite, email: String, otp: String): String {
-        val body = gson.toJson(mapOf("email" to email, "otp" to otp.trim()))
+        val body = SHARED_GSON.toJson(mapOf("email" to email, "otp" to otp.trim()))
         return postAuthForCookie("${site.authBase}/api/auth/sign-in/email-otp", site, body, "邮箱验证码没通过")
     }
 
@@ -176,7 +174,7 @@ class TodayHttp(
     }
 
     fun registerDevice(site: TodaySite, token: String, deviceId: String): String {
-        val body = gson.toJson(
+        val body = SHARED_GSON.toJson(
             mapOf(
                 "name" to "Today Web",
                 "clientPlatform" to TodayConstants.CLIENT_PLATFORM,
@@ -274,7 +272,7 @@ class TodayHttp(
     }
 
     private fun putModelOption(site: TodaySite, token: String, deviceId: String, optionId: String) {
-        val body = gson.toJson(mapOf("optionId" to optionId))
+        val body = SHARED_GSON.toJson(mapOf("optionId" to optionId))
         requestJson("${site.apiBase}/v1/pricing/model-option", site, "PUT", token, deviceId, body = body)
     }
 
@@ -294,7 +292,7 @@ class TodayHttp(
             "PUT",
             token,
             deviceId,
-            body = gson.toJson(map),
+            body = SHARED_GSON.toJson(map),
             capabilities = TodayConstants.MODEL_SERVICES_CAPABILITIES,
         )
     }
@@ -335,7 +333,7 @@ class TodayHttp(
             "POST",
             token,
             deviceId,
-            body = gson.toJson(req),
+            body = SHARED_GSON.toJson(req),
         )
         return payload.unwrapData().getAsJsonObject("canonicalMessage")
             ?: payload.getAsJsonObject("canonicalMessage")

@@ -1354,7 +1354,7 @@ private fun parseKeyValueLines(text: String, sep: Char): Map<String, String> {
 internal val mcpOAuthHttp: okhttp3.OkHttpClient by lazy {
     com.openminis.app.network.NetworkHttp.following(
         com.openminis.app.network.NetworkScope.MCP.tag,
-        okhttp3.OkHttpClient.Builder()
+        com.openminis.app.network.NetworkHttp.newBuilder()
             .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
             .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
             .build(),

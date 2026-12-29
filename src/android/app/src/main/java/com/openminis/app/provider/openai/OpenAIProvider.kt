@@ -902,7 +902,7 @@ class OpenAIProvider private constructor(
     // or the server itself stopped emitting bytes. Each milestone goes
     // through AppLogger.info at the OkHttpEvents tag with the call's
     // identity hash so concurrent streams can be disambiguated.
-    private val baseClient = OkHttpClient.Builder()
+    private val baseClient = com.openminis.app.network.NetworkHttp.newBuilder()
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(600, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)

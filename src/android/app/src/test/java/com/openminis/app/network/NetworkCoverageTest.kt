@@ -123,7 +123,7 @@ class NetworkCoverageTest {
     fun providerSideRequestsFollowTheProviderRoute() {
         for (f in listOf(
             "provider/openai/OpenAIModelsApi.kt", "provider/anthropic/AnthropicModelsApi.kt",
-            "provider/gemini/GeminiModelsApi.kt", "provider/antigravity/AntigravityModelsApi.kt",
+            "provider/gemini/GeminiModelsApi.kt",
             "provider/openrouter/OpenRouterModelsApi.kt", "provider/openai/CodexModelsApi.kt",
         )) assertHas(f, "NetworkHttp.client(netTag, client)")
         val repo = src("data/repository/ProviderRepository.kt")
@@ -136,10 +136,8 @@ class NetworkCoverageTest {
         assertHas("auth/OAuthManager.kt", "NetworkRuntime.providerTag(instanceId)", "NetworkHttp.client(netTag, baseHttpClient)")
         assertHas("auth/OpenAIOAuthManager.kt", "NetworkHttp.client(netTag, systemAwareHttpClient)")
         assertHas("auth/OpenRouterOAuthManager.kt", "NetworkHttp.client(netTag, client)", "providerTag(instanceId)")
-        for (f in listOf("auth/GeminiOAuthManager.kt", "auth/AntigravityOAuthManager.kt")) {
-            assertHas(f, "NetworkUrlRequest.open(netTag,")
-            assertFalse("$f: no HttpURLConnection left", src(f).contains("HttpURLConnection\n") || src(f).contains("as HttpURLConnection"))
-        }
+        assertHas("auth/GeminiOAuthManager.kt", "NetworkUrlRequest.open(netTag,")
+        assertFalse("auth/GeminiOAuthManager.kt: no HttpURLConnection left", src("auth/GeminiOAuthManager.kt").contains("HttpURLConnection\n") || src("auth/GeminiOAuthManager.kt").contains("as HttpURLConnection"))
     }
 
     @Test
@@ -192,7 +190,7 @@ class NetworkCoverageTest {
             "MinisApp.kt", "auth/OAuthManager.kt", "auth/OpenAIOAuthManager.kt", "auth/OpenRouterOAuthManager.kt",
             "data/UpdateChecker.kt", "data/repository/SkillRepository.kt", "offload/WeatherManager.kt",
             "provider/ModelsDevApi.kt", "provider/anthropic/AnthropicModelsApi.kt", "provider/anthropic/AnthropicProvider.kt",
-            "provider/antigravity/AntigravityModelsApi.kt", "provider/gemini/GeminiModelsApi.kt", "provider/gemini/GeminiProvider.kt",
+            "provider/gemini/GeminiModelsApi.kt", "provider/gemini/GeminiProvider.kt",
             "provider/openai/CodexModelsApi.kt", "provider/openai/OpenAIModelsApi.kt", "provider/openai/OpenAIProvider.kt",
             "provider/openrouter/OpenRouterModelsApi.kt", "provider/voice/VoiceProvider.kt", "quota/QuotaAdapters.kt",
             "mcp/oauth/MCPOAuthDiscovery.kt",

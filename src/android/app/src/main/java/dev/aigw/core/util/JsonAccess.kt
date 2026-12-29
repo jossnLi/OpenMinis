@@ -1,10 +1,14 @@
 package dev.aigw.core.util
 
+import com.google.gson.Gson
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.util.Base64
+import java.util.Calendar
+
+internal val SHARED_GSON = Gson()
 
 /**
  * Gson 的 `getAsJsonObject(name)` / `getAsJsonArray(name)` 是裸强转（`(JsonObject) members.get(name)`），
@@ -101,3 +105,12 @@ fun jwtClaimLong(accessToken: String, key: String): Long? {
     val obj = jwtPayload(accessToken) ?: return null
     return obj.get(key)?.takeIf { it.isJsonPrimitive }?.asLong
 }
+
+/** 取 [millis] 当天 00:00 的时间戳（按系统默认时区）。 */
+fun startOfDay(millis: Long): Long = Calendar.getInstance().apply {
+    timeInMillis = millis
+    set(Calendar.HOUR_OF_DAY, 0)
+    set(Calendar.MINUTE, 0)
+    set(Calendar.SECOND, 0)
+    set(Calendar.MILLISECOND, 0)
+}.timeInMillis

@@ -100,3 +100,13 @@ object HttpSupport {
         conn.outputStream.use { it.write(bytes) }
     }
 }
+
+/**
+ * 上游只回了状态码、没有可读消息时，附一段响应片段。
+ */
+fun bodySnippet(body: String, limit: Int = 160): String {
+    val text = body.trim().replace(Regex("\\s+"), " ")
+    if (text.isEmpty()) return ""
+    val head = text.take(limit)
+    return if (text.length > limit) "：$head…" else "：$head"
+}

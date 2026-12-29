@@ -3,11 +3,11 @@ package com.openminis.app.backup.remote
 import android.content.Context
 import android.content.SharedPreferences
 import com.openminis.app.logging.AppLogger
+import com.openminis.app.util.AppJson
 import com.openminis.app.util.EncryptedPrefsFactory
 import com.openminis.app.util.HashUtils
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
 import java.io.File
 
 /**
@@ -676,7 +676,7 @@ class RcloneRemoteStore internal constructor(
                 m.contains("self signed")
         }
 
-        private val JSON = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+        private val JSON get() = AppJson.relaxed
         private val REMOTE_LIST = ListSerializer(Remote.serializer())
     }
 }

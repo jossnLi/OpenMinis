@@ -933,7 +933,7 @@ class DebugRPCHandler(private val context: Context) {
 
         // Test 3: OkHttp
         try {
-            val client = okhttp3.OkHttpClient.Builder()
+            val client = com.openminis.app.network.NetworkHttp.newBuilder()
                 .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
                 .readTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
                 .build()

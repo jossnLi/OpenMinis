@@ -18,7 +18,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
+import com.openminis.app.util.AppJson
 import java.io.File
 import java.util.UUID
 
@@ -432,7 +432,7 @@ class MountedFoldersStore(private val context: Context) {
         const val MAX_MOUNTS = 10
         private const val TAG = "MountedFolders"
         private const val EXTERNALSTORAGE_AUTHORITY = "com.android.externalstorage.documents"
-        private val JSON = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+        private val JSON get() = AppJson.relaxed
     }
 }
 

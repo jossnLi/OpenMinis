@@ -153,7 +153,7 @@ class QuotaOkHttpTransport(private val netTag: String? = null) : QuotaHttpTransp
 
     private companion object {
         val baseClient: OkHttpClient by lazy {
-            OkHttpClient.Builder()
+            com.openminis.app.network.NetworkHttp.newBuilder()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(10, TimeUnit.SECONDS)
                 .callTimeout(20, TimeUnit.SECONDS)

@@ -161,7 +161,7 @@ internal object NetDebugMethods {
     }
 
     private val probeClient by lazy {
-        okhttp3.OkHttpClient.Builder()
+        com.openminis.app.network.NetworkHttp.newBuilder()
             .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
             .readTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
             .build()

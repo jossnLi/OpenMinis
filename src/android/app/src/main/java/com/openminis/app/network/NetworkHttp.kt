@@ -36,6 +36,11 @@ object NetworkHttp {
     /** The tag OkHttp requests carry when the caller has none. */
     const val DEFAULT_TAG = "default"
 
+    private val sharedClient = OkHttpClient()
+
+    /** Derive an [OkHttpClient.Builder] sharing the app's connection pool and dispatcher. */
+    fun newBuilder(): OkHttpClient.Builder = sharedClient.newBuilder()
+
     private data class Derived(val generation: Int, val client: OkHttpClient)
 
     private val cache = WeakHashMap<OkHttpClient, MutableMap<String, Derived>>()

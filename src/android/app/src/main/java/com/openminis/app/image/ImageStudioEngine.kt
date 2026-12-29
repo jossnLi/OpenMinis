@@ -14,7 +14,6 @@ import com.openminis.app.provider.openai.OpenAIProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
@@ -132,7 +131,7 @@ data class ImageGenerationOutcome(
 object ImageStudioEngine {
 
     private val httpClient by lazy {
-        OkHttpClient.Builder()
+        com.openminis.app.network.NetworkHttp.newBuilder()
             .connectTimeout(25, TimeUnit.SECONDS)
             .readTimeout(180, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)

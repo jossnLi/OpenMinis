@@ -85,7 +85,7 @@ object UpdateChecker {
         data class Error(val message: String) : DownloadResult()
     }
 
-    private val baseClient = OkHttpClient.Builder()
+    private val baseClient = com.openminis.app.network.NetworkHttp.newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .build()

@@ -621,7 +621,7 @@ class MCPOAuthController(
         const val CALLBACK_TIMEOUT_MS = 300_000L
 
         private val defaultHttp: OkHttpClient by lazy {
-            OkHttpClient.Builder()
+            com.openminis.app.network.NetworkHttp.newBuilder()
                 .connectTimeout(30, TimeUnit.SECONDS)
                 .readTimeout(30, TimeUnit.SECONDS)
                 .build()

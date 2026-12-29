@@ -44,7 +44,7 @@ abstract class OAuthManager(
         )
 
         /** Shared OkHttp client for all OAuth HTTP requests (respects system proxy). */
-        internal val baseHttpClient = OkHttpClient.Builder()
+        internal val baseHttpClient = com.openminis.app.network.NetworkHttp.newBuilder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .build()

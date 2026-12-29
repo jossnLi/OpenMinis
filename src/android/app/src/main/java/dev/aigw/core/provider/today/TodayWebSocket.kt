@@ -1,9 +1,9 @@
 package dev.aigw.core.provider.today
 
-import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import dev.aigw.core.provider.today.TodayPure.str
+import dev.aigw.core.util.SHARED_GSON
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
@@ -32,7 +32,6 @@ internal class TodayWebSocket private constructor(
     private val output: OutputStream,
 ) : AutoCloseable {
 
-    private val gson = Gson()
     private val writeLock = Any()
     private val closed = AtomicBoolean(false)
     private val rng = SecureRandom()
@@ -41,7 +40,7 @@ internal class TodayWebSocket private constructor(
         if (closed.get()) return false
         if (!payload.has("id")) payload.addProperty("id", UUID.randomUUID().toString())
         if (!payload.has("timestamp")) payload.addProperty("timestamp", Instant.now().toString())
-        val bytes = gson.toJson(payload).toByteArray(Charsets.UTF_8)
+        val bytes = SHARED_GSON.toJson(payload).toByteArray(Charsets.UTF_8)
         return writeWsFrame(opcode = 0x1, data = bytes)
     }
 

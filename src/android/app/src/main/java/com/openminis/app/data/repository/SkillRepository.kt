@@ -216,7 +216,7 @@ class SkillRepository(private val context: Context) {
         }
     }
 
-    private val baseHttpClient = OkHttpClient.Builder()
+    private val baseHttpClient = com.openminis.app.network.NetworkHttp.newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()

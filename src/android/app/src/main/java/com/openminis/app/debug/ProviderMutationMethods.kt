@@ -234,7 +234,7 @@ internal object ProviderMutationMethods {
             ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI,
             ProviderType.antigravity, ProviderType.unsupported -> baseURL
         }
-        val client = okhttp3.OkHttpClient.Builder()
+        val client = com.openminis.app.network.NetworkHttp.newBuilder()
             .connectTimeout(timeoutMs.toLong(), java.util.concurrent.TimeUnit.MILLISECONDS)
             .readTimeout(timeoutMs.toLong(), java.util.concurrent.TimeUnit.MILLISECONDS)
             .build()

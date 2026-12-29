@@ -2,11 +2,11 @@ package com.openminis.app.provider
 
 import android.content.Context
 import com.openminis.app.data.model.LLMModel
+import com.openminis.app.util.AppJson
 import com.openminis.app.util.HashUtils
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import java.io.File
 
 /**
@@ -55,6 +55,6 @@ internal class ProviderModelsCache(
 
     companion object {
         const val DEFAULT_TTL_MS = 7L * 24 * 3600 * 1000
-        private val JSON = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+        private val JSON get() = AppJson.relaxed
     }
 }

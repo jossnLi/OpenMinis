@@ -65,7 +65,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.net.URI
@@ -176,7 +175,7 @@ object MirrorSpeedTestViewModel {
     private const val TAG = "MirrorSpeedTest"
     private const val PREFS = "mirror_settings"
 
-    private val httpClient = OkHttpClient.Builder()
+    private val httpClient = com.openminis.app.network.NetworkHttp.newBuilder()
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(5, TimeUnit.SECONDS)
         .callTimeout(8, TimeUnit.SECONDS)

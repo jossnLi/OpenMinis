@@ -66,7 +66,7 @@ open class VoiceProvider(
         private const val TAG = "VoiceProvider"
 
         /** TTS responses can be large and slow — generous timeouts (iOS: 120s). */
-        val httpClient: OkHttpClient = OkHttpClient.Builder()
+        val httpClient: OkHttpClient = com.openminis.app.network.NetworkHttp.newBuilder()
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(120, TimeUnit.SECONDS)
             .writeTimeout(120, TimeUnit.SECONDS)

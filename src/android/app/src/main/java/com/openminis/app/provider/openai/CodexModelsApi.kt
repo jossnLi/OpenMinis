@@ -8,7 +8,6 @@ import com.openminis.app.provider.ModelsDevApi
 import com.openminis.app.provider.ProviderModelsCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
@@ -73,7 +72,7 @@ object CodexModelsApi {
      * never stall a Refresh tap for minutes. Discovery is strictly optional —
      * every failure path here has a fallback — so it gets a short leash.
      */
-    private val client = OkHttpClient.Builder()
+    private val client = com.openminis.app.network.NetworkHttp.newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .build()

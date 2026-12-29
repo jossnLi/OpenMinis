@@ -2231,17 +2231,6 @@ private fun ApiKeyCredentialBlock(
     }
 }
 
-/**
- * [T-android-scaffold-title-slot] Second title line: where this instance points
- * and what it brings. A stock endpoint has no host worth printing, so it shows
- * the protocol family instead of repeating the label.
- */
-private fun detailSubtitle(instance: com.openminis.app.data.model.ProviderInstance): String =
-    instance.customBaseURL?.trim()?.takeIf { it.isNotEmpty() }?.let { url ->
-        runCatching { java.net.URI(url).host }.getOrNull()?.takeIf { it.isNotEmpty() } ?: url
-    } ?: instance.providerType.displayName
-
-
 private fun maskedKey(key: String): String {
     if (key.length <= 10) return key.replace(Regex("."), "•")
     return key.take(6) + "..." + key.takeLast(4)
@@ -2413,37 +2402,6 @@ private val modalityIconKeys = setOf("image", "pdf", "audio", "video")
 
 /** Output modalities that get a (tinted, generate-style) badge in the model list. */
 private val modalityOutputIconKeys = setOf("image", "audio", "video")
-
-/**
- * [T-android-model-capability-output-tags] Capability badges for one model row.
- * Input modalities render in the muted onSurfaceVariant tint; output modalities
- * render in the primary tint with "generate"-style glyphs so a generator (e.g.
- * gpt-image-2 image_output) is visibly distinct from a model that merely accepts
- * that modality as input. Mirrors iOS ProviderInstanceDetailView.modalityIcons.
- */
-@Composable
-private fun ModalityIconsRow(
-    inputModalities: List<String>,
-    outputModalities: List<String>,
-) {
-    val inputTint = MaterialTheme.colorScheme.onSurfaceVariant
-    val outputTint = MaterialTheme.colorScheme.primary
-    val size = Modifier.size(14.dp)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        // Input badges (muted).
-        if ("image" in inputModalities) Icon(AppIcons.Image, contentDescription = stringResource(R.string.modeldetail_image_input), tint = inputTint, modifier = size)
-        if ("pdf" in inputModalities) Icon(AppIcons.InsertDriveFile, contentDescription = stringResource(R.string.modeldetail_pdf_input), tint = inputTint, modifier = size)
-        if ("audio" in inputModalities) Icon(AppIcons.Mic, contentDescription = stringResource(R.string.modeldetail_audio_input), tint = inputTint, modifier = size)
-        if ("video" in inputModalities) Icon(AppIcons.Videocam, contentDescription = stringResource(R.string.modeldetail_video_input), tint = inputTint, modifier = size)
-        // Output badges (tinted, generate-style glyphs).
-        if ("image" in outputModalities) Icon(AppIcons.AddPhotoAlternate, contentDescription = stringResource(R.string.modeldetail_image_output), tint = outputTint, modifier = size)
-        if ("audio" in outputModalities) Icon(AppIcons.VolumeUp, contentDescription = stringResource(R.string.modeldetail_audio_output), tint = outputTint, modifier = size)
-        if ("video" in outputModalities) Icon(AppIcons.MovieCreation, contentDescription = stringResource(R.string.modeldetail_video_output), tint = outputTint, modifier = size)
-    }
-}
 
 /** [T-sse-idle-timeout] Presets plus a custom value in seconds (30–3600). */
 @Composable

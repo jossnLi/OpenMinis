@@ -2,11 +2,11 @@ package com.openminis.app.provider.anthropic
 
 import android.content.Context
 import com.openminis.app.data.model.LLMModel
+import com.openminis.app.util.AppJson
 import com.openminis.app.util.HashUtils
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import java.io.File
 
 /**
@@ -17,7 +17,7 @@ import java.io.File
  */
 internal object AnthropicModelsCache {
     private const val TTL_MS = 7L * 24 * 3600 * 1000
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val json get() = AppJson.relaxed
 
     @Serializable
     private data class CacheEntry(val models: List<LLMModel>, val savedAt: Long)

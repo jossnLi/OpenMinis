@@ -16,7 +16,7 @@ object WeatherManager {
     private const val TAG = "WeatherManager"
     private const val BASE_URL = "https://api.open-meteo.com/v1/forecast"
 
-    private val baseClient = OkHttpClient.Builder()
+    private val baseClient = com.openminis.app.network.NetworkHttp.newBuilder()
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
         .callTimeout(12, TimeUnit.SECONDS)

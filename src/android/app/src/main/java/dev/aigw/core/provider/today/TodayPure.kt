@@ -1,6 +1,5 @@
 package dev.aigw.core.provider.today
 
-import com.google.gson.Gson
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
@@ -8,6 +7,7 @@ import com.google.gson.JsonParser
 import dev.aigw.core.provider.CreditInfo
 import dev.aigw.core.provider.CreditUnit
 import dev.aigw.core.provider.QuotaPack
+import dev.aigw.core.util.SHARED_GSON
 import java.security.MessageDigest
 import java.util.Base64
 import java.util.UUID
@@ -19,7 +19,6 @@ import kotlin.math.roundToLong
 /** Today AI 协议纯函数工具集。 */
 object TodayPure {
 
-    private val GSON = Gson()
     private val ANSWER_PART_TYPES = setOf("turn", "text", "markdown")
     private val JWT_REGEX = Regex("^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$")
     private val OPTION_ID_REGEX = Regex("^(mode|model|custom)\\.[a-zA-Z0-9._-]+$")
@@ -622,7 +621,7 @@ object TodayPure {
             addProperty("model", model)
             add("choices", JsonArray().apply { add(choice) })
         }
-        return "data: ${GSON.toJson(frame)}\n\n"
+        return "data: ${SHARED_GSON.toJson(frame)}\n\n"
     }
 
     fun completionFrame(
@@ -658,7 +657,7 @@ object TodayPure {
             add("choices", JsonArray().apply { add(choice) })
             add("usage", usage)
         }
-        return GSON.toJson(frame)
+        return SHARED_GSON.toJson(frame)
     }
 
     fun estimateTokens(text: String): Int {

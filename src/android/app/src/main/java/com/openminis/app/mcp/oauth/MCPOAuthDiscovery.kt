@@ -309,7 +309,7 @@ class MCPOAuthDiscovery(
         private const val PROBE_BODY = """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"""
 
         private val defaultClient: OkHttpClient by lazy {
-            OkHttpClient.Builder()
+            com.openminis.app.network.NetworkHttp.newBuilder()
                 .connectTimeout(20, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)
                 .callTimeout(30, TimeUnit.SECONDS)

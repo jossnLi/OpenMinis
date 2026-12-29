@@ -2,9 +2,9 @@ package com.openminis.app.backup
 
 import android.content.Context
 import com.openminis.app.logging.AppLogger
+import com.openminis.app.util.AppJson
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.Files
@@ -367,7 +367,7 @@ class BackupHistory internal constructor(
             Thread(r, "BackupHistoryWriter").apply { isDaemon = true }
         }
 
-        private val JSON = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+        private val JSON get() = AppJson.relaxed
         private val RECORD_LIST = ListSerializer(Record.serializer())
 
         @Volatile

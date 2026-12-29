@@ -93,7 +93,7 @@ class AnthropicProvider internal constructor(
     /** Use Bearer auth for custom (non-Anthropic) base URLs or OAuth. */
     private val isCustomEndpoint: Boolean = basePath != "https://api.anthropic.com"
 
-    private val baseClient = OkHttpClient.Builder()
+    private val baseClient = com.openminis.app.network.NetworkHttp.newBuilder()
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.MINUTES)
         .writeTimeout(30, TimeUnit.SECONDS)

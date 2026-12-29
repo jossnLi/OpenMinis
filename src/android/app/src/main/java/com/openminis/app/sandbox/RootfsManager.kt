@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.tukaani.xz.XZInputStream
 import java.io.BufferedInputStream
@@ -54,7 +53,7 @@ class RootfsManager private constructor(private val context: Context) {
     }
 
     private val downloadHttpClient by lazy {
-        OkHttpClient.Builder()
+        com.openminis.app.network.NetworkHttp.newBuilder()
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(120, TimeUnit.SECONDS)
             .followRedirects(true)

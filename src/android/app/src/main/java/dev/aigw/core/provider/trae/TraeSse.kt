@@ -1,12 +1,12 @@
 package dev.aigw.core.provider.trae
 
-import com.google.gson.Gson
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.JsonPrimitive
 import dev.aigw.core.provider.SSE_DONE
+import dev.aigw.core.util.SHARED_GSON
 import dev.aigw.core.util.long
 import dev.aigw.core.util.objOrNull
 import dev.aigw.core.util.str
@@ -122,7 +122,6 @@ class OpenAiSseTranslator(
     private var pendingUsage: JsonObject? = null
     /** 本轮是否转发过工具调用：上游 `done` 不带 OpenAI 语义的终止原因，不自己修正会得到「stop 却带 tool_calls」。 */
     private var sawToolCalls = false
-    private val gson = Gson()
 
     fun translate(event: SoloEvent): List<String> = when (event) {
         is SoloEvent.Output -> {
@@ -154,7 +153,7 @@ class OpenAiSseTranslator(
             // 表现为「额度耗尽却像正常结束」。
             val kind = SoloStreamError(event.code, event.message).kind.toErrorKind().name
             listOf(
-                "data: " + gson.toJson(
+                "data: " + SHARED_GSON.toJson(
                     JsonObject().apply {
                         add("error", JsonObject().apply {
                             addProperty("code", event.code)

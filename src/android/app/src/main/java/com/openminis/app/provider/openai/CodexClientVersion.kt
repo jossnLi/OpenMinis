@@ -5,7 +5,6 @@ import android.content.SharedPreferences
 import com.openminis.app.logging.AppLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
@@ -39,7 +38,7 @@ object CodexClientVersion {
     @Volatile private var loaded = false
 
     private val client by lazy {
-        OkHttpClient.Builder()
+        com.openminis.app.network.NetworkHttp.newBuilder()
             .callTimeout(5, TimeUnit.SECONDS)
             .build()
     }
