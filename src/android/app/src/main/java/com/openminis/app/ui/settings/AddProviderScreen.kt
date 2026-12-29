@@ -417,18 +417,7 @@ private fun ChooseProviderScreen(
         } else {
             @Composable
             fun renderProviderGroupCard(groupRows: List<Triple<ProviderType, String, String>>) {
-                Column(
-                    modifier = Modifier
-                        .padding(horizontal = 14.dp)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(15.dp))
-                        .background(MaterialTheme.colorScheme.surface)
-                        .border(
-                            width = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                            shape = RoundedCornerShape(15.dp),
-                        ),
-                ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     groupRows.forEachIndexed { index, row ->
                         val (type, title, subtitle) = row
                         val (icon, iconColor) = providerIcon(type)
@@ -715,6 +704,18 @@ private fun ConfigureProviderScreen(
     var iconToken by remember { mutableStateOf<String?>(null) }
     // [T-provider-custom-quota] Blank url = the built-in probe keeps running.
     var quotaConfig by remember { mutableStateOf(CustomQuotaConfig()) }
+    var pendingSavedExit by remember { mutableStateOf(false) }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, pendingSavedExit) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME && pendingSavedExit) {
+                pendingSavedExit = false
+                onSaved()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     SettingsScaffold(
         title = stringResource(R.string.add_provider_configure_provider, providerType.displayName),
@@ -822,8 +823,17 @@ private fun ConfigureProviderScreen(
                         providerRepository.addInstance(newInst)
                         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
                             runCatching { providerRepository.refreshModels(newInst) }
+                            com.openminis.app.quota.QuotaStore.refresh(
+                                newInst.id,
+                                forced = true,
+                                reason = "gateway_added",
+                            )
                         }
-                        onSaved()
+                        if (lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+                            onSaved()
+                        } else {
+                            pendingSavedExit = true
+                        }
                     },
                 )
             } else {

@@ -922,6 +922,8 @@ object QuotaStore {
         isEnabled = instance.isEnabled,
         customBaseURL = instance.customBaseURL?.trim()?.takeIf { it.isNotEmpty() },
         isOpenCodeChannel = isOpenCodeChannel(instance),
+        isGatewayBacked = instance.providerType.isGatewayBacked,
+        gatewayTypeKey = if (instance.providerType.isGatewayBacked) "gateway:${instance.providerType.name}" else null,
     )
 
     /**

@@ -275,6 +275,14 @@ fun ProviderDetailScreen(
             var gwActionMsg by remember { mutableStateOf<String?>(null) }
             var showGwReauthSheet by remember { mutableStateOf(false) }
 
+            LaunchedEffect(gwActionMsg) {
+                val msg = gwActionMsg
+                if (!msg.isNullOrBlank()) {
+                    android.widget.Toast.makeText(gwCtx, msg, android.widget.Toast.LENGTH_LONG).show()
+                    gwActionMsg = null
+                }
+            }
+
             SettingsSection {
                 SettingsCardBlock {
                     Column(
@@ -432,14 +440,6 @@ fun ProviderDetailScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
-                            )
-                        }
-
-                        if (!gwActionMsg.isNullOrBlank()) {
-                            Text(
-                                text = gwActionMsg!!,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }

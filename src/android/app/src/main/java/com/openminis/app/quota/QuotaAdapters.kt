@@ -51,6 +51,8 @@ data class QuotaInstanceDescriptor(
      * carried in so this file does not grow a second one.
      */
     val isOpenCodeChannel: Boolean = false,
+    val isGatewayBacked: Boolean = false,
+    val gatewayTypeKey: String? = null,
 ) {
     @Suppress("EnumEntryName")
     enum class ProviderKind {
@@ -67,13 +69,14 @@ data class QuotaInstanceDescriptor(
         }
 
     val capabilityKey: QuotaCapabilityKey
-        get() = QuotaCapabilityKey(providerKind.name, QuotaCapabilityKey.normalize(customBaseURL))
+        get() = QuotaCapabilityKey(gatewayTypeKey ?: providerKind.name, QuotaCapabilityKey.normalize(customBaseURL))
 }
 
 // MARK: - Vendor detection
 
 object QuotaVendorDetector {
     fun vendor(d: QuotaInstanceDescriptor): QuotaVendor {
+        if (d.isGatewayBacked) return QuotaVendor.customRelay
         if (d.providerKind == QuotaInstanceDescriptor.ProviderKind.unsupported) return QuotaVendor.unknown
         if (d.isOpenCodeChannel) return QuotaVendor.openCode
         val host = d.customHost
