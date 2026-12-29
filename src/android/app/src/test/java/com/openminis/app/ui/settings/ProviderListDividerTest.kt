@@ -38,19 +38,20 @@ class ProviderListDividerTest {
 
     private val src = ProductionSources.read("ui/settings/ProviderListScreen.kt")
     private val row: String = src
-        .substringAfter("ReorderableColumn(")
-        .substringAfter("key(instance.id) {")
-        .substringBefore("// [T-android-provider-voice]")
+        .substringAfter("ReorderableItem(")
+        .substringBefore("private fun Modifier.providerSectionCardSlice")
 
     @Test
     fun `each reorderable item lays its separator and row out in its own Column`() {
         val column = row.indexOf("Column {")
         val divider = row.indexOf("if (providerRowHasDividerAbove(index)) {")
         val surface = row.indexOf("Surface(")
-        assertTrue("Column wraps the item (the library's Box would stack them)", column >= 0)
+        assertTrue("Column wraps the item", column >= 0)
         assertTrue("separator first, then the row", divider > column && surface > divider)
         assertFalse("the old below-the-row rule must not come back",
             src.contains("if (index < localOrder.size - 1)"))
+        assertFalse("ReorderableColumn must not be used (keyed ReorderableItem in LazyColumn instead)",
+            src.contains("ReorderableColumn"))
     }
 
     @Test

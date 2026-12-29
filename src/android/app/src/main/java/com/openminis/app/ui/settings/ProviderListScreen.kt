@@ -11,13 +11,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,7 +43,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,11 +55,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.material3.Surface
-import androidx.compose.runtime.key
-import sh.calvin.reorderable.ReorderableColumn
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.ReorderableLazyListState
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import com.openminis.app.data.model.ProviderInstance
 import com.openminis.app.data.repository.ProviderRepository
+import com.openminis.app.i18n.uppercaseForDisplay
 import com.openminis.app.ui.components.MinisAlertDialog
+import com.openminis.app.ui.components.SectionDesign
 import com.openminis.app.ui.components.SwipeRowAction
 import com.openminis.app.ui.components.SwipeRowActions
 import com.openminis.app.ui.components.safeLaunchPicker
@@ -118,9 +130,50 @@ fun ProviderListScreen(
         }
     }
 
+    val currentInstanceId = providerRepository.lastUsedVisibleEntry()?.providerInstanceId
+    val connectedRows = instances.filter { it.isEnabled && instanceIsConfigured(providerRepository, context, it) }
+    val attentionRows = instances.filterNot { it.isEnabled && instanceIsConfigured(providerRepository, context, it) }
+    val connectedIds = connectedRows.map { it.id }
+    val attentionIds = attentionRows.map { it.id }
+    var orderedConnectedIds by remember(connectedIds) { mutableStateOf(connectedIds) }
+    var orderedAttentionIds by remember(attentionIds) { mutableStateOf(attentionIds) }
+    val connectedById = connectedRows.associateBy { it.id }
+    val attentionById = attentionRows.associateBy { it.id }
+    val visibleConnected = orderedConnectedIds.mapNotNull { connectedById[it] }
+    val visibleAttention = orderedAttentionIds.mapNotNull { attentionById[it] }
+
+    val lazyListState = rememberLazyListState()
+    val reorderState = rememberReorderableLazyListState(lazyListState) { from, to ->
+        val fromKey = from.key as? String ?: return@rememberReorderableLazyListState
+        val toKey = to.key as? String ?: return@rememberReorderableLazyListState
+        when {
+            fromKey.startsWith("connected:") && toKey.startsWith("connected:") -> {
+                val fromId = fromKey.removePrefix("connected:")
+                val toId = toKey.removePrefix("connected:")
+                val fromIdx = orderedConnectedIds.indexOf(fromId)
+                val toIdx = orderedConnectedIds.indexOf(toId)
+                if (fromIdx < 0 || toIdx < 0 || fromIdx == toIdx) return@rememberReorderableLazyListState
+                val next = orderedConnectedIds.toMutableList().apply { add(toIdx, removeAt(fromIdx)) }
+                orderedConnectedIds = next
+                providerRepository.reorderInstances(next)
+            }
+            fromKey.startsWith("attention:") && toKey.startsWith("attention:") -> {
+                val fromId = fromKey.removePrefix("attention:")
+                val toId = toKey.removePrefix("attention:")
+                val fromIdx = orderedAttentionIds.indexOf(fromId)
+                val toIdx = orderedAttentionIds.indexOf(toId)
+                if (fromIdx < 0 || toIdx < 0 || fromIdx == toIdx) return@rememberReorderableLazyListState
+                val next = orderedAttentionIds.toMutableList().apply { add(toIdx, removeAt(fromIdx)) }
+                orderedAttentionIds = next
+                providerRepository.reorderInstances(next)
+            }
+        }
+    }
+
     SettingsScaffold(
         title = stringResource(R.string.provider_list_providers),
         onBack = onBack,
+        scrollable = false,
         actions = {
             SettingsTopBarTextAction(
                 text = stringResource(R.string.common_add),
@@ -128,117 +181,133 @@ fun ProviderListScreen(
             )
         },
     ) {
-        if (instances.isEmpty()) {
-            // [T-provider-list-paper] Same paper card as every other surface:
-            // page colour, one 0.5dp hairline, 16dp radius. It used to be a
-            // white 14dp card, which floated above the page and was the only
-            // white block in settings.
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp)
-                    .padding(horizontal = 16.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(
-                        width = 0.5.dp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                        shape = RoundedCornerShape(16.dp),
-                    )
-                    .padding(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 34.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                // Knockouts are painted in the card colour, so it has to be the
-                // card's own — which is now the page colour, not white.
-                SettingsProviderGlyph(
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-                    cardColor = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.size(42.dp),
-                )
-                Text(
-                    text = stringResource(R.string.provider_list_no_providers_configured),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = stringResource(R.string.provider_list_add_a_provider_to_get_started),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                )
-            }
-        } else {
-            // [T-provider-list-status-sections] Sections are STATUS, not
-            // provider type. Grouping by type meant a router with two OpenAI
-            // instances and one Anthropic instance got three cards — one per
-            // type — and the only signal that something needed attention was a
-            // small coloured dot inside each row. Splitting connected from
-            // needs-attention puts every healthy provider in one calm block and
-            // every broken one in a short block the user can act on top-down.
-            val currentInstanceId = providerRepository.lastUsedVisibleEntry()?.providerInstanceId
-            val connectedRows = instances.filter { it.isEnabled && instanceIsConfigured(providerRepository, context, it) }
-            val attentionRows = instances.filterNot { it.isEnabled && instanceIsConfigured(providerRepository, context, it) }
-
-            if (connectedRows.isNotEmpty()) {
-                ProviderInstanceSection(
-                    header = stringResource(R.string.provider_section_connected, connectedRows.size),
-                    rows = connectedRows,
-                    providerRepository = providerRepository,
-                    currentInstanceId = currentInstanceId,
-                    onProviderClick = onProviderClick,
-                    onDeleteRequest = { instanceToDelete = it },
-                )
-            }
-            if (attentionRows.isNotEmpty()) {
-                ProviderInstanceSection(
-                    header = stringResource(R.string.provider_section_needs_attention, attentionRows.size),
-                    rows = attentionRows,
-                    providerRepository = providerRepository,
-                    currentInstanceId = currentInstanceId,
-                    onProviderClick = onProviderClick,
-                    onDeleteRequest = { instanceToDelete = it },
-                )
-            }
-        }
-
-        // [T-android-provider-voice] Voice Services: runtime shadow mirror of
-        // every enabled instance that owns audio-modality models (mirrors iOS
-        // ProviderInstancesView's Voice Services section). Rows are read-only
-        // views onto the underlying instance — no stored entity.
         val shadows = remember(config) { providerRepository.shadowVoiceProviders() }
-        if (shadows.isNotEmpty()) {
-            SettingsSection(
-                header = stringResource(R.string.provider_section_voice, shadows.size),
-                footer = if (providerRepository.hasFoldedShadowDuplicates()) {
-                    stringResource(R.string.voice_services_duplicate_hint)
-                } else {
-                    null
-                },
-            ) {
-                shadows.forEachIndexed { index, shadow ->
-                    val instance = instances.firstOrNull { it.id == shadow.instanceId }
-                    ShadowVoiceRow(
-                        shadow = shadow,
-                        instance = instance,
-                        onClick = { onVoiceServiceClick(shadow.instanceId) },
+        val totalModels = instances.sumOf { providerRepository.visibleEntries(it.id).size }
+        val connectedHeader = stringResource(R.string.provider_section_connected, visibleConnected.size)
+        val attentionHeader = stringResource(R.string.provider_section_needs_attention, visibleAttention.size)
+
+        LazyColumn(
+            state = lazyListState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 80.dp),
+        ) {
+            if (instances.isEmpty()) {
+                item("empty_state") {
+                    // [T-provider-list-paper] Same paper card as every other surface:
+                    // page colour, one 0.5dp hairline, 16dp radius. It used to be a
+                    // white 14dp card, which floated above the page and was the only
+                    // white block in settings.
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                            .padding(horizontal = 16.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surface)
+                            .border(
+                                width = 0.5.dp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                                shape = RoundedCornerShape(16.dp),
+                            )
+                            .padding(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 34.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        // Knockouts are painted in the card colour, so it has to be the
+                        // card's own — which is now the page colour, not white.
+                        SettingsProviderGlyph(
+                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                            cardColor = MaterialTheme.colorScheme.surface,
+                            modifier = Modifier.size(42.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.provider_list_no_providers_configured),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = stringResource(R.string.provider_list_add_a_provider_to_get_started),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        )
+                    }
+                }
+            } else {
+                // [T-provider-list-status-sections] Sections are STATUS, not
+                // provider type. Grouping by type meant a router with two OpenAI
+                // instances and one Anthropic instance got three cards — one per
+                // type — and the only signal that something needed attention was a
+                // small coloured dot inside each row. Splitting connected from
+                // needs-attention puts every healthy provider in one calm block and
+                // every broken one in a short block the user can act on top-down.
+                if (visibleConnected.isNotEmpty()) {
+                    providerInstanceSectionItems(
+                        keyPrefix = "connected",
+                        header = connectedHeader,
+                        rows = visibleConnected,
+                        reorderState = reorderState,
+                        providerRepository = providerRepository,
+                        context = context,
+                        currentInstanceId = currentInstanceId,
+                        onProviderClick = onProviderClick,
+                        onDeleteRequest = { instanceToDelete = it },
                     )
-                    if (index < shadows.size - 1) {
-                        SettingsHairline(startInset = 48.dp)
+                }
+                if (visibleAttention.isNotEmpty()) {
+                    providerInstanceSectionItems(
+                        keyPrefix = "attention",
+                        header = attentionHeader,
+                        rows = visibleAttention,
+                        reorderState = reorderState,
+                        providerRepository = providerRepository,
+                        context = context,
+                        currentInstanceId = currentInstanceId,
+                        onProviderClick = onProviderClick,
+                        onDeleteRequest = { instanceToDelete = it },
+                    )
+                }
+            }
+
+            // [T-android-provider-voice] Voice Services: runtime shadow mirror of
+            // every enabled instance that owns audio-modality models (mirrors iOS
+            // ProviderInstancesView's Voice Services section). Rows are read-only
+            // views onto the underlying instance — no stored entity.
+            if (shadows.isNotEmpty()) {
+                item("voice_services") {
+                    SettingsSection(
+                        header = stringResource(R.string.provider_section_voice, shadows.size),
+                        footer = if (providerRepository.hasFoldedShadowDuplicates()) {
+                            stringResource(R.string.voice_services_duplicate_hint)
+                        } else {
+                            null
+                        },
+                    ) {
+                        shadows.forEachIndexed { index, shadow ->
+                            val instance = instances.firstOrNull { it.id == shadow.instanceId }
+                            ShadowVoiceRow(
+                                shadow = shadow,
+                                instance = instance,
+                                onClick = { onVoiceServiceClick(shadow.instanceId) },
+                            )
+                            if (index < shadows.size - 1) {
+                                SettingsHairline(startInset = 48.dp)
+                            }
+                        }
                     }
                 }
             }
-        }
 
-        if (instances.isNotEmpty()) {
-            val totalModels = instances.sumOf { providerRepository.visibleEntries(it.id).size }
-            Text(
-                text = stringResource(R.string.provider_list_summary, instances.size, totalModels),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 10.dp),
-            )
+            if (instances.isNotEmpty()) {
+                item("summary") {
+                    Text(
+                        text = stringResource(R.string.provider_list_summary, instances.size, totalModels),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 10.dp),
+                    )
+                }
+            }
         }
-        Spacer(Modifier.height(80.dp))
     }
 
     if (showMenu) {
@@ -324,68 +393,59 @@ fun ProviderListScreen(
 }
 
 /**
- * One status section: a card of draggable provider rows.
- *
- * [T-android-provider-reorder] Long-press a row to drag it within its section
- * (mirrors iOS ProviderInstancesView's .onMove).
- *
- * ReorderableColumn — not the LazyColumn variant used by ModelGroupsScreen —
- * because this screen renders inside SettingsScaffold's verticalScroll Column,
- * and the lazy variant needs a LazyListState. Converting the whole screen to a
- * LazyColumn would churn the empty state and the Voice Services section for no
- * user-visible gain.
- *
- * `localOrder` holds the live order during the drag so the rows follow the
- * finger; it re-syncs whenever the repository emits (keyed on the ids) so an
- * external change — an import, a delete — is not overwritten by a stale copy.
+ * One status section emitted as keyed top-level LazyColumn items so deleting or
+ * reordering instances tracks items by stable key rather than raw list index.
  */
-@Composable
-private fun ProviderInstanceSection(
+private fun LazyListScope.providerInstanceSectionItems(
+    keyPrefix: String,
     header: String,
     rows: List<ProviderInstance>,
+    reorderState: ReorderableLazyListState,
     providerRepository: ProviderRepository,
+    context: Context,
     currentInstanceId: String?,
     onProviderClick: (String) -> Unit,
     onDeleteRequest: (ProviderInstance) -> Unit,
 ) {
-    val context = LocalContext.current
-    SettingsSection(header = header) {
-        var localOrder by remember(rows.map { it.id }) {
-            mutableStateOf(rows)
+    item(key = "${keyPrefix}_header") {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp),
+        ) {
+            Text(
+                text = header.uppercaseForDisplay(),
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.6.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.76f),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 3.dp, bottom = 6.dp),
+            )
         }
-        ReorderableColumn(
-            list = localOrder,
-            onSettle = { fromIndex, toIndex ->
-                localOrder = localOrder.toMutableList().apply {
-                    add(toIndex, removeAt(fromIndex))
-                }
-                // Commit only THIS section's ids: reorderInstances keeps every
-                // unmentioned instance in its existing relative position, so
-                // other sections are untouched.
-                providerRepository.reorderInstances(localOrder.map { it.id })
-            },
-        ) { index, instance, isDragging ->
-            key(instance.id) {
-                val modelCount = providerRepository.visibleEntries(instance.id).size
-                val isConfigured = instanceIsConfigured(providerRepository, context, instance)
-                val needsReauth = instanceNeedsReauth(context, instance)
-                // Lift the dragged row above its neighbours so it reads as
-                // "picked up" (matches ModelGroupsScreen).
-                val elevation by animateDpAsState(
-                    targetValue = if (isDragging) 4.dp else 0.dp,
-                    label = "provider_drag_elevation",
-                )
-                // [ISS-040b] One Column per row: ReorderableColumn wraps each
-                // item in Box(contentAlignment = TopStart) (reorderable 2.4.0,
-                // checked in its bytecode), so a divider emitted next to the
-                // Surface was stacked ON TOP of the row's first pixel line
-                // instead of below it - a line over the card's top edge, and
-                // none before the last row. The divider now sits above every
-                // row but the first, giving exactly N-1 lines between N rows.
+    }
+
+    itemsIndexed(
+        items = rows,
+        key = { _, instance -> "$keyPrefix:${instance.id}" },
+    ) { index, instance ->
+        ReorderableItem(
+            state = reorderState,
+            key = "$keyPrefix:${instance.id}",
+        ) { isDragging ->
+            val modelCount = providerRepository.visibleEntries(instance.id).size
+            val isConfigured = instanceIsConfigured(providerRepository, context, instance)
+            val needsReauth = instanceNeedsReauth(context, instance)
+            val elevation by animateDpAsState(
+                targetValue = if (isDragging) 4.dp else 0.dp,
+                label = "provider_drag_elevation",
+            )
+            Box(
+                modifier = Modifier.providerSectionCardSlice(
+                    isFirst = index == 0,
+                    isLast = index == rows.lastIndex,
+                ),
+            ) {
                 Column {
-                    // [T-provider-list-paper] The shared hairline, inset to the
-                    // text column (12 + 24 mark + 12), so the line starts where
-                    // the label starts instead of 2dp off it.
                     if (providerRowHasDividerAbove(index)) {
                         SettingsHairline(startInset = 48.dp)
                     }
@@ -394,17 +454,6 @@ private fun ProviderInstanceSection(
                         color = Color.Transparent,
                         modifier = Modifier.longPressDraggableHandle(),
                     ) {
-                        // [T-android-swipe-row-actions] Swipe left for
-                        // Edit / Delete. Edit reuses the same
-                        // onProviderClick the tap already uses, and
-                        // Delete routes through the SAME confirmation +
-                        // removeInstance() the detail screen's "Delete
-                        // Provider" button uses — no second delete path.
-                        //
-                        // Sits INSIDE longPressDraggableHandle, not
-                        // around it: the handle needs to stay attached
-                        // to the row the user presses, and the two
-                        // gestures separate by axis (see SwipeRowActions).
                         SwipeRowActions(
                             actions = listOf(
                                 SwipeRowAction(
@@ -434,6 +483,39 @@ private fun ProviderInstanceSection(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Modifier.providerSectionCardSlice(isFirst: Boolean, isLast: Boolean): Modifier {
+    val shape = when {
+        isFirst && isLast -> SectionDesign.CardShape
+        isFirst -> RoundedCornerShape(topStart = 13.dp, topEnd = 13.dp)
+        isLast -> RoundedCornerShape(bottomStart = 13.dp, bottomEnd = 13.dp)
+        else -> RectangleShape
+    }
+    val borderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+    val base = this
+        .fillMaxWidth()
+        .padding(horizontal = 16.dp)
+        .clip(shape)
+        .background(MaterialTheme.colorScheme.surface)
+    return if (isFirst && isLast) {
+        base.border(width = 0.5.dp, color = borderColor, shape = shape)
+    } else {
+        base.drawWithContent {
+            drawContent()
+            val stroke = 0.5.dp.toPx()
+            val half = stroke / 2f
+            drawLine(borderColor, Offset(half, 0f), Offset(half, size.height), stroke)
+            drawLine(borderColor, Offset(size.width - half, 0f), Offset(size.width - half, size.height), stroke)
+            if (isFirst) {
+                drawLine(borderColor, Offset(0f, half), Offset(size.width, half), stroke)
+            }
+            if (isLast) {
+                drawLine(borderColor, Offset(0f, size.height - half), Offset(size.width, size.height - half), stroke)
             }
         }
     }
