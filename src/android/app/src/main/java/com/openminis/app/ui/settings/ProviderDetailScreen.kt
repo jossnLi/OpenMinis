@@ -384,86 +384,107 @@ fun ProviderDetailScreen(
                     }
                     var gwActionBusy by remember { mutableStateOf(false) }
                     var gwActionMsg by remember { mutableStateOf<String?>(null) }
-                    var gwReauthExpanded by remember { mutableStateOf(false) }
+                    var showGwReauthSheet by remember { mutableStateOf(false) }
 
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            text = if (gwAccount != null) {
-                                "已登录账号：${gwAccount.nickname.ifBlank { gwAccount.uid }} (${gwAccount.uid})"
-                            } else {
-                                "未检测到有效账号凭证，请重新登录"
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        val caps = gwProvider?.capabilities.orEmpty()
-                        if (gwAccount != null &&
-                            (caps.contains(dev.aigw.core.provider.ProviderCapability.CHECKIN) ||
-                                caps.contains(dev.aigw.core.provider.ProviderCapability.TASKS))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .background(
+                                        if (gwAccount != null) Color(0xFF10B981)
+                                        else MaterialTheme.colorScheme.error,
+                                    ),
+                            )
+                            Text(
+                                text = if (gwAccount != null) {
+                                    "已连接 · ${gwAccount.nickname.ifBlank { gwAccount.uid }} (${gwAccount.uid})"
+                                } else {
+                                    "未检测到有效账号凭证，请重新登录"
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        SettingsHairline()
+                        val caps = gwProvider?.capabilities.orEmpty()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (gwAccount != null && caps.contains(dev.aigw.core.provider.ProviderCapability.CHECKIN)) {
+                                com.openminis.app.ui.components.MinisTextButton(
+                                    onClick = {
+                                        gwActionBusy = true
+                                        gwActionMsg = null
+                                        gwScope.launch {
+                                            val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                runCatching {
+                                                    com.openminis.app.provider.gateway.GatewayCoreHost.performAction(
+                                                        gwCtx,
+                                                        instance,
+                                                        storedKey,
+                                                        dev.aigw.core.provider.ACTION_CHECKIN,
+                                                    )
+                                                }
+                                            }
+                                            gwActionBusy = false
+                                            gwActionMsg = res.getOrNull()?.message
+                                                ?: res.exceptionOrNull()?.message
+                                                ?: "签到完成"
+                                            com.openminis.app.quota.QuotaStore.refresh(instance.id, forced = true, reason = "gateway_action")
+                                        }
+                                    },
+                                    enabled = !gwActionBusy,
+                                ) {
+                                    Text("每日签到")
+                                }
+                            }
+                            if (gwAccount != null && caps.contains(dev.aigw.core.provider.ProviderCapability.TASKS)) {
+                                com.openminis.app.ui.components.MinisTextButton(
+                                    onClick = {
+                                        gwActionBusy = true
+                                        gwActionMsg = null
+                                        gwScope.launch {
+                                            val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                runCatching {
+                                                    com.openminis.app.provider.gateway.GatewayCoreHost.performAction(
+                                                        gwCtx,
+                                                        instance,
+                                                        storedKey,
+                                                        dev.aigw.core.provider.ACTION_TASKS,
+                                                    )
+                                                }
+                                            }
+                                            gwActionBusy = false
+                                            gwActionMsg = res.getOrNull()?.message
+                                                ?: res.exceptionOrNull()?.message
+                                                ?: "任务执行完成"
+                                            com.openminis.app.quota.QuotaStore.refresh(instance.id, forced = true, reason = "gateway_action")
+                                        }
+                                    },
+                                    enabled = !gwActionBusy,
+                                ) {
+                                    Text("领取任务")
+                                }
+                            }
+                            Spacer(Modifier.weight(1f))
+                            com.openminis.app.ui.components.MinisTextButton(
+                                onClick = { showGwReauthSheet = true },
                             ) {
-                                if (caps.contains(dev.aigw.core.provider.ProviderCapability.CHECKIN)) {
-                                    com.openminis.app.ui.components.MinisTextButton(
-                                        onClick = {
-                                            gwActionBusy = true
-                                            gwActionMsg = null
-                                            gwScope.launch {
-                                                val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                                    runCatching {
-                                                        com.openminis.app.provider.gateway.GatewayCoreHost.performAction(
-                                                            gwCtx,
-                                                            instance,
-                                                            storedKey,
-                                                            dev.aigw.core.provider.ACTION_CHECKIN,
-                                                        )
-                                                    }
-                                                }
-                                                gwActionBusy = false
-                                                gwActionMsg = res.getOrNull()?.message
-                                                    ?: res.exceptionOrNull()?.message
-                                                    ?: "签到完成"
-                                                com.openminis.app.quota.QuotaStore.refresh(instance.id, forced = true, reason = "gateway_action")
-                                            }
-                                        },
-                                        enabled = !gwActionBusy,
-                                    ) {
-                                        Text("每日签到")
-                                    }
-                                }
-                                if (caps.contains(dev.aigw.core.provider.ProviderCapability.TASKS)) {
-                                    com.openminis.app.ui.components.MinisTextButton(
-                                        onClick = {
-                                            gwActionBusy = true
-                                            gwActionMsg = null
-                                            gwScope.launch {
-                                                val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                                    runCatching {
-                                                        com.openminis.app.provider.gateway.GatewayCoreHost.performAction(
-                                                            gwCtx,
-                                                            instance,
-                                                            storedKey,
-                                                            dev.aigw.core.provider.ACTION_TASKS,
-                                                        )
-                                                    }
-                                                }
-                                                gwActionBusy = false
-                                                gwActionMsg = res.getOrNull()?.message
-                                                    ?: res.exceptionOrNull()?.message
-                                                    ?: "任务执行完成"
-                                                com.openminis.app.quota.QuotaStore.refresh(instance.id, forced = true, reason = "gateway_action")
-                                            }
-                                        },
-                                        enabled = !gwActionBusy,
-                                    ) {
-                                        Text("领取任务")
-                                    }
-                                }
+                                Text("更换账号")
                             }
                         }
                         if (!gwActionMsg.isNullOrBlank()) {
@@ -473,27 +494,56 @@ fun ProviderDetailScreen(
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         }
-                        com.openminis.app.ui.components.MinisTextButton(
-                            onClick = { gwReauthExpanded = !gwReauthExpanded },
+                    }
+
+                    if (showGwReauthSheet) {
+                        val reauthSheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                        androidx.compose.material3.ModalBottomSheet(
+                            onDismissRequest = { showGwReauthSheet = false },
+                            sheetState = reauthSheetState,
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                         ) {
-                            Text(if (gwReauthExpanded) "收起重新登录" else "重新登录 / 更换账号")
-                        }
-                        if (gwReauthExpanded) {
-                            GatewayProviderAuthSection(
-                                providerType = instance.providerType,
-                                actionButtonLabel = "重新授权登录",
-                                onAccountReady = { newAccount ->
-                                    val encoded = com.openminis.app.provider.gateway.GatewayCoreHost.encodeAccount(newAccount)
-                                    providerRepository.saveApiKey(instanceId, encoded)
-                                    storedKey = encoded
-                                    gwReauthExpanded = false
-                                    gwActionMsg = "账号凭证已更新"
-                                    gwScope.launch {
-                                        runCatching { providerRepository.refreshModels(instance) }
-                                        com.openminis.app.quota.QuotaStore.refresh(instance.id, forced = true, reason = "gateway_reauth")
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
+                                    .padding(bottom = 28.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    ProviderIcon(instance.providerType, instance.customIcon, size = 28.dp)
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(
+                                        text = "重新授权 ${instance.providerType.displayName}",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    IconButton(onClick = { showGwReauthSheet = false }) {
+                                        Icon(AppIcons.Close, contentDescription = "关闭")
                                     }
-                                },
-                            )
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                GatewayProviderAuthSection(
+                                    providerType = instance.providerType,
+                                    actionButtonLabel = "重新授权登录",
+                                    embeddedInSheet = true,
+                                    onAccountReady = { newAccount ->
+                                        val encoded = com.openminis.app.provider.gateway.GatewayCoreHost.encodeAccount(newAccount)
+                                        providerRepository.saveApiKey(instanceId, encoded)
+                                        storedKey = encoded
+                                        showGwReauthSheet = false
+                                        gwActionMsg = "账号凭证已更新"
+                                        gwScope.launch {
+                                            runCatching { providerRepository.refreshModels(instance) }
+                                            com.openminis.app.quota.QuotaStore.refresh(instance.id, forced = true, reason = "gateway_reauth")
+                                        }
+                                    },
+                                )
+                            }
                         }
                     }
                 } else if (isOAuthProvider) {

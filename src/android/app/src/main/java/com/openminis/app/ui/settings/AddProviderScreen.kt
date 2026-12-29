@@ -366,6 +366,11 @@ private fun ChooseProviderScreen(
         )
         Spacer(Modifier.height(12.dp))
 
+        val coreTypes = offeredTypes.filter { !it.isGatewayBacked }
+        val gatewayTypes = offeredTypes.filter { it.isGatewayBacked }
+        val coreVisible = visibleRows.filter { it.first in coreTypes }
+        val gatewayVisible = visibleRows.filter { it.first in gatewayTypes }
+
         if (visibleRows.isEmpty()) {
             // 无结果时不留一张空卡片：直接给出「按协议添加」这条真实存在的出口，
             // 因为用户搜不到往往是因为这家没有专属模板，但它的 OpenAI 兼容端点能用。
@@ -410,36 +415,52 @@ private fun ChooseProviderScreen(
                 }
             }
         } else {
-            Column(
-                modifier = Modifier
-                    .padding(horizontal = 14.dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(15.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                        shape = RoundedCornerShape(15.dp),
-                    ),
-            ) {
-                visibleRows.forEachIndexed { index, row ->
-                    val (type, title, subtitle) = row
-                    val (icon, iconColor) = providerIcon(type)
-                    ProviderPickRow(
-                        icon = icon,
-                        iconTint = iconColor,
-                        title = title,
-                        // [T-add-provider-redesign] 只有 OpenAI 打「常用」：它是国内用户
-                        // 接兼容端点时最先走的一条，别的服务商没有这种通用性，标了反而误导。
-                        tag = if (type == ProviderType.openAI) {
-                            stringResource(R.string.add_provider_tag_popular)
-                        } else {
-                            null
-                        },
-                        subtitle = subtitle,
-                        onClick = { onSelect(type) },
-                        showDivider = index < visibleRows.size - 1,
-                    )
+            @Composable
+            fun renderProviderGroupCard(groupRows: List<Triple<ProviderType, String, String>>) {
+                Column(
+                    modifier = Modifier
+                        .padding(horizontal = 14.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            shape = RoundedCornerShape(15.dp),
+                        ),
+                ) {
+                    groupRows.forEachIndexed { index, row ->
+                        val (type, title, subtitle) = row
+                        val (icon, iconColor) = providerIcon(type)
+                        val badge = when (type) {
+                            ProviderType.openAI -> stringResource(R.string.add_provider_tag_popular)
+                            ProviderType.trae, ProviderType.raccoon -> "网页授权"
+                            ProviderType.loomy, ProviderType.todayAI -> "短信登录"
+                            ProviderType.workbuddy -> "扫码授权"
+                            ProviderType.kiro -> "OAuth / Key"
+                            else -> null
+                        }
+                        ProviderPickRow(
+                            icon = icon,
+                            iconTint = iconColor,
+                            title = title,
+                            tag = badge,
+                            subtitle = subtitle,
+                            onClick = { onSelect(type) },
+                            showDivider = index < groupRows.size - 1,
+                        )
+                    }
+                }
+            }
+
+            if (coreVisible.isNotEmpty()) {
+                SettingsSection(header = "通用与官方接口") {
+                    renderProviderGroupCard(coreVisible)
+                }
+            }
+            if (gatewayVisible.isNotEmpty()) {
+                SettingsSection(header = "生态订阅与账号直连") {
+                    renderProviderGroupCard(gatewayVisible)
                 }
             }
         }
@@ -698,40 +719,67 @@ private fun ConfigureProviderScreen(
         title = stringResource(R.string.add_provider_configure_provider, providerType.displayName),
         onBack = onBack,
     ) {
-        // Identity section — Label only. Each provider auto-suggests a
-        // unique label so users don't have to type one for the common case.
-        SettingsSection(
-            header = stringResource(R.string.add_provider_identity),
-            footer = stringResource(R.string.add_provider_the_label_is_shown_in_the_provider_list_),
-        ) {
-            SettingsCardBlock {
-                SectionTextField(
-                    rowLabel = stringResource(R.string.provider_detail_label),
-                    value = label,
-                    onValueChange = {
-                        label = it
-                        labelEdited = true
-                    },
-                    placeholder = providerType.displayName,
-                    singleLine = true,
+        if (providerType.isGatewayBacked) {
+            SettingsSection(
+                header = stringResource(R.string.add_provider_identity),
+                footer = stringResource(R.string.add_provider_the_label_is_shown_in_the_provider_list_),
+            ) {
+                SettingsCardBlock {
+                    SectionTextField(
+                        rowLabel = stringResource(R.string.provider_detail_label),
+                        value = label,
+                        onValueChange = {
+                            label = it
+                            labelEdited = true
+                        },
+                        placeholder = providerType.displayName,
+                        singleLine = true,
+                    )
+                    SettingsHairline()
+                    ProviderIconSetting(
+                        providerType = providerType,
+                        token = iconToken,
+                        onTokenChange = { iconToken = it },
+                        labelHint = label.ifBlank { null },
+                    )
+                }
+            }
+        } else {
+            // Identity section — Label only. Each provider auto-suggests a
+            // unique label so users don't have to type one for the common case.
+            SettingsSection(
+                header = stringResource(R.string.add_provider_identity),
+                footer = stringResource(R.string.add_provider_the_label_is_shown_in_the_provider_list_),
+            ) {
+                SettingsCardBlock {
+                    SectionTextField(
+                        rowLabel = stringResource(R.string.provider_detail_label),
+                        value = label,
+                        onValueChange = {
+                            label = it
+                            labelEdited = true
+                        },
+                        placeholder = providerType.displayName,
+                        singleLine = true,
+                    )
+                }
+            }
+
+            // [T-provider-custom-icon] Right under the label: the two things that
+            // decide how this provider is recognised in the list, name and mark,
+            // therefore sit in the same place instead of the mark being a detail
+            // nobody finds after saving.
+            SettingsSection(
+                header = stringResource(R.string.provider_custom_icon_section),
+                footer = stringResource(R.string.provider_custom_icon_section_footer),
+            ) {
+                ProviderIconSetting(
+                    providerType = providerType,
+                    token = iconToken,
+                    onTokenChange = { iconToken = it },
+                    labelHint = voiceTemplate?.name ?: label.ifBlank { null },
                 )
             }
-        }
-
-        // [T-provider-custom-icon] Right under the label: the two things that
-        // decide how this provider is recognised in the list, name and mark,
-        // therefore sit in the same place instead of the mark being a detail
-        // nobody finds after saving.
-        SettingsSection(
-            header = stringResource(R.string.provider_custom_icon_section),
-            footer = stringResource(R.string.provider_custom_icon_section_footer),
-        ) {
-            ProviderIconSetting(
-                providerType = providerType,
-                token = iconToken,
-                onTokenChange = { iconToken = it },
-                labelHint = voiceTemplate?.name ?: label.ifBlank { null },
-            )
         }
 
         when (credentialType) {
