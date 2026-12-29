@@ -154,10 +154,7 @@ internal object CodeBuddyTaskComplete {
      * 多账号共用同一组值又会被判成同一台机器，所以必须「按账号稳定派生」。
      */
     fun derive(uid: String, salt: String): String =
-        MessageDigest.getInstance("SHA-256")
-            .digest("$salt:$uid".toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
-            .take(36)
+        dev.aigw.core.util.sha256Hex("$salt:$uid").take(36)
 
     // ------------------------------------------------------------------ 指纹
 

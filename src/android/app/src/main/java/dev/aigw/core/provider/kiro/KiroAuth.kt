@@ -14,11 +14,12 @@ import dev.aigw.core.util.boolOrNull
 import dev.aigw.core.util.firstString
 import dev.aigw.core.util.longOrNull
 import dev.aigw.core.util.objOrNull
+import dev.aigw.core.util.sha256Hex
+import dev.aigw.core.util.sha256UrlSafe
 import dev.aigw.core.util.stringOrNull
 import java.net.HttpURLConnection
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
-import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -914,16 +915,6 @@ internal object KiroAuth {
         val bytes = ByteArray(byteCount)
         SecureRandom().nextBytes(bytes)
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
-    }
-
-    private fun sha256UrlSafe(input: String): String {
-        val digest = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(StandardCharsets.UTF_8))
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(digest)
-    }
-
-    fun sha256Hex(input: String): String {
-        val digest = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(StandardCharsets.UTF_8))
-        return digest.joinToString("") { "%02x".format(it) }
     }
 
     private fun JsonObject.doubleOrNull(name: String): Double? =

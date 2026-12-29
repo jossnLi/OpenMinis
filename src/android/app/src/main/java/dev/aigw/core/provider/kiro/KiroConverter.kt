@@ -448,13 +448,12 @@ internal object KiroConverter {
 
     private fun safeToolId(id: String): String {
         if (VALID_TOOL_ID.matches(id)) return id
-        val digest = MessageDigest.getInstance("SHA-256").digest(id.toByteArray(StandardCharsets.UTF_8))
-        return "t_" + Base64.getUrlEncoder().withoutPadding().encodeToString(digest).take(32)
+        return "t_" + dev.aigw.core.util.sha256UrlSafe(id).take(32)
     }
 
     private fun safeToolName(name: String, restoreMap: MutableMap<String, String>): String {
         if (VALID_TOOL_NAME.matches(name)) return name
-        val hash = KiroAuth.sha256Hex(name).take(12)
+        val hash = dev.aigw.core.util.sha256Hex(name).take(12)
         val sanitized = name.replace(Regex("[^a-zA-Z0-9_-]"), "_")
             .take(64 - 1 - hash.length) + "_" + hash
         restoreMap[sanitized] = name

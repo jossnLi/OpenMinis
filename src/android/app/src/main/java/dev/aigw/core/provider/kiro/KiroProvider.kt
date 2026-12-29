@@ -468,6 +468,6 @@ class KiroProvider(
         const val ID = "kiro"
         const val DEFAULT_MODEL = "auto"
         private const val MODEL_CACHE_TTL_MS = 10 * 60 * 1000L
-        private val DEFAULT_MACHINE_ID = KiroAuth.sha256Hex("android-ai-gateway:kiro")
+        private val DEFAULT_MACHINE_ID = dev.aigw.core.util.sha256Hex("android-ai-gateway:kiro")
     }
 }

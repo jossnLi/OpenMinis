@@ -52,8 +52,7 @@ private fun contentTextOf(message: JsonObject): String {
 
 /** SHA-256 摘要 → 标准 UUID 字符串（版本位不做修正，只需稳定且唯一）。 */
 private fun uuidFromDigest(seed: String): String {
-    val digest = java.security.MessageDigest.getInstance("SHA-256").digest(seed.toByteArray(Charsets.UTF_8))
-    val hex = digest.joinToString("") { "%02x".format(it) }
+    val hex = dev.aigw.core.util.sha256Hex(seed)
     return "${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-" +
         "${hex.substring(16, 20)}-${hex.substring(20, 32)}"
 }

@@ -332,7 +332,6 @@ class TraeProvider(
     /** 粘贴 JSON 凭证导入：补齐设备指纹后换 token 并拉取用户信息。 */
     override fun importCredentials(raw: String): ProviderAccount {
         var account = ensureDeviceIds(TraeAccount.parse(raw))
-        val region = TraeRegion.infer(account.domain, account.apiHost)
         if (account.refreshToken.isNotEmpty()) account = authClientSingleton.exchangeToken(account)
         account = authClientSingleton.getUserInfo(account)
         if (account.uid.isEmpty()) throw IllegalStateException("无法确定账号 uid，请确认凭证完整")

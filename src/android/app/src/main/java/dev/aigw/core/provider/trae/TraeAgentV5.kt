@@ -9,6 +9,7 @@ import com.google.gson.JsonPrimitive
 import dev.aigw.core.util.firstString
 import dev.aigw.core.util.long
 import dev.aigw.core.util.objOrNull
+import dev.aigw.core.util.randomHex
 import dev.aigw.core.util.str
 import java.io.BufferedReader
 import java.io.InputStream
@@ -719,9 +720,6 @@ object TraeAgentV5 {
         }
         return next
     }
-
-    private fun randomHex(bytes: Int): String =
-        ByteArray(bytes).also { random.nextBytes(it) }.joinToString("") { "%02x".format(it) }
 
     /**
      * 驱动 Trae v5 多轮 SSE 会话（含 ToolSearch / DeferExecuteTool 续接和 THINK_ON 续写），

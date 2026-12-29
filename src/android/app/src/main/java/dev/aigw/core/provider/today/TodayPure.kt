@@ -38,8 +38,7 @@ object TodayPure {
 
     /** 基于种子生成确定性 web_uuid 设备标识。 */
     fun deviceIdFor(seed: String): String {
-        val digest = MessageDigest.getInstance("SHA-256").digest(seed.toByteArray(Charsets.UTF_8))
-        val h = digest.joinToString("") { "%02x".format(it) }
+        val h = dev.aigw.core.util.sha256Hex(seed)
         val uuid = "${h.substring(0, 8)}-${h.substring(8, 12)}-4${h.substring(13, 16)}-a${h.substring(17, 20)}-${h.substring(20, 32)}"
         return "web_$uuid"
     }

@@ -6,6 +6,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import dev.aigw.core.util.long
 import dev.aigw.core.util.objOrNull
+import dev.aigw.core.util.randomHex
 import dev.aigw.core.util.str
 import java.net.HttpURLConnection
 import java.net.URLEncoder
@@ -441,9 +442,6 @@ object TraeAgentV3 {
             add("is_scheduled_task", com.google.gson.JsonNull.INSTANCE)
         }
     }
-
-    private fun randomHex(bytes: Int): String =
-        ByteArray(bytes).also { random.nextBytes(it) }.joinToString("") { "%02x".format(it) }
 }
 
 /**

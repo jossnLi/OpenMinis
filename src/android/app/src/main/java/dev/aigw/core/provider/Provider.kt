@@ -82,7 +82,7 @@ interface ConversationalTranscriber
  * 抽象边界刻意定在「OpenAI 请求体 → OpenAI 格式响应」：[openChat] 接收标准 OpenAI 请求体，
  * 内部完成与上游私有协议的**双向**转换，返回的 [ChatCall] 已是 OpenAI 语义
  * （流式 SSE 或聚合后的 completion）。因此网关层（选号、容灾调度、透传）对 provider 差异零感知，
- * 新增供应商只需实现本接口并在 [ProviderRegistry] 登记一行。
+ * 新增供应商只需实现本接口并在宿主处注册即可。
  */
 interface Provider {
     /** 稳定标识，也是模型名的前缀（如 `trae/Seed-2.1-Code`）。 */

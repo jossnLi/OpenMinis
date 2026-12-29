@@ -1,6 +1,10 @@
 package dev.aigw.core.provider.loomy
 
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import dev.aigw.core.util.HttpSupport
+import dev.aigw.core.util.randomHex
+import dev.aigw.core.util.str
 import java.io.InputStream
 import java.net.HttpURLConnection
 
@@ -105,4 +109,37 @@ internal fun openStreamCall(
         return LoomyStreamCall(status, errorBody, null, contentType, conn)
     }
     return LoomyStreamCall(status, "", conn.inputStream, contentType, conn)
+}
+
+/**
+ * W3C Trace Context 的 `traceparent`。
+ *
+ * 上游模型服务对缺少该头的请求会一直挂着直到超时，所以每个请求都必须带。
+ */
+object LoomyTrace {
+    fun newTraceparent(): String = "00-${randomHex(16)}-${randomHex(8)}-01"
+
+    /** 会话/消息 id 用；与官方客户端的 `chat-<uuid>`、`msg-<uuid>` 形状一致。 */
+    fun newUuid(): String = java.util.UUID.randomUUID().toString()
+}
+
+/** 确保流式请求带 `stream_options.include_usage = true`。 */
+internal fun withIncludeUsage(body: String): String {
+    val obj = runCatching { JsonParser.parseString(body).asJsonObject }.getOrNull() ?: return body
+    val existing = obj.get("stream_options") as? JsonObject
+    if (existing != null && existing.get("include_usage") != null) return body
+    val options = existing ?: JsonObject().also { obj.add("stream_options", it) }
+    options.addProperty("include_usage", true)
+    return obj.toString()
+}
+
+/** 解析上游的统一响应壳 `{code, desc, data, trace_id}`，业务码非 `000000` 时抛 [LoomyApiException]。 */
+internal fun decodeEnvelope(status: Int, body: String): JsonObject {
+    val obj = runCatching { JsonParser.parseString(body).asJsonObject }.getOrNull()
+        ?: throw LoomyApiException(status, LoomyErrors.fromStatus(status, body), body)
+    val code = obj.str("code")
+    if (code.isNotEmpty() && code != LoomyConstants.CODE_OK) {
+        throw LoomyApiException(status, LoomyErrors.fromStatus(status, body), body, code)
+    }
+    return obj
 }
