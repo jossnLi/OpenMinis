@@ -136,10 +136,10 @@ class TraeAuthClient(private val version: TraeVersion) {
                     continue
                 }
                 val result = runCatching { JsonParser.parseString(raw).asJsonObject.objOrNull("Result") }.getOrNull()
-                    ?: run {
-                        lastError = TraeHttpException(status, TraeErrorKind.SERVER, "DeviceExchange 响应无法解析")
-                        continue
-                    }
+                if (result == null) {
+                    lastError = TraeHttpException(status, TraeErrorKind.SERVER, "DeviceExchange 响应无法解析")
+                    continue
+                }
                 val token = result.str("Token")
                 if (token.isEmpty()) {
                     lastError = TraeHttpException(status, TraeErrorKind.SESSION_DEAD, "DeviceExchange 未返回 Token")
