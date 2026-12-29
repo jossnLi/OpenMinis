@@ -53,45 +53,40 @@ object TraeLogin {
         return "0".repeat(16 - joined.length) + joined
     }
 
-    /** 构造授权地址。参数集与 Trae 客户端一致，缺项会导致回调异常。 */
+    /** 构造授权地址。对齐 magpie-plugins/packages/trae/index.mjs 中的 browserSignIn 参数。 */
     fun buildLoginUrl(
         machineId: String,
         deviceId: String,
         callbackUrl: String,
         pluginVersion: String = TraeVersion().pluginVersion,
         region: TraeRegion = TraeRegion.CN,
+        enterprise: Boolean = false,
+        traceId: String = machineTraceId(machineId, deviceId),
     ): String {
-        // 与 Go 的 url.Values.Encode() 一致：键按字典序排列
-        val base = linkedMapOf(
-            "auth_from" to "solo",
+        val params = listOf(
+            "login_version" to "1",
+            "auth_from" to if (enterprise) "trae" else "solo",
+            "login_channel" to "native_ide",
+            "plugin_version" to pluginVersion,
             "auth_type" to "local",
             "client_id" to TraeConstants.CLIENT_ID,
-            "login_channel" to "native_ide",
-            "login_version" to "1",
-            "plugin_version" to pluginVersion,
             "redirect" to "0",
-        ).toSortedMap().entries.joinToString("&") { (k, v) -> "$k=" + enc(v) }
-
-        // 国际版前端用 x_app_type=trae（国内版是 stable）；实测两版对同参数都能渲染，
-        // 但按各自发行版的口径填更稳。
-        val appType = if (region == TraeRegion.INTL) "trae" else "stable"
-        val osVersion = if (region == TraeRegion.INTL) "Windows 11 Pro" else "1.0"
-
-        val tail = listOf(
-            "login_trace_id" to machineTraceId(machineId, deviceId),
+            "login_trace_id" to traceId,
             "auth_callback_url" to callbackUrl,
             "machine_id" to machineId,
             "device_id" to deviceId,
             "x_device_id" to deviceId,
             "x_machine_id" to machineId,
-            "x_device_brand" to "PC",
-            "x_device_type" to "PC",
-            "x_os_version" to osVersion,
-            "x_app_version" to pluginVersion,
-            "x_app_type" to appType,
+            "x_device_brand" to TraeConstants.DEFAULT_DEVICE_BRAND,
+            "x_device_type" to "windows",
+            "x_os_version" to "Windows 10 Pro",
+            "x_env" to "",
+            "x_app_version" to TraeConstants.IDE_LOGIN_VERSION,
+            "x_app_type" to "stable",
+            "hide_saas_login" to "false",
         ).joinToString("&") { (k, v) -> "$k=" + enc(v) }
 
-        return region.consoleHost + "/authorization?" + base + "&" + tail
+        return region.consoleHost + "/authorization?" + params
     }
 
     /**
@@ -111,15 +106,16 @@ object TraeLogin {
         var effectiveRefresh = refreshToken
         if (effectiveRefresh.isEmpty()) {
             effectiveRefresh = userJwt?.str("RefreshToken").orEmpty()
+                .ifEmpty { userJwt?.str("refreshToken").orEmpty() }
         }
 
-        var accessToken = ""
+        var accessToken = userJwt?.str("Token").orEmpty()
+            .ifEmpty { userJwt?.str("token").orEmpty() }
         var expiresAt = 0L
+        val expireAt = userJwt?.long("TokenExpireAt") ?: userJwt?.long("tokenExpireAt") ?: 0L
+        if (expireAt > 0L) expiresAt = normalizeExpireAt(expireAt)
         if (effectiveRefresh.isEmpty()) {
-            accessToken = userJwt?.str("Token").orEmpty()
             require(accessToken.isNotEmpty()) { "回调缺少 refreshToken 与 userJwt.Token" }
-            val expireAt = userJwt?.long("TokenExpireAt") ?: 0L
-            if (expireAt > 0L) expiresAt = normalizeExpireAt(expireAt)
         }
 
         val uid = userInfo?.str("UserID").orEmpty()

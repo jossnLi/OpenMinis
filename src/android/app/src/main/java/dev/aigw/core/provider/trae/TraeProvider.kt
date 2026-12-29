@@ -177,9 +177,10 @@ class TraeProvider(
 
     override fun openChat(account: ProviderAccount, openAiBody: String): ChatCall {
         val trae = parseOrNull(account) ?: return FailedChatCall(401, "账号凭证无法解析")
+        val region = regionOfAccount(account)
         val model = resolveModel(requestedModelOf(openAiBody))
         val call = try {
-            chatClient(regionOfAccount(account)).openStream(trae, openAiBody)
+            chatClient(region).openStream(trae, openAiBody, region)
         } catch (e: TraeHttpException) {
             return FailedChatCall(e.status, e.body)
         }
@@ -188,8 +189,32 @@ class TraeProvider(
         val stream = call.stream ?: return FailedChatCall(call.status, call.errorBody)
 
         if (isStreamingBody(openAiBody)) {
-            val parser = SoloSseParser()
             val translator = OpenAiSseTranslator(newCompletionId(), model)
+            if (call.isAgentV3) {
+                val v3Parser = AgentV3SseParser()
+                val transformed = LineTransformStream(
+                    source = stream,
+                    transform = transform@{ line ->
+                        val event = v3Parser.feed(line) ?: return@transform emptyList()
+                        report(event, trae.uid)
+                        val out = translator.translate(event).toMutableList()
+                        v3Parser.consumePendingDone()?.let { doneEv ->
+                            out.addAll(translator.translate(doneEv))
+                        }
+                        out
+                    },
+                    onFinish = {
+                        val tail = mutableListOf<String>()
+                        v3Parser.consumePendingDone()?.let { doneEv ->
+                            tail.addAll(translator.translate(doneEv))
+                        }
+                        tail.addAll(translator.close())
+                        tail
+                    },
+                )
+                return StreamingChatCall(call.status, transformed) { call.close() }
+            }
+            val parser = SoloSseParser()
             val transformed = LineTransformStream(
                 source = stream,
                 transform = transform@{ line ->
@@ -202,14 +227,25 @@ class TraeProvider(
             return StreamingChatCall(call.status, transformed) { call.close() }
         }
 
-        val parser = SoloSseParser()
         val aggregator = OpenAiAggregator(newCompletionId(), model)
         try {
             stream.bufferedReader(Charsets.UTF_8).use { reader ->
-                while (true) {
-                    val line = reader.readLine() ?: break
-                    val event = parser.feed(line) ?: continue
-                    aggregator.accept(event)
+                if (call.isAgentV3) {
+                    val v3Parser = AgentV3SseParser()
+                    while (true) {
+                        val line = reader.readLine() ?: break
+                        val event = v3Parser.feed(line) ?: continue
+                        aggregator.accept(event)
+                        v3Parser.consumePendingDone()?.let { aggregator.accept(it) }
+                    }
+                    v3Parser.consumePendingDone()?.let { aggregator.accept(it) }
+                } else {
+                    val parser = SoloSseParser()
+                    while (true) {
+                        val line = reader.readLine() ?: break
+                        val event = parser.feed(line) ?: continue
+                        aggregator.accept(event)
+                    }
                 }
             }
         } catch (e: Exception) {
@@ -398,10 +434,10 @@ class TraeProvider(
 
     override fun beginWebLogin(callbackUrl: String, region: String): WebLoginTicket {
         val target = TraeRegion.of(region)
-        // 对齐官方客户端指纹格式：machine_id 是 64 位 hex，device_id 是纯数字
+        // 对齐官方客户端与 magpie-plugins 指纹格式：machine_id 64 位 hex，device_id 纯数字，traceId 使用 UUID
         val machineId = TraeLogin.newMachineId()
         val deviceId = TraeLogin.randomDeviceId()
-        val traceId = TraeLogin.machineTraceId(machineId, deviceId)
+        val traceId = java.util.UUID.randomUUID().toString()
         synchronized(pending) {
             pending[traceId] = PendingLogin(machineId, deviceId, target)
         }
@@ -417,7 +453,7 @@ class TraeProvider(
         )
         return WebLoginTicket(
             traceId,
-            TraeLogin.buildLoginUrl(machineId, deviceId, callbackUrl, region = target),
+            TraeLogin.buildLoginUrl(machineId, deviceId, callbackUrl, region = target, traceId = traceId),
             callbackUrl,
         )
     }
@@ -425,9 +461,9 @@ class TraeProvider(
     override fun completeWebLogin(callbackUrl: String): ProviderAccount {
         val callback = TraeLogin.parseCallback(callbackUrl)
         val traceId = queryParam(callbackUrl, "loginTraceID")
+            ?.ifEmpty { queryParam(callbackUrl, "login_trace_id").orEmpty() }
+            ?: queryParam(callbackUrl, "login_trace_id")
         val machine = resolveMachine(traceId)
-        // 区域以用户点登录时选的那个为准：回调里不一定带 loginHost，猜错就会把换 token
-        // 的请求发到另一家站点（国际版账号打到 api.trae.com.cn 必然失败）。
         val region = resolveCallbackRegion(callbackUrl)
         var account = TraeAccount(
             uid = callback.uid,
@@ -441,8 +477,15 @@ class TraeProvider(
             domain = region.id,
             apiHost = region.oauthHost,
         )
-        if (account.refreshToken.isNotEmpty()) account = authClientSingleton.exchangeToken(account)
-        account = authClientSingleton.getUserInfo(account)
+        // 对齐 magpie-plugins signedIn：无 accessToken 先换取；有 refreshToken 立即尝试 P-256 设备绑定
+        if (account.accessToken.isEmpty() && account.refreshToken.isNotEmpty()) {
+            account = authClientSingleton.exchangeToken(account)
+        } else if (account.refreshToken.isNotEmpty()) {
+            account = authClientSingleton.tryBindDevice(account)
+        }
+        account = runCatching { authClientSingleton.getUserInfo(account) }.getOrElse {
+            if (account.uid.isNotEmpty()) account else throw it
+        }
         if (account.uid.isEmpty()) throw IllegalStateException("无法确定账号 uid，请确认登录已完成")
         return toProviderAccount(account)
     }
@@ -490,6 +533,8 @@ class TraeProvider(
      */
     internal fun resolveCallbackRegion(callbackUrl: String): TraeRegion {
         val traceId = queryParam(callbackUrl, "loginTraceID")
+            ?.ifEmpty { queryParam(callbackUrl, "login_trace_id").orEmpty() }
+            ?: queryParam(callbackUrl, "login_trace_id")
         resolveMachine(traceId)?.let { return it.region }
         // 旧版回调里会把租户域名放在 host 参数；loginHost 缺省时用它判区域
         val hosts = listOfNotNull(

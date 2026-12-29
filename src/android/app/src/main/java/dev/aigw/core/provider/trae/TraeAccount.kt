@@ -23,6 +23,9 @@ data class TraeAccount(
     val domain: String = TraeConstants.REGION_CN,
     /** 鉴权 host；空串时由 [TraeAuthClient] 按区域补上该区域的 OAuth host。 */
     val apiHost: String = "",
+    /** 设备 P-256 公钥（SPKI PEM）与私钥（PKCS8 Base64），用于 /trae/api/v3/oauth/ExchangeToken 设备绑定签名。 */
+    val devicePublicKey: String = "",
+    val devicePrivateKey: String = "",
 ) {
     fun needsRefresh(withinSeconds: Long, nowSeconds: Long): Boolean =
         expiresAt <= 0L || nowSeconds + withinSeconds >= expiresAt
@@ -47,6 +50,8 @@ data class TraeAccount(
             addProperty("apiHost", apiHost)
             addProperty("machineId", machineId)
             addProperty("deviceId", deviceId)
+            if (devicePublicKey.isNotEmpty()) addProperty("devicePublicKey", devicePublicKey)
+            if (devicePrivateKey.isNotEmpty()) addProperty("devicePrivateKey", devicePrivateKey)
         }
         val account = JsonObject().apply {
             addProperty("uid", uid)
@@ -81,6 +86,8 @@ data class TraeAccount(
                 deviceId = auth.str("deviceId"),
                 domain = auth.str("domain").ifEmpty { TraeConstants.REGION_CN },
                 apiHost = auth.str("apiHost"),
+                devicePublicKey = auth.str("devicePublicKey"),
+                devicePrivateKey = auth.str("devicePrivateKey"),
             )
         }
     }

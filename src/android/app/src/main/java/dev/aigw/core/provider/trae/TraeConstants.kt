@@ -26,7 +26,7 @@ enum class TraeRegion(
         label = "国内版",
         agentHost = "https://trae-api-cn.mchost.guru",
         ugHost = "https://api.trae.cn",
-        oauthHost = "https://api.trae.com.cn",
+        oauthHost = "https://api.trae.cn",
         consoleHost = "https://www.trae.cn",
     ),
     INTL(
@@ -68,15 +68,42 @@ object TraeConstants {
     // 上游 host 一律从 [TraeRegion] 取（各地区一套），不要在这里再定义国内别名：
     // 它们看起来像「默认值」，实际只对国内成立，用作缺省值会让国际版账号打到国内站点。
 
-    const val CLIENT_ID = "en1oxy7wnw8j9n"
+    const val CLIENT_ID = "ono9krqynydwx5"
+    const val SOLO_CLIENT_ID = "en1oxy7wnw8j9n"
     const val APP_ID = "6eefa01c-1036-4c7e-9ca5-d891f63bfcd8"
+
+    /** 登录授权页使用的 IDE 版本（magpie-plugins ideVersion）。 */
+    const val IDE_LOGIN_VERSION = "3.3.65"
+    const val IDE_LOGIN_VERSION_CODE = "20260401"
+
+    /** Agent v3 (create_agent_task) 客户端版本。 */
+    const val V3_CLIENT_VERSION = "3.4.38"
+    const val V3_CLIENT_VERSION_CODE = "20261124"
+
+    /** 模型列表第二次以 IDE 身份拉取的版本。 */
+    const val IDE_CATALOG_VERSION = "3.4.30"
+    const val IDE_CATALOG_VERSION_CODE = "20261201"
+
+    const val DEFAULT_DEVICE_BRAND = "ASUS TUF Gaming A15 FA507RM_FA507RM"
 
     /** 上游只放行该 function 取值，work / solo / work_lite 均无效。 */
     const val FUNCTION = "solo_work_lite"
 
+    val FUNCTIONS = listOf(
+        "chat_v3",
+        "solo_work_lite",
+        "solo_agent",
+        "solo_agent_lite",
+        "solo_coder",
+        "builder_v3",
+        "builder",
+    )
+
     const val EP_CHAT = "/api/agent/v3/llm_utils_chat"
+    const val EP_AGENT_V3_CHAT = "/api/agent/v3/create_agent_task"
     const val EP_MODELS = "/api/ide/v1/get_detail_param"
     const val EP_EXCHANGE = "/cloudide/api/v3/trae/oauth/ExchangeToken"
+    const val EP_DEVICE_EXCHANGE = "/trae/api/v3/oauth/ExchangeToken"
     const val EP_USER_INFO = "/cloudide/api/v3/trae/GetUserInfo"
     const val EP_CHECKIN_STATUS = "/trae/api/v2/ug/checkin_credits/status"
     const val EP_CHECKIN_CLAIM = "/trae/api/v2/ug/checkin_credits/claim"
