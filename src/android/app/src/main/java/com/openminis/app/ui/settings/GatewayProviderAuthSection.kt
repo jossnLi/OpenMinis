@@ -588,6 +588,57 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                     "点击「获取验证码」接收短信登录，凭证仅加密保存于本地设备。"
                 },
             ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .clickable { showCodeMenu = true }
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "国家区号",
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                            modifier = Modifier.width(76.dp),
+                            maxLines = 1,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        val dialName = commonDialCodes
+                            .firstOrNull { it.first == countryCode.ifBlank { "86" } }
+                            ?.second
+                            ?: "+${countryCode.ifBlank { "86" }}"
+                        Text(
+                            text = dialName,
+                            fontSize = 14.5.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Icon(
+                            imageVector = AppIcons.ExpandMore,
+                            contentDescription = "选择区号",
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = showCodeMenu,
+                        onDismissRequest = { showCodeMenu = false },
+                    ) {
+                        commonDialCodes.forEach { (code, labelText) ->
+                            DropdownMenuItem(
+                                text = { Text(labelText, fontSize = 13.5.sp) },
+                                onClick = {
+                                    countryCode = code
+                                    showCodeMenu = false
+                                },
+                            )
+                        }
+                    }
+                }
+                SettingsHairline()
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -600,48 +651,9 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-                        modifier = Modifier.width(68.dp),
+                        modifier = Modifier.width(76.dp),
                         maxLines = 1,
                     )
-                    Box {
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                .clickable { showCodeMenu = true }
-                                .padding(horizontal = 8.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(
-                                text = "+${countryCode.ifBlank { "86" }}",
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Icon(
-                                imageVector = AppIcons.ExpandMore,
-                                contentDescription = "选择区号",
-                                modifier = Modifier.size(14.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = showCodeMenu,
-                            onDismissRequest = { showCodeMenu = false },
-                        ) {
-                            commonDialCodes.forEach { (code, labelText) ->
-                                DropdownMenuItem(
-                                    text = { Text(labelText, fontSize = 13.5.sp) },
-                                    onClick = {
-                                        countryCode = code
-                                        showCodeMenu = false
-                                    },
-                                )
-                            }
-                        }
-                    }
-                    Spacer(Modifier.width(10.dp))
                     BasicTextField(
                         value = phoneNumber,
                         onValueChange = { phoneNumber = it.filter { ch -> ch.isDigit() } },
