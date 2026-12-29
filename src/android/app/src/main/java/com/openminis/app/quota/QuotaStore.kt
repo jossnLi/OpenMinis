@@ -1030,8 +1030,11 @@ object QuotaStore {
                     instance = instance,
                     rawCredential = ctx.credential,
                 )
-                if (info == null && packs.isEmpty()) {
-                    throw QuotaFetchError(QuotaError.Kind.unsupportedResponse, "credits unavailable")
+                if ((info == null || !info.known) && packs.isEmpty()) {
+                    throw QuotaFetchError(
+                        QuotaError.Kind.unsupportedResponse,
+                        info?.detail?.takeIf { it.isNotBlank() } ?: "credits unavailable",
+                    )
                 }
 
                 val prov = QuotaProvenance(
@@ -1042,6 +1045,9 @@ object QuotaStore {
                 )
                 val pools = mutableListOf<QuotaPool>()
                 val isPercent = info?.unit == dev.aigw.core.provider.CreditUnit.PERCENT
+                val usdStr = info?.let {
+                    dev.aigw.core.provider.CreditUnit.formatUsdQuota(it.balance, it.unit)
+                }
                 if (info != null && info.known) {
                     if (isPercent) {
                         val rem = java.math.BigDecimal.valueOf(info.balance)
@@ -1057,6 +1063,19 @@ object QuotaStore {
                                 used = (hundred - rem).max(java.math.BigDecimal.ZERO),
                                 remaining = rem,
                             ),
+                            provenance = prov,
+                            observedAt = ctx.now,
+                        )
+                    } else if (usdStr != null) {
+                        val usdAmt = usdStr.removePrefix("$").toBigDecimalOrNull()
+                            ?: java.math.BigDecimal.valueOf(info.balance)
+                        pools += QuotaPool(
+                            id = QuotaPoolKey.of(ctx.subjectId, "gw_total"),
+                            subjectId = ctx.subjectId,
+                            kind = QuotaPool.Kind.prepaidBalance,
+                            unit = QuotaUnit.USD,
+                            vendorLabel = "${instance.providerType.displayName} 余额",
+                            amounts = QuotaAmounts(remaining = usdAmt),
                             provenance = prov,
                             observedAt = ctx.now,
                         )

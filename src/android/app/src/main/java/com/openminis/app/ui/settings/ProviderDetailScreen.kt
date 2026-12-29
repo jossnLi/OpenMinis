@@ -109,6 +109,7 @@ fun ProviderDetailScreen(
     var hiddenSheetOpen by remember(instanceId) { mutableStateOf(false) }
     var hideFeedback by remember(instanceId) { mutableStateOf<Pair<String, String>?>(null) }
     var deleted by remember { mutableStateOf(false) }
+    var gwQuotaReloadTick by remember(instanceId) { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(liveInstance == null, deleted) {
@@ -386,6 +387,7 @@ fun ProviderDetailScreen(
                                             gwActionMsg = res.getOrNull()?.message
                                                 ?: res.exceptionOrNull()?.message
                                                 ?: "签到完成"
+                                            gwQuotaReloadTick += 1
                                             com.openminis.app.quota.QuotaStore.refresh(instance.id, forced = true, reason = "gateway_action")
                                         }
                                     },
@@ -419,6 +421,7 @@ fun ProviderDetailScreen(
                                             gwActionMsg = res.getOrNull()?.message
                                                 ?: res.exceptionOrNull()?.message
                                                 ?: "任务执行完成"
+                                            gwQuotaReloadTick += 1
                                             com.openminis.app.quota.QuotaStore.refresh(instance.id, forced = true, reason = "gateway_action")
                                         }
                                     },
@@ -495,6 +498,7 @@ fun ProviderDetailScreen(
                                 storedKey = encoded
                                 showGwReauthSheet = false
                                 gwActionMsg = "账号凭证已更新"
+                                gwQuotaReloadTick += 1
                                 gwScope.launch {
                                     runCatching { providerRepository.refreshModels(instance) }
                                     com.openminis.app.quota.QuotaStore.refresh(instance.id, forced = true, reason = "gateway_reauth")
@@ -911,10 +915,17 @@ fun ProviderDetailScreen(
         }
 
         // ─── Quota [T-provider-quota] ───────────────────────────────
-        if (instance.quotaApiUrl.isNullOrBlank()) {
-            com.openminis.app.ui.quota.ProviderQuotaSection(instance = instance)
-        } else {
+        if (!instance.quotaApiUrl.isNullOrBlank()) {
             CustomQuotaSection(instance = instance, apiKey = storedKey)
+        } else if (instance.providerType.isGatewayBacked) {
+            GatewayDirectQuotaSection(
+                instance = instance,
+                rawCredential = storedKey,
+                reloadTick = gwQuotaReloadTick,
+                onManualRefresh = { gwQuotaReloadTick += 1 },
+            )
+        } else {
+            com.openminis.app.ui.quota.ProviderQuotaSection(instance = instance)
         }
         if (!instance.providerType.isGatewayBacked) {
             CustomQuotaEditorSection(
@@ -2649,6 +2660,207 @@ private fun ProviderDetailHero(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+@Composable
+private fun GatewayDirectQuotaSection(
+    instance: ProviderInstance,
+    rawCredential: String,
+    reloadTick: Int,
+    onManualRefresh: () -> Unit,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var loading by remember(instance.id) { mutableStateOf(true) }
+    var creditInfo by remember(instance.id) { mutableStateOf<dev.aigw.core.provider.CreditInfo?>(null) }
+    var creditPacks by remember(instance.id) { mutableStateOf<List<dev.aigw.core.provider.QuotaPack>>(emptyList()) }
+    var fetchError by remember(instance.id) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(instance.id, rawCredential, reloadTick) {
+        if (rawCredential.isBlank()) {
+            loading = false
+            fetchError = "未检测到账号凭证"
+            return@LaunchedEffect
+        }
+        loading = true
+        fetchError = null
+        val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val info = com.openminis.app.provider.gateway.GatewayCoreHost.fetchCredits(
+                    context = context,
+                    instance = instance,
+                    rawCredential = rawCredential,
+                )
+                val packs = com.openminis.app.provider.gateway.GatewayCoreHost.fetchCreditPacks(
+                    context = context,
+                    instance = instance,
+                    rawCredential = rawCredential,
+                )
+                info to packs
+            }
+        }
+        loading = false
+        result.onSuccess { (info, packs) ->
+            creditInfo = info
+            creditPacks = packs
+            if (info == null && packs.isEmpty()) {
+                fetchError = "暂未获取到额度或订阅信息"
+            }
+        }.onFailure { err ->
+            fetchError = err.message ?: "查询额度失败"
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 16.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 16.dp, top = 3.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = "用量与配额",
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.6.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.76f),
+            )
+            if (loading) {
+                androidx.compose.material3.CircularProgressIndicator(
+                    modifier = Modifier.size(14.dp),
+                    strokeWidth = 1.8.dp,
+                )
+            } else {
+                Text(
+                    text = "刷新",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable { onManualRefresh() }
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+        }
+
+        SettingsCardBlock {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                val info = creditInfo
+                if (loading && info == null && creditPacks.isEmpty()) {
+                    Text(
+                        text = "正在查询额度与订阅余额...",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else if (info != null || creditPacks.isNotEmpty()) {
+                    if (info != null) {
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            val formattedBalance = when {
+                                !info.known -> "—"
+                                info.unit == dev.aigw.core.provider.CreditUnit.PERCENT -> "${info.balance}%"
+                                else -> dev.aigw.core.provider.CreditUnit.formatUsdQuota(info.balance, info.unit)
+                                    ?: "${java.text.NumberFormat.getIntegerInstance().format(info.balance)} 点数"
+                            }
+                            Text(
+                                text = "${instance.providerType.displayName} 余额",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = formattedBalance,
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            if (info.detail.isNotBlank()) {
+                                Text(
+                                    text = info.detail,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+
+                    if (creditPacks.isNotEmpty()) {
+                        if (info != null) SettingsHairline()
+                        val dateFmt = remember { java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()) }
+                        creditPacks.forEachIndexed { idx, pack ->
+                            if (idx > 0) SettingsHairline()
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    val title = buildString {
+                                        if (pack.group.isNotBlank()) append(pack.group).append(" · ")
+                                        append(pack.name)
+                                        if (pack.scope.isNotBlank()) append(" (").append(pack.scope).append(")")
+                                    }
+                                    Text(
+                                        text = title,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    val unitSuffix = if (info?.unit == dev.aigw.core.provider.CreditUnit.PERCENT) "%" else ""
+                                    val rightText = if (pack.limit > 0) {
+                                        "剩余 ${pack.remain}$unitSuffix / ${pack.limit}$unitSuffix"
+                                    } else {
+                                        "剩余 ${pack.remain}$unitSuffix"
+                                    }
+                                    Text(
+                                        text = rightText,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (pack.limit > 0) {
+                                    val ratio = (pack.remain.toFloat() / pack.limit.toFloat()).coerceIn(0f, 1f)
+                                    androidx.compose.material3.LinearProgressIndicator(
+                                        progress = { ratio },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(5.dp)
+                                            .clip(RoundedCornerShape(3.dp)),
+                                    )
+                                }
+                                if (pack.expireAt > 0) {
+                                    val ms = if (pack.expireAt < 10_000_000_000L) pack.expireAt * 1000L else pack.expireAt
+                                    Text(
+                                        text = "${dateFmt.format(java.util.Date(ms))} 到期",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Text(
+                        text = fetchError ?: "暂未获取到额度信息",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }
