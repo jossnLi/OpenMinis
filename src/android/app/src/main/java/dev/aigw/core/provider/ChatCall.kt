@@ -26,6 +26,7 @@ interface ChatCall : AutoCloseable {
 class FailedChatCall(
     override val status: Int,
     override val errorBody: String,
+    override val failure: UpstreamError? = null,
 ) : ChatCall {
     override val stream: InputStream? get() = null
     override val aggregated: String? get() = null

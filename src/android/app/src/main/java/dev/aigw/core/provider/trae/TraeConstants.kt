@@ -20,6 +20,7 @@ enum class TraeRegion(
     val ugHost: String,
     val oauthHost: String,
     val consoleHost: String,
+    val billingHost: String = "",
 ) {
     CN(
         id = "cn",
@@ -28,6 +29,7 @@ enum class TraeRegion(
         ugHost = "https://api.trae.cn",
         oauthHost = "https://api.trae.cn",
         consoleHost = "https://www.trae.cn",
+        billingHost = "https://api5-normal.mchost.guru",
     ),
     INTL(
         id = "global",
@@ -39,6 +41,7 @@ enum class TraeRegion(
         ugHost = "https://ug-normal.trae.ai",
         oauthHost = "https://api.trae.ai",
         consoleHost = "https://www.trae.ai",
+        billingHost = "",
     ),
     ;
 
@@ -80,6 +83,10 @@ object TraeConstants {
     const val V3_CLIENT_VERSION = "3.4.38"
     const val V3_CLIENT_VERSION_CODE = "20261124"
 
+    /** Agent v5 (generate) 官方客户端版本，错版本会触发 500 5900000 "V5 request failed"。 */
+    const val V5_CLIENT_VERSION = "3.4.44"
+    const val V5_CLIENT_VERSION_CODE = "20261222"
+
     /** 模型列表第二次以 IDE 身份拉取的版本。 */
     const val IDE_CATALOG_VERSION = "3.4.30"
     const val IDE_CATALOG_VERSION_CODE = "20261201"
@@ -101,7 +108,9 @@ object TraeConstants {
 
     const val EP_CHAT = "/api/agent/v3/llm_utils_chat"
     const val EP_AGENT_V3_CHAT = "/api/agent/v3/create_agent_task"
+    const val EP_AGENT_V5_CHAT = "/api/agent/v5/generate"
     const val EP_MODELS = "/api/ide/v1/get_detail_param"
+    const val EP_BATCH_MODELS = "/api/ide/v1/batch_get_detail_param"
     const val EP_EXCHANGE = "/cloudide/api/v3/trae/oauth/ExchangeToken"
     const val EP_DEVICE_EXCHANGE = "/trae/api/v3/oauth/ExchangeToken"
     const val EP_USER_INFO = "/cloudide/api/v3/trae/GetUserInfo"

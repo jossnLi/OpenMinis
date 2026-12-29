@@ -26,6 +26,12 @@ class TraeModelCatalog(
     var lastErrorKind: TraeErrorKind? = null
         private set
 
+    /** 根据缓存的模型目录查找该模型归属的 function（如 solo_agent / chat_v3）。 */
+    fun functionFor(modelId: String): String {
+        val list = cached ?: return ""
+        return list.firstOrNull { it.id == modelId }?.function.orEmpty()
+    }
+
     /**
      * 取模型清单。没有可用账号时返回空列表，不发请求。
      */

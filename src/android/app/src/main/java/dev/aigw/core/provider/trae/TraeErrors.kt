@@ -107,23 +107,20 @@ class TraeHttpException(
 
 object TraeErrors {
 
-    /** 按 HTTP 状态码 + 响应体里的业务 code 判断错误类别。 */
+    /** 按 HTTP 状态码 + 响应体里的业务 code 判断错误类别。优先识别明确业务码，避免 4011 被误判为 SESSION_DEAD。 */
     fun fromStatus(status: Int, body: String): TraeErrorKind {
         val code = extractCode(body)
         return when {
+            code == 4011L -> TraeErrorKind.SOFT_RATE
+            code == 4008L -> TraeErrorKind.PLAN_LIMIT
+            code == 1005L -> TraeErrorKind.MODEL_LIMIT
+            code == 1001L || code == 20101L -> TraeErrorKind.SESSION_DEAD
             status == 401 -> TraeErrorKind.SESSION_DEAD
             status == 403 && body.contains("not able to authenticate", ignoreCase = true) ->
                 TraeErrorKind.SESSION_DEAD
             status == 404 -> TraeErrorKind.NOT_FOUND
             status == 429 -> TraeErrorKind.SOFT_RATE
             status in 500..599 -> TraeErrorKind.SERVER
-            status in 400..499 -> when (code) {
-                1001L, 20101L -> TraeErrorKind.SESSION_DEAD
-                1005L -> TraeErrorKind.MODEL_LIMIT
-                4008L -> TraeErrorKind.PLAN_LIMIT
-                4011L -> TraeErrorKind.SOFT_RATE
-                else -> TraeErrorKind.CLIENT
-            }
             else -> TraeErrorKind.CLIENT
         }
     }

@@ -170,21 +170,80 @@ class TraeProvider(
     }
 
     private fun regionHosts(region: TraeRegion): List<String> =
-        listOf(region.agentHost, region.ugHost, region.oauthHost)
-            .map { it.removePrefix("https://") }
+        listOfNotNull(
+            region.agentHost,
+            region.ugHost,
+            region.oauthHost,
+            region.billingHost.takeIf { it.isNotEmpty() },
+        ).map { it.removePrefix("https://") }
 
     // ------------------------------------------------------------------ 对话
 
     override fun openChat(account: ProviderAccount, openAiBody: String): ChatCall {
-        val trae = parseOrNull(account) ?: return FailedChatCall(401, "账号凭证无法解析")
+        var trae = parseOrNull(account) ?: return FailedChatCall(401, "账号凭证无法解析")
         val region = regionOfAccount(account)
-        val model = resolveModel(requestedModelOf(openAiBody))
-        val call = try {
-            chatClient(region).openStream(trae, openAiBody, region)
-        } catch (e: TraeHttpException) {
-            return FailedChatCall(e.status, e.body)
+        if (trae.refreshToken.isNotEmpty()) {
+            val nowSec = nowMillis() / 1000L
+            val updated = when {
+                trae.needsRefresh(600, nowSec) ->
+                    runCatching { authClientSingleton.exchangeToken(trae) }.getOrNull()
+                trae.devicePublicKey.isEmpty() ->
+                    runCatching { authClientSingleton.tryBindDevice(trae) }.getOrNull()
+                else -> null
+            }
+            if (updated != null && updated != trae && updated.accessToken.isNotEmpty()) {
+                trae = updated
+                hooks.onAccountUpdated(toProviderAccount(updated))
+            }
         }
-        if (call.status >= 400) return FailedChatCall(call.status, call.errorBody)
+        val model = resolveModel(requestedModelOf(openAiBody))
+        val preferredFn = catalog(region).functionFor(model)
+        val call = try {
+            chatClient(region).openStream(
+                account = trae,
+                openAiBody = openAiBody,
+                region = region,
+                preferredFunction = preferredFn,
+                resolvedModel = model,
+            )
+        } catch (e: TraeHttpException) {
+            return FailedChatCall(e.status, e.body, UpstreamError(e.kind.toErrorKind(), e.message ?: "上游错误", e.upstreamCode))
+        }
+        if (call.status >= 400) {
+            val upstream = classify(call.status, call.errorBody)
+            return FailedChatCall(call.status, call.errorBody, upstream)
+        }
+
+        val v5Session = call.v5Session
+        if (v5Session != null) {
+            if (isStreamingBody(openAiBody)) {
+                val translator = OpenAiSseTranslator(newCompletionId(), model)
+                val adapter = TraeAgentV5.OpenAiStreamAdapter(v5Session, translator) { report(it, trae.uid) }
+                return StreamingChatCall(call.status, adapter) { call.close() }
+            }
+            val aggregator = OpenAiAggregator(newCompletionId(), model)
+            try {
+                while (true) {
+                    val event = v5Session.nextEvent() ?: break
+                    report(event, trae.uid)
+                    aggregator.accept(event)
+                }
+            } catch (e: Exception) {
+                return FailedChatCall(200, e.message ?: "读取上游 v5 流失败")
+            } finally {
+                call.close()
+            }
+            aggregator.soloCredits?.let { hooks.onBilling(id, trae.uid, it) }
+            val failure = aggregator.failure
+            if (failure != null) {
+                return StreamFailureChatCall(
+                    200,
+                    UpstreamError(failure.kind.toErrorKind(), failure.message.ifEmpty { "上游流内错误" }, failure.code),
+                )
+            }
+            return AggregatedChatCall(200, aggregator.build().toString())
+        }
+
         // 上游 200 但没回 SSE（签名失效时常直接回 JSON 错误体）：errorBody 已带诊断信息
         val stream = call.stream ?: return FailedChatCall(call.status, call.errorBody)
 
