@@ -188,6 +188,7 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                         selected = selectedRegion == opt,
                         onClick = { selectedRegion = opt },
                         shape = SegmentedButtonDefaults.itemShape(index = idx, count = regions.size),
+                        icon = {},
                     ) {
                         Text(label, fontSize = 13.5.sp)
                     }
@@ -518,6 +519,7 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                             selected = kiroMode == idx,
                             onClick = { kiroMode = idx },
                             shape = SegmentedButtonDefaults.itemShape(index = idx, count = kiroModes.size),
+                            icon = {},
                         ) {
                             Text(label, fontSize = 13.sp)
                         }

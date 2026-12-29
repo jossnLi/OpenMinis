@@ -448,6 +448,7 @@ private fun ChooseProviderScreen(
                             subtitle = subtitle,
                             onClick = { onSelect(type) },
                             showDivider = index < groupRows.size - 1,
+                            providerType = type,
                         )
                     }
                 }

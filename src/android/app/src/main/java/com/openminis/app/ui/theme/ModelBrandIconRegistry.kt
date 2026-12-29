@@ -395,8 +395,10 @@ fun ModelVariantIcon(
         ModelBrandIconRegistry.resolveIconWithTint(modelIdOrName, fallbackProviderType)
     }
     if (!resolved.matchedByModelId) {
-        val fallbackBitmap = remember(fallbackCustomIconToken) {
-            com.openminis.app.data.provider.ProviderIconStore.bitmap(context, fallbackCustomIconToken)
+        val effectiveFallback = fallbackCustomIconToken
+            ?: fallbackProviderType?.let { com.openminis.app.ui.settings.defaultOfficialBuiltinToken(it) }
+        val fallbackBitmap = remember(effectiveFallback) {
+            com.openminis.app.data.provider.ProviderIconStore.bitmap(context, effectiveFallback)
         }
         if (fallbackBitmap != null) {
             Image(

@@ -1131,24 +1131,53 @@ object AppIcons {
     }
 
     val BrandKiro: ImageVector by lazy {
-        ImageVector.Builder("BrandKiro", 24.dp, 24.dp, 24f, 24f).apply {
+        ImageVector.Builder("BrandKiro", 24.dp, 24.dp, 48f, 48f).apply {
             addPath(
-                pathData = addPathNodes("M12 2.5C7.6 2.5 4 6 4 10.4V20l2.8-2.2L9.6 20l2.4-2.2L14.4 20l2.8-2.2L20 20v-9.6C20 6 16.4 2.5 12 2.5z"),
-                fill = SolidColor(Color(0xFF8B5CF6)),
+                pathData = addPathNodes("M24,6 C14.06,6 8,12.5 8,22 L8,40 L14,35 L19,40 L24,35 L29,40 L34,35 L40,40 L40,22 C40,12.5 33.94,6 24,6 Z"),
+                fill = SolidColor(Color(0xFF7C3AED)),
             )
             addPath(
-                pathData = addPathNodes("M9 10.2a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0zm3.4 0a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0z"),
+                pathData = addPathNodes("M18,20 a2.5,3 0 1,0 5,0 a2.5,3 0 1,0 -5,0 Z M25,20 a2.5,3 0 1,0 5,0 a2.5,3 0 1,0 -5,0 Z"),
                 fill = SolidColor(Color.White),
             )
         }.build()
     }
 
     val BrandTodayAI: ImageVector by lazy {
-        ImageVector.Builder("BrandTodayAI", 24.dp, 24.dp, 24f, 24f).apply {
+        ImageVector.Builder("BrandTodayAI", 24.dp, 24.dp, 108f, 108f).apply {
             addPath(
-                pathData = addPathNodes("M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20zm-5 5.5h10v2.6h-3.6v7.4h-2.8v-7.4H7V7.5z"),
-                fill = SolidColor(Color(0xFF0EA5E9)),
-                pathFillType = androidx.compose.ui.graphics.PathFillType.EvenOdd,
+                pathData = addPathNodes("M54,44.76 L54,63.24 M44.76,54 L63.24,54 M47.4,47.4 L60.6,60.6 M60.6,47.4 L47.4,60.6"),
+                stroke = SolidColor(Color(0xFFFB8B20)),
+                strokeLineWidth = 3.6f,
+                strokeLineCap = StrokeCap.Round,
+            )
+            addPath(
+                pathData = addPathNodes("M62.36,28.04 C60.97,27.67 57.04,25.36 54.00,25.84 C50.96,26.32 45.93,27.86 44.10,30.90 C42.27,33.94 44.36,40.91 43.00,44.10 C41.64,47.29 37.13,49.05 35.96,50.04"),
+                stroke = SolidColor(Color(0xFF111111)),
+                strokeLineWidth = 3.8f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+            addPath(
+                pathData = addPathNodes("M47.40,36.40 C48.57,36.77 51.14,39.26 54.44,38.60 C57.74,37.94 63.42,32.62 67.20,32.44 C70.98,32.26 74.83,33.91 77.10,37.50 C79.37,41.09 81.02,48.39 80.84,54.00 C80.66,59.61 77.83,67.57 76.00,71.16 C74.17,74.75 70.87,74.83 69.84,75.56"),
+                stroke = SolidColor(Color(0xFF111111)),
+                strokeLineWidth = 3.8f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+            addPath(
+                pathData = addPathNodes("M45.64,79.96 C47.03,80.33 50.96,82.64 54.00,82.16 C57.04,81.68 62.07,80.14 63.90,77.10 C65.73,74.06 63.64,67.09 65.00,63.90 C66.36,60.71 70.87,58.95 72.04,57.96"),
+                stroke = SolidColor(Color(0xFF111111)),
+                strokeLineWidth = 3.8f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+            addPath(
+                pathData = addPathNodes("M60.60,71.60 C59.43,71.23 56.86,68.74 53.56,69.40 C50.26,70.06 44.58,75.38 40.80,75.56 C37.02,75.74 33.17,74.09 30.90,70.50 C28.63,66.91 26.98,59.61 27.16,54.00 C27.34,48.39 30.17,40.43 32.00,36.84 C33.83,33.25 37.13,33.17 38.16,32.44"),
+                stroke = SolidColor(Color(0xFF111111)),
+                strokeLineWidth = 3.8f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
             )
         }.build()
     }

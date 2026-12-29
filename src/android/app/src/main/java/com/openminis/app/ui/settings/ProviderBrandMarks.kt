@@ -105,6 +105,15 @@ internal fun ProviderBrandMark(
  * picked photo is a square: uncropped it would sit as a hard-edged tile next to
  * the rounded vector marks.
  */
+internal fun defaultOfficialBuiltinToken(type: ProviderType): String? = when (type) {
+    ProviderType.trae -> "builtin:trae_official"
+    ProviderType.workbuddy -> "builtin:workbuddy"
+    ProviderType.kiro -> "builtin:kiro"
+    ProviderType.raccoon -> "builtin:sensenova"
+    ProviderType.loomy -> "builtin:spark"
+    else -> null
+}
+
 @Composable
 internal fun ProviderIcon(
     type: ProviderType,
@@ -114,8 +123,9 @@ internal fun ProviderIcon(
     labelHint: String? = null,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val bitmap = remember(customIcon) {
-        com.openminis.app.data.provider.ProviderIconStore.bitmap(context, customIcon)
+    val effectiveToken = customIcon ?: defaultOfficialBuiltinToken(type)
+    val bitmap = remember(effectiveToken) {
+        com.openminis.app.data.provider.ProviderIconStore.bitmap(context, effectiveToken)
     }
     if (bitmap != null) {
         androidx.compose.foundation.Image(

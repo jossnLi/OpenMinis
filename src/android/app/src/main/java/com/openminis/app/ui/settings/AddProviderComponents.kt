@@ -55,6 +55,7 @@ internal fun ProviderPickRow(
     tag: String? = null,
     showDivider: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
+    providerType: com.openminis.app.data.model.ProviderType? = null,
 ) {
     Column(modifier.fillMaxWidth()) {
         Row(
@@ -72,12 +73,20 @@ internal fun ProviderPickRow(
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(23.dp),
-                    tint = iconTint,
-                )
+                if (providerType != null) {
+                    ProviderIcon(
+                        type = providerType,
+                        customIcon = null,
+                        size = 24.dp,
+                    )
+                } else {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(23.dp),
+                        tint = iconTint,
+                    )
+                }
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
