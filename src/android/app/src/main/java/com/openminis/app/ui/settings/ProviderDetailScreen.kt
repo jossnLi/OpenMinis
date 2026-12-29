@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
@@ -255,177 +256,101 @@ fun ProviderDetailScreen(
         val heroGroupRefs = config.modelGroups.count { g ->
             g.memberEntryIds.any { memberId -> entries.any { it.id == memberId } }
         }
-        ProviderDetailHero(
-            providerType = instance.providerType,
-            customIcon = instance.customIcon,
-            labelHint = instance.label,
-            modelCount = entries.size,
-            protocolLabel = heroProtocol,
-            groupRefCount = heroGroupRefs,
-        )
-        // ─── Label ──────────────────────────────────────────────────
-        SettingsSection(
-            header = stringResource(R.string.provider_detail_section_name),
-            footer = stringResource(R.string.add_provider_the_label_is_shown_in_the_provider_list_),
-        ) {
-            SettingsCardBlock {
-                var labelFocused by remember { mutableStateOf(false) }
-                // [T-provider-label-row] Label-value row instead of a
-                // full-bleed text field. The field used to be the whole card
-                // with a left-aligned value and the right half empty, and focus
-                // drew a 1dp primary box around it — a control that matched
-                // nothing else on the page. Now: fixed 92dp field name, the
-                // value right-aligned like every read-only row below it, focus
-                // signalled by the name turning primary plus a 2.6% wash (no
-                // border at all), and Save only when the value actually changed.
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                        .background(
-                            if (labelFocused) {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.026f)
-                            } else {
-                                Color.Transparent
-                            },
-                        )
-                        .padding(start = 12.dp, end = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.provider_detail_label),
-                        fontSize = 14.5.sp,
-                        fontWeight = if (labelFocused) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (labelFocused) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
-                        },
-                        modifier = Modifier.width(92.dp),
-                        maxLines = 1,
-                    )
-                    BasicTextField(
-                        value = label,
-                        onValueChange = { label = it },
-                        modifier = Modifier
-                            .weight(1f)
-                            .onFocusChanged { labelFocused = it.isFocused }
-                            .bringIntoViewOnFocus(),
-                        singleLine = true,
-                        textStyle = TextStyle(
-                            fontSize = 14.5.sp,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.End,
-                        ),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        decorationBox = { innerTextField ->
-                            Box(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentAlignment = Alignment.CenterEnd,
-                            ) { innerTextField() }
-                        },
-                    )
-                    if (labelChanged) {
-                        Spacer(modifier = Modifier.width(10.dp))
-                        MinisSmallButton(onClick = {
-                            providerRepository.updateInstance(instance.copy(label = label))
-                            AppLogger.info(TAG, "Updated label for ${instance.id}: '$label'")
-                        }) {
-                            Text(stringResource(R.string.common_save))
-                        }
-                    }
-                }
+        if (instance.providerType.isGatewayBacked) {
+            val gwCtx = androidx.compose.ui.platform.LocalContext.current
+            val gwScope = rememberCoroutineScope()
+            val gwProvider = remember(instance.providerType) {
+                com.openminis.app.provider.gateway.GatewayCoreHost.providerFor(gwCtx, instance.providerType)
             }
-        }
+            val gwAccount = remember(storedKey, instance.providerType) {
+                com.openminis.app.provider.gateway.GatewayCoreHost.parseAccount(
+                    gwCtx,
+                    instance.providerType,
+                    storedKey,
+                    instance.label,
+                )
+            }
+            var gwActionBusy by remember { mutableStateOf(false) }
+            var gwActionMsg by remember { mutableStateOf<String?>(null) }
+            var showGwReauthSheet by remember { mutableStateOf(false) }
 
-        // ─── Icon [T-provider-custom-icon] ──────────────────────────
-        // Writes through immediately: picking a picture is a single discrete
-        // action with no in-between state to discard, so it needs no Save button
-        // of its own next to the label's.
-        SettingsSection(
-            header = stringResource(R.string.provider_custom_icon_section),
-            footer = stringResource(R.string.provider_custom_icon_section_footer),
-        ) {
-            ProviderIconSetting(
-                providerType = instance.providerType,
-                token = instance.customIcon,
-                onTokenChange = { token ->
-                    providerRepository.updateInstance(instance.copy(customIcon = token))
-                },
-                labelHint = instance.label,
-            )
-        }
-
-        // ─── Credential / API Key ───────────────────────────────────
-        val isOAuthProvider =
-            instance.credentialType == com.openminis.app.data.model.ProviderCredential.oauth
-        SettingsSection(
-            header = if (isOAuthProvider) stringResource(R.string.add_provider_credential) else stringResource(R.string.provider_list_api_key),
-            footer = if (isOAuthProvider) {
-                "OAuth tokens are stored securely in encrypted storage."
-            } else {
-                null
-            },
-        ) {
-            SettingsCardBlock {
-                if (instance.providerType.isGatewayBacked) {
-                    val gwCtx = androidx.compose.ui.platform.LocalContext.current
-                    val gwScope = rememberCoroutineScope()
-                    val gwProvider = remember(instance.providerType) {
-                        com.openminis.app.provider.gateway.GatewayCoreHost.providerFor(gwCtx, instance.providerType)
-                    }
-                    val gwAccount = remember(storedKey, instance.providerType) {
-                        com.openminis.app.provider.gateway.GatewayCoreHost.parseAccount(
-                            gwCtx,
-                            instance.providerType,
-                            storedKey,
-                            instance.label,
-                        )
-                    }
-                    var gwActionBusy by remember { mutableStateOf(false) }
-                    var gwActionMsg by remember { mutableStateOf<String?>(null) }
-                    var showGwReauthSheet by remember { mutableStateOf(false) }
-
+            SettingsSection {
+                SettingsCardBlock {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 4.dp),
+                                .padding(top = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(androidx.compose.foundation.shape.CircleShape)
-                                    .background(
-                                        if (gwAccount != null) Color(0xFF10B981)
-                                        else MaterialTheme.colorScheme.error,
-                                    ),
+                            ProviderIcon(
+                                providerType = instance.providerType,
+                                customIcon = instance.customIcon,
+                                size = 40.dp,
+                                labelHint = instance.label,
                             )
-                            Text(
-                                text = if (gwAccount != null) {
-                                    "已连接 · ${gwAccount.nickname.ifBlank { gwAccount.uid }} (${gwAccount.uid})"
-                                } else {
-                                    "未检测到有效账号凭证，请重新登录"
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = instance.label,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(androidx.compose.foundation.shape.CircleShape)
+                                            .background(
+                                                if (gwAccount != null) Color(0xFF10B981)
+                                                else MaterialTheme.colorScheme.error,
+                                            ),
+                                    )
+                                    Text(
+                                        text = if (gwAccount != null) {
+                                            "已连接 · ${gwAccount.nickname.ifBlank { gwAccount.uid }}"
+                                        } else {
+                                            "未检测到有效账号凭证，请重新登录"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            androidx.compose.material3.Switch(
+                                checked = isEnabled,
+                                onCheckedChange = {
+                                    isEnabled = it
+                                    providerRepository.updateInstance(instance.copy(isEnabled = it))
+                                    AppLogger.info(TAG, "Set enabled=$it for ${instance.id}")
                                 },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f),
                             )
                         }
+
                         SettingsHairline()
+
                         val caps = gwProvider?.capabilities.orEmpty()
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (gwAccount != null && caps.contains(dev.aigw.core.provider.ProviderCapability.CHECKIN)) {
-                                com.openminis.app.ui.components.MinisTextButton(
+                                com.openminis.app.ui.components.MinisSmallButton(
                                     onClick = {
                                         gwActionBusy = true
                                         gwActionMsg = null
@@ -448,12 +373,17 @@ fun ProviderDetailScreen(
                                         }
                                     },
                                     enabled = !gwActionBusy,
+                                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                        contentColor = MaterialTheme.colorScheme.primary,
+                                    ),
+                                    elevation = null,
                                 ) {
-                                    Text("每日签到")
+                                    Text("每日签到", fontSize = 12.sp)
                                 }
                             }
                             if (gwAccount != null && caps.contains(dev.aigw.core.provider.ProviderCapability.TASKS)) {
-                                com.openminis.app.ui.components.MinisTextButton(
+                                com.openminis.app.ui.components.MinisSmallButton(
                                     onClick = {
                                         gwActionBusy = true
                                         gwActionMsg = null
@@ -476,17 +406,34 @@ fun ProviderDetailScreen(
                                         }
                                     },
                                     enabled = !gwActionBusy,
+                                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        contentColor = MaterialTheme.colorScheme.onSurface,
+                                    ),
+                                    elevation = null,
                                 ) {
-                                    Text("领取任务")
+                                    Text("领取任务", fontSize = 12.sp)
                                 }
                             }
-                            Spacer(Modifier.weight(1f))
-                            com.openminis.app.ui.components.MinisTextButton(
+                            com.openminis.app.ui.components.MinisSmallButton(
                                 onClick = { showGwReauthSheet = true },
+                                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                ),
+                                elevation = null,
                             ) {
-                                Text("更换账号")
+                                Text("更换账号", fontSize = 12.sp)
                             }
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                text = if (heroGroupRefs > 0) "${entries.size} 模型 · $heroGroupRefs 引用" else "${entries.size} 个模型",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
                         }
+
                         if (!gwActionMsg.isNullOrBlank()) {
                             Text(
                                 text = gwActionMsg!!,
@@ -495,58 +442,165 @@ fun ProviderDetailScreen(
                             )
                         }
                     }
+                }
+            }
 
-                    if (showGwReauthSheet) {
-                        val reauthSheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
-                        androidx.compose.material3.ModalBottomSheet(
-                            onDismissRequest = { showGwReauthSheet = false },
-                            sheetState = reauthSheetState,
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+            if (showGwReauthSheet) {
+                val reauthSheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                androidx.compose.material3.ModalBottomSheet(
+                    onDismissRequest = { showGwReauthSheet = false },
+                    sheetState = reauthSheetState,
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .padding(bottom = 28.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp)
-                                    .padding(bottom = 28.dp),
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    ProviderIcon(instance.providerType, instance.customIcon, size = 28.dp)
-                                    Spacer(Modifier.width(10.dp))
-                                    Text(
-                                        text = "重新授权 ${instance.providerType.displayName}",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    IconButton(onClick = { showGwReauthSheet = false }) {
-                                        Icon(AppIcons.Close, contentDescription = "关闭")
-                                    }
+                            ProviderIcon(instance.providerType, instance.customIcon, size = 28.dp)
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = "重新授权 ${instance.providerType.displayName}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(onClick = { showGwReauthSheet = false }) {
+                                Icon(AppIcons.Close, contentDescription = "关闭")
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        GatewayProviderAuthSection(
+                            providerType = instance.providerType,
+                            actionButtonLabel = "重新授权登录",
+                            embeddedInSheet = true,
+                            onAccountReady = { newAccount ->
+                                val encoded = com.openminis.app.provider.gateway.GatewayCoreHost.encodeAccount(newAccount)
+                                providerRepository.saveApiKey(instanceId, encoded)
+                                storedKey = encoded
+                                showGwReauthSheet = false
+                                gwActionMsg = "账号凭证已更新"
+                                gwScope.launch {
+                                    runCatching { providerRepository.refreshModels(instance) }
+                                    com.openminis.app.quota.QuotaStore.refresh(instance.id, forced = true, reason = "gateway_reauth")
                                 }
-                                Spacer(Modifier.height(10.dp))
-                                GatewayProviderAuthSection(
-                                    providerType = instance.providerType,
-                                    actionButtonLabel = "重新授权登录",
-                                    embeddedInSheet = true,
-                                    onAccountReady = { newAccount ->
-                                        val encoded = com.openminis.app.provider.gateway.GatewayCoreHost.encodeAccount(newAccount)
-                                        providerRepository.saveApiKey(instanceId, encoded)
-                                        storedKey = encoded
-                                        showGwReauthSheet = false
-                                        gwActionMsg = "账号凭证已更新"
-                                        gwScope.launch {
-                                            runCatching { providerRepository.refreshModels(instance) }
-                                            com.openminis.app.quota.QuotaStore.refresh(instance.id, forced = true, reason = "gateway_reauth")
-                                        }
-                                    },
-                                )
+                            },
+                        )
+                    }
+                }
+            }
+        } else {
+            ProviderDetailHero(
+                providerType = instance.providerType,
+                customIcon = instance.customIcon,
+                labelHint = instance.label,
+                modelCount = entries.size,
+                protocolLabel = heroProtocol,
+                groupRefCount = heroGroupRefs,
+            )
+            // ─── Label ──────────────────────────────────────────────────
+            SettingsSection(
+                header = stringResource(R.string.provider_detail_section_name),
+                footer = stringResource(R.string.add_provider_the_label_is_shown_in_the_provider_list_),
+            ) {
+                SettingsCardBlock {
+                    var labelFocused by remember { mutableStateOf(false) }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .background(
+                                if (labelFocused) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.026f)
+                                } else {
+                                    Color.Transparent
+                                },
+                            )
+                            .padding(start = 12.dp, end = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.provider_detail_label),
+                            fontSize = 14.5.sp,
+                            fontWeight = if (labelFocused) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (labelFocused) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+                            },
+                            modifier = Modifier.width(92.dp),
+                            maxLines = 1,
+                        )
+                        BasicTextField(
+                            value = label,
+                            onValueChange = { label = it },
+                            modifier = Modifier
+                                .weight(1f)
+                                .onFocusChanged { labelFocused = it.isFocused }
+                                .bringIntoViewOnFocus(),
+                            singleLine = true,
+                            textStyle = TextStyle(
+                                fontSize = 14.5.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.End,
+                            ),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            decorationBox = { innerTextField ->
+                                Box(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    contentAlignment = Alignment.CenterEnd,
+                                ) { innerTextField() }
+                            },
+                        )
+                        if (labelChanged) {
+                            Spacer(modifier = Modifier.width(10.dp))
+                            MinisSmallButton(onClick = {
+                                providerRepository.updateInstance(instance.copy(label = label))
+                                AppLogger.info(TAG, "Updated label for ${instance.id}: '$label'")
+                            }) {
+                                Text(stringResource(R.string.common_save))
                             }
                         }
                     }
-                } else if (isOAuthProvider) {
+                }
+            }
+
+            // ─── Icon [T-provider-custom-icon] ──────────────────────────
+            SettingsSection(
+                header = stringResource(R.string.provider_custom_icon_section),
+                footer = stringResource(R.string.provider_custom_icon_section_footer),
+            ) {
+                ProviderIconSetting(
+                    providerType = instance.providerType,
+                    token = instance.customIcon,
+                    onTokenChange = { token ->
+                        providerRepository.updateInstance(instance.copy(customIcon = token))
+                    },
+                    labelHint = instance.label,
+                )
+            }
+        }
+
+        // ─── Credential / API Key ───────────────────────────────────
+        val isOAuthProvider =
+            instance.credentialType == com.openminis.app.data.model.ProviderCredential.oauth
+        if (!instance.providerType.isGatewayBacked) {
+            SettingsSection(
+                header = if (isOAuthProvider) stringResource(R.string.add_provider_credential) else stringResource(R.string.provider_list_api_key),
+                footer = if (isOAuthProvider) {
+                    "OAuth tokens are stored securely in encrypted storage."
+                } else {
+                    null
+                },
+            ) {
+                SettingsCardBlock {
+                    if (isOAuthProvider) {
                     OAuthCredentialBlock(
                         instance = instance,
                         storedKey = storedKey,
@@ -582,6 +636,7 @@ fun ProviderDetailScreen(
                         },
                     )
                 }
+            }
             }
         }
 
@@ -831,53 +886,49 @@ fun ProviderDetailScreen(
         // twice — worse, a tick reads as "selected / completed", not "on". The
         // switch alone is the state; the glyphs on this page are here to say
         // WHAT a row is (cloud, timer, voice), never to repeat what it says.
-        SettingsSection {
-            SettingsSwitchRow(
-                title = stringResource(R.string.provider_detail_enabled),
-                checked = isEnabled,
-                onCheckedChange = {
-                    isEnabled = it
-                    providerRepository.updateInstance(instance.copy(isEnabled = it))
-                    AppLogger.info(TAG, "Set enabled=$it for ${instance.id}")
-                },
-                showDivider = false,
-            )
+        if (!instance.providerType.isGatewayBacked) {
+            SettingsSection {
+                SettingsSwitchRow(
+                    title = stringResource(R.string.provider_detail_enabled),
+                    checked = isEnabled,
+                    onCheckedChange = {
+                        isEnabled = it
+                        providerRepository.updateInstance(instance.copy(isEnabled = it))
+                        AppLogger.info(TAG, "Set enabled=$it for ${instance.id}")
+                    },
+                    showDivider = false,
+                )
+            }
         }
 
         // ─── Quota [T-provider-quota] ───────────────────────────────
-        // The account's upstream balance / quota, right after Status (iOS:
-        // between Status and Thinking Rules). Hidden for a disabled instance or
-        // one without a credential.
-        //
-        // [T-provider-custom-quota] A user-supplied endpoint takes over the card
-        // entirely. Showing both would be two numbers claiming to be "the
-        // balance", and the user has no way to tell which one an error came
-        // from.
         if (instance.quotaApiUrl.isNullOrBlank()) {
             com.openminis.app.ui.quota.ProviderQuotaSection(instance = instance)
         } else {
             CustomQuotaSection(instance = instance, apiKey = storedKey)
         }
-        CustomQuotaEditorSection(
-            instance = instance,
-            apiKey = storedKey,
-            onSave = { config ->
-                providerRepository.updateInstance(
-                    instance.copy(
-                        quotaApiUrl = config.url.trim().ifEmpty { null },
-                        quotaApiJsonPath = config.path.trim().ifEmpty { null },
-                        quotaApiUnit = config.unit.trim().ifEmpty { null },
-                    ),
-                )
-                scope.launch {
-                    com.openminis.app.quota.QuotaStore.refresh(
-                        instance.id,
-                        forced = true,
-                        reason = "custom_quota_saved",
+        if (!instance.providerType.isGatewayBacked) {
+            CustomQuotaEditorSection(
+                instance = instance,
+                apiKey = storedKey,
+                onSave = { config ->
+                    providerRepository.updateInstance(
+                        instance.copy(
+                            quotaApiUrl = config.url.trim().ifEmpty { null },
+                            quotaApiJsonPath = config.path.trim().ifEmpty { null },
+                            quotaApiUnit = config.unit.trim().ifEmpty { null },
+                        ),
                     )
-                }
-            },
-        )
+                    scope.launch {
+                        com.openminis.app.quota.QuotaStore.refresh(
+                            instance.id,
+                            forced = true,
+                            reason = "custom_quota_saved",
+                        )
+                    }
+                },
+            )
+        }
 
         // ─── Voice Service (dual visibility) ────────────────────────
         // [T-android-provider-voice] When this instance owns audio-modality
@@ -1236,6 +1287,131 @@ fun ProviderDetailScreen(
                     )
                 },
             )
+        }
+
+        if (instance.providerType.isGatewayBacked) {
+            var showAdvancedGatewaySettings by remember { mutableStateOf(false) }
+            SettingsSection {
+                SettingsCardBlock {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 50.dp)
+                            .clickable { showAdvancedGatewaySettings = !showAdvancedGatewaySettings }
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "高级设置（名称、图标与自定义额度）",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Icon(
+                            imageVector = AppIcons.ExpandMore,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .rotate(if (showAdvancedGatewaySettings) 180f else 0f),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (showAdvancedGatewaySettings) {
+                        SettingsHairline()
+                        var labelFocused by remember { mutableStateOf(false) }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .background(
+                                    if (labelFocused) {
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.026f)
+                                    } else {
+                                        Color.Transparent
+                                    },
+                                )
+                                .padding(start = 4.dp, end = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.provider_detail_label),
+                                fontSize = 14.5.sp,
+                                fontWeight = if (labelFocused) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (labelFocused) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+                                },
+                                modifier = Modifier.width(88.dp),
+                                maxLines = 1,
+                            )
+                            BasicTextField(
+                                value = label,
+                                onValueChange = { label = it },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .onFocusChanged { labelFocused = it.isFocused }
+                                    .bringIntoViewOnFocus(),
+                                singleLine = true,
+                                textStyle = TextStyle(
+                                    fontSize = 14.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    textAlign = TextAlign.End,
+                                ),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                decorationBox = { innerTextField ->
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentAlignment = Alignment.CenterEnd,
+                                    ) { innerTextField() }
+                                },
+                            )
+                            if (labelChanged) {
+                                Spacer(modifier = Modifier.width(10.dp))
+                                MinisSmallButton(onClick = {
+                                    providerRepository.updateInstance(instance.copy(label = label))
+                                    AppLogger.info(TAG, "Updated label for ${instance.id}: '$label'")
+                                }) {
+                                    Text(stringResource(R.string.common_save))
+                                }
+                            }
+                        }
+                        SettingsHairline()
+                        ProviderIconSetting(
+                            providerType = instance.providerType,
+                            token = instance.customIcon,
+                            onTokenChange = { token ->
+                                providerRepository.updateInstance(instance.copy(customIcon = token))
+                            },
+                            labelHint = instance.label,
+                            wrapInCard = false,
+                        )
+                    }
+                }
+            }
+            if (showAdvancedGatewaySettings) {
+                CustomQuotaEditorSection(
+                    instance = instance,
+                    apiKey = storedKey,
+                    onSave = { config ->
+                        providerRepository.updateInstance(
+                            instance.copy(
+                                quotaApiUrl = config.url.trim().ifEmpty { null },
+                                quotaApiJsonPath = config.path.trim().ifEmpty { null },
+                                quotaApiUnit = config.unit.trim().ifEmpty { null },
+                            ),
+                        )
+                        scope.launch {
+                            com.openminis.app.quota.QuotaStore.refresh(
+                                instance.id,
+                                forced = true,
+                                reason = "custom_quota_saved",
+                            )
+                        }
+                    },
+                )
+            }
         }
 
         // Destructive action: a centred red LABEL on its own card, the way a

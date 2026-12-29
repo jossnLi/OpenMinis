@@ -10,6 +10,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,12 +21,17 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,10 +55,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -60,7 +72,7 @@ import com.openminis.app.data.model.ProviderType
 import com.openminis.app.provider.gateway.GatewayCoreHost
 import com.openminis.app.provider.gateway.GatewayLoopbackServer
 import com.openminis.app.ui.components.MinisButton
-import com.openminis.app.ui.components.MinisTextButton
+import com.openminis.app.ui.components.MinisSmallButton
 import com.openminis.app.ui.components.SectionTextField
 import com.openminis.app.ui.theme.AppIcons
 import dev.aigw.core.provider.AuthKind
@@ -212,71 +224,49 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                 header = "账号授权",
                 footer = "凭证仅加密保存在本机。点击下方按钮将打开官方登录页，授权后自动完成接入。",
             ) {
+                Text(
+                    text = "登录 ${providerType.displayName} 账号后将自动同步可用模型与额度，凭证仅加密保存在本地设备。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 19.sp,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
+                )
+                SettingsHairline()
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 8.dp),
+                        .heightIn(min = 46.dp)
+                        .clickable { showManualPaste = !showManualPaste }
+                        .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF10B981)),
-                    )
                     Text(
-                        text = "支持网页一键回调授权，无需手动抓包",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = if (showManualPaste) "手动粘贴回调链接" else "无法自动跳回？",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (showManualPaste) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                     )
-                }
-                SettingsHairline()
-                Spacer(Modifier.height(12.dp))
-                MinisButton(
-                    onClick = {
-                        errorMessage = null
-                        statusText = null
-                        isBusy = true
-                        scope.launch {
-                            val res = withContext(Dispatchers.IO) {
-                                runCatching {
-                                    val cb = "http://127.0.0.1:8790/auth/callback/${provider.id}"
-                                    webSupport.beginWebLogin(cb, selectedRegion)
-                                }
-                            }
-                            isBusy = false
-                            res.onSuccess { ticket ->
-                                webCallbackPrefix = ticket.callbackUrl
-                                webInterceptMode = true
-                                webDialogUrl = ticket.loginUrl
-                            }.onFailure { err ->
-                                errorMessage = err.message ?: "启动登录页失败"
-                            }
-                        }
-                    },
-                    enabled = !isBusy,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    if (isBusy) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            strokeWidth = 2.dp,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Text(actionButtonLabel ?: "一键网页授权登录 ${providerType.displayName}")
-                }
-
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    MinisTextButton(onClick = { showManualPaste = !showManualPaste }) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
                         Text(
-                            if (showManualPaste) "收起回调链接输入" else "无法自动跳转？手动粘贴回调链接",
-                            fontSize = 12.5.sp,
+                            text = if (showManualPaste) "收起" else "手动粘贴回调链接",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Icon(
+                            imageVector = AppIcons.ExpandMore,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(16.dp)
+                                .rotate(if (showManualPaste) 180f else 0f),
+                            tint = MaterialTheme.colorScheme.primary,
                         )
                     }
                 }
@@ -287,30 +277,91 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                         rowLabel = "回调链接",
                         value = manualPaste,
                         onValueChange = { manualPaste = it },
-                        placeholder = "http://127.0.0.1:.../callback?code=...",
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    MinisButton(
-                        onClick = {
-                            val url = manualPaste.trim()
-                            if (url.isEmpty()) return@MinisButton
-                            isBusy = true
-                            errorMessage = null
-                            scope.launch {
-                                val res = withContext(Dispatchers.IO) {
-                                    runCatching { webSupport.completeWebLogin(url) }
+                        placeholder = "粘贴地址栏 URL",
+                        trailingIcon = if (manualPaste.isEmpty()) {
+                            {
+                                MinisSmallButton(
+                                    onClick = {
+                                        clipboard.getText()?.text?.let { manualPaste = it.trim() }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                        contentColor = MaterialTheme.colorScheme.primary,
+                                    ),
+                                    elevation = null,
+                                ) {
+                                    Text("粘贴", fontSize = 12.sp)
                                 }
-                                isBusy = false
-                                res.onSuccess { onAccountReady(it) }
-                                    .onFailure { errorMessage = it.message ?: "解析回调失败" }
                             }
+                        } else {
+                            null
                         },
-                        enabled = !isBusy && manualPaste.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    SettingsHairline()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.End,
                     ) {
-                        Text("验证并接入")
+                        MinisSmallButton(
+                            onClick = {
+                                val url = manualPaste.trim()
+                                if (url.isEmpty()) return@MinisSmallButton
+                                isBusy = true
+                                errorMessage = null
+                                scope.launch {
+                                    val res = withContext(Dispatchers.IO) {
+                                        runCatching { webSupport.completeWebLogin(url) }
+                                    }
+                                    isBusy = false
+                                    res.onSuccess { onAccountReady(it) }
+                                        .onFailure { errorMessage = it.message ?: "解析回调失败" }
+                                }
+                            },
+                            enabled = !isBusy && manualPaste.isNotBlank(),
+                            elevation = null,
+                        ) {
+                            Text("解析并接入", fontSize = 12.5.sp)
+                        }
                     }
                 }
+            }
+            Spacer(Modifier.height(12.dp))
+            MinisButton(
+                onClick = {
+                    errorMessage = null
+                    statusText = null
+                    isBusy = true
+                    scope.launch {
+                        val res = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val cb = "http://127.0.0.1:8790/auth/callback/${provider.id}"
+                                webSupport.beginWebLogin(cb, selectedRegion)
+                            }
+                        }
+                        isBusy = false
+                        res.onSuccess { ticket ->
+                            webCallbackPrefix = ticket.callbackUrl
+                            webInterceptMode = true
+                            webDialogUrl = ticket.loginUrl
+                        }.onFailure { err ->
+                            errorMessage = err.message ?: "启动登录页失败"
+                        }
+                    }
+                },
+                enabled = !isBusy,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (isBusy) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(actionButtonLabel ?: "前往 ${providerType.displayName} 授权登录")
             }
         }
 
@@ -320,195 +371,285 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                 header = "设备扫码 / 网页授权",
                 footer = "打开官方授权页扫码或登录，应用将自动轮询完成凭证绑定。",
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF0052D9)),
-                    )
-                    Text(
-                        text = "授权期间请保持窗口开启，成功后自动关闭",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                SettingsHairline()
-                Spacer(Modifier.height(12.dp))
-                MinisButton(
-                    onClick = {
-                        errorMessage = null
-                        statusText = "正在获取授权链接..."
-                        isBusy = true
-                        scope.launch {
-                            val ticketRes = withContext(Dispatchers.IO) {
-                                runCatching { deviceSupport.startDeviceAuth(selectedRegion) }
-                            }
-                            ticketRes.onFailure { err ->
-                                isBusy = false
-                                statusText = null
-                                errorMessage = err.message ?: "发起设备授权失败"
-                            }.onSuccess { ticket ->
-                                webCallbackPrefix = null
-                                webInterceptMode = false
-                                webDialogUrl = ticket.loginUrl
-                                statusText = "等待完成登录授权..."
-                                var finished = false
-                                while (!finished && webDialogUrl != null) {
-                                    delay(1500)
-                                    val poll = withContext(Dispatchers.IO) {
-                                        runCatching { deviceSupport.pollDeviceAuth(ticket.state, selectedRegion) }
-                                            .getOrElse { DeviceAuthPoll.Failed(it.message ?: "轮询失败") }
+                Text(
+                    text = "打开官方页面扫码或登录后，将自动轮询完成账号绑定与模型同步。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 19.sp,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            MinisButton(
+                onClick = {
+                    errorMessage = null
+                    statusText = "正在获取授权链接..."
+                    isBusy = true
+                    scope.launch {
+                        val ticketRes = withContext(Dispatchers.IO) {
+                            runCatching { deviceSupport.startDeviceAuth(selectedRegion) }
+                        }
+                        ticketRes.onFailure { err ->
+                            isBusy = false
+                            statusText = null
+                            errorMessage = err.message ?: "发起设备授权失败"
+                        }.onSuccess { ticket ->
+                            webCallbackPrefix = null
+                            webInterceptMode = false
+                            webDialogUrl = ticket.loginUrl
+                            statusText = "等待完成登录授权..."
+                            var finished = false
+                            while (!finished && webDialogUrl != null) {
+                                delay(1500)
+                                val poll = withContext(Dispatchers.IO) {
+                                    runCatching { deviceSupport.pollDeviceAuth(ticket.state, selectedRegion) }
+                                        .getOrElse { DeviceAuthPoll.Failed(it.message ?: "轮询失败") }
+                                }
+                                when (poll) {
+                                    DeviceAuthPoll.Pending -> Unit
+                                    is DeviceAuthPoll.Success -> {
+                                        finished = true
+                                        webDialogUrl = null
+                                        isBusy = false
+                                        statusText = null
+                                        onAccountReady(poll.account)
                                     }
-                                    when (poll) {
-                                        DeviceAuthPoll.Pending -> Unit
-                                        is DeviceAuthPoll.Success -> {
-                                            finished = true
-                                            webDialogUrl = null
-                                            isBusy = false
-                                            statusText = null
-                                            onAccountReady(poll.account)
-                                        }
-                                        is DeviceAuthPoll.Failed -> {
-                                            finished = true
-                                            webDialogUrl = null
-                                            isBusy = false
-                                            statusText = null
-                                            errorMessage = poll.error
-                                        }
+                                    is DeviceAuthPoll.Failed -> {
+                                        finished = true
+                                        webDialogUrl = null
+                                        isBusy = false
+                                        statusText = null
+                                        errorMessage = poll.error
                                     }
                                 }
-                                isBusy = false
                             }
+                            isBusy = false
                         }
-                    },
-                    enabled = !isBusy,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    if (isBusy) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            strokeWidth = 2.dp,
-                        )
-                        Spacer(Modifier.width(8.dp))
                     }
-                    Text(actionButtonLabel ?: "前往 ${providerType.displayName} 授权登录")
+                },
+                enabled = !isBusy,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (isBusy) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(Modifier.width(8.dp))
                 }
+                Text(actionButtonLabel ?: "前往 ${providerType.displayName} 授权登录")
             }
         }
 
         AuthKind.SMS_CODE -> {
             val smsSupport = provider as SmsLoginSupport
+            val commonDialCodes = remember {
+                listOf("86" to "中国 +86", "852" to "香港 +852", "853" to "澳门 +853", "886" to "台湾 +886", "1" to "美国/加拿大 +1", "81" to "日本 +81", "82" to "韩国 +82", "65" to "新加坡 +65", "44" to "英国 +44")
+            }
+            var showCodeMenu by remember { mutableStateOf(false) }
+            var phoneFocused by remember { mutableStateOf(false) }
+
             AuthContainer(
                 header = "手机号验证登录",
-                footer = "凭证仅加密保存在本地设备，用于同步模型目录与点数余额。",
+                footer = if (smsCountdown > 0 && phoneNumber.isNotBlank()) {
+                    "验证码已发送至 +${countryCode.ifBlank { "86" }} ${phoneNumber.trim()}，请注意查收。凭证仅加密保存于本地设备。"
+                } else {
+                    "点击「获取验证码」接收短信登录，凭证仅加密保存于本地设备。"
+                },
             ) {
-                SectionTextField(
-                    rowLabel = "国家码",
-                    value = countryCode,
-                    onValueChange = { countryCode = it.filter { ch -> ch.isDigit() } },
-                    placeholder = "86",
-                )
-                SettingsHairline()
-                SectionTextField(
-                    rowLabel = "手机号",
-                    value = phoneNumber,
-                    onValueChange = { phoneNumber = it.trim() },
-                    placeholder = "请输入手机号",
-                )
-                SettingsHairline()
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .background(
+                            if (phoneFocused) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.026f)
+                            } else {
+                                Color.Transparent
+                            },
+                        )
+                        .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        SectionTextField(
-                            rowLabel = "验证码",
-                            value = smsCode,
-                            onValueChange = { smsCode = it.trim() },
-                            placeholder = "6 位验证码",
-                        )
-                    }
-                    MinisTextButton(
-                        onClick = {
-                            if (phoneNumber.isBlank()) {
-                                errorMessage = "请先输入手机号"
-                                return@MinisTextButton
-                            }
-                            errorMessage = null
-                            isBusy = true
-                            scope.launch {
-                                val res = withContext(Dispatchers.IO) {
-                                    runCatching {
-                                        smsSupport.sendSmsCode(
-                                            phone = phoneNumber.trim(),
-                                            ccode = countryCode.ifBlank { "86" },
-                                        )
-                                    }
-                                }
-                                isBusy = false
-                                res.onSuccess { msgid ->
-                                    smsMsgId = msgid
-                                    smsCountdown = 60
-                                    statusText = "验证码已发送，请注意查收"
-                                }.onFailure { err ->
-                                    errorMessage = err.message ?: "发送验证码失败"
-                                }
-                            }
+                    Text(
+                        text = "手机号",
+                        fontSize = 14.5.sp,
+                        fontWeight = if (phoneFocused) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (phoneFocused) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
                         },
-                        enabled = !isBusy && smsCountdown == 0,
-                    ) {
-                        Text(if (smsCountdown > 0) "${smsCountdown}s" else "获取验证码")
-                    }
-                }
-                SettingsHairline()
-                Spacer(Modifier.height(12.dp))
-                MinisButton(
-                    onClick = {
-                        if (phoneNumber.isBlank() || smsCode.isBlank()) {
-                            errorMessage = "请输入手机号和验证码"
-                            return@MinisButton
+                        modifier = Modifier.width(88.dp),
+                        maxLines = 1,
+                    )
+                    Box {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .clickable { showCodeMenu = true }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = "+${countryCode.ifBlank { "86" }}",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Icon(
+                                imageVector = AppIcons.ExpandMore,
+                                contentDescription = "选择区号",
+                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
-                        errorMessage = null
-                        isBusy = true
-                        scope.launch {
-                            val res = withContext(Dispatchers.IO) {
-                                runCatching {
-                                    smsSupport.loginBySmsCode(
-                                        phone = phoneNumber.trim(),
-                                        code = smsCode.trim(),
-                                        msgid = smsMsgId,
-                                        ccode = countryCode.ifBlank { "86" },
+                        DropdownMenu(
+                            expanded = showCodeMenu,
+                            onDismissRequest = { showCodeMenu = false },
+                        ) {
+                            commonDialCodes.forEach { (code, labelText) ->
+                                DropdownMenuItem(
+                                    text = { Text(labelText, fontSize = 13.5.sp) },
+                                    onClick = {
+                                        countryCode = code
+                                        showCodeMenu = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    BasicTextField(
+                        value = phoneNumber,
+                        onValueChange = { phoneNumber = it.filter { ch -> ch.isDigit() } },
+                        modifier = Modifier
+                            .weight(1f)
+                            .onFocusChanged { phoneFocused = it.isFocused },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        textStyle = TextStyle(
+                            fontSize = 14.5.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.End,
+                        ),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        decorationBox = { innerTextField ->
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.CenterEnd,
+                            ) {
+                                if (phoneNumber.isEmpty()) {
+                                    Text(
+                                        text = "请输入手机号",
+                                        fontSize = 14.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
                                     )
                                 }
+                                innerTextField()
                             }
-                            isBusy = false
-                            res.onSuccess { onAccountReady(it) }
-                                .onFailure { errorMessage = it.message ?: "登录失败" }
+                        },
+                    )
+                }
+                SettingsHairline()
+                SectionTextField(
+                    rowLabel = "验证码",
+                    value = smsCode,
+                    onValueChange = { smsCode = it.filter { ch -> ch.isDigit() }.take(8) },
+                    placeholder = "6 位验证码",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    trailingIcon = {
+                        MinisSmallButton(
+                            onClick = {
+                                if (phoneNumber.isBlank()) {
+                                    errorMessage = "请先输入手机号"
+                                    return@MinisSmallButton
+                                }
+                                errorMessage = null
+                                isBusy = true
+                                scope.launch {
+                                    val res = withContext(Dispatchers.IO) {
+                                        runCatching {
+                                            smsSupport.sendSmsCode(
+                                                phone = phoneNumber.trim(),
+                                                ccode = countryCode.ifBlank { "86" },
+                                            )
+                                        }
+                                    }
+                                    isBusy = false
+                                    res.onSuccess { msgid ->
+                                        smsMsgId = msgid
+                                        smsCountdown = 60
+                                        statusText = "验证码已发送，请注意查收"
+                                    }.onFailure { err ->
+                                        errorMessage = err.message ?: "发送验证码失败"
+                                    }
+                                }
+                            },
+                            enabled = !isBusy && smsCountdown == 0,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                contentColor = MaterialTheme.colorScheme.primary,
+                                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
+                            elevation = null,
+                        ) {
+                            Text(
+                                text = if (smsCountdown > 0) "${smsCountdown}s 后重发" else "获取验证码",
+                                fontSize = 12.sp,
+                            )
                         }
                     },
-                    enabled = !isBusy && phoneNumber.isNotBlank() && smsCode.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(actionButtonLabel ?: "登录并同步模型")
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            MinisButton(
+                onClick = {
+                    if (phoneNumber.isBlank() || smsCode.isBlank()) {
+                        errorMessage = "请输入手机号和验证码"
+                        return@MinisButton
+                    }
+                    errorMessage = null
+                    isBusy = true
+                    scope.launch {
+                        val res = withContext(Dispatchers.IO) {
+                            runCatching {
+                                smsSupport.loginBySmsCode(
+                                    phone = phoneNumber.trim(),
+                                    code = smsCode.trim(),
+                                    msgid = smsMsgId,
+                                    ccode = countryCode.ifBlank { "86" },
+                                )
+                            }
+                        }
+                        isBusy = false
+                        res.onSuccess { onAccountReady(it) }
+                            .onFailure { errorMessage = it.message ?: "登录失败" }
+                    }
+                },
+                enabled = !isBusy && phoneNumber.isNotBlank() && smsCode.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (isBusy) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(Modifier.width(8.dp))
                 }
+                Text(actionButtonLabel ?: "登录并同步模型")
             }
         }
 
         AuthKind.OAUTH_LOOPBACK -> {
             val oauthSupport = provider as LoopbackOAuthSupport
             val kiroModes = listOf("AWS Builder ID", "密钥 / JSON 导入")
-            AuthContainer(
-                header = "${providerType.displayName} 账号授权",
-                footer = "支持 AWS Builder ID 浏览器 OAuth 回调，或直接粘贴 ksk_ API Key / kiro-auth-token.json。",
-            ) {
+            val modeSelector: @Composable () -> Unit = {
                 SingleChoiceSegmentedButtonRow(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -525,129 +666,154 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                         }
                     }
                 }
+            }
+            if (embeddedInSheet) {
+                modeSelector()
                 Spacer(Modifier.height(8.dp))
-                SettingsHairline()
-                Spacer(Modifier.height(10.dp))
+            } else {
+                SettingsSection(header = "授权方式") {
+                    modeSelector()
+                }
+            }
 
-                if (kiroMode == 0) {
+            if (kiroMode == 0) {
+                AuthContainer(
+                    header = "OAuth 本地回调说明",
+                    footer = "如需使用已有凭证，可切换至右侧「密钥 / JSON 导入」。",
+                ) {
                     Text(
-                        text = "1. 应用将开启本地回调 (${oauthSupport.callbackPort})\n2. 在浏览器完成 AWS Builder ID 授权后自动返回",
+                        text = "1. 自动开启本地回调监听 (${oauthSupport.callbackPort})\n2. 在浏览器完成 AWS Builder ID 授权后自动返回",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 19.sp,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
                     )
-                    Spacer(Modifier.height(12.dp))
-                    MinisButton(
-                        onClick = {
-                            errorMessage = null
-                            statusText = "正在启动本地授权回调..."
-                            isBusy = true
-                            scope.launch {
-                                val server = GatewayLoopbackServer(
-                                    port = oauthSupport.callbackPort,
-                                    expectedPath = oauthSupport.callbackPath,
-                                )
-                                activeLoopbackServer?.close()
-                                activeLoopbackServer = server
+                }
+                Spacer(Modifier.height(12.dp))
+                MinisButton(
+                    onClick = {
+                        errorMessage = null
+                        statusText = "正在启动本地授权回调..."
+                        isBusy = true
+                        scope.launch {
+                            val server = GatewayLoopbackServer(
+                                port = oauthSupport.callbackPort,
+                                expectedPath = oauthSupport.callbackPath,
+                            )
+                            activeLoopbackServer?.close()
+                            activeLoopbackServer = server
 
-                                val authUrlRes = withContext(Dispatchers.IO) {
-                                    runCatching { oauthSupport.buildAuthUrl() }
-                                }
-                                authUrlRes.onFailure { err ->
-                                    server.close()
-                                    activeLoopbackServer = null
-                                    isBusy = false
-                                    statusText = null
-                                    errorMessage = err.message ?: "生成授权链接失败"
-                                }.onSuccess { authUrl ->
-                                    runCatching {
-                                        CustomTabsIntent.Builder().build()
-                                            .launchUrl(context, Uri.parse(authUrl))
-                                    }.onFailure {
-                                        runCatching {
-                                            context.startActivity(
-                                                Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)),
-                                            )
-                                        }
-                                    }
-                                    statusText = "请在浏览器中完成 AWS Builder ID 登录..."
-                                    val accountRes = withContext(Dispatchers.IO) {
-                                        runCatching {
-                                            val cbUrl = server.awaitCallbackUrl()
-                                            oauthSupport.completeCallback(cbUrl)
-                                        }
-                                    }
-                                    server.close()
-                                    activeLoopbackServer = null
-                                    isBusy = false
-                                    statusText = null
-                                    accountRes.onSuccess { onAccountReady(it) }
-                                        .onFailure { errorMessage = it.message ?: "授权失败" }
-                                }
+                            val authUrlRes = withContext(Dispatchers.IO) {
+                                runCatching { oauthSupport.buildAuthUrl() }
                             }
-                        },
-                        enabled = !isBusy,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        if (isBusy) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                strokeWidth = 2.dp,
-                            )
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        Text(actionButtonLabel ?: "打开 AWS Builder ID 授权")
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            SectionTextField(
-                                rowLabel = "凭证内容",
-                                value = manualPaste,
-                                onValueChange = { manualPaste = it },
-                                placeholder = "ksk_... 或 kiro-auth-token.json",
-                            )
-                        }
-                        if (manualPaste.isEmpty()) {
-                            MinisTextButton(
-                                onClick = {
-                                    clipboard.getText()?.text?.let { manualPaste = it.trim() }
-                                },
-                            ) {
-                                Text("粘贴")
-                            }
-                        }
-                    }
-                    SettingsHairline()
-                    Spacer(Modifier.height(12.dp))
-                    MinisButton(
-                        onClick = {
-                            val raw = manualPaste.trim()
-                            if (raw.isEmpty()) return@MinisButton
-                            isBusy = true
-                            errorMessage = null
-                            scope.launch {
-                                val res = withContext(Dispatchers.IO) {
-                                    runCatching {
-                                        val kiro = provider as KiroProvider
-                                        kiro.importCredentials(raw)
-                                            ?: throw IllegalArgumentException("无法识别 Kiro 凭证格式")
-                                    }
-                                }
+                            authUrlRes.onFailure { err ->
+                                server.close()
+                                activeLoopbackServer = null
                                 isBusy = false
-                                res.onSuccess { onAccountReady(it) }
-                                    .onFailure { errorMessage = it.message ?: "导入凭证失败" }
+                                statusText = null
+                                errorMessage = err.message ?: "生成授权链接失败"
+                            }.onSuccess { authUrl ->
+                                runCatching {
+                                    CustomTabsIntent.Builder().build()
+                                        .launchUrl(context, Uri.parse(authUrl))
+                                }.onFailure {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)),
+                                        )
+                                    }
+                                }
+                                statusText = "请在浏览器中完成 AWS Builder ID 登录..."
+                                val accountRes = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        val cbUrl = server.awaitCallbackUrl()
+                                        oauthSupport.completeCallback(cbUrl)
+                                    }
+                                }
+                                server.close()
+                                activeLoopbackServer = null
+                                isBusy = false
+                                statusText = null
+                                accountRes.onSuccess { onAccountReady(it) }
+                                    .onFailure { errorMessage = it.message ?: "授权失败" }
                             }
-                        },
-                        enabled = !isBusy && manualPaste.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("导入凭证并验证")
+                        }
+                    },
+                    enabled = !isBusy,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    if (isBusy) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            strokeWidth = 2.dp,
+                        )
+                        Spacer(Modifier.width(8.dp))
                     }
+                    Text(actionButtonLabel ?: "打开 AWS Builder ID 授权")
+                }
+            } else {
+                AuthContainer(
+                    header = "导入凭证",
+                    footer = "支持粘贴 ksk_ 开头 API Key 或完整 kiro-auth-token.json。",
+                ) {
+                    SectionTextField(
+                        rowLabel = "凭证内容",
+                        value = manualPaste,
+                        onValueChange = { manualPaste = it },
+                        placeholder = "ksk_... 或 kiro-auth-token.json",
+                        trailingIcon = if (manualPaste.isEmpty()) {
+                            {
+                                MinisSmallButton(
+                                    onClick = {
+                                        clipboard.getText()?.text?.let { manualPaste = it.trim() }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                        contentColor = MaterialTheme.colorScheme.primary,
+                                    ),
+                                    elevation = null,
+                                ) {
+                                    Text("粘贴", fontSize = 12.sp)
+                                }
+                            }
+                        } else {
+                            null
+                        },
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                MinisButton(
+                    onClick = {
+                        val raw = manualPaste.trim()
+                        if (raw.isEmpty()) return@MinisButton
+                        isBusy = true
+                        errorMessage = null
+                        scope.launch {
+                            val res = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    val kiro = provider as KiroProvider
+                                    kiro.importCredentials(raw)
+                                        ?: throw IllegalArgumentException("无法识别 Kiro 凭证格式")
+                                }
+                            }
+                            isBusy = false
+                            res.onSuccess { onAccountReady(it) }
+                                .onFailure { errorMessage = it.message ?: "导入凭证失败" }
+                        }
+                    },
+                    enabled = !isBusy && manualPaste.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    if (isBusy) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            strokeWidth = 2.dp,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text("导入凭证并验证")
                 }
             }
         }

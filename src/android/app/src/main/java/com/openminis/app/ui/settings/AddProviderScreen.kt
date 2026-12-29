@@ -742,6 +742,7 @@ private fun ConfigureProviderScreen(
                         token = iconToken,
                         onTokenChange = { iconToken = it },
                         labelHint = label.ifBlank { null },
+                        wrapInCard = false,
                     )
                 }
             }
@@ -1532,6 +1533,7 @@ internal fun ProviderIconSetting(
     token: String?,
     onTokenChange: (String?) -> Unit,
     labelHint: String? = null,
+    wrapInCard: Boolean = true,
 ) {
     val context = LocalContext.current
     var showBuiltinLibrary by remember { mutableStateOf(false) }
@@ -1557,7 +1559,7 @@ internal fun ProviderIconSetting(
         }
     }
 
-    SettingsCardBlock {
+    val contentRow: @Composable () -> Unit = {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1623,6 +1625,12 @@ internal fun ProviderIconSetting(
                 }
             }
         }
+    }
+
+    if (wrapInCard) {
+        SettingsCardBlock { contentRow() }
+    } else {
+        contentRow()
     }
 
     if (showBuiltinLibrary) {
