@@ -706,6 +706,12 @@ private fun ConfigureProviderScreen(
     var quotaConfig by remember { mutableStateOf(CustomQuotaConfig()) }
     var pendingSavedExit by remember { mutableStateOf(false) }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.LaunchedEffect(pendingSavedExit) {
+        if (pendingSavedExit && lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+            pendingSavedExit = false
+            onSaved()
+        }
+    }
     androidx.compose.runtime.DisposableEffect(lifecycleOwner, pendingSavedExit) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME && pendingSavedExit) {

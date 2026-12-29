@@ -170,6 +170,22 @@ internal fun ColumnScope.GatewayProviderAuthSection(
         }
     }
 
+    fun bringAppToFront() {
+        var cur: android.content.Context? = context
+        while (cur is android.content.ContextWrapper) {
+            if (cur is android.app.Activity) {
+                runCatching {
+                    val intent = Intent(cur, cur::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    }
+                    cur.startActivity(intent)
+                }
+                return
+            }
+            cur = cur.baseContext
+        }
+    }
+
     fun launchExternalBrowser(targetUrl: String) {
         runCatching {
             CustomTabsIntent.Builder().build()
@@ -455,8 +471,10 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                                         runCatching { webSupport.completeWebLogin(cbUrl) }
                                     }
                                     isBusy = false
-                                    accRes.onSuccess { onAccountReady(it) }
-                                        .onFailure { errorMessage = it.message ?: "登录凭证换取失败" }
+                                    accRes.onSuccess {
+                                        bringAppToFront()
+                                        onAccountReady(it)
+                                    }.onFailure { errorMessage = it.message ?: "登录凭证换取失败" }
                                 }
                             }
                         }.onFailure { err ->
@@ -523,6 +541,7 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                                     is DeviceAuthPoll.Success -> {
                                         finished = true
                                         isBusy = false
+                                        bringAppToFront()
                                         onAccountReady(poll.account)
                                     }
                                     is DeviceAuthPoll.Failed -> {
@@ -859,8 +878,10 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                                 server.close()
                                 activeLoopbackServer = null
                                 isBusy = false
-                                accountRes.onSuccess { onAccountReady(it) }
-                                    .onFailure { errorMessage = it.message ?: "授权失败" }
+                                accountRes.onSuccess {
+                                    bringAppToFront()
+                                    onAccountReady(it)
+                                }.onFailure { errorMessage = it.message ?: "授权失败" }
                             }
                         }
                     },
