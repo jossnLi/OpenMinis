@@ -9,6 +9,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.browser.customtabs.CustomTabsIntent
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,9 +39,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -56,7 +55,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -156,6 +154,35 @@ internal fun ColumnScope.GatewayProviderAuthSection(
         }
     }
 
+    LaunchedEffect(statusText) {
+        val msg = statusText
+        if (!msg.isNullOrBlank()) {
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            statusText = null
+        }
+    }
+
+    LaunchedEffect(errorMessage) {
+        val msg = errorMessage
+        if (!msg.isNullOrBlank()) {
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            errorMessage = null
+        }
+    }
+
+    fun launchExternalBrowser(targetUrl: String) {
+        runCatching {
+            CustomTabsIntent.Builder().build()
+                .launchUrl(context, Uri.parse(targetUrl))
+        }.onFailure {
+            runCatching {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)))
+            }.onFailure { err ->
+                errorMessage = err.message ?: "无法打开系统浏览器"
+            }
+        }
+    }
+
     @Composable
     fun AuthContainer(
         header: String,
@@ -165,7 +192,7 @@ internal fun ColumnScope.GatewayProviderAuthSection(
         if (embeddedInSheet) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 SettingsCardBlock { content() }
                 Text(
@@ -177,43 +204,106 @@ internal fun ColumnScope.GatewayProviderAuthSection(
             }
         } else {
             SettingsSection(header = header, footer = footer) {
-                SettingsCardBlock { content() }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    content = content,
+                )
             }
         }
     }
 
-    // ── 区域切换（国内版 / 国际版）──────────────────────────────────────────
-    if (regions.size > 1) {
-        val regionRow: @Composable () -> Unit = {
-            SingleChoiceSegmentedButtonRow(
+    @Composable
+    fun PaperSegmentedTabs(
+        header: String?,
+        options: List<String>,
+        selectedIndex: Int,
+        onSelect: (Int) -> Unit,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (embeddedInSheet) Modifier
+                    else Modifier.padding(top = 16.dp, start = 16.dp, end = 16.dp),
+                ),
+        ) {
+            if (!embeddedInSheet && !header.isNullOrBlank()) {
+                Text(
+                    text = header,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.6.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.76f),
+                    modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 3.dp, bottom = 6.dp),
+                )
+            }
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 4.dp),
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                regions.forEachIndexed { idx, opt ->
-                    val label = when (opt.lowercase()) {
-                        "cn", "trae.cn" -> "国内版"
-                        "global", "intl", "trae.ai" -> "国际版"
-                        else -> opt
-                    }
-                    SegmentedButton(
-                        selected = selectedRegion == opt,
-                        onClick = { selectedRegion = opt },
-                        shape = SegmentedButtonDefaults.itemShape(index = idx, count = regions.size),
-                        icon = {},
+                options.forEachIndexed { idx, label ->
+                    val selected = idx == selectedIndex
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(99.dp))
+                            .clickable { onSelect(idx) },
+                        shape = RoundedCornerShape(99.dp),
+                        color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                        shadowElevation = if (selected) 1.dp else 0.dp,
                     ) {
-                        Text(label, fontSize = 13.5.sp)
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = label,
+                                fontSize = 13.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }
         }
-        if (embeddedInSheet) {
-            regionRow()
-            Spacer(Modifier.height(8.dp))
-        } else {
-            SettingsSection(header = "服务区域") {
-                regionRow()
+    }
+
+    val buttonHorizontalModifier = if (embeddedInSheet) {
+        Modifier.fillMaxWidth()
+    } else {
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+    }
+
+    // ── 区域切换（国内版 / 国际版）──────────────────────────────────────────
+    if (regions.size > 1) {
+        val regionLabels = regions.map { opt ->
+            when (opt.lowercase()) {
+                "cn", "trae.cn" -> "国内版"
+                "global", "intl", "trae.ai" -> "国际版"
+                else -> opt
             }
+        }
+        val currentRegionIdx = regions.indexOf(selectedRegion).coerceAtLeast(0)
+        PaperSegmentedTabs(
+            header = "服务区域",
+            options = regionLabels,
+            selectedIndex = currentRegionIdx,
+            onSelect = { idx -> selectedRegion = regions[idx] },
+        )
+        if (embeddedInSheet) {
+            Spacer(Modifier.height(10.dp))
         }
     }
 
@@ -334,24 +424,48 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                     statusText = null
                     isBusy = true
                     scope.launch {
+                        val cb = "http://127.0.0.1:8790/auth/callback/${provider.id}"
                         val res = withContext(Dispatchers.IO) {
-                            runCatching {
-                                val cb = "http://127.0.0.1:8790/auth/callback/${provider.id}"
-                                webSupport.beginWebLogin(cb, selectedRegion)
-                            }
+                            runCatching { webSupport.beginWebLogin(cb, selectedRegion) }
                         }
                         isBusy = false
                         res.onSuccess { ticket ->
                             webCallbackPrefix = ticket.callbackUrl
                             webInterceptMode = true
                             webDialogUrl = ticket.loginUrl
+                            val server = GatewayLoopbackServer(
+                                port = 8790,
+                                expectedPath = "/auth/callback/${provider.id}",
+                            )
+                            activeLoopbackServer?.close()
+                            activeLoopbackServer = server
+                            scope.launch {
+                                val cbRes = withContext(Dispatchers.IO) {
+                                    runCatching { server.awaitCallbackUrl() }
+                                }
+                                server.close()
+                                if (activeLoopbackServer === server) {
+                                    activeLoopbackServer = null
+                                }
+                                cbRes.onSuccess { cbUrl ->
+                                    webDialogUrl = null
+                                    isBusy = true
+                                    statusText = "正在换取登录凭证..."
+                                    val accRes = withContext(Dispatchers.IO) {
+                                        runCatching { webSupport.completeWebLogin(cbUrl) }
+                                    }
+                                    isBusy = false
+                                    accRes.onSuccess { onAccountReady(it) }
+                                        .onFailure { errorMessage = it.message ?: "登录凭证换取失败" }
+                                }
+                            }
                         }.onFailure { err ->
                             errorMessage = err.message ?: "启动登录页失败"
                         }
                     }
                 },
                 enabled = !isBusy,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = buttonHorizontalModifier,
             ) {
                 if (isBusy) {
                     CircularProgressIndicator(
@@ -369,10 +483,10 @@ internal fun ColumnScope.GatewayProviderAuthSection(
             val deviceSupport = provider as DeviceCodeSupport
             AuthContainer(
                 header = "设备扫码 / 网页授权",
-                footer = "打开官方授权页扫码或登录，应用将自动轮询完成凭证绑定。",
+                footer = "将跳转系统浏览器打开官方授权页，完成扫码或登录后返回应用自动完成绑定。",
             ) {
                 Text(
-                    text = "打开官方页面扫码或登录后，将自动轮询完成账号绑定与模型同步。",
+                    text = "点击下方按钮在浏览器中打开官方授权页扫码或登录，应用将自动轮询完成账号绑定与模型同步。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 19.sp,
@@ -391,16 +505,15 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                         }
                         ticketRes.onFailure { err ->
                             isBusy = false
-                            statusText = null
                             errorMessage = err.message ?: "发起设备授权失败"
                         }.onSuccess { ticket ->
-                            webCallbackPrefix = null
-                            webInterceptMode = false
-                            webDialogUrl = ticket.loginUrl
-                            statusText = "等待完成登录授权..."
+                            launchExternalBrowser(ticket.loginUrl)
+                            statusText = "请在浏览器中完成扫码或登录..."
                             var finished = false
-                            while (!finished && webDialogUrl != null) {
+                            var attempts = 0
+                            while (!finished && attempts < 120) {
                                 delay(1500)
+                                attempts += 1
                                 val poll = withContext(Dispatchers.IO) {
                                     runCatching { deviceSupport.pollDeviceAuth(ticket.state, selectedRegion) }
                                         .getOrElse { DeviceAuthPoll.Failed(it.message ?: "轮询失败") }
@@ -409,26 +522,25 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                                     DeviceAuthPoll.Pending -> Unit
                                     is DeviceAuthPoll.Success -> {
                                         finished = true
-                                        webDialogUrl = null
                                         isBusy = false
-                                        statusText = null
                                         onAccountReady(poll.account)
                                     }
                                     is DeviceAuthPoll.Failed -> {
                                         finished = true
-                                        webDialogUrl = null
                                         isBusy = false
-                                        statusText = null
                                         errorMessage = poll.error
                                     }
                                 }
                             }
-                            isBusy = false
+                            if (!finished) {
+                                isBusy = false
+                                errorMessage = "授权超时，请重试"
+                            }
                         }
                     }
                 },
                 enabled = !isBusy,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = buttonHorizontalModifier,
             ) {
                 if (isBusy) {
                     CircularProgressIndicator(
@@ -448,7 +560,6 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                 listOf("86" to "中国 +86", "852" to "香港 +852", "853" to "澳门 +853", "886" to "台湾 +886", "1" to "美国/加拿大 +1", "81" to "日本 +81", "82" to "韩国 +82", "65" to "新加坡 +65", "44" to "英国 +44")
             }
             var showCodeMenu by remember { mutableStateOf(false) }
-            var phoneFocused by remember { mutableStateOf(false) }
 
             AuthContainer(
                 header = "手机号验证登录",
@@ -462,26 +573,15 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 52.dp)
-                        .background(
-                            if (phoneFocused) {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.026f)
-                            } else {
-                                Color.Transparent
-                            },
-                        )
                         .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = "手机号",
                         fontSize = 14.5.sp,
-                        fontWeight = if (phoneFocused) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (phoneFocused) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
-                        },
-                        modifier = Modifier.width(88.dp),
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                        modifier = Modifier.width(68.dp),
                         maxLines = 1,
                     )
                     Box {
@@ -490,7 +590,7 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                 .clickable { showCodeMenu = true }
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                .padding(horizontal = 8.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
@@ -522,13 +622,11 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                             }
                         }
                     }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(10.dp))
                     BasicTextField(
                         value = phoneNumber,
                         onValueChange = { phoneNumber = it.filter { ch -> ch.isDigit() } },
-                        modifier = Modifier
-                            .weight(1f)
-                            .onFocusChanged { phoneFocused = it.isFocused },
+                        modifier = Modifier.weight(1f),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         textStyle = TextStyle(
@@ -553,58 +651,113 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                             }
                         },
                     )
-                }
-                SettingsHairline()
-                SectionTextField(
-                    rowLabel = "验证码",
-                    value = smsCode,
-                    onValueChange = { smsCode = it.filter { ch -> ch.isDigit() }.take(8) },
-                    placeholder = "6 位验证码",
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    trailingIcon = {
-                        MinisSmallButton(
-                            onClick = {
-                                if (phoneNumber.isBlank()) {
-                                    errorMessage = "请先输入手机号"
-                                    return@MinisSmallButton
-                                }
-                                errorMessage = null
-                                isBusy = true
-                                scope.launch {
-                                    val res = withContext(Dispatchers.IO) {
-                                        runCatching {
-                                            smsSupport.sendSmsCode(
-                                                phone = phoneNumber.trim(),
-                                                ccode = countryCode.ifBlank { "86" },
-                                            )
-                                        }
-                                    }
-                                    isBusy = false
-                                    res.onSuccess { msgid ->
-                                        smsMsgId = msgid
-                                        smsCountdown = 60
-                                        statusText = "验证码已发送，请注意查收"
-                                    }.onFailure { err ->
-                                        errorMessage = err.message ?: "发送验证码失败"
-                                    }
-                                }
-                            },
-                            enabled = !isBusy && smsCountdown == 0,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                contentColor = MaterialTheme.colorScheme.primary,
-                                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
-                            elevation = null,
+                    if (phoneNumber.isNotEmpty()) {
+                        Spacer(Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(RoundedCornerShape(99.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .clickable { phoneNumber = "" },
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Text(
-                                text = if (smsCountdown > 0) "${smsCountdown}s 后重发" else "获取验证码",
-                                fontSize = 12.sp,
+                            Icon(
+                                imageVector = AppIcons.Close,
+                                contentDescription = "清空",
+                                modifier = Modifier.size(12.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                    },
-                )
+                    }
+                }
+                SettingsHairline()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "验证码",
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                        modifier = Modifier.width(68.dp),
+                        maxLines = 1,
+                    )
+                    BasicTextField(
+                        value = smsCode,
+                        onValueChange = { smsCode = it.filter { ch -> ch.isDigit() }.take(8) },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        textStyle = TextStyle(
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.End,
+                        ),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        decorationBox = { innerTextField ->
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.CenterEnd,
+                            ) {
+                                if (smsCode.isEmpty()) {
+                                    Text(
+                                        text = "6 位验证码",
+                                        fontSize = 14.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                                    )
+                                }
+                                innerTextField()
+                            }
+                        },
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    MinisSmallButton(
+                        onClick = {
+                            if (phoneNumber.isBlank()) {
+                                errorMessage = "请先输入手机号"
+                                return@MinisSmallButton
+                            }
+                            errorMessage = null
+                            isBusy = true
+                            scope.launch {
+                                val res = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        smsSupport.sendSmsCode(
+                                            phone = phoneNumber.trim(),
+                                            ccode = countryCode.ifBlank { "86" },
+                                        )
+                                    }
+                                }
+                                isBusy = false
+                                res.onSuccess { msgid ->
+                                    smsMsgId = msgid
+                                    smsCountdown = 60
+                                    statusText = "验证码已发送，请注意查收"
+                                }.onFailure { err ->
+                                    errorMessage = err.message ?: "发送验证码失败"
+                                }
+                            }
+                        },
+                        enabled = !isBusy && smsCountdown == 0,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                            contentColor = MaterialTheme.colorScheme.primary,
+                            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
+                        elevation = null,
+                    ) {
+                        Text(
+                            text = if (smsCountdown > 0) "${smsCountdown}s 后重发" else "获取验证码",
+                            fontSize = 12.sp,
+                        )
+                    }
+                }
             }
             Spacer(Modifier.height(12.dp))
             MinisButton(
@@ -632,7 +785,7 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                     }
                 },
                 enabled = !isBusy && phoneNumber.isNotBlank() && smsCode.isNotBlank(),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = buttonHorizontalModifier,
             ) {
                 if (isBusy) {
                     CircularProgressIndicator(
@@ -649,31 +802,14 @@ internal fun ColumnScope.GatewayProviderAuthSection(
         AuthKind.OAUTH_LOOPBACK -> {
             val oauthSupport = provider as LoopbackOAuthSupport
             val kiroModes = listOf("AWS Builder ID", "密钥 / JSON 导入")
-            val modeSelector: @Composable () -> Unit = {
-                SingleChoiceSegmentedButtonRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                ) {
-                    kiroModes.forEachIndexed { idx, label ->
-                        SegmentedButton(
-                            selected = kiroMode == idx,
-                            onClick = { kiroMode = idx },
-                            shape = SegmentedButtonDefaults.itemShape(index = idx, count = kiroModes.size),
-                            icon = {},
-                        ) {
-                            Text(label, fontSize = 13.sp)
-                        }
-                    }
-                }
-            }
+            PaperSegmentedTabs(
+                header = "授权方式",
+                options = kiroModes,
+                selectedIndex = kiroMode,
+                onSelect = { kiroMode = it },
+            )
             if (embeddedInSheet) {
-                modeSelector()
-                Spacer(Modifier.height(8.dp))
-            } else {
-                SettingsSection(header = "授权方式") {
-                    modeSelector()
-                }
+                Spacer(Modifier.height(10.dp))
             }
 
             if (kiroMode == 0) {
@@ -710,19 +846,9 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                                 server.close()
                                 activeLoopbackServer = null
                                 isBusy = false
-                                statusText = null
                                 errorMessage = err.message ?: "生成授权链接失败"
                             }.onSuccess { authUrl ->
-                                runCatching {
-                                    CustomTabsIntent.Builder().build()
-                                        .launchUrl(context, Uri.parse(authUrl))
-                                }.onFailure {
-                                    runCatching {
-                                        context.startActivity(
-                                            Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)),
-                                        )
-                                    }
-                                }
+                                launchExternalBrowser(authUrl)
                                 statusText = "请在浏览器中完成 AWS Builder ID 登录..."
                                 val accountRes = withContext(Dispatchers.IO) {
                                     runCatching {
@@ -733,14 +859,13 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                                 server.close()
                                 activeLoopbackServer = null
                                 isBusy = false
-                                statusText = null
                                 accountRes.onSuccess { onAccountReady(it) }
                                     .onFailure { errorMessage = it.message ?: "授权失败" }
                             }
                         }
                     },
                     enabled = !isBusy,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = buttonHorizontalModifier,
                 ) {
                     if (isBusy) {
                         CircularProgressIndicator(
@@ -803,7 +928,7 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                         }
                     },
                     enabled = !isBusy && manualPaste.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = buttonHorizontalModifier,
                 ) {
                     if (isBusy) {
                         CircularProgressIndicator(
@@ -821,26 +946,7 @@ internal fun ColumnScope.GatewayProviderAuthSection(
         AuthKind.NONE -> Unit
     }
 
-    if (statusText != null) {
-        Spacer(Modifier.height(6.dp))
-        Text(
-            statusText!!,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
-    }
-    if (errorMessage != null) {
-        Spacer(Modifier.height(6.dp))
-        Text(
-            errorMessage!!,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
-    }
-
-    // ── 纸质圆角 BottomSheet 授权浏览器（Trae / 小浣熊 / WorkBuddy）────────
+    // ── 纸质圆角 BottomSheet 授权浏览器（Trae / 小浣熊）────────────────────
     val activeUrl = webDialogUrl
     if (activeUrl != null) {
         val webSupport = provider as? WebLoginSupport
@@ -850,7 +956,6 @@ internal fun ColumnScope.GatewayProviderAuthSection(
             onDismissRequest = {
                 webDialogUrl = null
                 isBusy = false
-                statusText = null
             },
             sheetState = sheetState,
             containerColor = MaterialTheme.colorScheme.surface,
@@ -881,11 +986,25 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                             maxLines = 1,
                         )
                     }
+                    MinisSmallButton(
+                        onClick = {
+                            webDialogUrl = null
+                            launchExternalBrowser(activeUrl)
+                            statusText = "已在浏览器中打开授权页"
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                            contentColor = MaterialTheme.colorScheme.primary,
+                        ),
+                        elevation = null,
+                    ) {
+                        Text("浏览器打开", fontSize = 12.sp)
+                    }
+                    Spacer(Modifier.width(4.dp))
                     IconButton(
                         onClick = {
                             webDialogUrl = null
                             isBusy = false
-                            statusText = null
                         },
                     ) {
                         Icon(AppIcons.Close, contentDescription = "关闭")
@@ -907,9 +1026,16 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                         .fillMaxWidth()
                         .weight(1f),
                     onProgressChanged = { loadProgress = it },
+                    onLoadFallbackExternal = { failedUrl ->
+                        webDialogUrl = null
+                        launchExternalBrowser(failedUrl)
+                        statusText = "网页受限，已切换至系统浏览器打开"
+                    },
                     onCallbackIntercepted = { cbUrl ->
                         if (webSupport != null) {
                             webDialogUrl = null
+                            activeLoopbackServer?.close()
+                            activeLoopbackServer = null
                             isBusy = true
                             statusText = "正在换取登录凭证..."
                             scope.launch {
@@ -917,7 +1043,6 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                                     runCatching { webSupport.completeWebLogin(cbUrl) }
                                 }
                                 isBusy = false
-                                statusText = null
                                 res.onSuccess { onAccountReady(it) }
                                     .onFailure { errorMessage = it.message ?: "登录凭证换取失败" }
                             }
@@ -937,9 +1062,11 @@ private fun GatewayLoginWebView(
     interceptCallback: Boolean,
     modifier: Modifier = Modifier,
     onProgressChanged: (Int) -> Unit = {},
+    onLoadFallbackExternal: (String) -> Unit = {},
     onCallbackIntercepted: (String) -> Unit,
 ) {
     var handled by remember(url) { mutableStateOf(false) }
+    var fallbackTriggered by remember(url) { mutableStateOf(false) }
 
     fun matchesCallback(target: String?): Boolean {
         if (!interceptCallback || handled || target.isNullOrBlank()) return false
@@ -952,15 +1079,59 @@ private fun GatewayLoginWebView(
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
-            CookieManager.getInstance().setAcceptCookie(true)
-            WebView(ctx).apply {
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                settings.useWideViewPort = true
-                settings.loadWithOverviewMode = true
+            val webView = WebView(ctx)
+            webView.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+            CookieManager.getInstance().apply {
+                setAcceptCookie(true)
+                setAcceptThirdPartyCookies(webView, true)
+            }
+            webView.apply {
+                settings.apply {
+                    javaScriptEnabled = true
+                    domStorageEnabled = true
+                    @Suppress("DEPRECATION")
+                    databaseEnabled = true
+                    useWideViewPort = true
+                    loadWithOverviewMode = true
+                    setSupportMultipleWindows(true)
+                    mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                    userAgentString =
+                        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+                }
                 webChromeClient = object : WebChromeClient() {
                     override fun onProgressChanged(view: WebView?, newProgress: Int) {
                         onProgressChanged(newProgress)
+                    }
+
+                    override fun onCreateWindow(
+                        view: WebView?,
+                        isDialog: Boolean,
+                        isUserGesture: Boolean,
+                        resultMsg: android.os.Message?,
+                    ): Boolean {
+                        val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
+                        val popup = WebView(ctx)
+                        popup.webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(
+                                v: WebView?,
+                                req: WebResourceRequest?,
+                            ): Boolean {
+                                val nextUrl = req?.url?.toString()
+                                if (!nextUrl.isNullOrBlank()) {
+                                    if (matchesCallback(nextUrl)) {
+                                        handled = true
+                                        onCallbackIntercepted(nextUrl)
+                                    } else {
+                                        webView.loadUrl(nextUrl)
+                                    }
+                                    return true
+                                }
+                                return false
+                            }
+                        }
+                        transport.webView = popup
+                        resultMsg.sendToTarget()
+                        return true
                     }
                 }
                 webViewClient = object : WebViewClient() {
@@ -985,6 +1156,31 @@ private fun GatewayLoginWebView(
                         if (matchesCallback(target)) {
                             handled = true
                             onCallbackIntercepted(target!!)
+                        }
+                    }
+
+                    override fun onReceivedHttpError(
+                        view: WebView?,
+                        request: WebResourceRequest?,
+                        errorResponse: android.webkit.WebResourceResponse?,
+                    ) {
+                        if (request?.isForMainFrame == true && !handled && !fallbackTriggered) {
+                            val code = errorResponse?.statusCode ?: 0
+                            if (code >= 400) {
+                                fallbackTriggered = true
+                                onLoadFallbackExternal(request.url?.toString() ?: url)
+                            }
+                        }
+                    }
+
+                    override fun onReceivedError(
+                        view: WebView?,
+                        request: WebResourceRequest?,
+                        error: android.webkit.WebResourceError?,
+                    ) {
+                        if (request?.isForMainFrame == true && !handled && !fallbackTriggered) {
+                            fallbackTriggered = true
+                            onLoadFallbackExternal(request.url?.toString() ?: url)
                         }
                     }
                 }
