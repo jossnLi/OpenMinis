@@ -704,24 +704,8 @@ private fun ConfigureProviderScreen(
     var iconToken by remember { mutableStateOf<String?>(null) }
     // [T-provider-custom-quota] Blank url = the built-in probe keeps running.
     var quotaConfig by remember { mutableStateOf(CustomQuotaConfig()) }
-    var pendingSavedExit by remember { mutableStateOf(false) }
-    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    androidx.compose.runtime.LaunchedEffect(pendingSavedExit) {
-        if (pendingSavedExit && lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
-            pendingSavedExit = false
-            onSaved()
-        }
-    }
-    androidx.compose.runtime.DisposableEffect(lifecycleOwner, pendingSavedExit) {
-        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME && pendingSavedExit) {
-                pendingSavedExit = false
-                onSaved()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
+    var connectedAccountSummary by remember { mutableStateOf<String?>(null) }
+    val configureContext = androidx.compose.ui.platform.LocalContext.current
 
     SettingsScaffold(
         title = stringResource(R.string.add_provider_configure_provider, providerType.displayName),
@@ -809,39 +793,78 @@ private fun ConfigureProviderScreen(
                 onSaved = onSaved,
             )
             ProviderCredential.oauth -> if (providerType.isGatewayBacked) {
-                GatewayProviderAuthSection(
-                    providerType = providerType,
-                    actionButtonLabel = null,
-                    onAccountReady = { account ->
-                        val instanceId = UUID.randomUUID().toString()
-                        val effectiveLabel = label.trim().ifEmpty {
-                            account.nickname.ifBlank { providerType.displayName }
-                        }
-                        val encoded = com.openminis.app.provider.gateway.GatewayCoreHost.encodeAccount(account)
-                        providerRepository.saveApiKey(instanceId, encoded)
-                        val newInst = ProviderInstance(
-                            id = instanceId,
-                            providerType = providerType,
-                            label = effectiveLabel,
-                            credentialType = ProviderCredential.oauth,
-                            customIcon = iconToken,
-                        )
-                        providerRepository.addInstance(newInst)
-                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                            runCatching { providerRepository.refreshModels(newInst) }
-                            com.openminis.app.quota.QuotaStore.refresh(
-                                newInst.id,
-                                forced = true,
-                                reason = "gateway_added",
+                if (connectedAccountSummary != null) {
+                    SettingsSection(
+                        header = "账号状态",
+                        footer = "已添加到服务商列表，正在同步模型与额度。你可以继续调整配置或点击下方按钮返回。",
+                    ) {
+                        androidx.compose.foundation.layout.Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .background(Color(0xFF10B981)),
+                            )
+                            Text(
+                                text = "已连接 · ${connectedAccountSummary!!}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
-                        if (lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
-                            onSaved()
-                        } else {
-                            pendingSavedExit = true
-                        }
-                    },
-                )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    com.openminis.app.ui.components.MinisButton(
+                        onClick = onSaved,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                    ) {
+                        Text("完成并返回列表")
+                    }
+                } else {
+                    GatewayProviderAuthSection(
+                        providerType = providerType,
+                        actionButtonLabel = null,
+                        onAccountReady = { account ->
+                            val instanceId = UUID.randomUUID().toString()
+                            val effectiveLabel = label.trim().ifEmpty {
+                                account.nickname.ifBlank { providerType.displayName }
+                            }
+                            val encoded = com.openminis.app.provider.gateway.GatewayCoreHost.encodeAccount(account)
+                            providerRepository.saveApiKey(instanceId, encoded)
+                            val newInst = ProviderInstance(
+                                id = instanceId,
+                                providerType = providerType,
+                                label = effectiveLabel,
+                                credentialType = ProviderCredential.oauth,
+                                customIcon = iconToken,
+                            )
+                            providerRepository.addInstance(newInst)
+                            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                                runCatching { providerRepository.refreshModels(newInst) }
+                                com.openminis.app.quota.QuotaStore.refresh(
+                                    newInst.id,
+                                    forced = true,
+                                    reason = "gateway_added",
+                                )
+                            }
+                            val accountTitle = account.nickname.ifBlank { account.uid.ifBlank { effectiveLabel } }
+                            connectedAccountSummary = accountTitle
+                            android.widget.Toast.makeText(
+                                configureContext,
+                                "${providerType.displayName} 授权成功，已添加至服务商列表",
+                                android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                        },
+                    )
+                }
             } else {
                 OAuthConfigSection(
                     providerType = providerType,
