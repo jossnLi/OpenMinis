@@ -796,7 +796,7 @@ private fun ConfigureProviderScreen(
                 if (connectedAccountSummary != null) {
                     SettingsSection(
                         header = "账号状态",
-                        footer = "已添加到服务商列表，正在同步模型与额度。你可以继续调整配置或点击下方按钮返回。",
+                        footer = "已添加到服务商列表，正在同步模型与额度。你可以继续调整上方配置或点击左上角返回。",
                     ) {
                         androidx.compose.foundation.layout.Row(
                             modifier = Modifier
@@ -818,15 +818,6 @@ private fun ConfigureProviderScreen(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    com.openminis.app.ui.components.MinisButton(
-                        onClick = onSaved,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                    ) {
-                        Text("完成并返回列表")
                     }
                 } else {
                     GatewayProviderAuthSection(
