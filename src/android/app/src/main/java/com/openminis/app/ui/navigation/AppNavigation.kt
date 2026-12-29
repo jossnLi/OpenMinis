@@ -131,7 +131,6 @@ object Routes {
     const val FILE_TRASH = "file_trash"
     const val FILE_TRASH_BATCH = "file_trash/{batchId}"
     fun fileTrashBatch(batchId: String) = "file_trash/$batchId"
-    const val IMAGE_STUDIO = "image_studio"
     const val KNOWLEDGE_BASE = "knowledge_base"
     const val KNOWLEDGE_BASE_DETAIL = "knowledge_base/{kbId}"
     fun knowledgeBaseDetail(kbId: String) = "knowledge_base/$kbId"
@@ -655,7 +654,6 @@ fun AppNavigation(
                 onBack = { navController.safePopBackStack() },
                 onProvidersClick = { navController.safeNavigate(Routes.PROVIDER_LIST) },
                 onModelGroupsClick = { navController.safeNavigate(Routes.MODEL_GROUPS) },
-                onImageStudioClick = { navController.safeNavigate(Routes.IMAGE_STUDIO) },
                 onRootfsClick = { navController.safeNavigate(Routes.STORAGE) },
                 onBackupClick = { navController.safeNavigate(Routes.BACKUP) },
                 onEnvVarsClick = { navController.safeNavigate(Routes.ENV_VARS) },
@@ -1196,13 +1194,6 @@ fun AppNavigation(
                     )
                     navController.safeNavigate(Routes.FILE_BROWSER)
                 },
-            )
-        }
-
-        composable(Routes.IMAGE_STUDIO) {
-            com.openminis.app.ui.image.ImageStudioScreen(
-                providerRepository = providerRepository,
-                onBack = { navController.safePopBackStack() },
             )
         }
 
