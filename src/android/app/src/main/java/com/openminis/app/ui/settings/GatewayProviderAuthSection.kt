@@ -23,16 +23,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,6 +58,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -577,18 +579,31 @@ internal fun ColumnScope.GatewayProviderAuthSection(
             val smsSupport = provider as SmsLoginSupport
             val commonDialCodes = remember {
                 listOf(
-                    Triple("86", "中国", "+86"),
-                    Triple("852", "中国香港", "+852"),
-                    Triple("853", "中国澳门", "+853"),
-                    Triple("886", "中国台湾", "+886"),
-                    Triple("1", "美国 / 加拿大", "+1"),
-                    Triple("81", "日本", "+81"),
-                    Triple("82", "韩国", "+82"),
-                    Triple("65", "新加坡", "+65"),
-                    Triple("44", "英国", "+44"),
-                    Triple("61", "澳大利亚", "+61"),
-                    Triple("49", "德国", "+49"),
-                    Triple("33", "法国", "+33"),
+                    Triple("86", "中国 (China)", "+86"),
+                    Triple("852", "中国香港 (Hong Kong)", "+852"),
+                    Triple("853", "中国澳门 (Macau)", "+853"),
+                    Triple("886", "中国台湾 (Taiwan)", "+886"),
+                    Triple("1", "美国 / 加拿大 (US / Canada)", "+1"),
+                    Triple("81", "日本 (Japan)", "+81"),
+                    Triple("82", "韩国 (South Korea)", "+82"),
+                    Triple("65", "新加坡 (Singapore)", "+65"),
+                    Triple("60", "马来西亚 (Malaysia)", "+60"),
+                    Triple("66", "泰国 (Thailand)", "+66"),
+                    Triple("84", "越南 (Vietnam)", "+84"),
+                    Triple("62", "印度尼西亚 (Indonesia)", "+62"),
+                    Triple("63", "菲律宾 (Philippines)", "+63"),
+                    Triple("91", "印度 (India)", "+91"),
+                    Triple("44", "英国 (United Kingdom)", "+44"),
+                    Triple("49", "德国 (Germany)", "+49"),
+                    Triple("33", "法国 (France)", "+33"),
+                    Triple("39", "意大利 (Italy)", "+39"),
+                    Triple("34", "西班牙 (Spain)", "+34"),
+                    Triple("31", "荷兰 (Netherlands)", "+31"),
+                    Triple("41", "瑞士 (Switzerland)", "+41"),
+                    Triple("61", "澳大利亚 (Australia)", "+61"),
+                    Triple("64", "新西兰 (New Zealand)", "+64"),
+                    Triple("971", "阿联酋 (UAE)", "+971"),
+                    Triple("7", "俄罗斯 (Russia)", "+7"),
                 )
             }
             var smsStep by remember(providerType) { mutableIntStateOf(0) }
@@ -992,116 +1007,97 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                             plusCode.contains(q)
                     }
                 }
-                ModalBottomSheet(
-                    onDismissRequest = { showCountrySheet = false },
-                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+                val sheetScrollGuard = com.openminis.app.ui.components.rememberSheetScrollGuard()
+                com.openminis.app.ui.chat.StandardChatSheet(
+                    title = "选择国家或地区",
+                    onDismiss = { showCountrySheet = false },
+                    heightFraction = 0.78f,
                 ) {
                     Column(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .padding(bottom = 28.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                            .fillMaxSize()
+                            .imePadding()
+                            .navigationBarsPadding(),
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "选择国家或地区",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f),
-                            )
-                            IconButton(onClick = { showCountrySheet = false }) {
-                                Icon(AppIcons.Close, contentDescription = "关闭")
+                        SettingsSearchField(
+                            value = dialQuery,
+                            onValueChange = { dialQuery = it },
+                            placeholder = "搜索国家名称或区号…",
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        if (filteredDialCodes.isEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 36.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "未找到匹配的国家或地区",
+                                    fontSize = 13.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(42.dp)
-                                .clip(RoundedCornerShape(99.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                .padding(horizontal = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                imageVector = AppIcons.Search,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            BasicTextField(
-                                value = dialQuery,
-                                onValueChange = { dialQuery = it },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f),
-                                textStyle = TextStyle(
-                                    fontSize = 14.sp,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                ),
-                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                decorationBox = { innerTextField ->
-                                    Box(contentAlignment = Alignment.CenterStart) {
-                                        if (dialQuery.isEmpty()) {
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .nestedScroll(sheetScrollGuard),
+                            ) {
+                                items(
+                                    count = filteredDialCodes.size,
+                                    key = { idx -> filteredDialCodes[idx].first },
+                                ) { idx ->
+                                    val (code, name, plusCode) = filteredDialCodes[idx]
+                                    val selected = countryCode.ifBlank { "86" } == code
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        if (idx > 0) {
+                                            SettingsHairline(startInset = 16.dp)
+                                        }
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 10.dp, vertical = 2.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(
+                                                    if (selected) {
+                                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+                                                    } else {
+                                                        Color.Transparent
+                                                    },
+                                                )
+                                                .clickable {
+                                                    countryCode = code
+                                                    showCountrySheet = false
+                                                }
+                                                .heightIn(min = 50.dp)
+                                                .padding(horizontal = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
                                             Text(
-                                                text = "搜索国家名称或区号…",
+                                                text = name,
+                                                fontSize = 14.5.sp,
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                                color = if (selected) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                },
+                                            )
+                                            Text(
+                                                text = plusCode,
                                                 fontSize = 13.5.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                                color = if (selected) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
                                             )
                                         }
-                                        innerTextField()
                                     }
-                                },
-                            )
-                        }
-                        SettingsCardBlock {
-                            filteredDialCodes.forEachIndexed { idx, (code, name, plusCode) ->
-                                val selected = countryCode.ifBlank { "86" } == code
-                                if (idx > 0) SettingsHairline()
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 48.dp)
-                                        .background(
-                                            if (selected) {
-                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
-                                            } else {
-                                                Color.Transparent
-                                            },
-                                        )
-                                        .clickable {
-                                            countryCode = code
-                                            showCountrySheet = false
-                                        }
-                                        .padding(horizontal = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text(
-                                        text = name,
-                                        fontSize = 14.5.sp,
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                        color = if (selected) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface
-                                        },
-                                    )
-                                    Text(
-                                        text = plusCode,
-                                        fontSize = 13.5.sp,
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                        color = if (selected) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                    )
                                 }
                             }
                         }
