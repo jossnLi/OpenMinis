@@ -1073,7 +1073,7 @@ object QuotaStore {
                             id = QuotaPoolKey.of(ctx.subjectId, "gw_total"),
                             subjectId = ctx.subjectId,
                             kind = QuotaPool.Kind.prepaidBalance,
-                            unit = QuotaUnit.USD,
+                            unit = QuotaUnit.Currency("USD"),
                             vendorLabel = "${instance.providerType.displayName} 余额",
                             amounts = QuotaAmounts(remaining = usdAmt),
                             provenance = prov,

@@ -109,7 +109,7 @@ fun ProviderDetailScreen(
     var hiddenSheetOpen by remember(instanceId) { mutableStateOf(false) }
     var hideFeedback by remember(instanceId) { mutableStateOf<Pair<String, String>?>(null) }
     var deleted by remember { mutableStateOf(false) }
-    var gwQuotaReloadTick by remember(instanceId) { mutableIntStateOf(0) }
+    var gwQuotaReloadTick by remember(instanceId) { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(liveInstance == null, deleted) {
@@ -2666,7 +2666,7 @@ private fun ProviderDetailHero(
 
 @Composable
 private fun GatewayDirectQuotaSection(
-    instance: ProviderInstance,
+    instance: com.openminis.app.data.model.ProviderInstance,
     rawCredential: String,
     reloadTick: Int,
     onManualRefresh: () -> Unit,
