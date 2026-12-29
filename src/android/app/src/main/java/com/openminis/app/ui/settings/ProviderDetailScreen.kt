@@ -5,6 +5,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -288,7 +289,7 @@ fun ProviderDetailScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             ProviderIcon(
-                                providerType = instance.providerType,
+                                type = instance.providerType,
                                 customIcon = instance.customIcon,
                                 size = 40.dp,
                                 labelHint = instance.label,
