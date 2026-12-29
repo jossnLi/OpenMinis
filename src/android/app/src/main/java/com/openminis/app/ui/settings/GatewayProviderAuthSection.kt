@@ -100,6 +100,8 @@ internal fun ColumnScope.GatewayProviderAuthSection(
     providerType: ProviderType,
     actionButtonLabel: String? = null,
     embeddedInSheet: Boolean = false,
+    existingAccountUids: Set<String> = emptySet(),
+    onMultipleAccountsReady: ((List<ProviderAccount>) -> Unit)? = null,
     onAccountReady: (ProviderAccount) -> Unit,
 ) {
     val context = LocalContext.current
@@ -136,8 +138,15 @@ internal fun ColumnScope.GatewayProviderAuthSection(
     var smsMsgId by remember { mutableStateOf("") }
     var smsCountdown by remember { mutableIntStateOf(0) }
 
-    // Kiro 登录方式切换（0 = Builder ID, 1 = 粘贴密钥/JSON）与手动粘贴
+    // Kiro 登录方式切换（0 = 网页授权, 1 = 粘贴密钥/JSON）与多方式授权状态
     var kiroMode by remember { mutableIntStateOf(0) }
+    var kiroLoginIdx by remember { mutableIntStateOf(0) }
+    var kiroRegion by remember { mutableStateOf("us-east-1") }
+    var kiroStartUrl by remember { mutableStateOf("") }
+    var kiroSessionId by remember { mutableStateOf<String?>(null) }
+    var kiroAuthUrl by remember { mutableStateOf<String?>(null) }
+    var kiroManualCallback by remember { mutableStateOf("") }
+    var kiroManualCompleted by remember { mutableStateOf(false) }
     var manualPaste by remember { mutableStateOf("") }
     var showManualPaste by remember { mutableStateOf(false) }
     var activeLoopbackServer by remember { mutableStateOf<GatewayLoopbackServer?>(null) }
@@ -146,6 +155,9 @@ internal fun ColumnScope.GatewayProviderAuthSection(
         onDispose {
             activeLoopbackServer?.close()
             activeLoopbackServer = null
+            kiroSessionId?.let { sid ->
+                (provider as? KiroProvider)?.closeOAuthSession(sid)
+            }
         }
     }
 
@@ -1133,7 +1145,8 @@ internal fun ColumnScope.GatewayProviderAuthSection(
 
         AuthKind.OAUTH_LOOPBACK -> {
             val oauthSupport = provider as LoopbackOAuthSupport
-            val kiroModes = listOf("AWS Builder ID", "密钥 / JSON 导入")
+            val kiro = provider as? KiroProvider
+            val kiroModes = listOf("网页授权", "密钥 / JSON 导入")
             PaperSegmentedTabs(
                 header = "授权方式",
                 options = kiroModes,
@@ -1144,60 +1157,296 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                 Spacer(Modifier.height(10.dp))
             }
 
-            if (kiroMode == 0) {
-                AuthContainer(
-                    header = "OAuth 本地回调说明",
-                    footer = "如需使用已有凭证，可切换至右侧「密钥 / JSON 导入」。",
-                ) {
-                    Text(
-                        text = "1. 自动开启本地回调监听 (${oauthSupport.callbackPort})\n2. 在浏览器完成 AWS Builder ID 授权后自动返回",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        lineHeight = 19.sp,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
+            fun resolveLoginKind(): KiroProvider.LoginKind = when (kiroLoginIdx) {
+                0 -> KiroProvider.LoginKind.PORTAL
+                1 -> KiroProvider.LoginKind.BUILDER_ID
+                else -> KiroProvider.LoginKind.ENTERPRISE
+            }
+
+            fun startKiroOAuth(copyOnly: Boolean) {
+                val kind = resolveLoginKind()
+                if (kind == KiroProvider.LoginKind.ENTERPRISE && kiroStartUrl.isBlank()) {
+                    errorMessage = "请输入企业 IAM Identity Center 的 HTTPS Start URL"
+                    return
+                }
+                errorMessage = null
+                statusText = if (copyOnly) "正在准备授权链接..." else "正在启动本地授权回调..."
+                isBusy = true
+                scope.launch {
+                    activeLoopbackServer?.close()
+                    kiroSessionId?.let { kiro?.closeOAuthSession(it) }
+                    kiroManualCompleted = false
+                    val candidatePorts = kiro?.callbackPorts ?: listOf(oauthSupport.callbackPort)
+                    val server = GatewayLoopbackServer(
+                        port = candidatePorts.first(),
+                        expectedPath = oauthSupport.callbackPath,
+                        extraAcceptedPaths = kiro?.extraCallbackPaths.orEmpty(),
                     )
+                    val boundRes = withContext(Dispatchers.IO) {
+                        runCatching { server.bind(candidatePorts = candidatePorts) }
+                    }
+                    val actualPort = boundRes.getOrElse { err ->
+                        server.close()
+                        isBusy = false
+                        errorMessage = "无法启动本地回调监听：${err.message}"
+                        return@launch
+                    }
+                    activeLoopbackServer = server
+
+                    val sessionRes = withContext(Dispatchers.IO) {
+                        runCatching {
+                            if (kiro != null) {
+                                kiro.beginOAuthSession(
+                                    port = actualPort,
+                                    kind = kind,
+                                    region = kiroRegion.ifBlank { "us-east-1" },
+                                    startUrl = kiroStartUrl,
+                                )
+                            } else {
+                                "" to oauthSupport.buildAuthUrl()
+                            }
+                        }
+                    }
+                    sessionRes.onFailure { err ->
+                        server.close()
+                        if (activeLoopbackServer === server) activeLoopbackServer = null
+                        isBusy = false
+                        errorMessage = err.message ?: "生成授权链接失败"
+                    }.onSuccess { (sid, authUrl) ->
+                        kiroSessionId = sid.ifEmpty { null }
+                        kiroAuthUrl = authUrl
+                        if (copyOnly) {
+                            clipboard.setText(androidx.compose.ui.text.AnnotatedString(authUrl))
+                            statusText = "已复制授权链接（监听端口 $actualPort），请到无痕浏览器打开登录"
+                        } else {
+                            launchExternalBrowser(authUrl)
+                            statusText = when (kind) {
+                                KiroProvider.LoginKind.PORTAL -> "请在浏览器选择 Google / GitHub / Builder ID 登录..."
+                                KiroProvider.LoginKind.BUILDER_ID -> "请在浏览器完成 AWS Builder ID 登录..."
+                                KiroProvider.LoginKind.ENTERPRISE -> "请在浏览器完成企业 SSO 登录..."
+                            }
+                        }
+
+                        var completedAccount: ProviderAccount? = null
+                        val cbRes = withContext(Dispatchers.IO) {
+                            runCatching {
+                                server.awaitCallbackUrl { fullUrl ->
+                                    if (kiro == null || sid.isEmpty()) {
+                                        completedAccount = oauthSupport.completeCallback(fullUrl)
+                                        GatewayLoopbackServer.CallbackDecision.Complete
+                                    } else {
+                                        when (val step = kiro.handleOAuthCallback(sid, fullUrl)) {
+                                            is KiroProvider.OAuthStep.Completed -> {
+                                                completedAccount = step.account
+                                                GatewayLoopbackServer.CallbackDecision.Complete
+                                            }
+                                            is KiroProvider.OAuthStep.Redirect ->
+                                                GatewayLoopbackServer.CallbackDecision.Redirect302(step.url)
+                                            KiroProvider.OAuthStep.Ignore ->
+                                                GatewayLoopbackServer.CallbackDecision.Ignore()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        server.close()
+                        if (activeLoopbackServer === server) activeLoopbackServer = null
+                        isBusy = false
+                        cbRes.onSuccess {
+                            val acc = completedAccount
+                            if (acc != null) {
+                                kiroSessionId = null
+                                bringAppToFront()
+                                onAccountReady(acc)
+                            } else {
+                                errorMessage = "授权未返回账号凭证"
+                            }
+                        }.onFailure { err ->
+                            if (!kiroManualCompleted && activeLoopbackServer == null) {
+                                errorMessage = err.message ?: "授权失败"
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (kiroMode == 0) {
+                PaperSegmentedTabs(
+                    header = "登录入口（换号推荐用 Kiro 登录页或无痕复制链接）",
+                    options = listOf("Kiro 登录页", "Builder ID", "企业 SSO"),
+                    selectedIndex = kiroLoginIdx,
+                    onSelect = { kiroLoginIdx = it },
+                )
+                if (embeddedInSheet) {
+                    Spacer(Modifier.height(10.dp))
+                }
+
+                AuthContainer(
+                    header = "授权设置与回调",
+                    footer = if (kiroLoginIdx == 0) {
+                        "官方登录页支持 Google / GitHub / Builder ID；添加第二个同源账号建议使用无痕浏览器打开复制链接或切其他方式。"
+                    } else {
+                        "若浏览器保留了上个账号的 AWS 登录态，可展开下方「换号或手动回调」复制链接到无痕窗口登录。"
+                    },
+                ) {
+                    if (kiroLoginIdx == 2) {
+                        SectionTextField(
+                            rowLabel = "Start URL",
+                            value = kiroStartUrl,
+                            onValueChange = { kiroStartUrl = it },
+                            placeholder = "https://d-xxxxxxxxxx.awsapps.com/start",
+                            singleLine = true,
+                        )
+                        SettingsHairline()
+                    }
+                    if (kiroLoginIdx != 0) {
+                        SectionTextField(
+                            rowLabel = "AWS 区域",
+                            value = kiroRegion,
+                            onValueChange = { kiroRegion = it },
+                            placeholder = "us-east-1",
+                            singleLine = true,
+                        )
+                        SettingsHairline()
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showManualPaste = !showManualPaste }
+                            .padding(horizontal = 4.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "换号登录或无法自动跳回？",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "无痕链接 / 粘贴回调",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Icon(
+                            AppIcons.ExpandMore,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .rotate(if (showManualPaste) 180f else 0f),
+                        )
+                    }
+                    if (showManualPaste) {
+                        SettingsHairline()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = "复制带当前端口的授权链接到无痕浏览器",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            MinisSmallButton(
+                                onClick = { startKiroOAuth(copyOnly = true) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                    contentColor = MaterialTheme.colorScheme.primary,
+                                ),
+                                elevation = null,
+                            ) {
+                                Text("生成并复制", fontSize = 12.sp)
+                            }
+                        }
+                        SettingsHairline()
+                        SectionTextField(
+                            rowLabel = "回调链接",
+                            value = kiroManualCallback,
+                            onValueChange = { kiroManualCallback = it },
+                            placeholder = "http://127.0.0.1:.../oauth/callback?code=...",
+                            trailingIcon = if (kiroManualCallback.isEmpty()) {
+                                {
+                                    MinisSmallButton(
+                                        onClick = {
+                                            clipboard.getText()?.text?.let { kiroManualCallback = it.trim() }
+                                        },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                            contentColor = MaterialTheme.colorScheme.primary,
+                                        ),
+                                        elevation = null,
+                                    ) {
+                                        Text("粘贴", fontSize = 12.sp)
+                                    }
+                                }
+                            } else {
+                                null
+                            },
+                        )
+                        SettingsHairline()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            MinisSmallButton(
+                                onClick = {
+                                    val pasted = kiroManualCallback.trim()
+                                    if (pasted.isEmpty()) return@MinisSmallButton
+                                    isBusy = true
+                                    errorMessage = null
+                                    scope.launch {
+                                        val sid = kiroSessionId
+                                        val stepRes = withContext(Dispatchers.IO) {
+                                            runCatching {
+                                                if (kiro != null && sid != null) {
+                                                    kiro.handleOAuthCallback(sid, pasted)
+                                                } else {
+                                                    KiroProvider.OAuthStep.Completed(oauthSupport.completeCallback(pasted))
+                                                }
+                                            }
+                                        }
+                                        isBusy = false
+                                        stepRes.onSuccess { step ->
+                                            when (step) {
+                                                is KiroProvider.OAuthStep.Completed -> {
+                                                    kiroManualCompleted = true
+                                                    activeLoopbackServer?.close()
+                                                    activeLoopbackServer = null
+                                                    kiroSessionId = null
+                                                    onAccountReady(step.account)
+                                                }
+                                                is KiroProvider.OAuthStep.Redirect -> {
+                                                    kiroManualCallback = ""
+                                                    clipboard.setText(androidx.compose.ui.text.AnnotatedString(step.url))
+                                                    launchExternalBrowser(step.url)
+                                                    statusText = "已继续打开 AWS 验证页，请完成后再自动跳回或粘贴最终链接"
+                                                }
+                                                KiroProvider.OAuthStep.Ignore -> {
+                                                    errorMessage = "该链接不属于当前登录会话，请确认复制完整地址"
+                                                }
+                                            }
+                                        }.onFailure { errorMessage = it.message ?: "解析回调失败" }
+                                    }
+                                },
+                                enabled = kiroManualCallback.isNotBlank(),
+                                elevation = null,
+                            ) {
+                                Text("解析并接入", fontSize = 12.5.sp)
+                            }
+                        }
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 MinisButton(
-                    onClick = {
-                        errorMessage = null
-                        statusText = "正在启动本地授权回调..."
-                        isBusy = true
-                        scope.launch {
-                            val server = GatewayLoopbackServer(
-                                port = oauthSupport.callbackPort,
-                                expectedPath = oauthSupport.callbackPath,
-                            )
-                            activeLoopbackServer?.close()
-                            activeLoopbackServer = server
-
-                            val authUrlRes = withContext(Dispatchers.IO) {
-                                runCatching { oauthSupport.buildAuthUrl() }
-                            }
-                            authUrlRes.onFailure { err ->
-                                server.close()
-                                activeLoopbackServer = null
-                                isBusy = false
-                                errorMessage = err.message ?: "生成授权链接失败"
-                            }.onSuccess { authUrl ->
-                                launchExternalBrowser(authUrl)
-                                statusText = "请在浏览器中完成 AWS Builder ID 登录..."
-                                val accountRes = withContext(Dispatchers.IO) {
-                                    runCatching {
-                                        val cbUrl = server.awaitCallbackUrl()
-                                        oauthSupport.completeCallback(cbUrl)
-                                    }
-                                }
-                                server.close()
-                                activeLoopbackServer = null
-                                isBusy = false
-                                accountRes.onSuccess {
-                                    bringAppToFront()
-                                    onAccountReady(it)
-                                }.onFailure { errorMessage = it.message ?: "授权失败" }
-                            }
-                        }
-                    },
+                    onClick = { startKiroOAuth(copyOnly = false) },
                     enabled = !isBusy,
                     modifier = buttonHorizontalModifier,
                 ) {
@@ -1209,18 +1458,23 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                         )
                         Spacer(Modifier.width(8.dp))
                     }
-                    Text(actionButtonLabel ?: "打开 AWS Builder ID 授权")
+                    val label = actionButtonLabel ?: when (kiroLoginIdx) {
+                        0 -> "前往 Kiro 登录页授权"
+                        1 -> "打开 AWS Builder ID 授权"
+                        else -> "打开 IAM Identity Center 授权"
+                    }
+                    Text(label)
                 }
             } else {
                 AuthContainer(
                     header = "导入凭证",
-                    footer = "支持粘贴 ksk_ 开头 API Key 或完整 kiro-auth-token.json。",
+                    footer = "支持粘贴 ksk_ Key、单个 kiro-auth-token.json 或多账号导出 JSON 数组；若包含多个账号将自动跳过已添加账号。",
                 ) {
                     SectionTextField(
                         rowLabel = "凭证内容",
                         value = manualPaste,
                         onValueChange = { manualPaste = it },
-                        placeholder = "ksk_... 或 kiro-auth-token.json",
+                        placeholder = "ksk_... 或 kiro-auth-token.json / 多账号 JSON",
                         trailingIcon = if (manualPaste.isEmpty()) {
                             {
                                 MinisSmallButton(
@@ -1251,14 +1505,33 @@ internal fun ColumnScope.GatewayProviderAuthSection(
                         scope.launch {
                             val res = withContext(Dispatchers.IO) {
                                 runCatching {
-                                    val kiro = provider as KiroProvider
-                                    kiro.importCredentials(raw)
-                                        ?: throw IllegalArgumentException("无法识别 Kiro 凭证格式")
+                                    val accounts = kiro?.importAllCredentials(raw)
+                                        ?: listOfNotNull(provider.importCredentials(raw))
+                                    if (accounts.isEmpty()) {
+                                        throw IllegalArgumentException("无法识别 Kiro 凭证格式")
+                                    }
+                                    accounts
                                 }
                             }
                             isBusy = false
-                            res.onSuccess { onAccountReady(it) }
-                                .onFailure { errorMessage = it.message ?: "导入凭证失败" }
+                            res.onSuccess { accounts ->
+                                val freshOnes = if (existingAccountUids.isNotEmpty()) {
+                                    accounts.filter { it.uid !in existingAccountUids }
+                                } else {
+                                    accounts
+                                }
+                                when {
+                                    freshOnes.size > 1 && onMultipleAccountsReady != null -> {
+                                        onMultipleAccountsReady(freshOnes)
+                                    }
+                                    freshOnes.isNotEmpty() -> {
+                                        onAccountReady(freshOnes.first())
+                                    }
+                                    else -> {
+                                        onAccountReady(accounts.first())
+                                    }
+                                }
+                            }.onFailure { errorMessage = it.message ?: "导入凭证失败" }
                         }
                     },
                     enabled = !isBusy && manualPaste.isNotBlank(),

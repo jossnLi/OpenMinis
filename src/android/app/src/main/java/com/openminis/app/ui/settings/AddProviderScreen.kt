@@ -820,33 +820,79 @@ private fun ConfigureProviderScreen(
                         }
                     }
                 } else {
+                    val existingGatewayUids = remember(config, providerType) {
+                        config.instances
+                            .filter { it.providerType == providerType }
+                            .mapNotNull { inst ->
+                                providerRepository.loadApiKey(inst.id)?.let { raw ->
+                                    dev.aigw.core.provider.ProviderAccount.parse(raw)?.uid
+                                }
+                            }
+                            .toSet()
+                    }
+                    fun persistGatewayAccount(
+                        account: dev.aigw.core.provider.ProviderAccount,
+                        usedLabels: MutableSet<String>,
+                        preferredLabel: String?,
+                    ): ProviderInstance {
+                        val instanceId = UUID.randomUUID().toString()
+                        val rawBase = preferredLabel?.trim().orEmpty().ifEmpty {
+                            account.nickname.ifBlank { providerType.displayName }
+                        }
+                        var effectiveLabel = rawBase
+                        if (effectiveLabel in usedLabels) {
+                            var n = 2
+                            while ("$rawBase $n" in usedLabels) n++
+                            effectiveLabel = "$rawBase $n"
+                        }
+                        usedLabels.add(effectiveLabel)
+                        val encoded = com.openminis.app.provider.gateway.GatewayCoreHost.encodeAccount(account)
+                        providerRepository.saveApiKey(instanceId, encoded)
+                        val newInst = ProviderInstance(
+                            id = instanceId,
+                            providerType = providerType,
+                            label = effectiveLabel,
+                            credentialType = ProviderCredential.oauth,
+                            customIcon = iconToken,
+                        )
+                        providerRepository.addInstance(newInst)
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                            runCatching { providerRepository.refreshModels(newInst) }
+                            com.openminis.app.quota.QuotaStore.refresh(
+                                newInst.id,
+                                forced = true,
+                                reason = "gateway_added",
+                            )
+                        }
+                        return newInst
+                    }
+
                     GatewayProviderAuthSection(
                         providerType = providerType,
                         actionButtonLabel = null,
+                        existingAccountUids = existingGatewayUids,
+                        onMultipleAccountsReady = { accounts ->
+                            val usedLabels = config.instances.map { it.label }.toMutableSet()
+                            var firstTitle = ""
+                            accounts.forEachIndexed { idx, acc ->
+                                val hint = if (idx == 0 && labelEdited) label else acc.nickname.ifBlank { providerType.displayName }
+                                val inst = persistGatewayAccount(acc, usedLabels, hint)
+                                if (idx == 0) {
+                                    firstTitle = acc.nickname.ifBlank { acc.uid.ifBlank { inst.label } }
+                                }
+                            }
+                            connectedAccountSummary = "$firstTitle 等 ${accounts.size} 个账号"
+                            android.widget.Toast.makeText(
+                                configureContext,
+                                "已批量添加 ${accounts.size} 个 ${providerType.displayName} 账号至服务商列表",
+                                android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                        },
                         onAccountReady = { account ->
-                            val instanceId = UUID.randomUUID().toString()
-                            val effectiveLabel = label.trim().ifEmpty {
-                                account.nickname.ifBlank { providerType.displayName }
-                            }
-                            val encoded = com.openminis.app.provider.gateway.GatewayCoreHost.encodeAccount(account)
-                            providerRepository.saveApiKey(instanceId, encoded)
-                            val newInst = ProviderInstance(
-                                id = instanceId,
-                                providerType = providerType,
-                                label = effectiveLabel,
-                                credentialType = ProviderCredential.oauth,
-                                customIcon = iconToken,
-                            )
-                            providerRepository.addInstance(newInst)
-                            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                                runCatching { providerRepository.refreshModels(newInst) }
-                                com.openminis.app.quota.QuotaStore.refresh(
-                                    newInst.id,
-                                    forced = true,
-                                    reason = "gateway_added",
-                                )
-                            }
-                            val accountTitle = account.nickname.ifBlank { account.uid.ifBlank { effectiveLabel } }
+                            val usedLabels = config.instances.map { it.label }.toMutableSet()
+                            val preferred = if (labelEdited) label else label.ifBlank { null }
+                            val newInst = persistGatewayAccount(account, usedLabels, preferred)
+                            val accountTitle = account.nickname.ifBlank { account.uid.ifBlank { newInst.label } }
                             connectedAccountSummary = accountTitle
                             android.widget.Toast.makeText(
                                 configureContext,

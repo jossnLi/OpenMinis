@@ -58,17 +58,74 @@ class KiroProvider(
 
     override val callbackPort: Int = KiroAuth.CALLBACK_PORT
     override val callbackPath: String = KiroAuth.CALLBACK_PATH
+    val callbackPorts: List<Int> get() = KiroAuth.CALLBACK_PORTS
+    val extraCallbackPaths: Set<String> get() = setOf("/", KiroAuth.SIGNIN_CALLBACK_PATH)
+
+    enum class LoginKind {
+        PORTAL,
+        BUILDER_ID,
+        ENTERPRISE,
+    }
+
+    sealed interface OAuthStep {
+        data class Completed(val account: ProviderAccount) : OAuthStep
+        data class Redirect(val url: String) : OAuthStep
+        data object Ignore : OAuthStep
+    }
+
+    private data class CachedModels(
+        val models: List<ProviderModel>,
+        val fetchedAtMillis: Long,
+    )
 
     private val pendingAuths = ConcurrentHashMap<String, KiroAuth.PendingOAuth>()
+    private val oauthSessions = ConcurrentHashMap<String, KiroAuth.OAuthSession>()
     private val nativeSpecs = ConcurrentHashMap<String, KiroConverter.NativeThinkingSpec>()
-
-    @Volatile
-    private var cachedModels: List<ProviderModel>? = null
-
-    @Volatile
-    private var cachedAtMillis: Long = 0L
+    private val modelCaches = ConcurrentHashMap<String, CachedModels>()
 
     // ------------------------------------------------------------------ 登录与导入
+
+    fun beginOAuthSession(
+        port: Int,
+        kind: LoginKind = LoginKind.PORTAL,
+        region: String = KiroAuth.DEFAULT_REGION,
+        startUrl: String = "",
+    ): Pair<String, String> {
+        val method = when (kind) {
+            LoginKind.PORTAL -> KiroAuth.LoginMethod.PORTAL
+            LoginKind.BUILDER_ID -> KiroAuth.LoginMethod.BUILDER_ID
+            LoginKind.ENTERPRISE -> KiroAuth.LoginMethod.ENTERPRISE
+        }
+        val (url, session) = KiroAuth.startOAuthSession(
+            port = port,
+            method = method,
+            region = region,
+            startUrl = startUrl,
+        )
+        oauthSessions[session.id] = session
+        if (oauthSessions.size > 32) {
+            val eldest = oauthSessions.keys.firstOrNull { it != session.id }
+            if (eldest != null) oauthSessions.remove(eldest)
+        }
+        return session.id to url
+    }
+
+    fun handleOAuthCallback(sessionId: String, callbackUrl: String): OAuthStep {
+        val session = oauthSessions[sessionId]
+            ?: throw IllegalStateException("没有进行中的 Kiro 登录会话，请重新点击登录")
+        return when (val step = KiroAuth.processOAuthCallback(session, callbackUrl, nowMillis())) {
+            is KiroAuth.CallbackStep.Done -> {
+                oauthSessions.remove(sessionId)
+                OAuthStep.Completed(KiroAuth.buildProviderAccount(step.credential))
+            }
+            is KiroAuth.CallbackStep.Redirect -> OAuthStep.Redirect(step.location)
+            KiroAuth.CallbackStep.Ignore -> OAuthStep.Ignore
+        }
+    }
+
+    fun closeOAuthSession(sessionId: String) {
+        oauthSessions.remove(sessionId)
+    }
 
     override fun buildAuthUrl(): String {
         val (url, pending) = KiroAuth.startBuilderIdOAuth()
@@ -99,22 +156,15 @@ class KiroProvider(
 
     private fun finishOAuth(pending: KiroAuth.PendingOAuth, code: String): ProviderAccount {
         pendingAuths.remove(pending.state)
-        var cred = KiroAuth.exchangeBuilderIdCode(pending, code, nowMillis())
-        val usage = runCatching { KiroAuth.fetchUsageLimits(cred) }.getOrNull()
-        val email = usage?.objOrNull("userInfo")?.stringOrNull("email").orEmpty()
-        cred = cred.copy(email = email)
-        val uid = (email.ifEmpty { KiroAuth.sha256Hex(cred.refreshToken.ifEmpty { cred.accessToken }).take(8) }) + ":builderid"
-        val nickname = if (email.isNotBlank()) "$email (Builder ID)" else "Kiro (Builder ID)"
-        return ProviderAccount(
-            providerId = ID,
-            uid = uid,
-            nickname = nickname,
-            secret = cred.toSecretJson(),
-        )
+        val cred = KiroAuth.exchangeBuilderIdCode(pending, code, nowMillis())
+        return KiroAuth.buildProviderAccount(cred)
     }
 
     override fun importCredentials(raw: String): ProviderAccount? =
         KiroAuth.importAccount(raw, nowMillis())
+
+    fun importAllCredentials(raw: String): List<ProviderAccount> =
+        KiroAuth.importAccounts(raw, nowMillis())
 
     override fun refreshAccount(account: ProviderAccount, skewSeconds: Long): ProviderAccount? {
         val cred = KiroAuth.parseCredential(account) ?: return null
@@ -128,23 +178,26 @@ class KiroProvider(
     override fun listModels(account: ProviderAccount?): ProviderModelCatalogView {
         val rawCred = account?.let { KiroAuth.parseCredential(it) }
             ?: return ProviderModelCatalogView(emptyList(), fromFallback = false, error = "")
-        val cached = cachedModels
-        if (cached != null && nowMillis() - cachedAtMillis < MODEL_CACHE_TTL_MS) {
-            return ProviderModelCatalogView(cached, fromFallback = false, error = "")
+        val cacheKey = "${account.uid}|${rawCred.region}|${rawCred.profileArn}"
+        val cached = modelCaches[cacheKey]
+        if (cached != null && nowMillis() - cached.fetchedAtMillis < MODEL_CACHE_TTL_MS) {
+            return ProviderModelCatalogView(cached.models, fromFallback = false, error = "")
         }
         return try {
             val cred = ensureFreshAndProfile(rawCred)
+            if (cred != rawCred) {
+                hooks.onAccountUpdated(account.copy(secret = cred.toSecretJson()))
+            }
             val models = fetchModels(cred)
             if (models.isEmpty()) {
                 ProviderModelCatalogView(emptyList(), fromFallback = false, error = "Kiro 返回空模型列表")
             } else {
-                cachedModels = models
-                cachedAtMillis = nowMillis()
+                modelCaches[cacheKey] = CachedModels(models, nowMillis())
                 ProviderModelCatalogView(models, fromFallback = false, error = "")
             }
         } catch (e: Exception) {
             hooks.onLog("Kiro 拉取模型目录失败：${e.message ?: "未知错误"}")
-            val fallback = cachedModels
+            val fallback = cached?.models
             if (!fallback.isNullOrEmpty()) {
                 ProviderModelCatalogView(fallback, fromFallback = true, error = e.message ?: "拉取模型失败")
             } else {
@@ -154,8 +207,7 @@ class KiroProvider(
     }
 
     override fun invalidateModelCache() {
-        cachedModels = null
-        cachedAtMillis = 0L
+        modelCaches.clear()
     }
 
     override fun resolveModel(requested: String): String {
@@ -196,6 +248,9 @@ class KiroProvider(
         } catch (e: Exception) {
             return FailedChatCall(401, e.message ?: "Kiro 凭证刷新失败")
         }
+        if (cred != initialCred) {
+            hooks.onAccountUpdated(account.copy(secret = cred.toSecretJson()))
+        }
 
         val converted = KiroConverter.convert(
             openAiBody = openAiBody,
@@ -222,6 +277,7 @@ class KiroProvider(
             val refreshed = runCatching { KiroAuth.refreshCredential(cred, nowMillis()) }.getOrNull()
             if (refreshed != null) {
                 cred = refreshed
+                hooks.onAccountUpdated(account.copy(secret = cred.toSecretJson()))
                 conn = try {
                     openRuntimeConnection(cred, converted.body, attempt = 2)
                 } catch (e: Exception) {
