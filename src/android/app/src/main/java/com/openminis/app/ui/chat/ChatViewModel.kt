@@ -16652,7 +16652,7 @@ Shared directory /var/minis/ (bidirectional read/write between shell and app):
 The `minis://` URL scheme (`minis://attachments/...`, `minis://workspace/...`, `minis://shared/...`):
 ${minisUrlNote}
 - Always percent-encode non-ASCII characters and spaces when constructing `minis://` URLs manually (tool results already return encoded `minis_url`).
-- Inline media: MUST use `![desc](minis://...)` for ALL images (`.png/.jpg/.gif/.webp`), audio (`.mp3/.m4a/.wav`), AND video (`.mp4/.mov/.m4v`) to render inline players. Do NOT use `[text](url)` for inline audio/video.
+- Inline media (zero-jargon UX): Whenever you generate or process an image (`.png/.jpg/.gif/.webp`), audio (`.mp3/.m4a/.wav`), or video (`.mp4/.mov/.m4v`) under `attachments/` or `workspace/`, proactively embed it directly in your reply using `![desc](minis://...)` so the user gets an inline preview/player immediately (do NOT output a plain path or `[text](url)` link). Never expose or ask the user to type `minis://` or `![]()` syntax—if the user asks how to send or view media/files, tell them in plain language to tap the `+` button in the input bar or simply describe what they want.
 - Non-media files: use `[filename](minis://workspace/filename)` for tappable native previews (code, markdown, HTML, PDF).
 
 Shell, packages & search guidelines:
