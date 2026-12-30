@@ -1,8 +1,11 @@
 package com.openminis.app.ui.settings
 
 import com.openminis.app.ui.theme.AppIcons
+import com.openminis.app.ui.theme.ChatColors
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +15,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,12 +24,8 @@ import kotlinx.coroutines.launch
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -37,10 +38,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openminis.app.R
@@ -48,8 +53,8 @@ import com.openminis.app.data.repository.MCPRepository
 import com.openminis.app.mcp.oauth.MCPOAuthConfig
 import com.openminis.app.mcp.oauth.MCPOAuthController
 import com.openminis.app.mcp.oauth.MCPOAuthSignInLogic
+import com.openminis.app.mcp.oauth.MCPOAuthStore
 import com.openminis.app.mcp.oauth.McpDiscoveryException
-import com.openminis.app.ui.components.DialogTextField
 import com.openminis.app.ui.components.MinisAlertDialog
 import com.openminis.app.ui.components.MinisTextButton
 
@@ -83,116 +88,159 @@ fun MCPIntegrationsScreen(
     }
 
     var showAddSheet by remember { mutableStateOf(false) }
-    var showMarketplace by remember { mutableStateOf(false) }
+    var selectedTab by remember { mutableIntStateOf(0) }
     // [T-mcp-review-fixes-android] FIX 1: tapping a row opens the form in EDIT
     // mode (matches iOS). null = the sheet is for adding a new server.
     var editServer by remember { mutableStateOf<MCPRepository.MCPServerConfig?>(null) }
     var deleteId by remember { mutableStateOf<String?>(null) }
 
-    if (showMarketplace) {
-        MCPMarketplaceScreen(
-            mcpRepository = mcpRepository,
-            providerRepository = providerRepository,
-            onBack = { showMarketplace = false },
-        )
-        return
-    }
-
     SettingsScaffold(
         title = stringResource(R.string.mcp_title),
         onBack = onBack,
         actions = {
-            SettingsTopBarTextAction(
-                text = stringResource(R.string.mcp_marketplace_short),
-                onClick = { showMarketplace = true },
-            )
-            SettingsTopBarTextAction(
-                text = stringResource(R.string.common_add),
-                onClick = { showAddSheet = true },
-            )
+            if (selectedTab == 0) {
+                SettingsTopBarTextAction(
+                    text = stringResource(R.string.common_add),
+                    onClick = { showAddSheet = true },
+                )
+            }
         },
     ) {
-        SettingsSection {
-            SettingsRow(
-                title = "MCP 广场",
-                subtitle = "浏览官方与常用 MCP 服务，一键添加至集成",
-                icon = AppIcons.Apps,
-                showChevron = true,
-                showDivider = false,
-                onClick = { showMarketplace = true },
+        SettingsSegmented(
+            items = listOf(
+                "已配置",
+                stringResource(R.string.mcp_marketplace_short),
+            ),
+            selectedIndex = selectedTab,
+            onSelect = { selectedTab = it },
+        )
+
+        if (selectedTab == 1) {
+            MCPMarketplaceContent(
+                mcpRepository = mcpRepository,
+                providerRepository = providerRepository,
             )
-        }
-        Spacer(Modifier.height(14.dp))
-        SettingsSection(
-            header = stringResource(R.string.mcp_section_servers),
-            footer = stringResource(R.string.mcp_section_footer),
-        ) {
-            if (servers.isEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    // [T-paper-mcp] Same empty state as the skills list: ink
-                    // glyph at 24%, 14.5sp title, 11.5sp caption.
-                    // [T-paper-icons] A hub, not a dashboard grid: an MCP entry
-                    // is a connection between the agent and an outside server.
-                    Icon(
-                        AppIcons.Hub,
-                        contentDescription = null,
-                        modifier = Modifier.size(30.dp),
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
-                    )
-                    Text(
-                        stringResource(R.string.mcp_empty_title),
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        stringResource(R.string.mcp_empty_action),
-                        fontSize = 11.5.sp,
-                        lineHeight = 16.sp,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
-                    )
-                }
+        } else {
+            val enabledCount = servers.count { it.enabled }
+            val sectionHeader = if (servers.isEmpty()) {
+                stringResource(R.string.mcp_section_servers)
             } else {
-                servers.forEachIndexed { index, server ->
-                    // [T-paper-icons] A local process runs in a terminal, a URL
-                    // transport talks to a remote service — AppIcons.Language is
-                    // the translate glyph (文/A) and said "language" here.
-                    val transportIcon = if (server.isStdio) AppIcons.Terminal else AppIcons.Cloud
-                    SettingsRow(
-                        title = server.id,
-                        subtitle = server.transportSummary.takeIf { it.isNotBlank() },
-                        showChevron = true,
-                        showDivider = index < servers.size - 1,
-                        // FIX 1: plain tap opens the edit form (was delete-confirm).
-                        // Delete stays reachable from inside the edit sheet.
-                        onClick = { editServer = server },
-                        trailing = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    transportIcon,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
-                                    modifier = Modifier.size(18.dp),
+                "${stringResource(R.string.mcp_section_servers)} · $enabledCount/${servers.size} 已启用"
+            }
+            SettingsSection(
+                header = sectionHeader,
+                footer = stringResource(R.string.mcp_section_footer),
+                topGap = 4.dp,
+            ) {
+                if (servers.isEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            AppIcons.BrandMCP,
+                            contentDescription = null,
+                            modifier = Modifier.size(30.dp),
+                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f),
+                        )
+                        Text(
+                            stringResource(R.string.mcp_empty_title),
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            stringResource(R.string.mcp_empty_action),
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
+                                .clickable { selectedTab = 1 }
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                        ) {
+                            Text(
+                                text = "浏览 MCP 广场 →",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                } else {
+                    servers.forEachIndexed { index, server ->
+                        if (index > 0) SettingsHairline(startInset = 48.dp)
+                        val brandSpec = remember(server.id, server.url, server.note) {
+                            resolveMcpBrandIcon(server.id, server.url, server.note)
+                        }
+                        val needsAuth = server.oauth != null &&
+                            !MCPOAuthStore.isAuthorized(screenContext, server.id)
+                        val subtitleText = when {
+                            needsAuth -> "需要授权或凭证已过期 · 轻点重新登录"
+                            server.transportSummary.isNotBlank() -> server.transportSummary
+                            else -> if (server.isStdio) "STDIO 本地命令" else "HTTP 远程服务"
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { editServer = server }
+                                .padding(start = 14.dp, end = 12.dp, top = 11.dp, bottom = 11.dp),
+                        ) {
+                            ExtensionBrandGlyph(
+                                icon = brandSpec.icon,
+                                isMonochrome = brandSpec.isMonochrome,
+                                size = 22.dp,
+                                alpha = if (server.enabled) 1f else 0.45f,
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = server.id,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (server.enabled) {
+                                        ChatColors.primaryText
+                                    } else {
+                                        ChatColors.secondaryText
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
-                                Spacer(Modifier.width(8.dp))
-                                SettingsSwitch(
-                                    checked = server.enabled,
-                                    onCheckedChange = { mcpRepository.setEnabled(server.id, it) },
+                                Text(
+                                    text = subtitleText,
+                                    fontSize = 12.sp,
+                                    color = if (needsAuth) {
+                                        Color(0xFFD97706)
+                                    } else {
+                                        ChatColors.secondaryText
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                        },
-                    )
+                            ExtensionDualSwitchTrailing(
+                                checked = server.enabled,
+                                onCheckedChange = { mcpRepository.setEnabled(server.id, it) },
+                                showChevron = true,
+                            )
+                        }
+                    }
                 }
             }
+            Spacer(Modifier.height(24.dp))
         }
-        Spacer(Modifier.height(24.dp))
     }
 
     if (showAddSheet) {
@@ -247,6 +295,10 @@ fun MCPIntegrationsScreen(
  * (Form / Import-JSON tabs). When it's non-null the sheet is the edit flow:
  * Form only, pre-filled, with a Delete affordance ([onRequestDelete]).
  */
+private class McpSheetSubmitHook {
+    var onSubmit: (() -> Unit)? = null
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MCPAddSheet(
@@ -262,12 +314,14 @@ private fun MCPAddSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedTab by remember { mutableIntStateOf(0) }
     val isEdit = editServer != null
+    val submitHook = remember(selectedTab, editServer?.id) { McpSheetSubmitHook() }
 
-    // [T-paper-mcp] Paper container, not the M3 surfaceContainerLow white.
+    // [T-paper-mcp] Warm paper background for grouped cards inside sheet.
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.background,
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
     ) {
         // [T-android-mcp-sheet-ime-occlusion] GH#44: verticalScroll + imePadding
         // keep every field reachable while the keyboard is up — imePadding sits
@@ -277,27 +331,47 @@ private fun MCPAddSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp)
                 .padding(bottom = 32.dp)
                 .imePadding()
                 .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                stringResource(if (isEdit) R.string.mcp_edit else R.string.mcp_add),
-                // [T-paper-mcp] 19sp semibold, the same sheet title every other
-                // settings sheet uses (titleMedium was 22sp with its own
-                // tracking and read as a page heading inside a sheet).
-                fontSize = 19.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.cancel),
+                    fontSize = 15.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onDismiss)
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                )
+                Text(
+                    text = stringResource(if (isEdit) R.string.mcp_edit else R.string.mcp_add),
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(
+                        if (isEdit || selectedTab == 0) R.string.mcp_form_save else R.string.mcp_import_submit,
+                    ),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { submitHook.onSubmit?.invoke() }
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                )
+            }
 
             if (!isEdit) {
-                // [T-paper-mcp] TabRow's primary underline is the one control
-                // on this page with no counterpart in the paper language; the
-                // Form/Import choice is a two-way mode switch, so it is the
-                // same segmented track as API Format and 主题.
                 SettingsSegmented(
                     items = listOf(
                         stringResource(R.string.mcp_tab_form),
@@ -305,9 +379,6 @@ private fun MCPAddSheet(
                     ),
                     selectedIndex = selectedTab,
                     onSelect = { selectedTab = it },
-                    // The sheet column is already inset 16dp; the control insets
-                    // itself 12, so pull it back by 12 to land on the same edge.
-                    horizontalInset = 4.dp,
                 )
             }
 
@@ -316,11 +387,16 @@ private fun MCPAddSheet(
                     mcpRepository = mcpRepository,
                     envVarRepository = envVarRepository,
                     editServer = editServer,
+                    submitHook = submitHook,
                     onDone = onDismiss,
                     onRequestDelete = onRequestDelete,
                 )
             } else {
-                MCPImportTab(mcpRepository = mcpRepository, onDone = onDismiss)
+                MCPImportTab(
+                    mcpRepository = mcpRepository,
+                    submitHook = submitHook,
+                    onDone = onDismiss,
+                )
             }
         }
     }
@@ -332,6 +408,7 @@ private fun MCPFormTab(
     mcpRepository: MCPRepository,
     envVarRepository: com.openminis.app.data.repository.EnvVarRepository?,
     editServer: MCPRepository.MCPServerConfig?,
+    submitHook: McpSheetSubmitHook,
     onDone: () -> Unit,
     onRequestDelete: () -> Unit,
 ) {
@@ -534,11 +611,77 @@ private fun MCPFormTab(
 
     // True for the url-based transports (HTTP / SSE).
     val isUrlTransport = transport != 2
+    var showAdvanced by remember {
+        mutableStateOf(
+            headers.isNotBlank() || note.isNotBlank() || startupTimeout.isNotBlank(),
+        )
+    }
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // [T-paper-mcp] Transport is the same three-way mode choice the rest of
-        // settings renders as a segmented track; the M3 row's outlined pills
-        // were the only steel-coloured control in the sheet.
+    // [T-mcp-server-export-android] Build a MCPServerConfig from the CURRENT
+    // form fields (so Copy/Share export reflects unsaved edits, same
+    // construction Save uses). Returns null + sets errorText when invalid.
+    // HTTP (0) and SSE (1) both persist as a url-only entry; STDIO (2)
+    // persists command/args/env. createdAt preserved on edit.
+    fun buildServerFromForm(): MCPRepository.MCPServerConfig? {
+        if (name.isBlank()) {
+            errorText = context.getString(R.string.mcp_form_error_no_name); return null
+        }
+        return if (isUrlTransport) {
+            if (url.isBlank()) {
+                errorText = context.getString(R.string.mcp_form_error_no_transport); return null
+            }
+            MCPRepository.MCPServerConfig(
+                id = name.trim(),
+                note = note.trim().ifBlank { null },
+                enabled = editServer?.enabled ?: true,
+                url = url.trim(),
+                headers = parseKeyValueLines(headers, ':'),
+                // [T-android-mcp-oauth] Persist the non-secret OAuth config.
+                oauth = currentOAuthConfig(),
+                createdAt = editServer?.createdAt ?: System.currentTimeMillis(),
+            )
+        } else {
+            if (command.isBlank()) {
+                errorText = context.getString(R.string.mcp_form_error_no_transport); return null
+            }
+            MCPRepository.MCPServerConfig(
+                id = name.trim(),
+                note = note.trim().ifBlank { null },
+                enabled = editServer?.enabled ?: true,
+                command = command.trim(),
+                args = args.trim().split(Regex("\\s+")).filter { it.isNotEmpty() },
+                env = parseKeyValueLines(env, '='),
+                startupTimeoutSeconds = startupTimeout.trim().toIntOrNull(),
+                createdAt = editServer?.createdAt ?: System.currentTimeMillis(),
+            )
+        }
+    }
+
+    fun submitSave() {
+        val server = buildServerFromForm() ?: return
+        if (isUrlTransport) {
+            when (authKind) {
+                MCPOAuthSignInLogic.AuthKind.MANUAL -> {
+                    com.openminis.app.mcp.oauth.MCPOAuthStore.setClientSecret(
+                        context, server.id,
+                        if (server.oauth != null) oauthClientSecret.trim().ifBlank { null } else null,
+                    )
+                    server.oauth?.let { oauthController.refreshBridgeIfAuthorized(server.id, it, server.url) }
+                }
+                MCPOAuthSignInLogic.AuthKind.BROWSER ->
+                    server.oauth?.takeIf { it.clientId.isNotEmpty() }
+                        ?.let { oauthController.refreshBridgeIfAuthorized(server.id, it, server.url) }
+                MCPOAuthSignInLogic.AuthKind.NONE ->
+                    com.openminis.app.mcp.oauth.MCPOAuthStore.setClientSecret(context, server.id, null)
+            }
+        }
+        if (isEdit) mcpRepository.update(server) else mcpRepository.add(server)
+        onDone()
+    }
+
+    submitHook.onSubmit = ::submitSave
+
+    Column(modifier = Modifier.fillMaxWidth()) {
         SettingsSegmented(
             items = listOf(
                 stringResource(R.string.mcp_transport_http),
@@ -547,472 +690,548 @@ private fun MCPFormTab(
             ),
             selectedIndex = transport,
             onSelect = { transport = it; errorText = null },
-            horizontalInset = 4.dp,
         )
 
-        FieldLabel(stringResource(R.string.mcp_form_name))
-        DialogTextField(
-            value = name,
-            onValueChange = { name = it; errorText = null },
-            placeholder = stringResource(R.string.mcp_form_name_placeholder),
-            singleLine = true,
-            // Editing keys by name/id; renaming would orphan the row, so lock it.
-            enabled = !isEdit,
-        )
-
-        if (isUrlTransport) {
-            // [T-mcp-http-headers-env-picker-android] Offer the same $$VAR App
-            // env-var picker on the URL + Custom Headers value fields (runtime
-            // expansion of $$VAR / $VAR in url/headers already works in the
-            // shared CLI). Selecting a var appends `$$KEY` to the field so it
-            // lands as a value (e.g. after `Authorization: ` in a header line).
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                FieldLabel(stringResource(R.string.mcp_form_url))
-                if (envVarRepository != null) {
-                    Spacer(Modifier.weight(1f))
-                    MinisTextButton(
-                        onClick = { showUrlVarPicker = true },
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                            horizontal = 8.dp, vertical = 0.dp,
-                        ),
-                    ) {
-                        Text(stringResource(R.string.mcp_form_env_insert_app_var))
-                    }
-                }
-            }
-            DialogTextField(
-                value = url,
-                onValueChange = { url = it; errorText = null },
-                placeholder = stringResource(R.string.mcp_form_url_placeholder),
-                singleLine = true,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                FieldLabel(stringResource(R.string.mcp_form_headers))
-                if (envVarRepository != null) {
-                    Spacer(Modifier.weight(1f))
-                    MinisTextButton(
-                        onClick = { showHeaderVarPicker = true },
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                            horizontal = 8.dp, vertical = 0.dp,
-                        ),
-                    ) {
-                        Text(stringResource(R.string.mcp_form_env_insert_app_var))
-                    }
-                }
-            }
-            DialogTextField(
-                value = headers,
-                onValueChange = { headers = it },
-                placeholder = stringResource(R.string.mcp_form_headers_placeholder),
-                singleLine = false,
-                modifier = Modifier.height(72.dp),
-                textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-            )
-            DisabledEnvRefWarning(disabledEnvRefs(url + "\n" + headers, disabledEnvKeys))
-
-            // [T-mcp-oauth-signin-android] Authorization: none, a browser
-            // sign-in, or the manual fields (iOS MCPFormSheet oauthSection).
-            FieldLabel(stringResource(R.string.mcp_form_auth_mode))
-            for ((kind, label) in listOf(
-                MCPOAuthSignInLogic.AuthKind.NONE to R.string.mcp_form_auth_none,
-                MCPOAuthSignInLogic.AuthKind.BROWSER to R.string.mcp_form_auth_browser,
-                MCPOAuthSignInLogic.AuthKind.MANUAL to R.string.mcp_form_auth_manual,
-            )) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = !oauthBusy) {
-                            authKind = kind
-                            errorText = null
-                            discoveryNote = null
-                        },
-                ) {
-                    androidx.compose.material3.RadioButton(
-                        selected = authKind == kind,
-                        onClick = null,
-                        enabled = !oauthBusy,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(label), style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-
-            if (authKind == MCPOAuthSignInLogic.AuthKind.BROWSER) {
-                // One line of explanation, the state, and ONE button that finds
-                // the service, registers this app, opens the sign-in page and
-                // stores the result (#432: no confirmation card in between).
-                Text(
-                    stringResource(R.string.mcp_signin_intro),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+        SettingsSection(topGap = 4.dp) {
+            if (isEdit) {
+                SettingsRow(
+                    title = stringResource(R.string.mcp_form_name),
+                    showChevron = false,
+                    showDivider = true,
+                    trailing = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = name,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = ChatColors.primaryText,
+                            )
+                            Text(
+                                text = "已锁定",
+                                fontSize = 11.sp,
+                                color = ChatColors.tertiaryText,
+                            )
+                        }
+                    },
                 )
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(
-                            when {
-                                oauthAuthorized -> R.string.mcp_signin_signed_in
-                                needsSignInAgain -> R.string.mcp_signin_expired
-                                else -> R.string.mcp_signin_not_signed_in
-                            },
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = when {
-                            oauthAuthorized -> MaterialTheme.colorScheme.primary
-                            needsSignInAgain -> MaterialTheme.colorScheme.error
-                            else -> MaterialTheme.colorScheme.onSurfaceVariant
-                        },
+            } else {
+                SettingsTextArea(
+                    label = stringResource(R.string.mcp_form_name),
+                    value = name,
+                    onValueChange = { name = it; errorText = null },
+                    placeholder = stringResource(R.string.mcp_form_name_placeholder),
+                    singleLine = true,
+                )
+                SettingsHairline()
+            }
+
+            if (isUrlTransport) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    SettingsTextArea(
+                        label = stringResource(R.string.mcp_form_url),
+                        value = url,
+                        onValueChange = { url = it; errorText = null },
+                        placeholder = stringResource(R.string.mcp_form_url_placeholder),
+                        singleLine = true,
                     )
-                    Spacer(Modifier.weight(1f))
-                    MinisTextButton(
-                        enabled = MCPOAuthSignInLogic.canSignIn(name, url, oauthBusy),
-                        onClick = { runBrowserSignIn() },
-                    ) {
+                    if (envVarRepository != null) {
                         Text(
-                            stringResource(
-                                if (oauthAuthorized || needsSignInAgain) R.string.mcp_signin_sign_in_again
-                                else R.string.mcp_signin_sign_in,
-                            ),
+                            text = stringResource(R.string.mcp_form_env_insert_app_var),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 8.dp, end = 12.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable { showUrlVarPicker = true }
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
                         )
                     }
                 }
-                signInPhase?.let { phase ->
-                    Text(
-                        stringResource(
-                            when (phase) {
-                                MCPOAuthController.SignInPhase.DISCOVERING -> R.string.mcp_signin_phase_discovering
-                                MCPOAuthController.SignInPhase.REGISTERING_AGAIN -> R.string.mcp_signin_phase_registering_again
-                                MCPOAuthController.SignInPhase.WAITING_FOR_BROWSER -> R.string.mcp_signin_phase_waiting
-                                MCPOAuthController.SignInPhase.FINISHING -> R.string.mcp_signin_phase_finishing
-                            },
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                DisabledEnvRefWarning(disabledEnvRefs(url + "\n" + headers, disabledEnvKeys))
+            } else {
+                SettingsTextArea(
+                    label = stringResource(R.string.mcp_form_command),
+                    value = command,
+                    onValueChange = { command = it; errorText = null },
+                    placeholder = stringResource(R.string.mcp_form_command_placeholder),
+                    singleLine = true,
+                )
+                SettingsHairline()
+                SettingsTextArea(
+                    label = stringResource(R.string.mcp_form_args),
+                    value = args,
+                    onValueChange = { args = it },
+                    placeholder = stringResource(R.string.mcp_form_args_placeholder),
+                    singleLine = true,
+                )
+                SettingsHairline()
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    SettingsTextArea(
+                        label = stringResource(R.string.mcp_form_env),
+                        value = env,
+                        onValueChange = { env = it },
+                        placeholder = stringResource(R.string.mcp_form_env_placeholder),
+                        minLines = 3,
                     )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 8.dp, end = 12.dp),
+                    ) {
+                        if (envVarRepository != null) {
+                            Text(
+                                text = stringResource(R.string.mcp_form_env_insert_app_var),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { showEnvVarPicker = true }
+                                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                            )
+                        }
+                        if (env.isNotBlank()) {
+                            Text(
+                                text = stringResource(R.string.mcp_form_env_clear),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { showClearEnvConfirm = true }
+                                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
                 }
-                if (!oauthBusy && (oauthAuthorized || needsSignInAgain || !browserOAuth?.clientId.isNullOrEmpty())) {
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        if (oauthAuthorized) {
-                            MinisTextButton(onClick = {
-                                oauthController.signOut(name.trim())
-                                oauthAuthorized = false
-                                discoveryNote = null
-                            }) {
-                                Text(stringResource(R.string.mcp_form_oauth_sign_out), color = MaterialTheme.colorScheme.error)
+                DisabledEnvRefWarning(disabledEnvRefs(env, disabledEnvKeys))
+            }
+        }
+
+        if (isUrlTransport) {
+            Text(
+                text = stringResource(R.string.mcp_form_auth_mode),
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.6.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.76f),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 0.dp),
+            )
+            val authKinds = listOf(
+                MCPOAuthSignInLogic.AuthKind.NONE,
+                MCPOAuthSignInLogic.AuthKind.BROWSER,
+                MCPOAuthSignInLogic.AuthKind.MANUAL,
+            )
+            val authLabels = listOf(
+                stringResource(R.string.mcp_form_auth_none),
+                stringResource(R.string.mcp_form_auth_browser),
+                stringResource(R.string.mcp_form_auth_manual),
+            )
+            SettingsSegmented(
+                items = authLabels,
+                selectedIndex = authKinds.indexOf(authKind).coerceAtLeast(0),
+                onSelect = { idx ->
+                    if (!oauthBusy) {
+                        authKind = authKinds[idx]
+                        errorText = null
+                        discoveryNote = null
+                    }
+                },
+            )
+
+            if (authKind == MCPOAuthSignInLogic.AuthKind.BROWSER) {
+                SettingsSection(topGap = 2.dp) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.mcp_signin_intro),
+                            fontSize = 12.5.sp,
+                            lineHeight = 18.sp,
+                            color = ChatColors.secondaryText,
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            val statusColor = when {
+                                oauthAuthorized -> Color(0xFF2E8B57)
+                                needsSignInAgain -> Color(0xFFD97706)
+                                else -> ChatColors.tertiaryText
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(statusColor),
+                            )
+                            Text(
+                                text = stringResource(
+                                    when {
+                                        oauthAuthorized -> R.string.mcp_signin_signed_in
+                                        needsSignInAgain -> R.string.mcp_signin_expired
+                                        else -> R.string.mcp_signin_not_signed_in
+                                    },
+                                ),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = statusColor,
+                            )
+                        }
+                        signInPhase?.let { phase ->
+                            Text(
+                                text = stringResource(
+                                    when (phase) {
+                                        MCPOAuthController.SignInPhase.DISCOVERING -> R.string.mcp_signin_phase_discovering
+                                        MCPOAuthController.SignInPhase.REGISTERING_AGAIN -> R.string.mcp_signin_phase_registering_again
+                                        MCPOAuthController.SignInPhase.WAITING_FOR_BROWSER -> R.string.mcp_signin_phase_waiting
+                                        MCPOAuthController.SignInPhase.FINISHING -> R.string.mcp_signin_phase_finishing
+                                    },
+                                ),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        ExtensionInkButton(
+                            text = stringResource(
+                                if (oauthAuthorized || needsSignInAgain) R.string.mcp_signin_sign_in_again
+                                else R.string.mcp_signin_sign_in,
+                            ),
+                            enabled = MCPOAuthSignInLogic.canSignIn(name, url, oauthBusy),
+                            onClick = { runBrowserSignIn() },
+                        )
+                        if (!oauthBusy && (oauthAuthorized || needsSignInAgain || !browserOAuth?.clientId.isNullOrEmpty())) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                if (oauthAuthorized) {
+                                    Text(
+                                        text = stringResource(R.string.mcp_form_oauth_sign_out),
+                                        fontSize = 12.5.sp,
+                                        color = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .clickable {
+                                                oauthController.signOut(name.trim())
+                                                oauthAuthorized = false
+                                                discoveryNote = null
+                                            }
+                                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                                    )
+                                } else {
+                                    Spacer(Modifier.width(1.dp))
+                                }
+                                Text(
+                                    text = stringResource(R.string.mcp_signin_reset),
+                                    fontSize = 12.5.sp,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .clickable { confirmResetSignIn = true }
+                                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                                )
                             }
                         }
-                        Spacer(Modifier.weight(1f))
-                        MinisTextButton(onClick = { confirmResetSignIn = true }) {
-                            Text(stringResource(R.string.mcp_signin_reset), color = MaterialTheme.colorScheme.error)
+                        discoveryNote?.let {
+                            Text(
+                                text = it,
+                                fontSize = 12.sp,
+                                color = ChatColors.secondaryText,
+                            )
                         }
                     }
                 }
             }
 
             if (authKind == MCPOAuthSignInLogic.AuthKind.MANUAL) {
-                manualFallbackNote?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                FieldLabel(stringResource(R.string.mcp_form_oauth_client_id))
-                DialogTextField(
-                    value = oauthClientId,
-                    onValueChange = { oauthClientId = it },
-                    placeholder = stringResource(R.string.mcp_form_oauth_client_id_placeholder),
-                    singleLine = true,
-                )
-                FieldLabel(stringResource(R.string.mcp_form_oauth_client_secret))
-                DialogTextField(
-                    value = oauthClientSecret,
-                    onValueChange = { oauthClientSecret = it },
-                    placeholder = stringResource(R.string.mcp_form_oauth_client_secret_placeholder),
-                    singleLine = true,
-                )
-                FieldLabel(stringResource(R.string.mcp_form_oauth_auth_endpoint))
-                DialogTextField(
-                    value = oauthAuthEndpoint,
-                    onValueChange = { oauthAuthEndpoint = it },
-                    placeholder = stringResource(R.string.mcp_form_oauth_auth_endpoint_placeholder),
-                    singleLine = true,
-                )
-                FieldLabel(stringResource(R.string.mcp_form_oauth_token_endpoint))
-                DialogTextField(
-                    value = oauthTokenEndpoint,
-                    onValueChange = { oauthTokenEndpoint = it },
-                    placeholder = stringResource(R.string.mcp_form_oauth_token_endpoint_placeholder),
-                    singleLine = true,
-                )
-                FieldLabel(stringResource(R.string.mcp_form_oauth_scopes))
-                DialogTextField(
-                    value = oauthScopes,
-                    onValueChange = { oauthScopes = it },
-                    placeholder = stringResource(R.string.mcp_form_oauth_scopes_placeholder),
-                    singleLine = true,
-                )
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    if (oauthAuthorized) {
-                        Text(
-                            stringResource(R.string.mcp_form_oauth_authorized),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        MinisTextButton(
-                            enabled = !oauthBusy,
-                            onClick = {
-                                val sid = name.trim()
-                                if (sid.isNotEmpty()) {
-                                    oauthController.signOut(sid)
-                                    oauthAuthorized = false
-                                }
-                            },
-                        ) {
+                SettingsSection(
+                    topGap = 2.dp,
+                    footer = manualFallbackNote ?: discoveryNote,
+                ) {
+                    SettingsTextArea(
+                        label = stringResource(R.string.mcp_form_oauth_client_id),
+                        value = oauthClientId,
+                        onValueChange = { oauthClientId = it },
+                        placeholder = stringResource(R.string.mcp_form_oauth_client_id_placeholder),
+                        singleLine = true,
+                    )
+                    SettingsHairline()
+                    SettingsTextArea(
+                        label = stringResource(R.string.mcp_form_oauth_client_secret),
+                        value = oauthClientSecret,
+                        onValueChange = { oauthClientSecret = it },
+                        placeholder = stringResource(R.string.mcp_form_oauth_client_secret_placeholder),
+                        singleLine = true,
+                    )
+                    SettingsHairline()
+                    SettingsTextArea(
+                        label = stringResource(R.string.mcp_form_oauth_auth_endpoint),
+                        value = oauthAuthEndpoint,
+                        onValueChange = { oauthAuthEndpoint = it },
+                        placeholder = stringResource(R.string.mcp_form_oauth_auth_endpoint_placeholder),
+                        singleLine = true,
+                    )
+                    SettingsHairline()
+                    SettingsTextArea(
+                        label = stringResource(R.string.mcp_form_oauth_token_endpoint),
+                        value = oauthTokenEndpoint,
+                        onValueChange = { oauthTokenEndpoint = it },
+                        placeholder = stringResource(R.string.mcp_form_oauth_token_endpoint_placeholder),
+                        singleLine = true,
+                    )
+                    SettingsHairline()
+                    SettingsTextArea(
+                        label = stringResource(R.string.mcp_form_oauth_scopes),
+                        value = oauthScopes,
+                        onValueChange = { oauthScopes = it },
+                        placeholder = stringResource(R.string.mcp_form_oauth_scopes_placeholder),
+                        singleLine = true,
+                    )
+                    SettingsHairline()
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        if (oauthAuthorized) {
                             Text(
-                                stringResource(R.string.mcp_form_oauth_sign_out),
+                                text = stringResource(R.string.mcp_form_oauth_authorized),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Color(0xFF2E8B57),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = stringResource(R.string.mcp_form_oauth_sign_out),
+                                fontSize = 12.5.sp,
                                 color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier
+                                    .clickable(enabled = !oauthBusy) {
+                                        val sid = name.trim()
+                                        if (sid.isNotEmpty()) {
+                                            oauthController.signOut(sid)
+                                            oauthAuthorized = false
+                                        }
+                                    },
+                            )
+                        } else {
+                            Text(
+                                text = "未授权",
+                                fontSize = 12.5.sp,
+                                color = ChatColors.tertiaryText,
                             )
                         }
-                    }
-                    Spacer(Modifier.weight(1f))
-                    MinisTextButton(
-                        enabled = !oauthBusy,
-                        onClick = {
-                            val sid = name.trim()
-                            val cfg = currentOAuthConfig()
-                            discoveryNote = null
-                            when {
-                                sid.isEmpty() ->
-                                    errorText = context.getString(R.string.mcp_form_error_no_name)
-                                url.isBlank() ->
-                                    errorText = context.getString(R.string.mcp_form_error_no_transport)
-                                cfg == null ->
-                                    errorText = context.getString(R.string.mcp_form_oauth_incomplete)
-                                else -> {
-                                    errorText = null
-                                    // Persist the secret so the token exchange can
-                                    // read it; harmless if the flow is cancelled.
-                                    com.openminis.app.mcp.oauth.MCPOAuthStore.setClientSecret(
-                                        context, sid, oauthClientSecret.trim().ifBlank { null },
-                                    )
-                                    persistUrlEntry(cfg)
-                                    oauthBusy = true
-                                    oauthScope.launch {
-                                        val result = oauthController.authorize(sid, url.trim(), cfg)
-                                        oauthBusy = false
-                                        if (result == MCPOAuthController.Result.Success) {
-                                            needsSignInAgain = false
-                                            android.widget.Toast.makeText(
-                                                context,
-                                                context.getString(R.string.mcp_form_oauth_authorized),
-                                                android.widget.Toast.LENGTH_SHORT,
-                                            ).show()
-                                        } else {
-                                            showNotSignedIn(result, browser = false)
-                                        }
-                                        oauthAuthorized = oauthController.isAuthorized(sid)
-                                    }
-                                }
-                            }
-                        },
-                    ) {
+                        Spacer(Modifier.weight(1f))
                         Text(
-                            stringResource(
+                            text = stringResource(
                                 if (oauthAuthorized) R.string.mcp_form_oauth_reauthorize
                                 else R.string.mcp_form_oauth_authorize,
                             ),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable(enabled = !oauthBusy) {
+                                    val sid = name.trim()
+                                    val cfg = currentOAuthConfig()
+                                    discoveryNote = null
+                                    when {
+                                        sid.isEmpty() ->
+                                            errorText = context.getString(R.string.mcp_form_error_no_name)
+                                        url.isBlank() ->
+                                            errorText = context.getString(R.string.mcp_form_error_no_transport)
+                                        cfg == null ->
+                                            errorText = context.getString(R.string.mcp_form_oauth_incomplete)
+                                        else -> {
+                                            errorText = null
+                                            com.openminis.app.mcp.oauth.MCPOAuthStore.setClientSecret(
+                                                context, sid, oauthClientSecret.trim().ifBlank { null },
+                                            )
+                                            persistUrlEntry(cfg)
+                                            oauthBusy = true
+                                            oauthScope.launch {
+                                                val result = oauthController.authorize(sid, url.trim(), cfg)
+                                                oauthBusy = false
+                                                if (result == MCPOAuthController.Result.Success) {
+                                                    needsSignInAgain = false
+                                                    android.widget.Toast.makeText(
+                                                        context,
+                                                        context.getString(R.string.mcp_form_oauth_authorized),
+                                                        android.widget.Toast.LENGTH_SHORT,
+                                                    ).show()
+                                                } else {
+                                                    showNotSignedIn(result, browser = false)
+                                                }
+                                                oauthAuthorized = oauthController.isAuthorized(sid)
+                                            }
+                                        }
+                                    }
+                                }
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
                         )
                     }
                 }
             }
+        }
 
-            // Under either mode: the note that sent the user from the browser
-            // sign-in to the manual form must not vanish with the switch.
-            if (authKind != MCPOAuthSignInLogic.AuthKind.NONE) {
-                discoveryNote?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        } else {
-            FieldLabel(stringResource(R.string.mcp_form_command))
-            DialogTextField(
-                value = command,
-                onValueChange = { command = it; errorText = null },
-                placeholder = stringResource(R.string.mcp_form_command_placeholder),
-                singleLine = true,
-            )
-            FieldLabel(stringResource(R.string.mcp_form_args))
-            DialogTextField(
-                value = args,
-                onValueChange = { args = it },
-                placeholder = stringResource(R.string.mcp_form_args_placeholder),
-                singleLine = true,
-            )
-            // [T-mcp-env-var-picker-android] Env label + "insert app var"
-            // affordance. Tapping opens a picker of App env var keys; selecting
-            // one appends a `KEY=$$KEY` line so the value resolves at runtime
-            // from the PRoot guest env (App env vars are injected there). The
-            // affordance only shows when an EnvVarRepository was wired in.
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                FieldLabel(stringResource(R.string.mcp_form_env))
-                Spacer(Modifier.weight(1f))
-                if (envVarRepository != null) {
-                    MinisTextButton(
-                        onClick = { showEnvVarPicker = true },
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                            horizontal = 8.dp, vertical = 0.dp,
-                        ),
-                    ) {
-                        Text(stringResource(R.string.mcp_form_env_insert_app_var))
-                    }
-                }
-                // [T-mcp-env-var-delete-confirm-android] Explicit clear/delete
-                // affordance. Non-empty → confirm dialog before wiping; empty →
-                // clears immediately (no-op confirm). Disabled while blank so the
-                // affordance reads as inert when there's nothing to delete.
-                MinisTextButton(
-                    onClick = {
-                        if (env.isBlank()) env = "" else showClearEnvConfirm = true
-                    },
-                    enabled = env.isNotBlank(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                        horizontal = 8.dp, vertical = 0.dp,
-                    ),
-                ) {
+        SettingsSection(topGap = 12.dp) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showAdvanced = !showAdvanced }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        stringResource(R.string.mcp_form_env_clear),
-                        color = if (env.isNotBlank()) MaterialTheme.colorScheme.error
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = "高级配置与备注",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = ChatColors.primaryText,
+                    )
+                    val advSummary = buildString {
+                        if (isUrlTransport && headers.isNotBlank()) {
+                            append("已填 Headers")
+                        } else if (!isUrlTransport && startupTimeout.isNotBlank()) {
+                            append("超时 ${startupTimeout}s")
+                        } else {
+                            append(if (isUrlTransport) "Headers" else "启动超时")
+                        }
+                        if (note.isNotBlank()) append(" · 已填备注")
+                    }
+                    Text(
+                        text = advSummary,
+                        fontSize = 12.sp,
+                        color = ChatColors.secondaryText,
                     )
                 }
+                Icon(
+                    imageVector = if (showAdvanced) AppIcons.KeyboardArrowUp else AppIcons.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = ChatColors.tertiaryText,
+                    modifier = Modifier.size(18.dp),
+                )
             }
-            DialogTextField(
-                value = env,
-                onValueChange = { env = it },
-                placeholder = stringResource(R.string.mcp_form_env_placeholder),
-                singleLine = false,
-                modifier = Modifier.height(72.dp),
-                textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-            )
-            DisabledEnvRefWarning(disabledEnvRefs(env, disabledEnvKeys))
-            FieldLabel(stringResource(R.string.mcp_form_startup_timeout))
-            DialogTextField(
-                value = startupTimeout,
-                onValueChange = { startupTimeout = it.filter { c -> c.isDigit() } },
-                placeholder = stringResource(R.string.mcp_form_startup_timeout_placeholder),
-                singleLine = true,
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
-                ),
-            )
+            if (showAdvanced) {
+                SettingsHairline()
+                if (isUrlTransport) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        SettingsTextArea(
+                            label = stringResource(R.string.mcp_form_headers),
+                            value = headers,
+                            onValueChange = { headers = it },
+                            placeholder = stringResource(R.string.mcp_form_headers_placeholder),
+                            minLines = 3,
+                        )
+                        if (envVarRepository != null) {
+                            Text(
+                                text = stringResource(R.string.mcp_form_env_insert_app_var),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = 8.dp, end = 12.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { showHeaderVarPicker = true }
+                                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                } else {
+                    SettingsTextArea(
+                        label = stringResource(R.string.mcp_form_startup_timeout),
+                        value = startupTimeout,
+                        onValueChange = { startupTimeout = it.filter { c -> c.isDigit() } },
+                        placeholder = stringResource(R.string.mcp_form_startup_timeout_placeholder),
+                        singleLine = true,
+                    )
+                }
+                SettingsHairline()
+                SettingsTextArea(
+                    label = stringResource(R.string.mcp_form_note),
+                    value = note,
+                    onValueChange = { note = it },
+                    placeholder = stringResource(R.string.mcp_form_note_placeholder),
+                    minLines = 2,
+                )
+            }
         }
 
-        FieldLabel(stringResource(R.string.mcp_form_note))
-        DialogTextField(
-            value = note,
-            onValueChange = { note = it },
-            placeholder = stringResource(R.string.mcp_form_note_placeholder),
-            singleLine = false,
-            modifier = Modifier.height(64.dp),
-        )
+        SettingsSection(topGap = 12.dp) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            ) {
+                Text(
+                    text = "导出 JSON 配置",
+                    fontSize = 14.sp,
+                    color = ChatColors.primaryText,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = stringResource(R.string.mcp_export_copy),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val server = buildServerFromForm() ?: return@clickable
+                            clipboard.setText(androidx.compose.ui.text.AnnotatedString(mcpRepository.exportServerJSON(server)))
+                            android.widget.Toast.makeText(
+                                context, context.getString(R.string.mcp_export_copied), android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = stringResource(R.string.mcp_export_share),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val server = buildServerFromForm() ?: return@clickable
+                            shareMcpServerJson(context, server.id, mcpRepository.exportServerJSON(server))
+                        }
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
+        }
 
         if (errorText != null) {
-            Text(errorText!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            Text(
+                text = errorText!!,
+                color = MaterialTheme.colorScheme.error,
+                fontSize = 12.5.sp,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+            )
         }
 
-        // [T-mcp-server-export-android] Build a MCPServerConfig from the CURRENT
-        // form fields (so Copy/Share export reflects unsaved edits, same
-        // construction Save uses). Returns null + sets errorText when invalid.
-        // HTTP (0) and SSE (1) both persist as a url-only entry; STDIO (2)
-        // persists command/args/env. createdAt preserved on edit.
-        fun buildServerFromForm(): MCPRepository.MCPServerConfig? {
-            if (name.isBlank()) {
-                errorText = context.getString(R.string.mcp_form_error_no_name); return null
-            }
-            return if (isUrlTransport) {
-                if (url.isBlank()) {
-                    errorText = context.getString(R.string.mcp_form_error_no_transport); return null
-                }
-                MCPRepository.MCPServerConfig(
-                    id = name.trim(),
-                    note = note.trim().ifBlank { null },
-                    enabled = editServer?.enabled ?: true,
-                    url = url.trim(),
-                    headers = parseKeyValueLines(headers, ':'),
-                    // [T-android-mcp-oauth] Persist the non-secret OAuth config.
-                    oauth = currentOAuthConfig(),
-                    createdAt = editServer?.createdAt ?: System.currentTimeMillis(),
-                )
-            } else {
-                if (command.isBlank()) {
-                    errorText = context.getString(R.string.mcp_form_error_no_transport); return null
-                }
-                MCPRepository.MCPServerConfig(
-                    id = name.trim(),
-                    note = note.trim().ifBlank { null },
-                    enabled = editServer?.enabled ?: true,
-                    command = command.trim(),
-                    args = args.trim().split(Regex("\\s+")).filter { it.isNotEmpty() },
-                    env = parseKeyValueLines(env, '='),
-                    startupTimeoutSeconds = startupTimeout.trim().toIntOrNull(),
-                    createdAt = editServer?.createdAt ?: System.currentTimeMillis(),
+        if (isEdit) {
+            SettingsSection(topGap = 14.dp) {
+                SettingsDestructiveRow(
+                    title = stringResource(R.string.delete),
+                    onClick = onRequestDelete,
                 )
             }
-        }
-
-        // [T-mcp-server-export-android] Export the current config as standard
-        // mcpServers JSON — Copy to clipboard + Share intent. Builds from the
-        // live form so it includes unsaved edits.
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            MinisTextButton(onClick = {
-                val server = buildServerFromForm() ?: return@MinisTextButton
-                clipboard.setText(androidx.compose.ui.text.AnnotatedString(mcpRepository.exportServerJSON(server)))
-                android.widget.Toast.makeText(
-                    context, context.getString(R.string.mcp_export_copied), android.widget.Toast.LENGTH_SHORT,
-                ).show()
-            }) { Text(stringResource(R.string.mcp_export_copy)) }
-            MinisTextButton(onClick = {
-                val server = buildServerFromForm() ?: return@MinisTextButton
-                shareMcpServerJson(context, server.id, mcpRepository.exportServerJSON(server))
-            }) { Text(stringResource(R.string.mcp_export_share)) }
-        }
-
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            // FIX 1: Delete affordance lives inside the edit sheet so a plain
-            // row tap no longer means delete, without losing the delete path.
-            if (isEdit) {
-                MinisTextButton(onClick = onRequestDelete) {
-                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            MinisTextButton(onClick = onDone) { Text(stringResource(R.string.cancel)) }
-            MinisTextButton(onClick = {
-                val server = buildServerFromForm() ?: return@MinisTextButton
-                // [T-android-mcp-oauth] Store the client secret in the encrypted
-                // store (keyed by server id) — it never goes into servers.json.
-                // Cleared when the OAuth section is emptied.
-                if (isUrlTransport) {
-                    when (authKind) {
-                        MCPOAuthSignInLogic.AuthKind.MANUAL -> {
-                            com.openminis.app.mcp.oauth.MCPOAuthStore.setClientSecret(
-                                context, server.id,
-                                if (server.oauth != null) oauthClientSecret.trim().ifBlank { null } else null,
-                            )
-                            // An edited secret / endpoint reaches the guest's
-                            // refresh path.
-                            server.oauth?.let { oauthController.refreshBridgeIfAuthorized(server.id, it, server.url) }
-                        }
-                        // A browser sign-in keeps its own secret (the
-                        // registration's, if any); only the guest's copy is
-                        // brought up to date with an edited URL.
-                        MCPOAuthSignInLogic.AuthKind.BROWSER ->
-                            server.oauth?.takeIf { it.clientId.isNotEmpty() }
-                                ?.let { oauthController.refreshBridgeIfAuthorized(server.id, it, server.url) }
-                        MCPOAuthSignInLogic.AuthKind.NONE ->
-                            com.openminis.app.mcp.oauth.MCPOAuthStore.setClientSecret(context, server.id, null)
-                    }
-                }
-                if (isEdit) mcpRepository.update(server) else mcpRepository.add(server)
-                onDone()
-            }) { Text(stringResource(R.string.mcp_form_save)) }
         }
     }
 
@@ -1231,6 +1450,7 @@ private fun DisabledEnvRefWarning(names: List<String>) {
 @Composable
 private fun MCPImportTab(
     mcpRepository: MCPRepository,
+    submitHook: McpSheetSubmitHook,
     onDone: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -1238,51 +1458,46 @@ private fun MCPImportTab(
     var errorText by remember { mutableStateOf<String?>(null) }
     val previewCount = remember(text) { if (text.isBlank()) 0 else mcpRepository.previewImport(text) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            stringResource(R.string.mcp_import_instruction),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        DialogTextField(
-            value = text,
-            onValueChange = { text = it; errorText = null },
-            placeholder = stringResource(R.string.mcp_import_placeholder),
-            singleLine = false,
-            modifier = Modifier.height(200.dp),
-            textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-        )
-        if (text.isNotBlank()) {
-            Text(
-                stringResource(R.string.mcp_import_found, previewCount),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+    fun submitImport() {
+        val imported = mcpRepository.importJSON(text)
+        if (imported.isEmpty()) errorText = context.getString(R.string.mcp_import_none)
+        else onDone()
+    }
+    submitHook.onSubmit = ::submitImport
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SettingsSection(
+            topGap = 4.dp,
+            footer = if (text.isNotBlank()) {
+                stringResource(R.string.mcp_import_found, previewCount)
+            } else {
+                stringResource(R.string.mcp_import_instruction)
+            },
+        ) {
+            SettingsTextArea(
+                label = "mcpServers JSON",
+                value = text,
+                onValueChange = { text = it; errorText = null },
+                placeholder = stringResource(R.string.mcp_import_placeholder),
+                minLines = 7,
             )
         }
         if (errorText != null) {
-            Text(errorText!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            Text(
+                text = errorText!!,
+                color = MaterialTheme.colorScheme.error,
+                fontSize = 12.5.sp,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            )
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            MinisTextButton(onClick = onDone) { Text(stringResource(R.string.cancel)) }
-            MinisTextButton(
-                onClick = {
-                    val imported = mcpRepository.importJSON(text)
-                    if (imported.isEmpty()) errorText = context.getString(R.string.mcp_import_none)
-                    else onDone()
-                },
-                enabled = previewCount > 0,
-            ) { Text(stringResource(R.string.mcp_import_submit)) }
-        }
+        Spacer(Modifier.height(14.dp))
+        ExtensionInkButton(
+            text = stringResource(R.string.mcp_import_submit),
+            enabled = previewCount > 0,
+            onClick = ::submitImport,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
     }
-}
-
-@Composable
-private fun FieldLabel(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }
 
 /**

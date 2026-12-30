@@ -1,6 +1,7 @@
 package com.openminis.app.ui.chat
 
 import com.openminis.app.ui.theme.AppIcons
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuItem
@@ -30,12 +32,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openminis.app.R
@@ -45,11 +49,15 @@ import com.openminis.app.ui.components.MinisMenu
 import com.openminis.app.ui.sandbox.FileItem
 import com.openminis.app.ui.sandbox.ImagePreview
 import com.openminis.app.ui.sandbox.TextPreview
+import com.openminis.app.ui.settings.ExtensionBrandGlyph
+import com.openminis.app.ui.settings.SettingsHairline
 import com.openminis.app.ui.settings.SettingsRow
 import com.openminis.app.ui.settings.SettingsSearchField
 import com.openminis.app.ui.settings.SettingsSection
 import com.openminis.app.ui.settings.SkillRowItem
 import com.openminis.app.ui.settings.SkillSourceUrl
+import com.openminis.app.ui.settings.resolveSkillBrandIcon
+import com.openminis.app.ui.theme.ChatColors
 import com.openminis.app.ui.components.MinisTextButton
 
 /**
@@ -75,6 +83,7 @@ fun SessionSkillsSheet(
     sessionId: String,
     skillRepository: SkillRepository,
     onDismiss: () -> Unit,
+    onOpenManage: (() -> Unit)? = null,
 ) {
     val skills by skillRepository.skills.collectAsState()
 
@@ -249,13 +258,25 @@ fun SessionSkillsSheet(
                             // Long-press offers "Copy Source URL" only for a
                             // skill installed from one, as in Settings -> Skills.
                             val sourceUrl = SkillSourceUrl.copyable(skill)
+                            val effectiveEnabled = overrides[skill.id] ?: skill.isEnabled
+                            val overrideNote = if (effectiveEnabled != skill.isEnabled) {
+                                buildString {
+                                    append("当前会话已临时调整")
+                                    if (skill.description.isNotBlank()) {
+                                        append(" · ")
+                                        append(skill.description)
+                                    }
+                                }
+                            } else {
+                                null
+                            }
                             var menuExpanded by remember(skill.id) { mutableStateOf(false) }
                             Box {
                                 SkillRowItem(
                                     name = skill.name,
                                     description = skill.description,
                                     importSource = skill.importSource,
-                                    isEnabled = overrides[skill.id] ?: skill.isEnabled,
+                                    isEnabled = effectiveEnabled,
                                     onToggle = { enabled ->
                                         overrides[skill.id] = enabled
                                         skillRepository.setSessionOverride(sessionId, skill.id, enabled)
@@ -268,6 +289,8 @@ fun SessionSkillsSheet(
                                             menuExpanded = true
                                         }
                                     },
+                                    sourceUrl = skill.sourceURL,
+                                    subtitleOverride = overrideNote,
                                 )
                                 if (sourceUrl != null) {
                                     MinisMenu(
@@ -286,6 +309,19 @@ fun SessionSkillsSheet(
                                 }
                             }
                         }
+                    }
+                }
+
+                if (onOpenManage != null) {
+                    SettingsSection(topGap = 12.dp) {
+                        SettingsRow(
+                            title = "前往技能管理与广场",
+                            subtitle = "浏览更多精选技能、导入或编辑全局默认开关",
+                            icon = AppIcons.AutoAwesome,
+                            showChevron = true,
+                            showDivider = false,
+                            onClick = onOpenManage,
+                        )
                     }
                 }
 
@@ -380,11 +416,78 @@ private fun SessionSkillDetail(
         sessionSkillOtherFiles(skillRepository.listSkillFiles(skill.id))
             .map { it to skillFileItem(skillRepository, skill.id, it).isImageFile }
     }
+    val context = LocalContext.current
+    val brand = remember(skill.name, skill.sourceURL, skill.importSource) {
+        resolveSkillBrandIcon(skill.name, skill.sourceURL, skill.importSource)
+    }
+    val copyableSource = SkillSourceUrl.copyable(skill)
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
     ) {
+        SettingsSection(topGap = 10.dp) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            ) {
+                ExtensionBrandGlyph(
+                    icon = brand.icon,
+                    isMonochrome = brand.isMonochrome,
+                    size = 32.dp,
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = skill.name,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = ChatColors.primaryText,
+                    )
+                    if (skill.description.isNotBlank()) {
+                        Text(
+                            text = skill.description,
+                            fontSize = 12.5.sp,
+                            color = ChatColors.secondaryText,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            if (copyableSource != null) {
+                SettingsHairline()
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { SkillSourceUrl.copy(context, copyableSource) }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                ) {
+                    Text(
+                        text = copyableSource,
+                        fontSize = 11.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = ChatColors.secondaryText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = "复制来源",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        }
         SettingsSection(header = "SKILL.md") {
             SelectionContainer {
                 Text(

@@ -1004,6 +1004,8 @@ fun ChatSplitScaffoldRoute(
                 },
                 onModelGroupsClick = { navController.safeNavigate(Routes.MODEL_GROUPS) },
                 onEditProviderClick = { id -> navController.safeNavigate(Routes.providerDetail(id)) },
+                onOpenSkillsClick = { navController.safeNavigate(Routes.SKILLS) },
+                onOpenMcpClick = { navController.safeNavigate(Routes.MCP) },
             )
         },
     )

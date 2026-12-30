@@ -515,6 +515,8 @@ fun ChatScreen(
     /** [T-android-picker-provider-edit] Open one provider instance's settings —
      *  wired to the edit button on each provider section of the model picker. */
     onEditProviderClick: (instanceId: String) -> Unit = {},
+    onOpenSkillsClick: () -> Unit = {},
+    onOpenMcpClick: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -8507,6 +8509,10 @@ fun ChatScreen(
             skillRepository = skillRepository,
             sessionId = sessionId,
             onDismiss = { showSkillsSheet = false },
+            onOpenManage = {
+                showSkillsSheet = false
+                onOpenSkillsClick()
+            },
         )
     }
 
@@ -8516,6 +8522,10 @@ fun ChatScreen(
             mcpRepository = mcpRepository,
             sessionId = sessionId,
             onDismiss = { showMcpsSheet = false },
+            onOpenManage = {
+                showMcpsSheet = false
+                onOpenMcpClick()
+            },
         )
     }
 

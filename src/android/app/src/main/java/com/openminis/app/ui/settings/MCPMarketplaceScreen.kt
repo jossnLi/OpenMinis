@@ -3,11 +3,9 @@ package com.openminis.app.ui.settings
 import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,18 +13,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -43,15 +40,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import com.openminis.app.R
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,8 +53,6 @@ import com.openminis.app.data.model.ThinkingLevel
 import com.openminis.app.data.repository.MCPRepository
 import com.openminis.app.data.repository.ProviderRepository
 import com.openminis.app.ui.chat.TitleCandidates
-import com.openminis.app.ui.components.DialogTextField
-import com.openminis.app.ui.components.MinisTextButton
 import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.ui.theme.ChatColors
 import kotlinx.coroutines.Dispatchers
@@ -913,6 +902,23 @@ fun MCPMarketplaceScreen(
 ) {
     BackHandler(onBack = onBack)
 
+    SettingsScaffold(
+        title = "MCP 广场",
+        onBack = onBack,
+    ) {
+        MCPMarketplaceContent(
+            mcpRepository = mcpRepository,
+            providerRepository = providerRepository,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MCPMarketplaceContent(
+    mcpRepository: MCPRepository,
+    providerRepository: ProviderRepository? = null,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
@@ -1208,163 +1214,102 @@ fun MCPMarketplaceScreen(
         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
     }
 
-    SettingsScaffold(
-        title = "MCP 广场",
-        onBack = onBack,
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp),
     ) {
-        // 数据源切换胶囊栏
+        SettingsSearchField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = "搜索 ${catalog.size} 个 MCP 服务（如 fetch、高德、GitHub）",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+
+        ExtensionCompactFilterBar(
+            sourceLabel = selectedSource.label,
+            sources = MarketplaceDataSource.entries.map { it to it.label },
+            selectedSource = selectedSource,
+            onSelectSource = { source ->
+                if (selectedSource != source) {
+                    selectedSource = source
+                    prefs.edit().putString(KEY_SELECTED_SOURCE, source.name).apply()
+                }
+            },
+            categories = MarketplaceCategory.entries.map { it to it.label },
+            selectedCategory = selectedCategory,
+            onSelectCategory = { selectedCategory = it },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+        )
+
         Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = 20.dp, vertical = 4.dp),
         ) {
-            MarketplaceDataSource.entries.forEach { source ->
-                val active = source == selectedSource
-                val shape = RoundedCornerShape(12.dp)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    modifier = Modifier
-                        .clip(shape)
-                        .background(
-                            if (active) Color(0xFFC96442) else ChatColors.inputBg,
-                        )
-                        .border(
-                            width = 0.75.dp,
-                            color = if (active) Color(0xFFC96442) else ChatColors.inputBorder,
-                            shape = shape,
-                        )
-                        .clickable {
-                            if (selectedSource != source) {
-                                selectedSource = source
-                                prefs.edit().putString(KEY_SELECTED_SOURCE, source.name).apply()
-                            }
-                        }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                ) {
-                    Text(
-                        text = source.label,
-                        fontSize = 12.5.sp,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (active) Color.White else ChatColors.primaryText,
-                    )
+            val statusSummary = when {
+                isLoading && catalog.isNotEmpty() -> "正在更新 ${selectedSource.label}..."
+                isTranslating -> "共 ${filteredCatalog.size} 个服务 · 正在本地化描述..."
+                else -> buildString {
+                    append("共 ${filteredCatalog.size} 个服务 · 已添加 ${installedIds.size}")
+                    if (lastUpdatedAt > 0L) {
+                        val fmt = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
+                        append(" · 更新于 ${fmt.format(Date(lastUpdatedAt))}")
+                    }
                 }
             }
+            Text(
+                text = statusSummary,
+                fontSize = 11.5.sp,
+                color = ChatColors.tertiaryText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = if (isLoading) "同步中..." else "刷新",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (isLoading) ChatColors.tertiaryText else MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(enabled = !isLoading) { refreshTrigger++ }
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            )
         }
 
         if (errorMessage != null) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFFC96442).copy(alpha = 0.1f))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-            ) {
-                Text(
-                    text = errorMessage!!,
-                    fontSize = 12.sp,
-                    color = Color(0xFFC96442),
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = "重试",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFFC96442),
+            SettingsSection(topGap = 4.dp) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier
-                        .clickable { scope.launch { refreshTrigger++ } }
-                        .padding(start = 10.dp),
-                )
-            }
-        }
-
-        // 搜索栏
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(ChatColors.inputBg)
-                .border(0.75.dp, ChatColors.inputBorder, RoundedCornerShape(16.dp))
-                .padding(horizontal = 14.dp, vertical = 11.dp),
-        ) {
-            Icon(
-                AppIcons.Search,
-                contentDescription = null,
-                tint = ChatColors.tertiaryText,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(9.dp))
-            Box(modifier = Modifier.weight(1f)) {
-                if (searchQuery.isEmpty()) {
-                    Text(
-                        text = "搜索 ${catalog.size} 个 MCP 服务（如 fetch、高德、memory）",
-                        fontSize = 13.5.sp,
-                        color = ChatColors.tertiaryText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                BasicTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    singleLine = true,
-                    textStyle = TextStyle(
-                        fontSize = 13.5.sp,
-                        color = ChatColors.primaryText,
-                    ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (searchQuery.isNotEmpty()) {
-                Icon(
-                    AppIcons.Close,
-                    contentDescription = "清空搜索",
-                    tint = ChatColors.tertiaryText,
-                    modifier = Modifier
-                        .size(16.dp)
-                        .clickable { searchQuery = "" },
-                )
-            }
-        }
-
-        // 分类筛选胶囊
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            MarketplaceCategory.entries.forEach { cat ->
-                val selected = cat == selectedCategory
-                val shape = androidx.compose.foundation.shape.CircleShape
-                Box(
-                    modifier = Modifier
-                        .clip(shape)
-                        .background(
-                            if (selected) ChatColors.primaryText else ChatColors.inputBg,
-                        )
-                        .border(
-                            width = 0.75.dp,
-                            color = if (selected) ChatColors.primaryText else ChatColors.inputBorder,
-                            shape = shape,
-                        )
-                        .clickable { selectedCategory = cat }
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                 ) {
+                    Icon(
+                        imageVector = AppIcons.Warning,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(18.dp),
+                    )
                     Text(
-                        text = cat.label,
+                        text = errorMessage!!,
                         fontSize = 12.5.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (selected) ChatColors.background else ChatColors.secondaryText,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = "重试",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable { scope.launch { refreshTrigger++ } }
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
             }
@@ -1381,7 +1326,7 @@ fun MCPMarketplaceScreen(
                 CircularProgressIndicator(
                     modifier = Modifier.size(26.dp),
                     strokeWidth = 2.5.dp,
-                    color = ChatColors.primaryText,
+                    color = MaterialTheme.colorScheme.primary,
                 )
                 Text(
                     text = "正在同步 ${selectedSource.label} MCP 服务…",
@@ -1398,96 +1343,112 @@ fun MCPMarketplaceScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(
-                    AppIcons.Hub,
+                    imageVector = AppIcons.BrandMCP,
                     contentDescription = null,
                     tint = ChatColors.tertiaryText,
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(30.dp),
                 )
                 Text(
-                    text = if (catalog.isEmpty()) "暂未获取到 MCP 数据，请点击重试" else "没有匹配的 MCP 服务",
-                    fontSize = 14.5.sp,
+                    text = if (catalog.isEmpty()) "暂未获取到 MCP 数据，请点击上方刷新" else "没有匹配的 MCP 服务",
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
-                    color = ChatColors.primaryText,
+                    color = ChatColors.secondaryText,
                 )
             }
         } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                displayedItems.forEach { entry ->
+            SettingsSection(topGap = 6.dp) {
+                displayedItems.forEachIndexed { index, entry ->
+                    if (index > 0) SettingsHairline()
                     val isInstalled = entry.id in installedIds
                     val shownDesc = translatedDescriptions[entry.id] ?: entry.description
-                    val cardShape = RoundedCornerShape(18.dp)
-                    val isOfficialArtwork = isOfficialBrandArtwork(entry.icon)
-                    val (iconTint, iconBg) = if (isOfficialArtwork) {
-                        Color.Unspecified to Color.White
-                    } else {
-                        marketplaceIconStyle(entry.icon)
+                    val brandSpec = remember(entry.id, entry.url, entry.sourceUrl, entry.description, entry.icon) {
+                        resolveMarketplaceEntryBrand(entry)
                     }
-                    val subtitleText = buildString {
-                        append(entry.sourceLabel)
-                        if (entry.needsConfig) append(" · 需配置密钥")
-                    }
-                    Column(
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .shadow(1.5.dp, cardShape, clip = false)
-                            .clip(cardShape)
-                            .background(ChatColors.inputBg)
-                            .border(0.75.dp, ChatColors.inputBorder, cardShape)
                             .clickable {
                                 configValue = ""
                                 workspaceIdValue = ""
                                 detailEntry = entry
                             }
-                            .padding(horizontal = 15.dp, vertical = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ExtensionBrandGlyph(
+                            icon = brandSpec.icon,
+                            isMonochrome = brandSpec.isMonochrome,
+                            size = 24.dp,
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_app_launcher),
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(10.dp)),
-                            )
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Text(
                                     text = entry.title,
-                                    fontSize = 15.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Medium,
                                     color = ChatColors.primaryText,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(5.dp))
+                                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+                                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                                ) {
+                                    Text(
+                                        text = if (entry.isStdio) "STDIO" else "HTTP",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = ChatColors.secondaryText,
+                                    )
+                                }
+                            }
+                            Text(
+                                text = buildString {
+                                    if (entry.needsConfig && !isInstalled) append("需配置密钥 · ")
+                                    append(shownDesc.ifBlank { entry.sourceLabel })
+                                },
+                                fontSize = 12.5.sp,
+                                color = ChatColors.secondaryText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+
+                        if (isInstalled) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF2E8B57)),
                                 )
                                 Text(
-                                    text = subtitleText,
-                                    fontSize = 11.5.sp,
-                                    color = if (entry.needsConfig) Color(0xFFC96442) else ChatColors.secondaryText,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    text = "已添加",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Color(0xFF2E8B57),
                                 )
                             }
-
-                            Text(
-                                text = if (isInstalled) "已添加" else "添加",
-                                fontSize = if (isInstalled) 12.5.sp else 13.5.sp,
-                                fontWeight = if (isInstalled) FontWeight.Medium else FontWeight.SemiBold,
-                                color = if (isInstalled) Color(0xFF2E8B57) else Color(0xFFC96442),
+                        } else {
+                            Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
                                     .clickable {
-                                        if (isInstalled || entry.needsConfig) {
+                                        if (entry.needsConfig) {
                                             configValue = ""
                                             workspaceIdValue = ""
                                             detailEntry = entry
@@ -1495,82 +1456,36 @@ fun MCPMarketplaceScreen(
                                             installEntry(entry)
                                         }
                                     }
-                                    .padding(horizontal = 6.dp, vertical = 6.dp),
-                            )
-                        }
-
-                        Text(
-                            text = shownDesc,
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp,
-                            color = ChatColors.secondaryText,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-
-                        HorizontalDivider(
-                            thickness = 0.5.dp,
-                            color = Color(0xFFF0ECE3),
-                        )
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            MarketplaceBadge(
-                                label = if (entry.isStdio) "STDIO" else "HTTP",
-                                tint = ChatColors.secondaryText,
-                                bg = Color(0xFFF2EEE5),
-                            )
-                            Text(
-                                text = entry.transportSummary,
-                                fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = ChatColors.tertiaryText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
                             ) {
                                 Text(
-                                    text = "详情",
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = ChatColors.secondaryText,
-                                )
-                                Icon(
-                                    imageVector = AppIcons.ChevronRight,
-                                    contentDescription = null,
-                                    tint = ChatColors.tertiaryText,
-                                    modifier = Modifier.size(13.dp),
+                                    text = if (entry.needsConfig) "配置" else "安装",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary,
                                 )
                             }
                         }
                     }
                 }
+            }
 
-                if (displayedItems.size < filteredCatalog.size) {
-                    val remaining = filteredCatalog.size - displayedItems.size
-                    Box(
+            if (displayedItems.size < filteredCatalog.size) {
+                val remaining = filteredCatalog.size - displayedItems.size
+                SettingsSection(topGap = 10.dp) {
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 4.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(ChatColors.toolBg)
-                            .border(0.75.dp, ChatColors.toolBorder, RoundedCornerShape(14.dp))
                             .clickable { visibleCount += PAGE_SIZE }
-                            .padding(vertical = 12.dp),
-                        contentAlignment = Alignment.Center,
+                            .padding(vertical = 13.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = "加载更多（剩余 $remaining 个）",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = ChatColors.primaryText,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary,
                         )
                     }
                 }
@@ -1584,152 +1499,170 @@ fun MCPMarketplaceScreen(
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val isInstalled = entry.id in installedIds
         val shownDesc = translatedDescriptions[entry.id] ?: entry.description
-        val isOfficialArtwork = isOfficialBrandArtwork(entry.icon)
-        val (iconTint, iconBg) = if (isOfficialArtwork) {
-            Color.Unspecified to Color.White
-        } else {
-            marketplaceIconStyle(entry.icon)
+        val brandSpec = remember(entry.id, entry.url, entry.sourceUrl, entry.description, entry.icon) {
+            resolveMarketplaceEntryBrand(entry)
         }
         ModalBottomSheet(
             onDismissRequest = { detailEntry = null },
             sheetState = sheetState,
-            containerColor = ChatColors.background,
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(horizontal = 20.dp),
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_app_launcher),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(46.dp)
-                            .clip(RoundedCornerShape(12.dp)),
+                    ExtensionBrandGlyph(
+                        icon = brandSpec.icon,
+                        isMonochrome = brandSpec.isMonochrome,
+                        size = 36.dp,
                     )
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
                         Text(
                             text = entry.title,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.SemiBold,
                             color = ChatColors.primaryText,
                         )
                         Text(
-                            text = entry.sourceLabel,
-                            fontSize = 12.sp,
+                            text = "${entry.sourceLabel} · ${if (entry.isStdio) "STDIO" else "HTTP"}",
+                            fontSize = 12.5.sp,
                             color = ChatColors.secondaryText,
                         )
                     }
+                    if (isInstalled) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF2E8B57)),
+                            )
+                            Text(
+                                text = "已添加",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Color(0xFF2E8B57),
+                            )
+                        }
+                    }
                 }
 
-                Text(
-                    text = shownDesc,
-                    fontSize = 13.5.sp,
-                    lineHeight = 20.sp,
-                    color = ChatColors.primaryText.copy(alpha = 0.85f),
-                )
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFFEFECE5))
-                        .clickable {
-                            val cb = context.getSystemService(Context.CLIPBOARD_SERVICE)
-                                as android.content.ClipboardManager
-                            cb.setPrimaryClip(
-                                android.content.ClipData.newPlainText("mcp_cmd", entry.transportSummary),
-                            )
-                            Toast.makeText(context, "已复制接入命令", Toast.LENGTH_SHORT).show()
-                        }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                SettingsSection(
+                    topGap = 2.dp,
+                    footer = "通过广场安装的服务默认启用，并可在「MCP 与连接器」中随时编辑参数或启停。",
                 ) {
-                    Icon(
-                        imageVector = if (entry.isStdio) AppIcons.Code else AppIcons.Link,
-                        contentDescription = null,
-                        tint = ChatColors.secondaryText,
-                        modifier = Modifier.size(14.dp),
-                    )
                     Text(
-                        text = entry.transportSummary,
-                        fontSize = 11.5.sp,
-                        fontFamily = FontFamily.Monospace,
+                        text = shownDesc,
+                        fontSize = 13.5.sp,
+                        lineHeight = 20.sp,
                         color = ChatColors.primaryText,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                     )
-                    Text(
-                        text = "复制",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFFC96442),
-                    )
+                    SettingsHairline()
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                val cb = context.getSystemService(Context.CLIPBOARD_SERVICE)
+                                    as android.content.ClipboardManager
+                                cb.setPrimaryClip(
+                                    android.content.ClipData.newPlainText("mcp_cmd", entry.transportSummary),
+                                )
+                                Toast.makeText(context, "已复制接入命令", Toast.LENGTH_SHORT).show()
+                            }
+                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (entry.isStdio) AppIcons.Code else AppIcons.Link,
+                            contentDescription = null,
+                            tint = ChatColors.tertiaryText,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = entry.transportSummary,
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = ChatColors.secondaryText,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "复制",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
 
                 if (!isInstalled && entry.needsConfig) {
                     val label = entry.requiredEnvKey ?: "连接参数"
                     val hint = entry.requiredEnvHint ?: entry.requiredArgHint.orEmpty()
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SettingsSection(
+                        header = "接入凭证",
+                        topGap = 4.dp,
+                        footer = hint.ifBlank { null },
+                    ) {
                         if (entry.bailianServiceName != null) {
-                            DialogTextField(
+                            SettingsTextArea(
+                                label = "百炼 Workspace ID（选填）",
                                 value = workspaceIdValue,
                                 onValueChange = { workspaceIdValue = it },
-                                placeholder = "百炼 Workspace ID（选填，默认 default）",
+                                placeholder = "默认 default",
                                 singleLine = true,
                             )
+                            SettingsHairline()
                         }
-                        Text(
-                            text = hint,
-                            fontSize = 12.sp,
-                            color = ChatColors.secondaryText,
-                        )
-                        DialogTextField(
+                        SettingsTextArea(
+                            label = label,
                             value = configValue,
                             onValueChange = { configValue = it },
-                            placeholder = label,
+                            placeholder = "请输入 $label",
                             singleLine = true,
                         )
                     }
                 }
 
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(46.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(
-                            if (isInstalled) Color(0xFFEFECE5) else ChatColors.primaryText,
-                        )
-                        .clickable {
-                            if (isInstalled) {
+                if (isInstalled) {
+                    SettingsSection(topGap = 4.dp) {
+                        SettingsDestructiveRow(
+                            title = "从 MCP 集成中移除",
+                            onClick = {
                                 mcpRepository.delete(entry.id)
                                 Toast.makeText(context, "已从 MCP 集成中移除 ${entry.id}", Toast.LENGTH_SHORT).show()
                                 detailEntry = null
-                            } else {
-                                installEntry(
-                                    entry = entry,
-                                    extraValue = configValue.takeIf { entry.needsConfig },
-                                    workspaceId = workspaceIdValue.takeIf { entry.bailianServiceName != null },
-                                )
-                                detailEntry = null
-                            }
+                            },
+                        )
+                    }
+                } else {
+                    ExtensionInkButton(
+                        text = "添加到 MCP 集成",
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        onClick = {
+                            installEntry(
+                                entry = entry,
+                                extraValue = configValue.takeIf { entry.needsConfig },
+                                workspaceId = workspaceIdValue.takeIf { entry.bailianServiceName != null },
+                            )
+                            detailEntry = null
                         },
-                ) {
-                    Text(
-                        text = if (isInstalled) "已添加 · 点击移出集成" else "添加到 MCP 集成",
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isInstalled) ChatColors.secondaryText else ChatColors.background,
                     )
                 }
             }
@@ -1737,24 +1670,21 @@ fun MCPMarketplaceScreen(
     }
 }
 
-@Composable
-private fun MarketplaceBadge(
-    label: String,
-    tint: Color,
-    bg: Color,
-) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(bg)
-            .padding(horizontal = 6.dp, vertical = 2.dp),
-    ) {
-        Text(
-            text = label,
-            fontSize = 10.5.sp,
-            fontWeight = FontWeight.Medium,
-            color = tint,
-        )
+private fun resolveMarketplaceEntryBrand(entry: MarketplaceMCPEntry): BrandIconSpec {
+    val resolved = resolveMcpBrandIcon(
+        id = entry.id,
+        url = entry.url ?: entry.sourceUrl,
+        note = entry.description,
+    )
+    if (resolved.icon !== AppIcons.Hub && resolved.icon !== AppIcons.BrandMCP) {
+        return resolved
+    }
+    return if (isOfficialBrandArtwork(entry.icon)) {
+        BrandIconSpec(entry.icon, isMonochromeBrandIcon(entry.icon))
+    } else if (resolved.icon === AppIcons.BrandMCP) {
+        resolved
+    } else {
+        BrandIconSpec(entry.icon, isMonochrome = false)
     }
 }
 
@@ -1766,12 +1696,9 @@ private fun isOfficialBrandArtwork(icon: ImageVector): Boolean =
         icon === AppIcons.BrandCloudflare ||
         icon === AppIcons.BrandExa ||
         icon === AppIcons.BrandTavily ||
-        icon === AppIcons.BrandFirecrawl
-
-private fun marketplaceIconStyle(icon: ImageVector): Pair<Color, Color> = when (icon) {
-    AppIcons.Web -> Color(0xFF2B7DE9) to Color(0xFF2B7DE9).copy(alpha = 0.12f)
-    AppIcons.Folder, AppIcons.Description -> Color(0xFFD9822B) to Color(0xFFD9822B).copy(alpha = 0.12f)
-    AppIcons.Code -> Color(0xFF5E5CE6) to Color(0xFF5E5CE6).copy(alpha = 0.12f)
-    AppIcons.Database -> Color(0xFF1E8E6E) to Color(0xFF1E8E6E).copy(alpha = 0.12f)
-    else -> Color(0xFFC96442) to Color(0xFFC96442).copy(alpha = 0.12f)
-}
+        icon === AppIcons.BrandFirecrawl ||
+        icon === AppIcons.BrandLinear ||
+        icon === AppIcons.BrandSupabase ||
+        icon === AppIcons.BrandAmap ||
+        icon === AppIcons.BrandBailian ||
+        icon === AppIcons.BrandContext7

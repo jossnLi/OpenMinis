@@ -22,15 +22,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -40,14 +36,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import com.openminis.app.ui.components.safeLaunchPicker
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -104,329 +97,278 @@ fun SkillsManagementScreen(
     onMinisSkillsClick: () -> Unit = {},
 ) {
     val skills by skillRepository.skills.collectAsState()
+    var activeTab by remember { mutableIntStateOf(0) }
     var showImportSheet by remember { mutableStateOf(false) }
-    var showMarketplace by remember { mutableStateOf(false) }
     var deleteSkillId by remember { mutableStateOf<String?>(null) }
-    var showAddMenu by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
+    var onlyEnabled by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
-    // Sort preference — persisted like the file browser's (SharedPreferences,
-    // default name ascending). Mirrors iOS skillsList.sortKey/sortAscending.
     val sortPrefs = remember {
         context.getSharedPreferences("skills_prefs", android.content.Context.MODE_PRIVATE)
     }
     var sortByModified by remember { mutableStateOf(sortPrefs.getBoolean("sort_by_modified", false)) }
     var sortAscending by remember { mutableStateOf(sortPrefs.getBoolean("sort_ascending", true)) }
 
-    val filteredSkills by remember(skills) {
+    val filteredSkills by remember(skills, searchQuery, onlyEnabled, sortByModified, sortAscending) {
         derivedStateOf {
             val q = searchQuery.trim().lowercase()
-            val base = if (q.isEmpty()) skills
-            else skills.filter {
-                it.name.lowercase().contains(q) || it.description.lowercase().contains(q)
+            val base = skills.filter {
+                val matchesQuery = q.isEmpty() ||
+                    it.name.lowercase().contains(q) || it.description.lowercase().contains(q)
+                val matchesEnabled = !onlyEnabled || it.isEnabled
+                matchesQuery && matchesEnabled
             }
             val sorted = if (sortByModified) base.sortedBy { it.updatedAt }
             else base.sortedBy { it.name.lowercase() }
             if (sortAscending) sorted else sorted.reversed()
         }
     }
+    val enabledCount = remember(skills) { skills.count { it.isEnabled } }
 
-    // T-skillscan: rescan on screen entry so a skill that was installed in
-    // the active chat (e.g. via shell `git clone` into skillsDir, which
-    // bypasses the SKILL.md file_write hook) is picked up the moment the
-    // user opens this list, instead of requiring a process restart.
     LaunchedEffect(Unit) {
         skillRepository.reloadFromDisk()
-    }
-
-    if (showMarketplace) {
-        SkillMarketplaceScreen(
-            skillRepository = skillRepository,
-            providerRepository = providerRepository,
-            onBack = { showMarketplace = false },
-        )
-        return
     }
 
     SettingsScaffold(
         title = stringResource(R.string.skill_title),
         onBack = onBack,
-        // T75-part1 already moved Add off the FAB onto the top-bar action
-        // slot; kept here for visual continuity with the rest of Settings.
         actions = {
-            // Sort menu — same structure as the file browser's MoreMenu
-            // (sort-key items with check marks, divider, direction toggle).
-            Box {
-                var sortMenuExpanded by remember { mutableStateOf(false) }
-                SettingsTopBarTextAction(
-                    text = stringResource(R.string.common_sort),
-                    onClick = { sortMenuExpanded = true },
-                )
-                com.openminis.app.ui.components.MinisMenu(
-                    expanded = sortMenuExpanded,
-                    onDismissRequest = { sortMenuExpanded = false },
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.filebrowser_sort_name)) },
-                        leadingIcon = {
-                            if (!sortByModified) Icon(AppIcons.CheckBox, contentDescription = null)
-                            else Spacer(modifier = Modifier.size(24.dp))
-                        },
-                        onClick = {
-                            sortByModified = false
-                            sortPrefs.edit().putBoolean("sort_by_modified", false).apply()
-                            sortMenuExpanded = false
-                        },
+            if (activeTab == 0) {
+                Box {
+                    var sortMenuExpanded by remember { mutableStateOf(false) }
+                    SettingsTopBarTextAction(
+                        text = stringResource(R.string.common_sort),
+                        onClick = { sortMenuExpanded = true },
                     )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.filebrowser_sort_modified)) },
-                        leadingIcon = {
-                            if (sortByModified) Icon(AppIcons.CheckBox, contentDescription = null)
-                            else Spacer(modifier = Modifier.size(24.dp))
-                        },
-                        onClick = {
-                            sortByModified = true
-                            sortPrefs.edit().putBoolean("sort_by_modified", true).apply()
-                            sortMenuExpanded = false
-                        },
-                    )
-                    HorizontalDivider()
-                    DropdownMenuItem(
-                        text = {
-                            Text(stringResource(
-                                if (sortAscending) R.string.filebrowser_sort_ascending
-                                else R.string.filebrowser_sort_descending
-                            ))
-                        },
-                        leadingIcon = {
-                            Icon(
-                                if (sortAscending) AppIcons.ArrowUpward else AppIcons.ArrowDownward,
-                                contentDescription = null,
-                            )
-                        },
-                        onClick = {
-                            sortAscending = !sortAscending
-                            sortPrefs.edit().putBoolean("sort_ascending", sortAscending).apply()
-                            sortMenuExpanded = false
-                        },
-                    )
+                    com.openminis.app.ui.components.MinisMenu(
+                        expanded = sortMenuExpanded,
+                        onDismissRequest = { sortMenuExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.filebrowser_sort_name)) },
+                            leadingIcon = {
+                                if (!sortByModified) Icon(AppIcons.CheckBox, contentDescription = null)
+                                else Spacer(modifier = Modifier.size(24.dp))
+                            },
+                            onClick = {
+                                sortByModified = false
+                                sortPrefs.edit().putBoolean("sort_by_modified", false).apply()
+                                sortMenuExpanded = false
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.filebrowser_sort_modified)) },
+                            leadingIcon = {
+                                if (sortByModified) Icon(AppIcons.CheckBox, contentDescription = null)
+                                else Spacer(modifier = Modifier.size(24.dp))
+                            },
+                            onClick = {
+                                sortByModified = true
+                                sortPrefs.edit().putBoolean("sort_by_modified", true).apply()
+                                sortMenuExpanded = false
+                            },
+                        )
+                        HorizontalDivider()
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    stringResource(
+                                        if (sortAscending) R.string.filebrowser_sort_ascending
+                                        else R.string.filebrowser_sort_descending,
+                                    ),
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    if (sortAscending) AppIcons.ArrowUpward else AppIcons.ArrowDownward,
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                sortAscending = !sortAscending
+                                sortPrefs.edit().putBoolean("sort_ascending", sortAscending).apply()
+                                sortMenuExpanded = false
+                            },
+                        )
+                    }
                 }
             }
             SettingsTopBarTextAction(
-                text = stringResource(R.string.skill_marketplace_short),
-                onClick = { showMarketplace = true },
-            )
-            SettingsTopBarTextAction(
                 text = stringResource(R.string.common_add),
-                onClick = { showAddMenu = true },
+                onClick = { showImportSheet = true },
             )
         },
     ) {
-        // Search bar — filters by skill name + description. Sits above the
-        // section so it's discoverable without scrolling on a long list.
-        //
-        // [T-paper-skills] DialogTextField drew an M3 outlined pill; the paper
-        // field is a wash row with the same hairline as the cards below it.
-        if (skills.isNotEmpty()) {
-            SettingsSearchField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = stringResource(R.string.skills_search_placeholder),
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
+        SettingsSegmented(
+            items = listOf(stringResource(R.string.skill_section_installed), "技能广场"),
+            selectedIndex = activeTab,
+            onSelect = { activeTab = it },
+        )
 
-        SettingsSection {
-            SettingsRow(
-                title = "技能广场",
-                subtitle = "浏览国内外精选 Agent Skill，一键添加至本地技能",
-                icon = AppIcons.Apps,
-                showChevron = true,
-                showDivider = false,
-                onClick = { showMarketplace = true },
+        if (activeTab == 1) {
+            SkillMarketplaceContent(
+                skillRepository = skillRepository,
+                providerRepository = providerRepository,
             )
-        }
+        } else {
+            if (skills.isNotEmpty()) {
+                SettingsSearchField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = stringResource(R.string.skills_search_placeholder),
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
 
-        SettingsSection(
-            header = stringResource(R.string.skill_section_installed),
-            footer = stringResource(R.string.skill_section_footer),
-        ) {
-            if (skills.isEmpty()) {
-                // Centred empty-state inside the section card so the empty
-                // state is visually owned by the card.
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 28.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    // [T-paper-skills] Ink at 24%, not `onSurfaceVariant` at 30%:
-                    // the empty state is a mark on the paper, and a second grey
-                    // token here read as a disabled control.
-                    // [T-paper-icons] A puzzle piece, not a page: an empty skill
-                    // list is "no capabilities installed yet", and the page glyph
-                    // read as "no documents".
-                    Icon(
-                        AppIcons.Extension,
-                        contentDescription = null,
-                        modifier = Modifier.size(30.dp),
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
-                    )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 15.dp)
+                    .padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (skills.isEmpty()) {
+                        stringResource(R.string.skill_section_installed).uppercase()
+                    } else {
+                        "${stringResource(R.string.skill_section_installed)} · $enabledCount / ${skills.size} 已启用"
+                    },
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.76f),
+                    modifier = Modifier.weight(1f),
+                )
+                if (skills.isNotEmpty()) {
                     Text(
-                        stringResource(R.string.skill_empty_title),
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        stringResource(R.string.skill_empty_action),
+                        text = if (onlyEnabled) "显示全部" else "仅看已启用",
                         fontSize = 11.5.sp,
-                        lineHeight = 16.sp,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable { onlyEnabled = !onlyEnabled }
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
-            } else if (filteredSkills.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.skills_search_no_match, searchQuery),
-                    fontSize = 11.5.sp,
-                    lineHeight = 16.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 24.dp),
-                )
-            } else {
-                filteredSkills.forEachIndexed { index, skill ->
-                    // [T-paper-skills] The source badge keeps its glyph but loses
-                    // its colour: which store a skill came from is answered by
-                    // the shape, and a blue/green mark beside every switch made
-                    // the list the only place with hue.
-                    val (badgeIcon, _) = sourceIconAndColor(skill.importSource)
-                    // [T-android-skill-copy-source-url] Long-press offers "Copy
-                    // Source URL" for a skill installed from one; the others
-                    // keep a plain tappable row.
-                    val sourceUrl = SkillSourceUrl.copyable(skill)
-                    var menuExpanded by remember(skill.id) { mutableStateOf(false) }
-                    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-                    Box {
-                    SettingsRow(
-                        title = skill.name,
-                        subtitle = skill.description.takeIf { it.isNotEmpty() }?.let { stripMarkdown(it) },
-                        showChevron = true,
-                        showDivider = index < filteredSkills.size - 1,
-                        onClick = { onSkillClick(skill.id) },
-                        onLongClick = sourceUrl?.let {
-                            {
-                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                menuExpanded = true
-                            }
+            }
+
+            SettingsSection(
+                topGap = 6.dp,
+                footer = stringResource(R.string.skill_section_footer),
+            ) {
+                if (skills.isEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            AppIcons.Extension,
+                            contentDescription = null,
+                            modifier = Modifier.size(30.dp),
+                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
+                        )
+                        Text(
+                            stringResource(R.string.skill_empty_title),
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            stringResource(R.string.skill_empty_action),
+                            fontSize = 11.5.sp,
+                            lineHeight = 16.sp,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "浏览技能广场 →",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { activeTab = 1 }
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                } else if (filteredSkills.isEmpty()) {
+                    Text(
+                        text = if (onlyEnabled && searchQuery.isBlank()) {
+                            "当前没有已启用的技能"
+                        } else {
+                            stringResource(R.string.skills_search_no_match, searchQuery)
                         },
-                        trailing = {
-                            // Source badge + Switch. Wrapping in a Row keeps
-                            // them visually grouped before the row's chevron.
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    badgeIcon,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                                    // [T-paper-icons] 16dp: at 14dp the source
-                                    // glyph (terminal / link / archive / chat)
-                                    // was too small to read at a glance.
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                SettingsSwitch(
-                                    checked = skill.isEnabled,
-                                    onCheckedChange = { skillRepository.setEnabled(skill.id, it) },
-                                )
-                            }
-                        },
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 24.dp),
                     )
-                    if (sourceUrl != null) {
-                        com.openminis.app.ui.components.MinisMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.skill_copy_source_url)) },
-                                leadingIcon = { Icon(AppIcons.ContentCopy, contentDescription = null) },
-                                onClick = {
-                                    menuExpanded = false
-                                    SkillSourceUrl.copy(context, sourceUrl)
+                } else {
+                    filteredSkills.forEachIndexed { index, skill ->
+                        val sourceUrl = SkillSourceUrl.copyable(skill)
+                        var menuExpanded by remember(skill.id) { mutableStateOf(false) }
+                        val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+                        Box {
+                            SkillRowItem(
+                                name = skill.name,
+                                description = skill.description.takeIf { it.isNotEmpty() }?.let { stripMarkdown(it) }.orEmpty(),
+                                importSource = skill.importSource,
+                                isEnabled = skill.isEnabled,
+                                onToggle = { skillRepository.setEnabled(skill.id, it) },
+                                onClick = { onSkillClick(skill.id) },
+                                showDivider = index < filteredSkills.size - 1,
+                                sourceUrl = skill.sourceURL,
+                                onLongClick = sourceUrl?.let {
+                                    {
+                                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                        menuExpanded = true
+                                    }
                                 },
                             )
+                            if (sourceUrl != null) {
+                                com.openminis.app.ui.components.MinisMenu(
+                                    expanded = menuExpanded,
+                                    onDismissRequest = { menuExpanded = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.skill_copy_source_url)) },
+                                        leadingIcon = { Icon(AppIcons.ContentCopy, contentDescription = null) },
+                                        onClick = {
+                                            menuExpanded = false
+                                            SkillSourceUrl.copy(context, sourceUrl)
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
-                    }
                 }
             }
-        }
-
-        Spacer(Modifier.height(24.dp))
-    }
-
-    if (showAddMenu) {
-        // [T-paper-skills] The add menu is the same sheet as every other picker
-        // in settings: paper container, drag handle, 52dp rows on the hairline.
-        // It used to be an M3 sheet (white, 32dp bottom pad) with 20dp rows and
-        // a full-bleed divider.
-        ModalBottomSheet(
-            onDismissRequest = { showAddMenu = false },
-            containerColor = MaterialTheme.colorScheme.surface,
-            dragHandle = null,
-        ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(width = 34.dp, height = 4.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)),
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                // [T-paper-icons] "Import" takes something from outside, so the
-                // glyph shows an arrow coming in rather than another document.
-                SheetAction(
-                    icon = AppIcons.FileDownload,
-                    label = stringResource(R.string.skill_import_modal_title),
-                    onClick = {
-                        showAddMenu = false
-                        showImportSheet = true
-                    },
-                )
-                SettingsHairline(startInset = 16.dp)
-                // AppIcons.Language is the translate glyph (a 文/A), which read
-                // as "change language" on a row that browses the in-app store.
-                SheetAction(
-                    icon = AppIcons.Apps,
-                    label = stringResource(R.string.skill_minis_skills_modal),
-                    onClick = {
-                        showAddMenu = false
-                        onMinisSkillsClick()
-                    },
-                )
-            }
+            Spacer(Modifier.height(24.dp))
         }
     }
 
     if (showImportSheet) {
         SkillImportSheet(
             skillRepository = skillRepository,
+            onOpenBrowser = {
+                showImportSheet = false
+                onMinisSkillsClick()
+            },
             onDismiss = { showImportSheet = false },
         )
     }
 
     if (deleteSkillId != null) {
         val skill = skills.find { it.id == deleteSkillId }
-        // [T-paper-skills] MinisAlertDialog owns the paper dialog: red
-        // destructive confirm, 13.5sp explanation, ink title.
         MinisAlertDialog(
             onDismissRequest = { deleteSkillId = null },
             title = stringResource(R.string.skill_delete_confirm_title, skill?.name ?: ""),
@@ -441,50 +383,16 @@ fun SkillsManagementScreen(
     }
 }
 
-/**
- * [T-paper-skills] One action inside a paper sheet: 52dp tall, 22dp ink glyph,
- * 12dp gap, 14.5sp label — the same row the cards use, so a sheet and a card
- * are recognisably the same page.
- */
-@Composable
-private fun SheetAction(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-            modifier = Modifier.size(22.dp),
-        )
-        Spacer(Modifier.width(12.dp))
-        Text(
-            label,
-            fontSize = 14.5.sp,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-    }
-}
-
-// ─── Import Sheet (3 modes: URL / Paste / File) ─────────────────────────────
+// ─── Unified Import Sheet (3 modes: URL / Paste / File + Browser link) ─────
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SkillImportSheet(
     skillRepository: SkillRepository,
+    onOpenBrowser: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedTab by remember { mutableIntStateOf(0) }
     var urlText by remember { mutableStateOf("") }
     var pasteContent by remember { mutableStateOf("") }
@@ -493,38 +401,21 @@ private fun SkillImportSheet(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    // File picker
     val fileLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
+        contract = ActivityResultContracts.GetContent(),
     ) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         try {
-            // [T-android-skill-import-zip] Read raw bytes so we can branch on
-            // file magic. The previous code piped the InputStream straight
-            // through `bufferedReader().readText()`, which corrupted any
-            // .zip / .skill bundle into garbage UTF-8 and surfaced as
-            // "Invalid SKILL.md content". Skills shared as bundles
-            // (scripts/, references/, assets/) are the common case on iOS;
-            // matching here aligns Android with iOS
-            // `SkillsManagementView.documentPicker` + `SkillStore.importFromArchive`.
             val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             if (bytes == null) {
                 errorText = "Failed to read file"
                 return@rememberLauncherForActivityResult
             }
-            // PK\x03\x04 = standard ZIP local file header; PK\x05\x06 is the
-            // empty-archive EOCD; PK\x07\x08 is a spanned/split archive. Accept
-            // all three so split exports from less-common zip tools don't fall
-            // into the text path. URI may not preserve the filename extension
-            // (some DocumentsProviders / share targets strip it), so magic-byte
-            // sniffing is more reliable than `.zip` / `.skill` checks.
             val isZip = bytes.size >= 4 &&
                 bytes[0] == 0x50.toByte() && bytes[1] == 0x4B.toByte() &&
                 (bytes[2] == 0x03.toByte() || bytes[2] == 0x05.toByte() || bytes[2] == 0x07.toByte())
             if (isZip) {
-                val result = skillRepository.importFromArchive(
-                    java.io.ByteArrayInputStream(bytes),
-                )
+                val result = skillRepository.importFromArchive(java.io.ByteArrayInputStream(bytes))
                 if (result != null) onDismiss()
                 else errorText = "Invalid skill archive — no SKILL.md found at the root or one directory deep"
             } else {
@@ -538,110 +429,178 @@ private fun SkillImportSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.background,
+        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+        dragHandle = null,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(bottom = 24.dp),
         ) {
-            Text(stringResource(R.string.skill_import_modal_title), style = MaterialTheme.typography.titleMedium)
-
-            TabRow(selectedTabIndex = selectedTab) {
-                Tab(selected = selectedTab == 0, onClick = { selectedTab = 0; errorText = null }) {
-                    Text(stringResource(R.string.skill_import_tab_url), modifier = Modifier.padding(12.dp))
-                }
-                Tab(selected = selectedTab == 1, onClick = { selectedTab = 1; errorText = null }) {
-                    Text(stringResource(R.string.skill_import_tab_paste), modifier = Modifier.padding(12.dp))
-                }
-                Tab(selected = selectedTab == 2, onClick = { selectedTab = 2; errorText = null }) {
-                    Text(stringResource(R.string.skill_import_tab_file), modifier = Modifier.padding(12.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp, bottom = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 34.dp, height = 4.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)),
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.skill_import_modal_title),
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                MinisTextButton(onClick = onDismiss) {
+                    Text(
+                        text = stringResource(R.string.common_cancel),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
+
+            SettingsSegmented(
+                items = listOf(
+                    stringResource(R.string.skill_import_tab_url),
+                    stringResource(R.string.skill_import_tab_paste),
+                    stringResource(R.string.skill_import_tab_file),
+                ),
+                selectedIndex = selectedTab,
+                onSelect = {
+                    selectedTab = it
+                    errorText = null
+                },
+            )
 
             when (selectedTab) {
                 0 -> {
-                    Text(
-                        stringResource(R.string.skill_import_url_instruction),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    DialogTextField(
-                        value = urlText,
-                        onValueChange = { urlText = it; errorText = null },
-                        placeholder = stringResource(R.string.skill_import_url_placeholder),
-                        singleLine = true,
-                        isError = errorText != null,
-                    )
-                }
-                1 -> {
-                    Text(
-                        stringResource(R.string.skill_import_paste_instruction),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    DialogTextField(
-                        value = pasteContent,
-                        onValueChange = { pasteContent = it; errorText = null },
-                        modifier = Modifier.height(200.dp),
-                        singleLine = false,
-                        textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                        isError = errorText != null,
-                    )
-                }
-                2 -> {
-                    Text(
-                        stringResource(R.string.skill_import_file_instruction),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    MinisTextButton(
-                        onClick = { fileLauncher.safeLaunchPicker("*/*", context, "SkillsManagement") },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(R.string.skill_import_file_button)) }
-                }
-            }
-
-            if (errorText != null) {
-                Text(errorText!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            }
-
-            if (selectedTab < 2) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    MinisTextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
-                    MinisTextButton(
+                    SettingsSection(
+                        topGap = 4.dp,
+                        footer = stringResource(R.string.skill_import_url_instruction),
+                    ) {
+                        SettingsTextArea(
+                            label = "GitHub 仓库目录或 SKILL.md 原始链接",
+                            value = urlText,
+                            onValueChange = { urlText = it; errorText = null },
+                            placeholder = stringResource(R.string.skill_import_url_placeholder),
+                            singleLine = true,
+                            isError = errorText != null,
+                        )
+                    }
+                    if (errorText != null) {
+                        Text(
+                            text = errorText!!,
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    ExtensionInkButton(
+                        text = if (isLoading) stringResource(R.string.skill_import_in_progress) else "解析并导入",
+                        enabled = urlText.isNotBlank() && !isLoading,
                         onClick = {
-                            when (selectedTab) {
-                                0 -> {
-                                    if (urlText.isBlank()) { errorText = context.getString(R.string.skill_import_error_no_url); return@MinisTextButton }
-                                    isLoading = true
-                                    scope.launch {
-                                        try {
-                                            // importFromGitHub fetches SKILL.md AND recurses through
-                                            // the GitHub Contents API so bundled scripts/references
-                                            // land on disk. The old downloadSkillFromUrl +
-                                            // importFromContent path only grabbed SKILL.md, leaving
-                                            // skills like douyin-downloader non-runnable because the
-                                            // sibling python scripts never made it to local storage.
-                                            val result = skillRepository.importFromGitHub(urlText.trim())
-                                            if (result != null) onDismiss() else errorText = context.getString(R.string.skill_import_error_invalid)
-                                        } catch (e: Exception) { errorText = "Error: ${e.message}" }
-                                        finally { isLoading = false }
-                                    }
-                                }
-                                1 -> {
-                                    val result = skillRepository.importFromContent(pasteContent)
+                            if (urlText.isBlank()) {
+                                errorText = context.getString(R.string.skill_import_error_no_url)
+                                return@ExtensionInkButton
+                            }
+                            isLoading = true
+                            scope.launch {
+                                try {
+                                    val result = skillRepository.importFromGitHub(urlText.trim())
                                     if (result != null) onDismiss()
-                                    else errorText = context.getString(R.string.skill_import_error_format)
+                                    else errorText = context.getString(R.string.skill_import_error_invalid)
+                                } catch (e: Exception) {
+                                    errorText = "Error: ${e.message}"
+                                } finally {
+                                    isLoading = false
                                 }
                             }
                         },
-                        enabled = when (selectedTab) { 0 -> urlText.isNotBlank() && !isLoading; 1 -> pasteContent.isNotBlank(); else -> false },
-                    ) { Text(if (isLoading) stringResource(R.string.skill_import_in_progress) else stringResource(R.string.skill_import_submit)) }
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
                 }
+                1 -> {
+                    SettingsSection(
+                        topGap = 4.dp,
+                        footer = stringResource(R.string.skill_import_paste_instruction),
+                    ) {
+                        SettingsTextArea(
+                            label = "SKILL.md 内容",
+                            value = pasteContent,
+                            onValueChange = { pasteContent = it; errorText = null },
+                            minLines = 6,
+                            isError = errorText != null,
+                        )
+                    }
+                    if (errorText != null) {
+                        Text(
+                            text = errorText!!,
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    ExtensionInkButton(
+                        text = stringResource(R.string.skill_import_submit),
+                        enabled = pasteContent.isNotBlank(),
+                        onClick = {
+                            val result = skillRepository.importFromContent(pasteContent)
+                            if (result != null) onDismiss()
+                            else errorText = context.getString(R.string.skill_import_error_format)
+                        },
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
+                2 -> {
+                    SettingsSection(
+                        topGap = 4.dp,
+                        footer = stringResource(R.string.skill_import_file_instruction),
+                    ) {
+                        SettingsRow(
+                            title = stringResource(R.string.skill_import_file_button),
+                            subtitle = "支持 .md / .zip / .skill 文件包",
+                            icon = AppIcons.FileDownload,
+                            showDivider = false,
+                            onClick = { fileLauncher.safeLaunchPicker("*/*", context, "SkillsManagement") },
+                        )
+                    }
+                    if (errorText != null) {
+                        Text(
+                            text = errorText!!,
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+            }
+
+            SettingsSection(header = "或从在线仓库浏览器添加", topGap = 16.dp) {
+                SettingsRow(
+                    title = stringResource(R.string.skill_minis_skills_modal),
+                    subtitle = "在内置网页中浏览仓库并一键抓取目录",
+                    icon = AppIcons.Apps,
+                    showDivider = false,
+                    onClick = onOpenBrowser,
+                )
             }
         }
     }
@@ -743,14 +702,12 @@ fun SkillDetailScreen(
         SkillRepository.ImportSource.SESSION -> stringResource(R.string.skill_detail_source_session)
     }
 
+    val brand = resolveSkillBrandIcon(skill.name, skill.sourceURL, skill.importSource)
+
     SettingsScaffold(
-        title = skill.name,
+        title = "技能详情",
         onBack = onBack,
         actions = {
-            // [T-android-skill-export] Export the skill as a .zip and hand it to
-            // the system share sheet — the round-trip partner of the existing
-            // zip import, and the Android equivalent of iOS's top-bar share
-            // button.
             MinisTextButton(
                 onClick = {
                     isExporting = true
@@ -780,99 +737,83 @@ fun SkillDetailScreen(
             }
         },
     ) {
-        // ── Identity card ──
-        // [skill-detail-paper] Label + value rows, not a two-column table: the
-        // old rows pinned the label to a hard 120dp box and then pushed the
-        // value to the trailing edge, which left a dead gutter on every line
-        // and read nothing like the rest of Settings. `SettingsValueRow` puts
-        // the value where every other paper page puts it.
+        // ── Identity Hero Card (官方图标 + 改名 + 版本来源 + 总开关 + 简介) ──
         SettingsSection {
-            SettingsRow(
-                title = stringResource(R.string.skill_detail_label_name),
-                showChevron = false,
-                onClick = {
-                    editName = skill.name
-                    showEditNameDialog = true
-                },
-                trailing = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ExtensionBrandGlyph(
+                    icon = brand.icon,
+                    isMonochrome = brand.isMonochrome,
+                    size = 24.dp,
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable {
+                            editName = skill.name
+                            showEditNameDialog = true
+                        },
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = skill.name,
-                            fontSize = 13.5.sp,
-                            lineHeight = 18.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f),
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = 168.dp),
+                            modifier = Modifier.weight(1f, fill = false),
                         )
-                        Spacer(Modifier.width(7.dp))
-                        // [skill-detail-paper] The pencil used to be the only
-                        // tappable thing on the row (a 14dp glyph with its own
-                        // clickable). Quiet ink pencil now, whole row taps.
+                        Spacer(Modifier.width(6.dp))
                         Icon(
                             imageVector = AppIcons.Edit,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.40f),
-                            modifier = Modifier.size(14.dp),
+                            modifier = Modifier.size(13.dp),
                         )
                     }
-                },
-            )
-
-            SettingsValueRow(
-                title = stringResource(R.string.skill_detail_label_version),
-                value = skill.version,
-            )
-            SettingsValueRow(
-                title = stringResource(R.string.skill_detail_label_modified),
-                value = relativeTime(skill.updatedAt),
-            )
-
-            // [T-android-skill-copy-source-url] Long-press copies the URL the
-            // skill was installed from, when it has one. A long-press-only row
-            // still has to hand a click handler to combinedClickable, so the tap
-            // is a deliberate no-op rather than a navigation affordance.
-            val sourceUrl = SkillSourceUrl.copyable(skill)
-            val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-            SettingsRow(
-                title = stringResource(R.string.skill_detail_label_source),
-                showChevron = false,
-                showDivider = false,
-                onClick = if (sourceUrl != null) ({}) else null,
-                onLongClick = sourceUrl?.let { url ->
-                    {
-                        haptic.performHapticFeedback(
-                            androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress,
-                        )
-                        SkillSourceUrl.copy(context, url)
-                    }
-                },
-                trailing = {
+                    Spacer(Modifier.height(2.dp))
                     Text(
-                        text = sourceLabel,
-                        fontSize = 13.5.sp,
-                        lineHeight = 18.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f),
+                        text = "$sourceLabel · v${skill.version} · ${relativeTime(skill.updatedAt)}",
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                },
-            )
+                }
+                Spacer(Modifier.width(10.dp))
+                SettingsSwitch(
+                    checked = skill.isEnabled,
+                    onCheckedChange = { skillRepository.setEnabled(skill.id, it) },
+                )
+            }
+
+            if (skill.description.isNotBlank()) {
+                SettingsHairline(startInset = 12.dp)
+                Text(
+                    text = stripMarkdown(skill.description),
+                    fontSize = 12.5.sp,
+                    lineHeight = 18.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                )
+            }
         }
 
-        // ── Update actions ──
-        // T154: every row drives `updateStatus`. The repository APIs already
-        // exist (updateFromURL / update / rescanFromDisk).
-        //
-        // [skill-detail-paper] The three rows used to carry 30dp iOS-blue /
-        // iOS-green discs with white glyphs and coloured their labels with
-        // `colorScheme.primary`. Both are gone: the glyph sits on the paper in
-        // ink like every other Settings row, and only the trailing status line
-        // speaks in colour (error) when something actually went wrong.
         val isBusy = updateStatus is UpdateStatus.InProgress
+        val sourceUrl = SkillSourceUrl.copyable(skill)
+        val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
         SettingsSection(header = stringResource(R.string.skill_detail_section_update)) {
             if (skill.importSource == SkillRepository.ImportSource.URL) {
                 SettingsRow(
                     title = stringResource(R.string.skill_detail_update_url),
-                    subtitle = "${stringResource(R.string.skill_detail_label_modified)} · ${relativeTime(skill.updatedAt)}",
+                    subtitle = sourceUrl?.removePrefix("https://")?.plus(" · 长按复制")
+                        ?: "${stringResource(R.string.skill_detail_label_modified)} · ${relativeTime(skill.updatedAt)}",
                     showChevron = false,
                     onClick = {
                         if (isBusy) return@SettingsRow
@@ -880,13 +821,15 @@ fun SkillDetailScreen(
                         scope.launch {
                             updateStatus = when (val r = skillRepository.updateFromURL(skill.id)) {
                                 is SkillRepository.UpdateResult.Success -> UpdateStatus.Done
-                                // T152: SKILL.md updated but sibling-file recursion
-                                // failed (e.g. GitHub API 403 rate limit). Surface
-                                // the actual cause so the user knows scripts/ may
-                                // be incomplete instead of a silent green check.
                                 is SkillRepository.UpdateResult.PartialSuccess -> UpdateStatus.Failed("Updated, but: ${r.reason}")
                                 is SkillRepository.UpdateResult.Failure -> UpdateStatus.Failed(r.reason)
                             }
+                        }
+                    },
+                    onLongClick = sourceUrl?.let { url ->
+                        {
+                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                            SkillSourceUrl.copy(context, url)
                         }
                     },
                     trailing = {
@@ -897,6 +840,11 @@ fun SkillDetailScreen(
                             fontWeight = FontWeight.Medium,
                         )
                     },
+                )
+            } else {
+                SettingsValueRow(
+                    title = stringResource(R.string.skill_detail_label_source),
+                    value = sourceLabel,
                 )
             }
 

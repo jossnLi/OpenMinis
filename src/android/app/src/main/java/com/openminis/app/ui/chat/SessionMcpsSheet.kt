@@ -7,6 +7,7 @@ import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -42,17 +44,21 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openminis.app.R
 import com.openminis.app.data.repository.MCPRepository
 import com.openminis.app.i18n.uppercaseForDisplay
 import com.openminis.app.ui.components.MinisTextButton
+import com.openminis.app.ui.settings.ExtensionBrandGlyph
+import com.openminis.app.ui.settings.ExtensionDualSwitchTrailing
 import com.openminis.app.ui.settings.SettingsHairline
 import com.openminis.app.ui.settings.SettingsRow
 import com.openminis.app.ui.settings.SettingsSearchField
 import com.openminis.app.ui.settings.SettingsSection
-import com.openminis.app.ui.settings.SettingsSwitch
+import com.openminis.app.ui.settings.resolveMcpBrandIcon
+import com.openminis.app.ui.theme.ChatColors
 
 private const val MCP_NOTE_TRUNC = 200
 
@@ -78,6 +84,7 @@ fun SessionMcpsSheet(
     sessionId: String,
     mcpRepository: MCPRepository,
     onDismiss: () -> Unit,
+    onOpenManage: (() -> Unit)? = null,
 ) {
     val servers by mcpRepository.servers.collectAsState()
 
@@ -208,25 +215,41 @@ fun SessionMcpsSheet(
                     ) {
                         filteredServers.forEachIndexed { index, server ->
                             val note = server.note?.trim().orEmpty()
-                            val sub = note
+                            val baseSub = note
                                 .ifEmpty { server.transportSummary }
                                 .let { if (it.length > MCP_NOTE_TRUNC) it.substring(0, MCP_NOTE_TRUNC) + "…" else it }
-                            SettingsRow(
-                                title = server.id,
+                            val effectiveEnabled = overrides[server.id] ?: server.enabled
+                            val isOverrideDiff = effectiveEnabled != server.enabled
+                            val sub = if (isOverrideDiff) {
+                                if (baseSub.isNotBlank()) "当前已临时调整 · $baseSub" else "当前会话已临时调整"
+                            } else {
+                                baseSub
+                            }
+                            SessionMcpRow(
+                                server = server,
                                 subtitle = sub.takeIf { it.isNotBlank() },
+                                checked = effectiveEnabled,
+                                isOverrideDiff = isOverrideDiff,
                                 onClick = { detailId = server.id },
                                 showDivider = index < filteredServers.size - 1,
-                                trailing = {
-                                    SettingsSwitch(
-                                        checked = overrides[server.id] ?: server.enabled,
-                                        onCheckedChange = { enabled ->
-                                            overrides[server.id] = enabled
-                                            mcpRepository.setSessionOverride(sessionId, server.id, enabled)
-                                        },
-                                    )
+                                onCheckedChange = { enabled ->
+                                    overrides[server.id] = enabled
+                                    mcpRepository.setSessionOverride(sessionId, server.id, enabled)
                                 },
                             )
                         }
+                    }
+                }
+                if (onOpenManage != null) {
+                    SettingsSection(topGap = 12.dp) {
+                        SettingsRow(
+                            title = "前往 MCP 与连接器管理",
+                            subtitle = "管理远程/本地服务、逛广场或配置授权凭证",
+                            icon = AppIcons.BrandMCP,
+                            showChevron = true,
+                            showDivider = false,
+                            onClick = onOpenManage,
+                        )
                     }
                 }
                 Spacer(modifier = Modifier.padding(bottom = 24.dp))
@@ -251,6 +274,66 @@ internal fun filterMcpServers(
  */
 internal fun mcpSecretNames(map: Map<String, String>): List<String> = map.keys.sorted()
 
+@Composable
+private fun SessionMcpRow(
+    server: MCPRepository.MCPServerConfig,
+    subtitle: String?,
+    checked: Boolean,
+    isOverrideDiff: Boolean,
+    showDivider: Boolean,
+    onClick: () -> Unit,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val brandSpec = remember(server.id, server.url, server.note) {
+        resolveMcpBrandIcon(server.id, server.url, server.note)
+    }
+    Column {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(start = 14.dp, end = 12.dp, top = 11.dp, bottom = 11.dp),
+        ) {
+            ExtensionBrandGlyph(
+                icon = brandSpec.icon,
+                isMonochrome = brandSpec.isMonochrome,
+                size = 22.dp,
+                alpha = if (checked) 1f else 0.45f,
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = server.id,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (checked) ChatColors.primaryText else ChatColors.secondaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        fontSize = 12.sp,
+                        color = if (isOverrideDiff) MaterialTheme.colorScheme.primary else ChatColors.secondaryText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            ExtensionDualSwitchTrailing(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                showChevron = true,
+            )
+        }
+        if (showDivider) SettingsHairline(startInset = 48.dp)
+    }
+}
+
 /** Read-only detail of one server. Nothing here writes to the config. */
 @Composable
 private fun SessionMcpDetail(server: MCPRepository.MCPServerConfig) {
@@ -259,11 +342,42 @@ private fun SessionMcpDetail(server: MCPRepository.MCPServerConfig) {
     val authorized = remember(server.id, server.oauth) {
         server.oauth != null && com.openminis.app.mcp.oauth.MCPOAuthStore.isAuthorized(context, server.id)
     }
+    val brandSpec = remember(server.id, server.url, server.note) {
+        resolveMcpBrandIcon(server.id, server.url, server.note)
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
     ) {
+        SettingsSection(topGap = 10.dp) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            ) {
+                ExtensionBrandGlyph(
+                    icon = brandSpec.icon,
+                    isMonochrome = brandSpec.isMonochrome,
+                    size = 30.dp,
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = server.id,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = ChatColors.primaryText,
+                    )
+                    Text(
+                        text = "${if (server.isStdio) "STDIO 本地服务" else "HTTP 远程服务"} · ${if (server.enabled) "全局已启用" else "全局已暂停"}",
+                        fontSize = 12.sp,
+                        color = ChatColors.secondaryText,
+                    )
+                }
+            }
+        }
         SettingsSection {
             McpDetailRow(
                 label = stringResource(R.string.session_mcp_detail_transport),

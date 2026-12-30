@@ -3,11 +3,6 @@ package com.openminis.app.ui.settings
 import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,13 +13,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -42,15 +33,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import com.openminis.app.R
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -470,7 +455,24 @@ fun SkillMarketplaceScreen(
     onBack: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
+    SettingsScaffold(
+        title = "技能广场",
+        onBack = onBack,
+    ) {
+        SkillMarketplaceContent(
+            skillRepository = skillRepository,
+            providerRepository = providerRepository,
+        )
+    }
+}
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SkillMarketplaceContent(
+    skillRepository: SkillRepository,
+    providerRepository: ProviderRepository? = null,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences(SKILL_PREFS_NAME, Context.MODE_PRIVATE) }
@@ -711,70 +713,29 @@ fun SkillMarketplaceScreen(
         }
     }
 
-    SettingsScaffold(
-        title = "技能广场",
-        onBack = onBack,
-    ) {
-        // 数据源切换胶囊栏
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            SkillDataSource.entries.forEach { source ->
-                val active = source == selectedSource
-                val shape = RoundedCornerShape(12.dp)
-                Box(
-                    modifier = Modifier
-                        .clip(shape)
-                        .background(if (active) Color(0xFFC96442) else ChatColors.inputBg)
-                        .border(
-                            width = 0.75.dp,
-                            color = if (active) Color(0xFFC96442) else ChatColors.inputBorder,
-                            shape = shape,
-                        )
-                        .clickable {
-                            if (selectedSource != source) {
-                                selectedSource = source
-                                prefs.edit().putString(KEY_SELECTED_SKILL_SOURCE, source.name).apply()
-                            }
-                        }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                ) {
-                    Text(
-                        text = source.label,
-                        fontSize = 12.5.sp,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (active) Color.White else ChatColors.primaryText,
-                    )
-                }
-            }
-        }
-
+    Column(modifier = modifier.fillMaxWidth()) {
         if (errorMessage != null) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFFC96442).copy(alpha = 0.1f))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .background(MaterialTheme.colorScheme.error.copy(alpha = 0.08f))
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
             ) {
                 Text(
                     text = errorMessage!!,
                     fontSize = 12.sp,
-                    color = Color(0xFFC96442),
+                    color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
                     text = "重试",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFFC96442),
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .clickable { refreshTrigger++ }
                         .padding(start = 10.dp),
@@ -782,86 +743,27 @@ fun SkillMarketplaceScreen(
             }
         }
 
-        // 搜索栏
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(ChatColors.inputBg)
-                .border(0.75.dp, ChatColors.inputBorder, RoundedCornerShape(16.dp))
-                .padding(horizontal = 14.dp, vertical = 11.dp),
-        ) {
-            Icon(
-                AppIcons.Search,
-                contentDescription = null,
-                tint = ChatColors.tertiaryText,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(9.dp))
-            Box(modifier = Modifier.weight(1f)) {
-                if (searchQuery.isEmpty()) {
-                    Text(
-                        text = "搜索 ${catalog.size} 个技能（如 pdf、前端、周报）",
-                        fontSize = 13.5.sp,
-                        color = ChatColors.tertiaryText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                BasicTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    singleLine = true,
-                    textStyle = TextStyle(fontSize = 13.5.sp, color = ChatColors.primaryText),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (searchQuery.isNotEmpty()) {
-                Icon(
-                    AppIcons.Close,
-                    contentDescription = "清空搜索",
-                    tint = ChatColors.tertiaryText,
-                    modifier = Modifier
-                        .size(16.dp)
-                        .clickable { searchQuery = "" },
-                )
-            }
-        }
+        SettingsSearchField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = "搜索 ${catalog.size} 个生态技能（如 pdf、前端）",
+            modifier = Modifier.padding(top = 10.dp),
+        )
 
-        // 分类筛选胶囊
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            SkillCategory.entries.forEach { cat ->
-                val selected = cat == selectedCategory
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(if (selected) ChatColors.primaryText else ChatColors.inputBg)
-                        .border(
-                            width = 0.75.dp,
-                            color = if (selected) ChatColors.primaryText else ChatColors.inputBorder,
-                            shape = CircleShape,
-                        )
-                        .clickable { selectedCategory = cat }
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
-                ) {
-                    Text(
-                        text = cat.label,
-                        fontSize = 12.5.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (selected) ChatColors.background else ChatColors.secondaryText,
-                    )
+        ExtensionCompactFilterBar(
+            sourceLabel = selectedSource.label,
+            sources = SkillDataSource.entries.map { it to it.label },
+            selectedSource = selectedSource,
+            onSelectSource = { source ->
+                if (selectedSource != source) {
+                    selectedSource = source
+                    prefs.edit().putString(KEY_SELECTED_SKILL_SOURCE, source.name).apply()
                 }
-            }
-        }
+            },
+            categories = SkillCategory.entries.map { it to it.label },
+            selectedCategory = selectedCategory,
+            onSelectCategory = { selectedCategory = it },
+        )
 
         if (isLoading && catalog.isEmpty()) {
             Column(
@@ -872,193 +774,129 @@ fun SkillMarketplaceScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(26.dp),
-                    strokeWidth = 2.5.dp,
-                    color = ChatColors.primaryText,
+                    modifier = Modifier.size(24.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.primary,
                 )
                 Text(
                     text = "正在同步 ${selectedSource.label} 技能列表…",
-                    fontSize = 13.5.sp,
-                    color = ChatColors.secondaryText,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         } else if (filteredCatalog.isEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 48.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    AppIcons.Extension,
-                    contentDescription = null,
-                    tint = ChatColors.tertiaryText,
-                    modifier = Modifier.size(32.dp),
-                )
-                Text(
-                    text = if (catalog.isEmpty()) "暂未获取到技能数据，请点击重试" else "没有匹配的技能",
-                    fontSize = 14.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = ChatColors.primaryText,
-                )
+            SettingsSection {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        AppIcons.Extension,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
+                        modifier = Modifier.size(28.dp),
+                    )
+                    Text(
+                        text = if (catalog.isEmpty()) "暂未获取到技能数据，请点击重试" else "没有匹配的技能",
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
             }
         } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                displayedItems.forEach { entry ->
+            SettingsSection(header = "精选列表 · ${filteredCatalog.size} 项") {
+                displayedItems.forEachIndexed { index, entry ->
                     val isInstalled = entry.id.lowercase() in installedIds ||
                         entry.title.lowercase() in installedIds
                     val isBusy = installingId == entry.id
                     val shownDesc = translatedDescriptions[entry.id] ?: entry.description
-                    val cardShape = RoundedCornerShape(18.dp)
+                    val brand = resolveSkillBrandIcon(
+                        name = entry.title,
+                        sourceUrl = entry.sourceUrl,
+                        importSource = SkillRepository.ImportSource.URL,
+                    )
 
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .shadow(1.5.dp, cardShape, clip = false)
-                            .clip(cardShape)
-                            .background(ChatColors.inputBg)
-                            .border(0.75.dp, ChatColors.inputBorder, cardShape)
-                            .clickable { detailEntry = entry }
-                            .padding(horizontal = 15.dp, vertical = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
+                    Column {
                         Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { detailEntry = entry }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_app_launcher),
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(10.dp)),
+                            ExtensionBrandGlyph(
+                                icon = brand.icon,
+                                isMonochrome = brand.isMonochrome,
+                                size = 20.dp,
                             )
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = entry.title,
-                                    fontSize = 15.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = ChatColors.primaryText,
+                                    fontSize = 14.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
+                                Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = entry.sourceLabel,
+                                    text = shownDesc,
                                     fontSize = 11.5.sp,
-                                    color = ChatColors.secondaryText,
+                                    lineHeight = 15.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
+                            Spacer(Modifier.width(10.dp))
                             Text(
                                 text = when {
                                     isBusy -> "添加中"
                                     isInstalled -> "已添加"
                                     else -> "添加"
                                 },
-                                fontSize = if (isInstalled) 12.5.sp else 13.5.sp,
-                                fontWeight = if (isInstalled) FontWeight.Medium else FontWeight.SemiBold,
-                                color = if (isInstalled) Color(0xFF2E8B57) else Color(0xFFC96442),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (isInstalled) {
+                                    Color(0xFF2F7D57)
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
                                     .clickable(enabled = !isBusy) {
-                                        if (isInstalled) {
-                                            detailEntry = entry
-                                        } else {
-                                            installSkill(entry)
-                                        }
+                                        if (isInstalled) detailEntry = entry else installSkill(entry)
                                     }
-                                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                                    .padding(horizontal = 6.dp, vertical = 5.dp),
                             )
                         }
-
-                        Text(
-                            text = shownDesc,
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp,
-                            color = ChatColors.secondaryText,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-
-                        HorizontalDivider(thickness = 0.5.dp, color = Color(0xFFF0ECE3))
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(Color(0xFFF2EEE5))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                            ) {
-                                Text(
-                                    text = "SKILL.md",
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = ChatColors.secondaryText,
-                                )
-                            }
-                            Text(
-                                text = entry.repoSummary,
-                                fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = ChatColors.tertiaryText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
-                                Text(
-                                    text = "详情",
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = ChatColors.secondaryText,
-                                )
-                                Icon(
-                                    imageVector = AppIcons.ChevronRight,
-                                    contentDescription = null,
-                                    tint = ChatColors.tertiaryText,
-                                    modifier = Modifier.size(13.dp),
-                                )
-                            }
+                        if (index < displayedItems.lastIndex) {
+                            SettingsHairline(startInset = 44.dp)
                         }
                     }
                 }
+            }
 
-                if (displayedItems.size < filteredCatalog.size) {
-                    val remaining = filteredCatalog.size - displayedItems.size
+            if (displayedItems.size < filteredCatalog.size) {
+                val remaining = filteredCatalog.size - displayedItems.size
+                SettingsSection {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 4.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(ChatColors.toolBg)
-                            .border(0.75.dp, ChatColors.toolBorder, RoundedCornerShape(14.dp))
                             .clickable { visibleCount += SKILL_PAGE_SIZE }
-                            .padding(vertical = 12.dp),
+                            .padding(vertical = 13.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = "加载更多（剩余 $remaining 个）",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = ChatColors.primaryText,
+                            text = "加载更多（剩余 $remaining 项）",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary,
                         )
                     }
                 }
@@ -1077,98 +915,114 @@ fun SkillMarketplaceScreen(
         }
         val isInstalled = matchedLocal != null
         val shownDesc = translatedDescriptions[entry.id] ?: entry.description
+        val brand = resolveSkillBrandIcon(
+            name = entry.title,
+            sourceUrl = entry.sourceUrl,
+            importSource = SkillRepository.ImportSource.URL,
+        )
 
         ModalBottomSheet(
             onDismissRequest = { detailEntry = null },
             sheetState = sheetState,
-            containerColor = ChatColors.background,
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            containerColor = MaterialTheme.colorScheme.background,
+            shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                    .padding(bottom = 24.dp),
             ) {
-                Text(
-                    text = entry.title,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = ChatColors.primaryText,
-                )
-                Text(
-                    text = entry.sourceLabel,
-                    fontSize = 12.sp,
-                    color = ChatColors.secondaryText,
-                )
-                Text(
-                    text = shownDesc,
-                    fontSize = 13.5.sp,
-                    lineHeight = 20.sp,
-                    color = ChatColors.primaryText.copy(alpha = 0.85f),
-                )
                 Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFFEFECE5))
-                        .clickable {
-                            val cb = context.getSystemService(Context.CLIPBOARD_SERVICE)
-                                as android.content.ClipboardManager
-                            cb.setPrimaryClip(android.content.ClipData.newPlainText("skill_url", entry.sourceUrl))
-                            Toast.makeText(context, "已复制仓库地址", Toast.LENGTH_SHORT).show()
-                        }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Icon(
-                        imageVector = AppIcons.Link,
-                        contentDescription = null,
-                        tint = ChatColors.secondaryText,
-                        modifier = Modifier.size(14.dp),
+                    ExtensionBrandGlyph(
+                        icon = brand.icon,
+                        isMonochrome = brand.isMonochrome,
+                        size = 28.dp,
                     )
-                    Text(
-                        text = entry.sourceUrl,
-                        fontSize = 11.5.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = ChatColors.primaryText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = "复制",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFFC96442),
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = entry.title,
+                            fontSize = 17.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = entry.sourceLabel,
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
 
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(46.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (isInstalled) Color(0xFFEFECE5) else ChatColors.primaryText)
-                        .clickable {
-                            if (matchedLocal != null) {
-                                skillRepository.delete(matchedLocal.id)
+                SettingsSection {
+                    Text(
+                        text = shownDesc,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(12.dp),
+                    )
+                    SettingsHairline(startInset = 12.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                val cb = context.getSystemService(Context.CLIPBOARD_SERVICE)
+                                    as android.content.ClipboardManager
+                                cb.setPrimaryClip(android.content.ClipData.newPlainText("skill_url", entry.sourceUrl))
+                                Toast.makeText(context, "已复制仓库地址", Toast.LENGTH_SHORT).show()
+                            }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "仓库来源",
+                                fontSize = 11.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = entry.repoSummary,
+                                fontSize = 12.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "复制",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                if (isInstalled) {
+                    SettingsSection(topGap = 0.dp) {
+                        SettingsDestructiveRow(
+                            title = "已添加 · 移出本地技能",
+                            onClick = {
+                                matchedLocal?.let { skillRepository.delete(it.id) }
                                 Toast.makeText(context, "已移出技能 ${entry.title}", Toast.LENGTH_SHORT).show()
                                 detailEntry = null
-                            } else {
-                                installSkill(entry)
-                                detailEntry = null
-                            }
+                            },
+                        )
+                    }
+                } else {
+                    ExtensionInkButton(
+                        text = "添加到本地技能",
+                        onClick = {
+                            installSkill(entry)
+                            detailEntry = null
                         },
-                ) {
-                    Text(
-                        text = if (isInstalled) "已添加 · 点击移出技能" else "添加到本地技能",
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isInstalled) ChatColors.secondaryText else ChatColors.background,
+                        modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
             }

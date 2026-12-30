@@ -3,7 +3,6 @@ package com.openminis.app.ui.settings
 import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,26 +14,28 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -42,26 +43,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.openminis.app.R
 import com.openminis.app.data.connector.ConnectorDirectStore
 import com.openminis.app.data.connector.ConnectorOAuthManager
 import com.openminis.app.data.repository.MCPRepository
 import com.openminis.app.mcp.oauth.MCPOAuthController
-import com.openminis.app.ui.components.DialogTextField
 import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.ui.theme.ChatColors
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private enum class ConnectorAuthMode(val label: String) {
@@ -418,74 +414,26 @@ fun ConnectorsScreen(
         }
     }
 
+    val devCollabIds = remember {
+        setOf("notion", "figma", "github", "linear", "cloudflare", "supabase")
+    }
+
     SettingsScaffold(
         title = "连接器",
         onBack = onBack,
     ) {
-        // 顶部提示语
-        Text(
-            text = "授权连接常用应用与云端服务，启用后即可在对话中通过 @ 按需调用。",
-            fontSize = 12.5.sp,
-            lineHeight = 18.sp,
-            color = ChatColors.secondaryText,
+        SettingsSearchField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = "搜索连接器（如 Notion、GitHub、高德）",
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
 
-        // 搜索栏
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(ChatColors.inputBg)
-                .border(0.75.dp, ChatColors.inputBorder, RoundedCornerShape(16.dp))
-                .padding(horizontal = 14.dp, vertical = 11.dp),
-        ) {
-            Icon(
-                AppIcons.Search,
-                contentDescription = null,
-                tint = ChatColors.tertiaryText,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(9.dp))
-            Box(modifier = Modifier.weight(1f)) {
-                if (searchQuery.isEmpty()) {
-                    Text(
-                        text = "搜索连接器（如 Notion、GitHub、高德）",
-                        fontSize = 13.5.sp,
-                        color = ChatColors.tertiaryText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                BasicTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    singleLine = true,
-                    textStyle = TextStyle(fontSize = 13.5.sp, color = ChatColors.primaryText),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (searchQuery.isNotEmpty()) {
-                Icon(
-                    AppIcons.Close,
-                    contentDescription = "清空搜索",
-                    tint = ChatColors.tertiaryText,
-                    modifier = Modifier
-                        .size(16.dp)
-                        .clickable { searchQuery = "" },
-                )
-            }
-        }
-
-        // 筛选胶囊
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ConnectorFilter.entries.forEach { filter ->
@@ -493,20 +441,25 @@ fun ConnectorsScreen(
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(if (selected) ChatColors.primaryText else ChatColors.inputBg)
+                        .background(
+                            if (selected) MaterialTheme.colorScheme.onSurface
+                            else MaterialTheme.colorScheme.surface,
+                        )
                         .border(
-                            width = 0.75.dp,
-                            color = if (selected) ChatColors.primaryText else ChatColors.inputBorder,
+                            width = 0.5.dp,
+                            color = if (selected) MaterialTheme.colorScheme.onSurface
+                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
                             shape = CircleShape,
                         )
                         .clickable { selectedFilter = filter }
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                        .padding(horizontal = 13.dp, vertical = 6.dp),
                 ) {
                     Text(
                         text = filter.label,
                         fontSize = 12.5.sp,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (selected) ChatColors.background else ChatColors.secondaryText,
+                        color = if (selected) MaterialTheme.colorScheme.surface
+                        else ChatColors.secondaryText,
                     )
                 }
             }
@@ -534,29 +487,27 @@ fun ConnectorsScreen(
                 )
             }
         } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                filteredConnectors.forEach { spec ->
-                    val existing = serverMap[spec.id]
-                    val isDirectConnected = remember(directRefreshTick, spec.id) {
-                        ConnectorDirectStore.isConnected(context, spec.id)
-                    }
-                    val isConnected = existing != null || isDirectConnected
-                    val isEnabled = existing?.enabled == true || isDirectConnected
-                    val cardShape = RoundedCornerShape(18.dp)
+            val devCollabGroup = filteredConnectors.filter { it.id in devCollabIds }
+            val cloudMailGroup = filteredConnectors.filter { it.id !in devCollabIds }
 
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .shadow(1.5.dp, cardShape, clip = false)
-                            .clip(cardShape)
-                            .background(ChatColors.inputBg)
-                            .border(0.75.dp, ChatColors.inputBorder, cardShape)
-                            .clickable {
+            listOf(
+                "效率与开发协作" to devCollabGroup,
+                "国内云端、搜索与邮箱" to cloudMailGroup,
+            ).forEach { (groupHeader, groupItems) ->
+                if (groupItems.isNotEmpty()) {
+                    SettingsSection(
+                        header = groupHeader,
+                        topGap = 12.dp,
+                    ) {
+                        groupItems.forEachIndexed { index, spec ->
+                            if (index > 0) SettingsHairline(startInset = 48.dp)
+                            val existing = serverMap[spec.id]
+                            val isDirectConnected = remember(directRefreshTick, spec.id) {
+                                ConnectorDirectStore.isConnected(context, spec.id)
+                            }
+                            val isConnected = existing != null || isDirectConnected
+                            val isEnabled = existing?.enabled == true || isDirectConnected
+                            val openDetail: () -> Unit = {
                                 tokenInput = ""
                                 accountInput = when {
                                     spec.authMode == ConnectorAuthMode.DIRECT_OAUTH ->
@@ -579,108 +530,85 @@ fun ConnectorsScreen(
                                 showFallbackTokenField = false
                                 activeSpec = spec
                             }
-                            .padding(horizontal = 15.dp, vertical = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            if (spec.brandIcon != null) {
-                                Icon(
-                                    imageVector = spec.brandIcon,
-                                    contentDescription = null,
-                                    tint = Color.Unspecified,
-                                    modifier = Modifier.size(32.dp),
-                                )
-                            } else {
-                                Image(
-                                    painter = painterResource(id = R.drawable.ic_app_launcher),
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(RoundedCornerShape(9.dp)),
-                                )
-                            }
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
-                                Text(
-                                    text = spec.name,
-                                    fontSize = 15.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = ChatColors.primaryText,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = "${spec.category} · ${spec.authMode.label}",
-                                    fontSize = 11.5.sp,
-                                    color = ChatColors.secondaryText,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
 
-                            if (isConnected) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (isEnabled) Color(0xFF2E8B57).copy(alpha = 0.12f)
-                                            else Color(0xFFEFECE5),
-                                        )
-                                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(onClick = openDetail)
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                            ) {
+                                val iconVector = spec.brandIcon ?: AppIcons.Link
+                                ExtensionBrandGlyph(
+                                    icon = iconVector,
+                                    isMonochrome = isMonochromeBrandIcon(iconVector),
+                                    size = 24.dp,
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(6.dp)
-                                            .clip(CircleShape)
-                                            .background(if (isEnabled) Color(0xFF2E8B57) else ChatColors.tertiaryText),
+                                    Text(
+                                        text = spec.name,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = ChatColors.primaryText,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
-                                        text = if (isEnabled) "已连接" else "已暂停",
+                                        text = spec.description,
                                         fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = if (isEnabled) Color(0xFF2E8B57) else ChatColors.secondaryText,
+                                        color = ChatColors.secondaryText,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
-                            } else {
-                                Text(
-                                    text = "连接",
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFFC96442),
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable {
-                                            if (spec.authMode == ConnectorAuthMode.DIRECT) {
-                                                connectDirect(spec)
-                                            } else {
-                                                tokenInput = ""
-                                                workspaceInput = ""
-                                                oauthStatusText = null
-                                                showFallbackTokenField = false
-                                                activeSpec = spec
+
+                                // 注意：已连接与未连接文字严格保持右侧边缘对齐，已连接后不显示右箭头
+                                if (isConnected) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(6.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (isEnabled) Color(0xFF2E8B57)
+                                                    else ChatColors.tertiaryText,
+                                                ),
+                                        )
+                                        Text(
+                                            text = if (isEnabled) "已连接" else "已暂停",
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = if (isEnabled) Color(0xFF2E8B57)
+                                            else ChatColors.secondaryText,
+                                        )
+                                    }
+                                } else {
+                                    Text(
+                                        text = "连接",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .clickable {
+                                                if (spec.authMode == ConnectorAuthMode.DIRECT) {
+                                                    connectDirect(spec)
+                                                } else {
+                                                    openDetail()
+                                                }
                                             }
-                                        }
-                                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                                )
+                                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                                    )
+                                }
                             }
                         }
-
-                        Text(
-                            text = spec.description,
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp,
-                            color = ChatColors.secondaryText,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
                     }
                 }
             }
@@ -703,247 +631,207 @@ fun ConnectorsScreen(
                 if (!isAuthorizing) activeSpec = null
             },
             sheetState = sheetState,
-            containerColor = ChatColors.background,
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            containerColor = MaterialTheme.colorScheme.background,
+            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
+                    .verticalScroll(rememberScrollState())
+                    .imePadding()
+                    .navigationBarsPadding()
                     .padding(bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
                 ) {
-                    if (spec.brandIcon != null) {
-                        Icon(
-                            imageVector = spec.brandIcon,
-                            contentDescription = null,
-                            tint = Color.Unspecified,
-                            modifier = Modifier.size(38.dp),
-                        )
-                    } else {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_app_launcher),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(10.dp)),
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
+                    val iconVector = spec.brandIcon ?: AppIcons.Link
+                    ExtensionBrandGlyph(
+                        icon = iconVector,
+                        isMonochrome = isMonochromeBrandIcon(iconVector),
+                        size = 38.dp,
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
                         Text(
                             text = spec.name,
                             fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = ChatColors.primaryText,
                         )
                         Text(
                             text = "${spec.category} · ${spec.authMode.label}",
-                            fontSize = 12.sp,
+                            fontSize = 12.5.sp,
                             color = ChatColors.secondaryText,
                         )
                     }
                     if (isConnected) {
-                        Switch(
-                            checked = isEnabled,
-                            onCheckedChange = { checked ->
-                                mcpRepository.setEnabled(spec.id, checked)
-                            },
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isEnabled) Color(0xFF2E8B57) else ChatColors.tertiaryText),
+                            )
+                            Text(
+                                text = if (isEnabled) "已连接" else "已暂停",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (isEnabled) Color(0xFF2E8B57) else ChatColors.secondaryText,
+                            )
+                        }
                     }
                 }
 
-                Text(
-                    text = spec.description,
-                    fontSize = 13.5.sp,
-                    lineHeight = 20.sp,
-                    color = ChatColors.primaryText.copy(alpha = 0.85f),
-                )
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFFEFECE5))
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                SettingsSection(
+                    topGap = 8.dp,
+                    footer = "启用后可在对话中直接调用，密钥与令牌均加密存储在本地设备。",
                 ) {
                     Text(
-                        text = spec.capabilityHint,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                        color = ChatColors.secondaryText,
+                        text = spec.description,
+                        fontSize = 13.5.sp,
+                        lineHeight = 20.sp,
+                        color = ChatColors.primaryText,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                     )
+                    SettingsHairline()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "适用能力",
+                            fontSize = 11.5.sp,
+                            color = ChatColors.tertiaryText,
+                        )
+                        Text(
+                            text = spec.capabilityHint,
+                            fontSize = 12.5.sp,
+                            lineHeight = 18.sp,
+                            color = ChatColors.secondaryText,
+                        )
+                    }
+                    if (spec.endpointUrl.isNotBlank()) {
+                        SettingsHairline()
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    val cb = context.getSystemService(Context.CLIPBOARD_SERVICE)
+                                        as android.content.ClipboardManager
+                                    cb.setPrimaryClip(
+                                        android.content.ClipData.newPlainText("connector_url", spec.endpointUrl),
+                                    )
+                                    Toast.makeText(context, "已复制端点地址", Toast.LENGTH_SHORT).show()
+                                }
+                                .padding(horizontal = 14.dp, vertical = 11.dp),
+                        ) {
+                            Text(
+                                text = spec.endpointUrl,
+                                fontSize = 12.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = ChatColors.secondaryText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "复制",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
                 }
 
                 if (oauthStatusText != null) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFFC96442).copy(alpha = 0.1f))
-                            .padding(horizontal = 12.dp, vertical = 9.dp),
-                    ) {
-                        if (isAuthorizing) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(14.dp),
-                                strokeWidth = 2.dp,
-                                color = Color(0xFFC96442),
-                            )
-                        }
-                        Text(
-                            text = oauthStatusText!!,
-                            fontSize = 12.sp,
-                            color = Color(0xFFC96442),
-                        )
-                    }
-                }
-
-                if (!isConnected && (spec.authMode == ConnectorAuthMode.TOKEN || spec.authMode == ConnectorAuthMode.CREDENTIAL || spec.authMode == ConnectorAuthMode.DIRECT_OAUTH || showFallbackTokenField)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (spec.authMode == ConnectorAuthMode.DIRECT_OAUTH) {
-                            if (spec.id == ConnectorDirectStore.ID_DINGTALK) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    listOf(true to "设备授权", false to "授权码兑换").forEach { (isDevice, label) ->
-                                        val selected = dingTalkUseDeviceFlow == isDevice
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(CircleShape)
-                                                .background(if (selected) ChatColors.primaryText else ChatColors.inputBg)
-                                                .border(0.75.dp, if (selected) ChatColors.primaryText else ChatColors.inputBorder, CircleShape)
-                                                .clickable {
-                                                    dingTalkUseDeviceFlow = isDevice
-                                                    dingTalkDevicePrompt = null
-                                                    oauthStatusText = null
-                                                }
-                                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                                        ) {
-                                            Text(
-                                                text = label,
-                                                fontSize = 12.sp,
-                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                                color = if (selected) ChatColors.background else ChatColors.secondaryText,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            DialogTextField(
-                                value = accountInput,
-                                onValueChange = { accountInput = it },
-                                placeholder = if (spec.id == ConnectorDirectStore.ID_DINGTALK) {
-                                    "钉钉 Client ID (AppKey)"
-                                } else {
-                                    spec.tokenPlaceholder
-                                },
-                                singleLine = true,
-                            )
-                            if (spec.id == ConnectorDirectStore.ID_DINGTALK) {
-                                DialogTextField(
-                                    value = tokenInput,
-                                    onValueChange = { tokenInput = it },
-                                    placeholder = "钉钉 Client Secret (AppSecret)",
-                                    singleLine = true,
+                    SettingsSection(topGap = 10.dp) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 11.dp),
+                        ) {
+                            if (isAuthorizing) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(15.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.primary,
                                 )
-                                if (!dingTalkUseDeviceFlow) {
-                                    DialogTextField(
-                                        value = dingTalkAuthCodeInput,
-                                        onValueChange = { dingTalkAuthCodeInput = it },
-                                        placeholder = "粘贴授权码 authCode（留空则拉起浏览器回调）",
-                                        singleLine = true,
-                                    )
-                                }
-                                dingTalkDevicePrompt?.let { prompt ->
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(Color(0xFFEAF1FE))
-                                            .padding(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        Text(
-                                            text = "设备验证码：${prompt.userCode}",
-                                            fontSize = 16.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF1F59C8),
-                                        )
-                                        Text(
-                                            text = "请在打开的授权页输入上述验证码并确认（点击下方按钮可再次打开授权页）",
-                                            fontSize = 11.5.sp,
-                                            color = ChatColors.secondaryText,
-                                        )
-                                        Text(
-                                            text = "打开验证页面 >",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = Color(0xFF2B67D9),
-                                            modifier = Modifier.clickable {
-                                                val intent = android.content.Intent(
-                                                    android.content.Intent.ACTION_VIEW,
-                                                    android.net.Uri.parse(prompt.verificationUri),
-                                                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                context.startActivity(intent)
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                            if (spec.id != ConnectorDirectStore.ID_DINGTALK || !dingTalkUseDeviceFlow) {
-                                DialogTextField(
-                                    value = workspaceInput,
-                                    onValueChange = { workspaceInput = it },
-                                    placeholder = "回调地址（默认 ${ConnectorOAuthManager.defaultRedirectUri(spec.id)}）",
-                                    singleLine = true,
+                            } else {
+                                Icon(
+                                    imageVector = AppIcons.Info,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp),
                                 )
                             }
-                        } else {
-                            if (spec.authMode == ConnectorAuthMode.CREDENTIAL) {
-                                DialogTextField(
-                                    value = accountInput,
-                                    onValueChange = { accountInput = it },
-                                    placeholder = if (spec.id == ConnectorDirectStore.ID_DINGTALK) {
-                                        "https://oapi.dingtalk.com/robot/send?access_token=..."
-                                    } else {
-                                        "邮箱地址（如 name@gmail.com）"
-                                    },
-                                    singleLine = true,
-                                )
-                            }
-                            if (spec.bailianWorkspaceSupported) {
-                                DialogTextField(
-                                    value = workspaceInput,
-                                    onValueChange = { workspaceInput = it },
-                                    placeholder = "百炼 Workspace ID（选填，默认 default）",
-                                    singleLine = true,
-                                )
-                            }
-                            DialogTextField(
-                                value = tokenInput,
-                                onValueChange = { tokenInput = it },
-                                placeholder = spec.tokenPlaceholder,
-                                singleLine = true,
+                            Text(
+                                text = oauthStatusText!!,
+                                fontSize = 12.5.sp,
+                                lineHeight = 18.sp,
+                                color = ChatColors.primaryText,
+                                modifier = Modifier.weight(1f),
                             )
                         }
                     }
                 }
-
-                HorizontalDivider(thickness = 0.5.dp, color = ChatColors.separator)
 
                 if (isConnected) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(46.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Color(0xFFEFECE5))
-                            .clickable {
+                    SettingsSection(
+                        header = "连接控制",
+                        topGap = 12.dp,
+                    ) {
+                        if (existing != null) {
+                            SettingsRow(
+                                title = "启用 ${spec.name}",
+                                subtitle = "关闭后将暂时禁止在对话中自动调用此连接器",
+                                showChevron = false,
+                                showDivider = false,
+                                trailing = {
+                                    SettingsSwitch(
+                                        checked = isEnabled,
+                                        onCheckedChange = { checked ->
+                                            mcpRepository.setEnabled(spec.id, checked)
+                                        },
+                                    )
+                                },
+                            )
+                        } else {
+                            SettingsRow(
+                                title = "本地直连凭证有效",
+                                subtitle = "已通过 ${spec.authMode.label} 接入，Agent 可直接调用",
+                                showChevron = false,
+                                showDivider = false,
+                                trailing = {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFF2E8B57)),
+                                    )
+                                },
+                            )
+                        }
+                    }
+
+                    SettingsSection(topGap = 14.dp) {
+                        SettingsDestructiveRow(
+                            title = "断开连接并清除凭证",
+                            onClick = {
                                 mcpRepository.delete(spec.id)
                                 oauthController.purge(spec.id)
                                 ConnectorDirectStore.disconnect(context, spec.id)
@@ -951,159 +839,350 @@ fun ConnectorsScreen(
                                 Toast.makeText(context, "已断开 ${spec.name}", Toast.LENGTH_SHORT).show()
                                 activeSpec = null
                             },
-                    ) {
-                        Text(
-                            text = "断开连接",
-                            fontSize = 14.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFFC96442),
                         )
                     }
                 } else {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(46.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(ChatColors.primaryText)
-                            .clickable(enabled = !isAuthorizing) {
-                                when {
-                                    spec.authMode == ConnectorAuthMode.OAUTH && !showFallbackTokenField ->
-                                        startOAuthConnect(spec)
-                                    spec.authMode == ConnectorAuthMode.DIRECT_OAUTH -> {
-                                        if (spec.id == ConnectorDirectStore.ID_DINGTALK &&
-                                            accountInput.trim().startsWith("https://oapi.dingtalk.com/", ignoreCase = true)
+                    if (spec.authMode == ConnectorAuthMode.TOKEN ||
+                        spec.authMode == ConnectorAuthMode.CREDENTIAL ||
+                        spec.authMode == ConnectorAuthMode.DIRECT_OAUTH ||
+                        showFallbackTokenField
+                    ) {
+                        if (spec.authMode == ConnectorAuthMode.DIRECT_OAUTH && spec.id == ConnectorDirectStore.ID_DINGTALK) {
+                            SettingsSegmented(
+                                items = listOf("设备扫码授权", "授权码 / Webhook"),
+                                selectedIndex = if (dingTalkUseDeviceFlow) 0 else 1,
+                                onSelect = { idx ->
+                                    dingTalkUseDeviceFlow = (idx == 0)
+                                    dingTalkDevicePrompt = null
+                                    oauthStatusText = null
+                                },
+                            )
+                        }
+
+                        SettingsSection(
+                            header = "授权凭证",
+                            topGap = 10.dp,
+                        ) {
+                            if (spec.authMode == ConnectorAuthMode.DIRECT_OAUTH) {
+                                SettingsTextArea(
+                                    label = if (spec.id == ConnectorDirectStore.ID_DINGTALK) {
+                                        if (dingTalkUseDeviceFlow) "钉钉 Client ID (AppKey)"
+                                        else "Client ID 或机器人 Webhook 地址"
+                                    } else {
+                                        "Client ID"
+                                    },
+                                    value = accountInput,
+                                    onValueChange = { accountInput = it },
+                                    placeholder = if (spec.id == ConnectorDirectStore.ID_DINGTALK) {
+                                        if (dingTalkUseDeviceFlow) "请输入钉钉 AppKey"
+                                        else "AppKey 或 https://oapi.dingtalk.com/..."
+                                    } else {
+                                        spec.tokenPlaceholder
+                                    },
+                                    singleLine = true,
+                                )
+                                if (spec.id == ConnectorDirectStore.ID_DINGTALK) {
+                                    SettingsHairline()
+                                    SettingsTextArea(
+                                        label = "钉钉 Client Secret (AppSecret)",
+                                        value = tokenInput,
+                                        onValueChange = { tokenInput = it },
+                                        placeholder = "请输入钉钉 AppSecret（机器人模式可留空）",
+                                        singleLine = true,
+                                    )
+                                    if (!dingTalkUseDeviceFlow) {
+                                        SettingsHairline()
+                                        SettingsTextArea(
+                                            label = "授权码 authCode（选填）",
+                                            value = dingTalkAuthCodeInput,
+                                            onValueChange = { dingTalkAuthCodeInput = it },
+                                            placeholder = "留空则打开浏览器回调授权",
+                                            singleLine = true,
+                                        )
+                                    }
+                                }
+                                if (spec.id != ConnectorDirectStore.ID_DINGTALK || !dingTalkUseDeviceFlow) {
+                                    SettingsHairline()
+                                    SettingsTextArea(
+                                        label = "OAuth 回调地址",
+                                        value = workspaceInput,
+                                        onValueChange = { workspaceInput = it },
+                                        placeholder = ConnectorOAuthManager.defaultRedirectUri(spec.id),
+                                        singleLine = true,
+                                    )
+                                }
+                            } else {
+                                var needDivider = false
+                                if (spec.authMode == ConnectorAuthMode.CREDENTIAL) {
+                                    SettingsTextArea(
+                                        label = if (spec.id == ConnectorDirectStore.ID_DINGTALK) "钉钉机器人 Webhook" else "邮箱账号",
+                                        value = accountInput,
+                                        onValueChange = { accountInput = it },
+                                        placeholder = if (spec.id == ConnectorDirectStore.ID_DINGTALK) {
+                                            "https://oapi.dingtalk.com/robot/send?access_token=..."
+                                        } else {
+                                            "name@example.com"
+                                        },
+                                        singleLine = true,
+                                    )
+                                    needDivider = true
+                                }
+                                if (spec.bailianWorkspaceSupported) {
+                                    if (needDivider) SettingsHairline()
+                                    SettingsTextArea(
+                                        label = "百炼 Workspace ID（选填）",
+                                        value = workspaceInput,
+                                        onValueChange = { workspaceInput = it },
+                                        placeholder = "默认 default",
+                                        singleLine = true,
+                                    )
+                                    needDivider = true
+                                }
+                                if (needDivider) SettingsHairline()
+                                SettingsTextArea(
+                                    label = spec.tokenLabel,
+                                    value = tokenInput,
+                                    onValueChange = { tokenInput = it },
+                                    placeholder = spec.tokenPlaceholder,
+                                    singleLine = true,
+                                )
+                            }
+                        }
+
+                        if (spec.id == ConnectorDirectStore.ID_DINGTALK) {
+                            dingTalkDevicePrompt?.let { prompt ->
+                                var remainingSec by remember(prompt.deviceCode) {
+                                    mutableLongStateOf(prompt.expiresInSec.coerceAtLeast(1L))
+                                }
+                                LaunchedEffect(prompt.deviceCode) {
+                                    while (remainingSec > 0L) {
+                                        delay(1000L)
+                                        remainingSec = (remainingSec - 1L).coerceAtLeast(0L)
+                                    }
+                                }
+                                val progress = (remainingSec.toFloat() / prompt.expiresInSec.coerceAtLeast(1L)).coerceIn(0f, 1f)
+
+                                SettingsSection(
+                                    header = "设备验证码（等待确认）",
+                                    topGap = 12.dp,
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.fillMaxWidth(),
                                         ) {
+                                            Text(
+                                                text = prompt.userCode,
+                                                fontSize = 22.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                fontFamily = FontFamily.Monospace,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(CircleShape)
+                                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
+                                                    .clickable {
+                                                        val cb = context.getSystemService(Context.CLIPBOARD_SERVICE)
+                                                            as android.content.ClipboardManager
+                                                        cb.setPrimaryClip(
+                                                            android.content.ClipData.newPlainText("dingtalk_device_code", prompt.userCode),
+                                                        )
+                                                        Toast.makeText(context, "已复制设备码 ${prompt.userCode}", Toast.LENGTH_SHORT).show()
+                                                    }
+                                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                            ) {
+                                                Text(
+                                                    text = "复制设备码",
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                )
+                                            }
+                                        }
+                                        LinearProgressIndicator(
+                                            progress = { progress },
+                                            color = MaterialTheme.colorScheme.primary,
+                                            trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(4.dp)
+                                                .clip(CircleShape),
+                                        )
+                                        Text(
+                                            text = "剩余 ${remainingSec}s · 请在验证页输入上方设备码并确认授权",
+                                            fontSize = 12.sp,
+                                            color = ChatColors.secondaryText,
+                                        )
+                                    }
+                                    SettingsHairline()
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                val intent = android.content.Intent(
+                                                    android.content.Intent.ACTION_VIEW,
+                                                    android.net.Uri.parse(prompt.verificationUri),
+                                                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                context.startActivity(intent)
+                                            }
+                                            .padding(vertical = 12.dp),
+                                    ) {
+                                        Text(
+                                            text = "打开钉钉验证页面 >",
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+                    ExtensionInkButton(
+                        text = when {
+                            isAuthorizing -> "授权连接中…"
+                            spec.id == ConnectorDirectStore.ID_DINGTALK && spec.authMode == ConnectorAuthMode.DIRECT_OAUTH && dingTalkUseDeviceFlow -> "获取设备授权码"
+                            (spec.authMode == ConnectorAuthMode.OAUTH || spec.authMode == ConnectorAuthMode.DIRECT_OAUTH) && !showFallbackTokenField -> "授权并连接"
+                            spec.authMode == ConnectorAuthMode.DIRECT -> "立即连接"
+                            else -> "保存并连接"
+                        },
+                        enabled = !isAuthorizing,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        onClick = {
+                            when {
+                                spec.authMode == ConnectorAuthMode.OAUTH && !showFallbackTokenField ->
+                                    startOAuthConnect(spec)
+                                spec.authMode == ConnectorAuthMode.DIRECT_OAUTH -> {
+                                    if (spec.id == ConnectorDirectStore.ID_DINGTALK &&
+                                        accountInput.trim().startsWith("https://oapi.dingtalk.com/", ignoreCase = true)
+                                    ) {
+                                        ConnectorDirectStore.saveDingTalk(context, accountInput, tokenInput)
+                                        directRefreshTick++
+                                        Toast.makeText(context, "已连接钉钉机器人", Toast.LENGTH_SHORT).show()
+                                        activeSpec = null
+                                    } else if (spec.id == ConnectorDirectStore.ID_DINGTALK && dingTalkUseDeviceFlow) {
+                                        scope.launch {
+                                            isAuthorizing = true
+                                            oauthStatusText = "正在向钉钉请求设备授权码…"
+                                            val promptRes = ConnectorOAuthManager.requestDingTalkDeviceCode(accountInput)
+                                            val prompt = promptRes.getOrElse { err ->
+                                                isAuthorizing = false
+                                                oauthStatusText = err.message ?: "获取设备码失败"
+                                                return@launch
+                                            }
+                                            dingTalkDevicePrompt = prompt
+                                            oauthStatusText = "请在浏览器/钉钉完成验证，正在等待确认…"
+                                            runCatching {
+                                                val intent = android.content.Intent(
+                                                    android.content.Intent.ACTION_VIEW,
+                                                    android.net.Uri.parse(prompt.verificationUri),
+                                                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                context.startActivity(intent)
+                                            }
+                                            val tokenRes = ConnectorOAuthManager.pollDingTalkDeviceToken(
+                                                context = context,
+                                                clientId = accountInput,
+                                                clientSecret = tokenInput,
+                                                prompt = prompt,
+                                                onStatus = { s -> oauthStatusText = s },
+                                            )
+                                            isAuthorizing = false
+                                            tokenRes.onSuccess { cfg ->
+                                                directRefreshTick++
+                                                Toast.makeText(context, "已通过设备授权连接 ${cfg.accountLabel.ifBlank { "钉钉" }}", Toast.LENGTH_SHORT).show()
+                                                oauthStatusText = null
+                                                dingTalkDevicePrompt = null
+                                                activeSpec = null
+                                            }.onFailure { err ->
+                                                oauthStatusText = err.message ?: "设备授权失败"
+                                            }
+                                        }
+                                    } else if (spec.id == ConnectorDirectStore.ID_DINGTALK && dingTalkAuthCodeInput.isNotBlank()) {
+                                        scope.launch {
+                                            isAuthorizing = true
+                                            oauthStatusText = "正在通过授权码兑换钉钉令牌…"
+                                            val res = ConnectorOAuthManager.exchangeDingTalkAuthCode(
+                                                context = context,
+                                                clientId = accountInput,
+                                                clientSecret = tokenInput,
+                                                authCode = dingTalkAuthCodeInput,
+                                            )
+                                            isAuthorizing = false
+                                            res.onSuccess { cfg ->
+                                                directRefreshTick++
+                                                Toast.makeText(context, "已连接 ${cfg.accountLabel.ifBlank { "钉钉" }}", Toast.LENGTH_SHORT).show()
+                                                oauthStatusText = null
+                                                activeSpec = null
+                                            }.onFailure { err ->
+                                                oauthStatusText = err.message ?: "授权码兑换失败"
+                                            }
+                                        }
+                                    } else {
+                                        scope.launch {
+                                            isAuthorizing = true
+                                            oauthStatusText = "准备发起 ${spec.name} OAuth 授权…"
+                                            val res = ConnectorOAuthManager.authorize(
+                                                context = context,
+                                                providerId = spec.id,
+                                                clientId = accountInput,
+                                                clientSecret = tokenInput,
+                                                customRedirectUri = workspaceInput,
+                                                onStatus = { status -> oauthStatusText = status },
+                                            )
+                                            isAuthorizing = false
+                                            res.onSuccess { cfg ->
+                                                directRefreshTick++
+                                                val label = cfg.accountLabel.ifBlank { spec.name }
+                                                Toast.makeText(context, "已通过 OAuth 连接 $label", Toast.LENGTH_SHORT).show()
+                                                oauthStatusText = null
+                                                activeSpec = null
+                                            }.onFailure { err ->
+                                                oauthStatusText = err.message ?: "OAuth 授权失败"
+                                            }
+                                        }
+                                    }
+                                }
+                                spec.authMode == ConnectorAuthMode.DIRECT -> {
+                                    connectDirect(spec)
+                                    activeSpec = null
+                                }
+                                spec.authMode == ConnectorAuthMode.CREDENTIAL -> {
+                                    if (spec.id == ConnectorDirectStore.ID_DINGTALK) {
+                                        if (accountInput.isBlank()) {
+                                            Toast.makeText(context, "请填写钉钉机器人 Webhook 地址", Toast.LENGTH_SHORT).show()
+                                        } else {
                                             ConnectorDirectStore.saveDingTalk(context, accountInput, tokenInput)
                                             directRefreshTick++
                                             Toast.makeText(context, "已连接钉钉机器人", Toast.LENGTH_SHORT).show()
                                             activeSpec = null
-                                        } else if (spec.id == ConnectorDirectStore.ID_DINGTALK && dingTalkUseDeviceFlow) {
-                                            scope.launch {
-                                                isAuthorizing = true
-                                                oauthStatusText = "正在向钉钉请求设备授权码…"
-                                                val promptRes = ConnectorOAuthManager.requestDingTalkDeviceCode(accountInput)
-                                                val prompt = promptRes.getOrElse { err ->
-                                                    isAuthorizing = false
-                                                    oauthStatusText = err.message ?: "获取设备码失败"
-                                                    return@launch
-                                                }
-                                                dingTalkDevicePrompt = prompt
-                                                oauthStatusText = "请在浏览器/钉钉完成验证，正在等待确认…"
-                                                runCatching {
-                                                    val intent = android.content.Intent(
-                                                        android.content.Intent.ACTION_VIEW,
-                                                        android.net.Uri.parse(prompt.verificationUri),
-                                                    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                    context.startActivity(intent)
-                                                }
-                                                val tokenRes = ConnectorOAuthManager.pollDingTalkDeviceToken(
-                                                    context = context,
-                                                    clientId = accountInput,
-                                                    clientSecret = tokenInput,
-                                                    prompt = prompt,
-                                                    onStatus = { s -> oauthStatusText = s },
-                                                )
-                                                isAuthorizing = false
-                                                tokenRes.onSuccess { cfg ->
-                                                    directRefreshTick++
-                                                    Toast.makeText(context, "已通过设备授权连接 ${cfg.accountLabel.ifBlank { "钉钉" }}", Toast.LENGTH_SHORT).show()
-                                                    oauthStatusText = null
-                                                    dingTalkDevicePrompt = null
-                                                    activeSpec = null
-                                                }.onFailure { err ->
-                                                    oauthStatusText = err.message ?: "设备授权失败"
-                                                }
-                                            }
-                                        } else if (spec.id == ConnectorDirectStore.ID_DINGTALK && dingTalkAuthCodeInput.isNotBlank()) {
-                                            scope.launch {
-                                                isAuthorizing = true
-                                                oauthStatusText = "正在通过授权码兑换钉钉令牌…"
-                                                val res = ConnectorOAuthManager.exchangeDingTalkAuthCode(
-                                                    context = context,
-                                                    clientId = accountInput,
-                                                    clientSecret = tokenInput,
-                                                    authCode = dingTalkAuthCodeInput,
-                                                )
-                                                isAuthorizing = false
-                                                res.onSuccess { cfg ->
-                                                    directRefreshTick++
-                                                    Toast.makeText(context, "已连接 ${cfg.accountLabel.ifBlank { "钉钉" }}", Toast.LENGTH_SHORT).show()
-                                                    oauthStatusText = null
-                                                    activeSpec = null
-                                                }.onFailure { err ->
-                                                    oauthStatusText = err.message ?: "授权码兑换失败"
-                                                }
-                                            }
+                                        }
+                                    } else {
+                                        if (accountInput.isBlank() || tokenInput.isBlank()) {
+                                            Toast.makeText(context, "请填写邮箱地址与授权密码", Toast.LENGTH_SHORT).show()
                                         } else {
-                                            scope.launch {
-                                                isAuthorizing = true
-                                                oauthStatusText = "准备发起 ${spec.name} OAuth 授权…"
-                                                val res = ConnectorOAuthManager.authorize(
-                                                    context = context,
-                                                    providerId = spec.id,
-                                                    clientId = accountInput,
-                                                    clientSecret = tokenInput,
-                                                    customRedirectUri = workspaceInput,
-                                                    onStatus = { status -> oauthStatusText = status },
-                                                )
-                                                isAuthorizing = false
-                                                res.onSuccess { cfg ->
-                                                    directRefreshTick++
-                                                    val label = cfg.accountLabel.ifBlank { spec.name }
-                                                    Toast.makeText(context, "已通过 OAuth 连接 $label", Toast.LENGTH_SHORT).show()
-                                                    oauthStatusText = null
-                                                    activeSpec = null
-                                                }.onFailure { err ->
-                                                    oauthStatusText = err.message ?: "OAuth 授权失败"
-                                                }
-                                            }
+                                            ConnectorDirectStore.saveMail(context, spec.id, accountInput, tokenInput)
+                                            directRefreshTick++
+                                            Toast.makeText(context, "已连接 ${spec.name}", Toast.LENGTH_SHORT).show()
+                                            activeSpec = null
                                         }
                                     }
-                                    spec.authMode == ConnectorAuthMode.DIRECT -> {
-                                        connectDirect(spec)
-                                        activeSpec = null
-                                    }
-                                    spec.authMode == ConnectorAuthMode.CREDENTIAL -> {
-                                        if (spec.id == ConnectorDirectStore.ID_DINGTALK) {
-                                            if (accountInput.isBlank()) {
-                                                Toast.makeText(context, "请填写钉钉机器人 Webhook 地址", Toast.LENGTH_SHORT).show()
-                                            } else {
-                                                ConnectorDirectStore.saveDingTalk(context, accountInput, tokenInput)
-                                                directRefreshTick++
-                                                Toast.makeText(context, "已连接钉钉机器人", Toast.LENGTH_SHORT).show()
-                                                activeSpec = null
-                                            }
-                                        } else {
-                                            if (accountInput.isBlank() || tokenInput.isBlank()) {
-                                                Toast.makeText(context, "请填写邮箱地址与授权密码", Toast.LENGTH_SHORT).show()
-                                            } else {
-                                                ConnectorDirectStore.saveMail(context, spec.id, accountInput, tokenInput)
-                                                directRefreshTick++
-                                                Toast.makeText(context, "已连接 ${spec.name}", Toast.LENGTH_SHORT).show()
-                                                activeSpec = null
-                                            }
-                                        }
-                                    }
-                                    else ->
-                                        connectWithToken(spec, tokenInput, workspaceInput)
                                 }
-                            },
-                    ) {
-                        Text(
-                            text = when {
-                                isAuthorizing -> "授权连接中…"
-                                spec.id == ConnectorDirectStore.ID_DINGTALK && spec.authMode == ConnectorAuthMode.DIRECT_OAUTH && dingTalkUseDeviceFlow -> "获取设备授权码"
-                                (spec.authMode == ConnectorAuthMode.OAUTH || spec.authMode == ConnectorAuthMode.DIRECT_OAUTH) && !showFallbackTokenField -> "授权并连接"
-                                spec.authMode == ConnectorAuthMode.DIRECT -> "立即连接"
-                                else -> "保存并连接"
-                            },
-                            fontSize = 14.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = ChatColors.background,
-                        )
-                    }
+                                else ->
+                                    connectWithToken(spec, tokenInput, workspaceInput)
+                            }
+                        },
+                    )
                 }
             }
         }
