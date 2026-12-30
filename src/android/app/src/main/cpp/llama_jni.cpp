@@ -308,6 +308,7 @@ Java_com_openminis_app_provider_local_LlamaNativeBridge_nativeGenerateStream(
 
     jclass cb_cls = env->GetObjectClass(callback);
     jmethodID on_token_mid = env->GetMethodID(cb_cls, "onTokenBytes", "([B)V");
+    env->DeleteLocalRef(cb_cls);
     if (!on_token_mid) return -2;
 
     llama_memory_clear(llama_get_memory(handle->ctx), true);

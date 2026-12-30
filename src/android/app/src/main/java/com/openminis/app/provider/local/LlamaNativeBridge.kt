@@ -1,13 +1,30 @@
 package com.openminis.app.provider.local
 
+import androidx.annotation.Keep
+
 /**
  * JNI bridge for on-device GGUF inference powered by llama.cpp.
  * Safe in JVM unit-test environments: missing native libraries degrade gracefully.
  */
+@Keep
 object LlamaNativeBridge {
 
+    @Keep
     fun interface TokenCallback {
+        @Keep
         fun onTokenBytes(bytes: ByteArray)
+    }
+
+    @Keep
+    private class Utf8TokenCallback(
+        private val onToken: (String) -> Unit,
+    ) : TokenCallback {
+        @Keep
+        override fun onTokenBytes(bytes: ByteArray) {
+            if (bytes.isNotEmpty()) {
+                onToken(String(bytes, Charsets.UTF_8))
+            }
+        }
     }
 
     private val libraryLoaded: Boolean by lazy {
@@ -75,11 +92,7 @@ object LlamaNativeBridge {
             topP = topP,
             repeatPenalty = repeatPenalty,
             stopWords = stopWords,
-            callback = TokenCallback { bytes ->
-                if (bytes.isNotEmpty()) {
-                    onToken(String(bytes, Charsets.UTF_8))
-                }
-            },
+            callback = Utf8TokenCallback(onToken),
         )
     }
 

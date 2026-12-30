@@ -26,3 +26,15 @@
 # NOTE FOR VERIFICATION: debug builds don't minify, so this bug is invisible
 # there. Any change here must be checked against an assembleRelease APK.
 -keep class io.codeconcept.realtimecutvadlibrary.** { *; }
+
+# llama_jni.cpp invokes TokenCallback.onTokenBytes([B)V by name through JNI
+# (GetMethodID on the runtime callback passed into nativeGenerateStream).
+# Because Kotlin never calls onTokenBytes directly, R8 renames or merges the
+# callback interface and its implementation in minified release builds, failing
+# at runtime with:
+#   java.lang.NoSuchMethodError: no non-static method "LM2/I;.onTokenBytes([B)V"
+-keep class com.openminis.app.provider.local.LlamaNativeBridge { *; }
+-keep class com.openminis.app.provider.local.LlamaNativeBridge$** { *; }
+-keepclassmembers class * implements com.openminis.app.provider.local.LlamaNativeBridge$TokenCallback {
+    public void onTokenBytes(byte[]);
+}
