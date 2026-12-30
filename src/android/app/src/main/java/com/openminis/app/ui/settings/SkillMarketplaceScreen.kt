@@ -745,26 +745,31 @@ fun SkillMarketplaceContent(
             }
         }
 
-        SettingsSearchField(
+        ExtensionPaperSearchBar(
             value = searchQuery,
             onValueChange = { searchQuery = it },
             placeholder = "搜索 ${catalog.size} 个生态技能（如 pdf、前端）",
-            modifier = Modifier.padding(top = 10.dp),
+            modifier = Modifier.padding(top = 8.dp),
+            trailingSlot = {
+                ExtensionInlineSourceDropdown(
+                    sourceLabel = selectedSource.label,
+                    sources = SkillDataSource.entries.map { it to it.label },
+                    selectedSource = selectedSource,
+                    onSelectSource = { source ->
+                        if (selectedSource != source) {
+                            selectedSource = source
+                            prefs.edit().putString(KEY_SELECTED_SKILL_SOURCE, source.name).apply()
+                        }
+                    },
+                )
+            },
         )
 
-        ExtensionCompactFilterBar(
-            sourceLabel = selectedSource.label,
-            sources = SkillDataSource.entries.map { it to it.label },
-            selectedSource = selectedSource,
-            onSelectSource = { source ->
-                if (selectedSource != source) {
-                    selectedSource = source
-                    prefs.edit().putString(KEY_SELECTED_SKILL_SOURCE, source.name).apply()
-                }
-            },
+        ExtensionSoftCategoryTabs(
             categories = SkillCategory.entries.map { it to it.label },
             selectedCategory = selectedCategory,
             onSelectCategory = { selectedCategory = it },
+            modifier = Modifier.padding(top = 4.dp),
         )
 
         if (isLoading && catalog.isEmpty()) {

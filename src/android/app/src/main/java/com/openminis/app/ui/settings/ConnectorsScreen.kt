@@ -4,9 +4,7 @@ import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -422,48 +420,19 @@ fun ConnectorsScreen(
         title = "连接器",
         onBack = onBack,
     ) {
-        SettingsSearchField(
+        ExtensionPaperSearchBar(
             value = searchQuery,
             onValueChange = { searchQuery = it },
             placeholder = "搜索连接器（如 Notion、GitHub、高德）",
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            modifier = Modifier.padding(top = 6.dp),
         )
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            ConnectorFilter.entries.forEach { filter ->
-                val selected = filter == selectedFilter
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(
-                            if (selected) MaterialTheme.colorScheme.onSurface
-                            else MaterialTheme.colorScheme.surface,
-                        )
-                        .border(
-                            width = 0.5.dp,
-                            color = if (selected) MaterialTheme.colorScheme.onSurface
-                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
-                            shape = CircleShape,
-                        )
-                        .clickable { selectedFilter = filter }
-                        .padding(horizontal = 13.dp, vertical = 6.dp),
-                ) {
-                    Text(
-                        text = filter.label,
-                        fontSize = 12.5.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (selected) MaterialTheme.colorScheme.surface
-                        else ChatColors.secondaryText,
-                    )
-                }
-            }
-        }
+        val filterOptions = ConnectorFilter.entries
+        SettingsSegmented(
+            items = filterOptions.map { it.label },
+            selectedIndex = filterOptions.indexOf(selectedFilter).coerceAtLeast(0),
+            onSelect = { idx -> selectedFilter = filterOptions[idx] },
+        )
 
         if (filteredConnectors.isEmpty()) {
             Column(
@@ -493,11 +462,11 @@ fun ConnectorsScreen(
             listOf(
                 "效率与开发协作" to devCollabGroup,
                 "国内云端、搜索与邮箱" to cloudMailGroup,
-            ).forEach { (groupHeader, groupItems) ->
+            ).forEachIndexed { groupIdx, (groupHeader, groupItems) ->
                 if (groupItems.isNotEmpty()) {
                     SettingsSection(
                         header = groupHeader,
-                        topGap = 12.dp,
+                        topGap = if (groupIdx == 0) 4.dp else 12.dp,
                     ) {
                         groupItems.forEachIndexed { index, spec ->
                             if (index > 0) SettingsHairline(startInset = 48.dp)

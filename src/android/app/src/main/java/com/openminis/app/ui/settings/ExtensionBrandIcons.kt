@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,13 +30,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openminis.app.data.repository.SkillRepository
+import com.openminis.app.ui.components.GlassOrMaterialMenu
 import com.openminis.app.ui.theme.AppIcons
 
 /**
@@ -211,107 +214,191 @@ internal fun ExtensionInkButton(
     }
 }
 
-/** Quiet single-row filter bar combining a source dropdown pill and category chips. */
+/**
+ * Pure-paper search bar (16dp outer margin, 13dp radius, 0.5dp border) aligned
+ * flush with [SettingsSection] cards below, with an optional inline trailing switcher.
+ */
 @Composable
-internal fun <S, C> ExtensionCompactFilterBar(
+internal fun ExtensionPaperSearchBar(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    trailingSlot: (@Composable () -> Unit)? = null,
+) {
+    val shape = RoundedCornerShape(13.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .height(42.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(
+                width = 0.5.dp,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.095f),
+                shape = shape,
+            )
+            .padding(start = 12.dp, end = if (trailingSlot != null) 6.dp else 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = AppIcons.Search,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.58f),
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Box(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (value.isEmpty()) {
+                Text(
+                    text = placeholder,
+                    fontSize = 13.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.52f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = TextStyle(
+                    fontSize = 13.5.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                ),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (value.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable { onValueChange("") }
+                    .padding(4.dp),
+            ) {
+                Icon(
+                    imageVector = AppIcons.Close,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+        }
+        if (trailingSlot != null) {
+            Spacer(Modifier.width(4.dp))
+            Box(
+                modifier = Modifier
+                    .width(0.5.dp)
+                    .height(18.dp)
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+            )
+            Spacer(Modifier.width(4.dp))
+            trailingSlot()
+        }
+    }
+}
+
+/** Inline source dropdown trigger designed to sit inside [ExtensionPaperSearchBar]. */
+@Composable
+internal fun <S> ExtensionInlineSourceDropdown(
     sourceLabel: String,
     sources: List<Pair<S, String>>,
     selectedSource: S,
     onSelectSource: (S) -> Unit,
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    val accent = MaterialTheme.colorScheme.primary
+    Box {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(accent.copy(alpha = if (menuExpanded) 0.14f else 0.08f))
+                .clickable { menuExpanded = true }
+                .padding(horizontal = 8.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = sourceLabel,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = accent,
+                maxLines = 1,
+            )
+            Spacer(Modifier.width(2.dp))
+            Icon(
+                imageVector = if (menuExpanded) AppIcons.KeyboardArrowUp else AppIcons.KeyboardArrowDown,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(13.dp),
+            )
+        }
+        GlassOrMaterialMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+        ) {
+            sources.forEach { (item, label) ->
+                val active = item == selectedSource
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = label,
+                            fontSize = 13.5.sp,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (active) accent else MaterialTheme.colorScheme.onSurface,
+                        )
+                    },
+                    trailingIcon = if (active) {
+                        { Icon(AppIcons.Check, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp)) }
+                    } else null,
+                    onClick = {
+                        menuExpanded = false
+                        onSelectSource(item)
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** Soft borderless category tabs with gentle blue pill highlight on the selected tab. */
+@Composable
+internal fun <C> ExtensionSoftCategoryTabs(
     categories: List<Pair<C, String>>,
     selectedCategory: C,
     onSelectCategory: (C) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var menuExpanded by remember { mutableStateOf(false) }
     val accent = MaterialTheme.colorScheme.primary
-    val primaryBg = MaterialTheme.colorScheme.onSurface
-    val primaryFg = MaterialTheme.colorScheme.background
-
     Row(
         modifier = modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box {
-            Row(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(accent.copy(alpha = 0.12f))
-                    .clickable { menuExpanded = true }
-                    .padding(horizontal = 11.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = sourceLabel,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = accent,
-                    maxLines = 1,
-                )
-                Spacer(Modifier.width(3.dp))
-                Icon(
-                    imageVector = AppIcons.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(14.dp),
-                )
-            }
-            DropdownMenu(
-                expanded = menuExpanded,
-                onDismissRequest = { menuExpanded = false },
-            ) {
-                sources.forEach { (item, label) ->
-                    val active = item == selectedSource
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = label,
-                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (active) accent else MaterialTheme.colorScheme.onSurface,
-                            )
-                        },
-                        trailingIcon = if (active) {
-                            { Icon(AppIcons.CheckBox, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp)) }
-                        } else null,
-                        onClick = {
-                            menuExpanded = false
-                            onSelectSource(item)
-                        },
-                    )
-                }
-            }
-        }
-
-        Box(
-            modifier = Modifier
-                .width(0.5.dp)
-                .height(16.dp)
-                .background(MaterialTheme.colorScheme.outlineVariant),
-        )
-
         categories.forEach { (cat, label) ->
             val selected = cat == selectedCategory
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(if (selected) primaryBg else MaterialTheme.colorScheme.surface)
-                    .border(
-                        width = 0.5.dp,
-                        color = if (selected) primaryBg else MaterialTheme.colorScheme.outlineVariant,
-                        shape = CircleShape,
+                    .then(
+                        if (selected) Modifier.background(accent.copy(alpha = 0.12f))
+                        else Modifier,
                     )
                     .clickable { onSelectCategory(cat) }
                     .padding(horizontal = 11.dp, vertical = 5.dp),
             ) {
                 Text(
                     text = label,
-                    fontSize = 12.sp,
+                    fontSize = 12.5.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (selected) primaryFg else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                 )
             }

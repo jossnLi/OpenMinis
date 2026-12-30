@@ -4,7 +4,6 @@ import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -1219,27 +1218,31 @@ fun MCPMarketplaceContent(
             .fillMaxWidth()
             .padding(top = 4.dp),
     ) {
-        SettingsSearchField(
+        ExtensionPaperSearchBar(
             value = searchQuery,
             onValueChange = { searchQuery = it },
             placeholder = "搜索 ${catalog.size} 个 MCP 服务（如 fetch、高德、GitHub）",
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            modifier = Modifier.padding(top = 4.dp),
+            trailingSlot = {
+                ExtensionInlineSourceDropdown(
+                    sourceLabel = selectedSource.label,
+                    sources = MarketplaceDataSource.entries.map { it to it.label },
+                    selectedSource = selectedSource,
+                    onSelectSource = { source ->
+                        if (selectedSource != source) {
+                            selectedSource = source
+                            prefs.edit().putString(KEY_SELECTED_SOURCE, source.name).apply()
+                        }
+                    },
+                )
+            },
         )
 
-        ExtensionCompactFilterBar(
-            sourceLabel = selectedSource.label,
-            sources = MarketplaceDataSource.entries.map { it to it.label },
-            selectedSource = selectedSource,
-            onSelectSource = { source ->
-                if (selectedSource != source) {
-                    selectedSource = source
-                    prefs.edit().putString(KEY_SELECTED_SOURCE, source.name).apply()
-                }
-            },
+        ExtensionSoftCategoryTabs(
             categories = MarketplaceCategory.entries.map { it to it.label },
             selectedCategory = selectedCategory,
             onSelectCategory = { selectedCategory = it },
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            modifier = Modifier.padding(top = 4.dp),
         )
 
         Row(
