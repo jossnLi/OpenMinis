@@ -1241,10 +1241,12 @@ internal fun FloatingToolStatusBar(
 
                     if (hasPlanSteps) {
                         Icon(
-                            imageVector = if (stepsExpanded) AppIcons.ExpandMore else AppIcons.ExpandLess,
+                            imageVector = AppIcons.ExpandMore,
                             contentDescription = null,
                             tint = iconTint,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier
+                                .size(16.dp)
+                                .graphicsLayer { rotationZ = if (stepsExpanded) 0f else 180f },
                         )
                     }
                 }
