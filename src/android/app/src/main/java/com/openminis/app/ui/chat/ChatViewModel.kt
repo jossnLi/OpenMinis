@@ -14362,6 +14362,8 @@ class ChatViewModel(
             // bindMounts map and would surface another session's
             // /var/minis/{workspace,attachments,offloads,browser} files.
             ReadImageTool.NAME -> executeReadImageTool(argsJson)
+            com.openminis.app.tools.AgentProgressTools.UPDATE_STEPS -> com.openminis.app.tools.AgentProgressTools.executeUpdateSteps(argsJson)
+            com.openminis.app.tools.AgentProgressTools.UPDATE_FOCUS -> com.openminis.app.tools.AgentProgressTools.executeUpdateFocus(argsJson)
             "shell_execute" -> executeShellCommand(argsJson, toolId, toolBlocks, assistantId, currentText).also {
                 // [T-android-skill-scan-parity] Stands in for the iOS fakefs
                 // notifier: a shell command may have cloned, edited or removed a
@@ -16682,6 +16684,7 @@ Tone and style:
 - Reply in the language that best matches the user's input. Only switch languages when the user explicitly asks.
 - Prefer action over unnecessary chatter when the user asks you to perform a task via shell or file tools.
 - When the user asks how something works, requests usage instructions, examples, comparisons, or documentation (such as asking how to use a skill), provide a thorough, well-structured, and comprehensive explanation with concrete examples instead of over-summarizing.
+${if (helperConfig == null) com.openminis.app.tools.AgentProgressTools.PROMPT_GUIDANCE else ""}
 
 Android framework commands (available to run via shell_execute):
 CLI tools at /usr/local/bin with the `android-` prefix give you access to Android framework capabilities and on-device control. Invoke them from shell_execute like any other binary — they are already on PATH. Each tool prints JSON (or a short human-readable line) and supports --help for full usage. Tools gated by Shizuku or AccessibilityService return permission_denied when not granted — handle that gracefully and point the user at [Settings → Permissions](minis://settings/permissions).

@@ -1,0 +1,233 @@
+package com.openminis.app.tools
+
+import com.openminis.app.data.model.AgentToolDefinition
+import com.openminis.app.data.model.ToolParameter
+import com.openminis.app.ui.chat.AssistantBlock
+import com.openminis.app.ui.chat.ToolBlockStatus
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * 内置任务进度工具（`update_steps` 与 `update_focus`）及其纯解析模型。
+ *
+ * 工具调用本身作为 `AssistantBlock` 持久化在消息中，UI 层通过
+ * [parseProgress] 确定性归并出双层进度板（步骤清单 + 阶段语义动作流），
+ * 无需新增数据库表字段。
+ */
+object AgentProgressTools {
+
+    const val UPDATE_STEPS = "update_steps"
+    const val UPDATE_FOCUS = "update_focus"
+
+    const val PROMPT_GUIDANCE = """
+Task progress reporting (optional, for multi-step work):
+- For tasks requiring 3 or more distinct steps, call `update_steps` at the start with 3 to 6 concise step titles (first `in_progress`, others `pending`), and update it as you progress (`done`, `in_progress`, `failed`).
+- Call `update_focus` with a brief 3-8 word phrase when entering a new work phase (e.g. "Inspecting auth flow" or "Running unit tests").
+- Skip both tools for simple Q&A or 1-2 step lookups."""
+
+    fun updateStepsDefinition(): AgentToolDefinition = AgentToolDefinition(
+        name = UPDATE_STEPS,
+        description = "Update the user-visible step checklist for multi-step tasks (3-6 steps). Skip for simple Q&A or 1-2 step lookups.",
+        parameters = mapOf(
+            "steps" to ToolParameter(
+                type = "array",
+                description = "Ordered list of step objects: [{\"title\": \"...\", \"status\": \"pending|in_progress|done|failed|skipped\"}]",
+                required = true,
+            ),
+        ),
+    )
+
+    fun updateFocusDefinition(): AgentToolDefinition = AgentToolDefinition(
+        name = UPDATE_FOCUS,
+        description = "Update the brief status phrase describing the current work phase (3-8 words).",
+        parameters = mapOf(
+            "focus" to ToolParameter(
+                type = "string",
+                description = "Concise phase title, e.g. 'Inspecting auth token refresh'",
+                required = true,
+            ),
+        ),
+    )
+
+    fun executeUpdateSteps(argsJson: String): ToolExecutionResult {
+        val obj = runCatching { JSONObject(argsJson) }.getOrNull()
+            ?: return ToolExecutionResult("Invalid JSON arguments", false)
+        val arr = obj.optJSONArray("steps")
+            ?: return ToolExecutionResult("Missing 'steps' array", false)
+        if (arr.length() == 0) {
+            return ToolExecutionResult("'steps' cannot be empty", false)
+        }
+        return ToolExecutionResult("OK", true)
+    }
+
+    fun executeUpdateFocus(argsJson: String): ToolExecutionResult {
+        val obj = runCatching { JSONObject(argsJson) }.getOrNull()
+            ?: return ToolExecutionResult("Invalid JSON arguments", false)
+        val focus = obj.optString("focus", "").trim()
+        if (focus.isEmpty()) {
+            return ToolExecutionResult("Missing 'focus' string", false)
+        }
+        return ToolExecutionResult("OK", true)
+    }
+
+    fun isProgressTool(toolName: String?): Boolean =
+        toolName == UPDATE_STEPS || toolName == UPDATE_FOCUS
+
+    enum class StepStatus { PENDING, IN_PROGRESS, DONE, FAILED, SKIPPED }
+
+    data class StepItem(
+        val title: String,
+        val status: StepStatus,
+    )
+
+    data class PhaseGroup(
+        val title: String,
+        val durationMs: Long,
+        val isRunning: Boolean,
+        val actions: List<AssistantBlock>,
+    )
+
+    data class TurnProgress(
+        val steps: List<StepItem>,
+        val phases: List<PhaseGroup>,
+        val currentFocus: String?,
+        val totalDurationMs: Long,
+        val totalActionCount: Int,
+        val failedCount: Int,
+        val isStreaming: Boolean,
+    ) {
+        val hasProgressUi: Boolean
+            get() = steps.isNotEmpty() || phases.any { it.title.isNotEmpty() }
+
+        val completedStepCount: Int
+            get() = steps.count { it.status == StepStatus.DONE }
+
+        val hasFailure: Boolean
+            get() = failedCount > 0 || steps.any { it.status == StepStatus.FAILED }
+    }
+
+    /**
+     * 从一条助手消息的全部 [AssistantBlock] 中归并出最新步骤、阶段与动作列表。
+     */
+    fun parseProgress(
+        blocks: List<AssistantBlock>,
+        messageIsStreaming: Boolean,
+        nowMs: Long = System.currentTimeMillis(),
+    ): TurnProgress? {
+        val toolBlocks = blocks.filter { it.kind == "tool_use" }
+        if (toolBlocks.none { isProgressTool(it.toolName) }) return null
+
+        var latestSteps: List<StepItem> = emptyList()
+        var currentFocus: String? = null
+        val phases = mutableListOf<PhaseGroup>()
+
+        var currentPhaseTitle = ""
+        var currentPhaseActions = mutableListOf<AssistantBlock>()
+        var currentPhaseStartMs = 0L
+
+        fun flushPhase(endMs: Long?, running: Boolean) {
+            if (currentPhaseTitle.isEmpty() && currentPhaseActions.isEmpty()) return
+            val dur = if (currentPhaseActions.isNotEmpty()) {
+                val firstStart = currentPhaseActions.minOf { it.startTimeMs }.takeIf { it > 0L } ?: currentPhaseStartMs
+                val explicitDur = currentPhaseActions.sumOf { it.durationMs ?: 0L }
+                when {
+                    running && firstStart > 0L -> (nowMs - firstStart).coerceAtLeast(0L)
+                    endMs != null && firstStart > 0L -> (endMs - firstStart).coerceAtLeast(explicitDur)
+                    else -> explicitDur
+                }
+            } else 0L
+            phases.add(
+                PhaseGroup(
+                    title = currentPhaseTitle.ifEmpty { "执行任务" },
+                    durationMs = dur,
+                    isRunning = running,
+                    actions = currentPhaseActions.toList(),
+                ),
+            )
+            currentPhaseActions = mutableListOf()
+        }
+
+        for (block in toolBlocks) {
+            when (block.toolName) {
+                UPDATE_STEPS -> {
+                    val parsed = parseStepsJson(block.toolArgs)
+                    if (parsed.isNotEmpty()) latestSteps = parsed
+                }
+                UPDATE_FOCUS -> {
+                    val focus = parseFocusJson(block.toolArgs)
+                    if (!focus.isNullOrEmpty()) {
+                        if (currentPhaseActions.isNotEmpty() || currentPhaseTitle.isNotEmpty()) {
+                            flushPhase(endMs = block.startTimeMs.takeIf { it > 0L }, running = false)
+                        }
+                        currentPhaseTitle = focus
+                        currentPhaseStartMs = block.startTimeMs
+                        currentFocus = focus
+                    }
+                }
+                else -> {
+                    if (currentPhaseStartMs == 0L) currentPhaseStartMs = block.startTimeMs
+                    currentPhaseActions.add(block)
+                }
+            }
+        }
+        val anyRunningAction = currentPhaseActions.any { it.status == ToolBlockStatus.RUNNING }
+        flushPhase(
+            endMs = null,
+            running = messageIsStreaming && (anyRunningAction || currentPhaseActions.isEmpty()),
+        )
+
+        // 若流已结束或被停止，兜底将残留 IN_PROGRESS 步骤按是否有失败转为 DONE / FAILED
+        val allActions = phases.flatMap { it.actions }
+        val failedCount = allActions.count { it.status == ToolBlockStatus.ERROR }
+        val finalizedSteps = if (!messageIsStreaming) {
+            latestSteps.map { step ->
+                if (step.status == StepStatus.IN_PROGRESS) {
+                    step.copy(status = if (failedCount > 0) StepStatus.FAILED else StepStatus.DONE)
+                } else {
+                    step
+                }
+            }
+        } else {
+            latestSteps
+        }
+
+        val totalDur = phases.sumOf { it.durationMs }.coerceAtLeast(
+            allActions.sumOf { it.durationMs ?: 0L },
+        )
+
+        return TurnProgress(
+            steps = finalizedSteps,
+            phases = phases.filter { it.actions.isNotEmpty() || it.isRunning },
+            currentFocus = if (messageIsStreaming) currentFocus else null,
+            totalDurationMs = totalDur,
+            totalActionCount = allActions.size,
+            failedCount = failedCount,
+            isStreaming = messageIsStreaming,
+        )
+    }
+
+    private fun parseStepsJson(argsJson: String): List<StepItem> {
+        val obj = runCatching { JSONObject(argsJson) }.getOrNull() ?: return emptyList()
+        val arr: JSONArray = obj.optJSONArray("steps") ?: return emptyList()
+        val out = ArrayList<StepItem>(arr.length())
+        for (i in 0 until arr.length()) {
+            val item = arr.optJSONObject(i) ?: continue
+            val title = item.optString("title", "").trim()
+            if (title.isEmpty()) continue
+            val status = when (item.optString("status", "pending").lowercase()) {
+                "in_progress", "running" -> StepStatus.IN_PROGRESS
+                "done", "completed" -> StepStatus.DONE
+                "failed", "error" -> StepStatus.FAILED
+                "skipped" -> StepStatus.SKIPPED
+                else -> StepStatus.PENDING
+            }
+            out.add(StepItem(title = title, status = status))
+        }
+        return out
+    }
+
+    private fun parseFocusJson(argsJson: String): String? {
+        val obj = runCatching { JSONObject(argsJson) }.getOrNull() ?: return null
+        return obj.optString("focus", "").trim().takeIf { it.isNotEmpty() }
+    }
+}

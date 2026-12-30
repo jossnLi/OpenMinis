@@ -76,6 +76,8 @@ object AgentTools {
         }
         if (!isHelper) {
             add(ConnectorTools.definition())
+            add(AgentProgressTools.updateStepsDefinition())
+            add(AgentProgressTools.updateFocusDefinition())
         }
     }
 

@@ -4805,7 +4805,60 @@ fun ChatScreen(
                             )
                             } // close UserBubble SideEffect + UserMessageBubble block
                             is FlatChatItem.AssistantHeader -> {
-                                AssistantHeader()
+                                val ownerMsg = messages.firstOrNull { it.id == item.messageId }
+                                val delta = streamingById[item.messageId]
+                                val liveBlocks = delta?.toolBlocks ?: ownerMsg?.toolBlocks ?: emptyList()
+                                val msgStreaming = ownerMsg?.isStreaming == true
+                                val turnProgress = remember(liveBlocks, msgStreaming) {
+                                    com.openminis.app.tools.AgentProgressTools.parseProgress(liveBlocks, msgStreaming)
+                                }
+                                val hasFollowingText = !delta?.content.isNullOrBlank() ||
+                                    liveBlocks.any { it.kind == "text" && it.content.isNotBlank() }
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    AssistantHeader()
+                                    if (turnProgress != null) {
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        if (wallpaperConfig.isActive) {
+                                            val panelShape = RoundedCornerShape(
+                                                topStart = 16.dp,
+                                                topEnd = 16.dp,
+                                                bottomStart = if (hasFollowingText) 0.dp else 16.dp,
+                                                bottomEnd = if (hasFollowingText) 0.dp else 16.dp,
+                                            )
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(
+                                                        top = 2.dp,
+                                                        bottom = if (hasFollowingText) 0.dp else 2.dp,
+                                                    )
+                                                    .clip(panelShape)
+                                                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.88f))
+                                                    .padding(
+                                                        start = 14.dp,
+                                                        end = 14.dp,
+                                                        top = 10.dp,
+                                                        bottom = if (hasFollowingText) 6.dp else 10.dp,
+                                                    ),
+                                            ) {
+                                                AgentProgressPanel(
+                                                    progress = turnProgress,
+                                                    onOpenToolDetail = { viewModel.openToolDetail(it) },
+                                                )
+                                                if (hasFollowingText) {
+                                                    Spacer(modifier = Modifier.height(6.dp))
+                                                    SoftGradientDivider()
+                                                }
+                                            }
+                                        } else {
+                                            AgentProgressPanel(
+                                                progress = turnProgress,
+                                                onOpenToolDetail = { viewModel.openToolDetail(it) },
+                                                modifier = Modifier.padding(bottom = if (hasFollowingText) 6.dp else 2.dp),
+                                            )
+                                        }
+                                    }
+                                }
                             }
                             is FlatChatItem.AssistantText -> BoundsTrackedBlock(
                                 messageId = item.messageId,
@@ -4858,24 +4911,25 @@ fun ChatScreen(
                                     isLastRow = item.isLastBlockOfMessage,
                                 ) {
                                 val mdSurfaceMod = if (wallpaperConfig.isActive) {
+                                    val isTopCorner = item.isFirstInGroup && !item.precededByProgressPanel
                                     val blockShape = RoundedCornerShape(
-                                        topStart = if (item.isFirstInGroup) 16.dp else 0.dp,
-                                        topEnd = if (item.isFirstInGroup) 16.dp else 0.dp,
+                                        topStart = if (isTopCorner) 16.dp else 0.dp,
+                                        topEnd = if (isTopCorner) 16.dp else 0.dp,
                                         bottomStart = if (item.isLastInGroup) 16.dp else 0.dp,
                                         bottomEnd = if (item.isLastInGroup) 16.dp else 0.dp,
                                     )
                                     Modifier
                                         .fillMaxWidth()
                                         .padding(
-                                            top = if (item.isFirstInGroup) 2.dp else 0.dp,
+                                            top = if (isTopCorner) 2.dp else 0.dp,
                                             bottom = if (item.isLastInGroup) 2.dp else 0.dp,
                                         )
                                         .clip(blockShape)
-                                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.84f))
+                                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.88f))
                                         .padding(
                                             start = 14.dp,
                                             end = 14.dp,
-                                            top = if (item.isFirstInGroup) 10.dp else 2.dp,
+                                            top = if (isTopCorner) 10.dp else 3.dp,
                                             bottom = if (item.isLastInGroup) 10.dp else 2.dp,
                                         )
                                 } else {

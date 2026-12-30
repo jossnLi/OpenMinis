@@ -353,6 +353,7 @@ internal sealed class FlatChatItem {
         val inFinalTextBlock: Boolean = false,
         val isFirstInGroup: Boolean = true,
         val isLastInGroup: Boolean = true,
+        val precededByProgressPanel: Boolean = false,
     ) : FlatChatItem() {
         override val key = "mdblock:$messageId:$parentBlockId:$blockIndex"
         override val contentType = "mdblock"
@@ -368,6 +369,7 @@ internal sealed class FlatChatItem {
                 inFinalTextBlock == other.inFinalTextBlock &&
                 isFirstInGroup == other.isFirstInGroup &&
                 isLastInGroup == other.isLastInGroup &&
+                precededByProgressPanel == other.precededByProgressPanel &&
                 messageIsStreaming == other.messageIsStreaming &&
                 rawText.length == other.rawText.length &&
                 messageMarkdown.length == other.messageMarkdown.length
@@ -380,6 +382,7 @@ internal sealed class FlatChatItem {
             h = h * 31 + inFinalTextBlock.hashCode()
             h = h * 31 + isFirstInGroup.hashCode()
             h = h * 31 + isLastInGroup.hashCode()
+            h = h * 31 + precededByProgressPanel.hashCode()
             h = h * 31 + messageIsStreaming.hashCode()
             h = h * 31 + rawText.length
             h = h * 31 + messageMarkdown.length
@@ -675,6 +678,7 @@ internal fun buildFlatChatItems(
                 inFinalTextBlock = item.inFinalTextBlock,
                 isFirstInGroup = item.isFirstInGroup,
                 isLastInGroup = item.isLastInGroup,
+                precededByProgressPanel = item.precededByProgressPanel,
             )
             is FlatChatItem.AssistantThinking -> item.copy(messageId = "${item.messageId}#$n")
             is FlatChatItem.AssistantToolUse -> item.copy(messageId = "${item.messageId}#$n")
@@ -798,6 +802,8 @@ internal fun buildFlatChatItems(
         // Only the last cancelled tool_use in the message gets the Retry button —
         // retryLast() re-runs the whole turn, so one button is enough.
         val lastCancelledToolId = blocks.lastOrNull { it.kind == "tool_use" && it.toolStatus == ToolBlockStatus.CANCELLED }?.id
+        val hasProgressPanel = com.openminis.app.tools.AgentProgressTools.parseProgress(blocks, message.isStreaming) != null
+        val firstTextIdx = blocks.indexOfFirst { it.kind == "text" && it.content.isNotEmpty() }
 
         blocks.forEachIndexed { index, block ->
             when (block.kind) {
@@ -924,6 +930,7 @@ internal fun buildFlatChatItems(
                                     inFinalTextBlock = index == finalTextIdx,
                                     isFirstInGroup = fragIdx == 0,
                                     isLastInGroup = isLastFragOfText,
+                                    precededByProgressPanel = hasProgressPanel && index == firstTextIdx && fragIdx == 0,
                                 )))
                             }
                         }
@@ -941,12 +948,18 @@ internal fun buildFlatChatItems(
                     messageId = message.id,
                     block = block,
                 )))
-                else -> out.add(dedupe(FlatChatItem.AssistantToolUse(
-                    messageId = message.id,
-                    block = block,
-                    allToolBlocks = toolPillBlocks,
-                    isLastCancelled = block.id == lastCancelledToolId,
-                )))
+                else -> {
+                    val isProgressTool = com.openminis.app.tools.AgentProgressTools.isProgressTool(block.toolName)
+                    val isUserAsk = block.toolName == com.openminis.app.agent.userask.UserAskPromptText.TOOL_NAME
+                    if (!isProgressTool && (!hasProgressPanel || isUserAsk)) {
+                        out.add(dedupe(FlatChatItem.AssistantToolUse(
+                            messageId = message.id,
+                            block = block,
+                            allToolBlocks = toolPillBlocks,
+                            isLastCancelled = block.id == lastCancelledToolId,
+                        )))
+                    }
+                }
             }
         }
 
