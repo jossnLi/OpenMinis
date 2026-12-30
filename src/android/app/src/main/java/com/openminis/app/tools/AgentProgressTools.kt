@@ -21,10 +21,10 @@ object AgentProgressTools {
     const val UPDATE_FOCUS = "update_focus"
 
     const val PROMPT_GUIDANCE = """
-Task progress reporting (optional, for multi-step work):
-- For tasks requiring 3 or more distinct steps, call `update_steps` at the start with 3 to 6 concise step titles (first `in_progress`, others `pending`), and update it as you progress (`done`, `in_progress`, `failed`).
-- Call `update_focus` with a brief 3-8 word phrase when entering a new work phase (e.g. "Inspecting auth flow" or "Running unit tests").
-- Skip both tools for simple Q&A or 1-2 step lookups."""
+Task progress reporting (required for coding, file, or multi-step work):
+- Whenever a task involves writing/editing files, running shell commands, browsing, or 2+ steps, ALWAYS call `update_steps` first with 3 to 5 concise step titles (first `in_progress`, others `pending`), and update step statuses as you advance (`done`, `in_progress`, `failed`).
+- Call `update_focus` with a brief 3-8 word phrase whenever starting or switching a work phase (e.g. "Writing lottery wheel HTML" or "Running unit tests").
+- Skip both tools only for pure text Q&A that needs no tools."""
 
     fun updateStepsDefinition(): AgentToolDefinition = AgentToolDefinition(
         name = UPDATE_STEPS,
@@ -129,7 +129,10 @@ Task progress reporting (optional, for multi-step work):
         nowMs: Long = System.currentTimeMillis(),
     ): TurnProgress? {
         val toolBlocks = blocks.filter { it.kind == "tool_use" }
-        if (toolBlocks.none { isProgressTool(it.toolName) }) return null
+        val nonUserAskBlocks = toolBlocks.filter {
+            it.toolName != com.openminis.app.agent.userask.UserAskPromptText.TOOL_NAME
+        }
+        if (nonUserAskBlocks.isEmpty()) return null
 
         var latestSteps: List<StepItem> = emptyList()
         var currentFocus: String? = null
