@@ -134,10 +134,16 @@ fun MemoryManagementScreen(
     var graphData by remember { mutableStateOf(MemoryGraphData(emptyList(), emptyList())) }
 
     var showSettingsSheet by remember { mutableStateOf(false) }
-    var showFilesExpanded by remember { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<MemoryItem?>(null) }
-    var showAddMemoryDialog by remember { mutableStateOf(false) }
-    var deleteMemoryItem by remember { mutableStateOf<MemoryItem?>(null) }
+    var showAddMemorySheet by remember { mutableStateOf(false) }
+    var deletedUndoItem by remember { mutableStateOf<MemoryItem?>(null) }
+
+    LaunchedEffect(deletedUndoItem) {
+        if (deletedUndoItem != null) {
+            kotlinx.coroutines.delay(4000)
+            deletedUndoItem = null
+        }
+    }
 
     fun reloadStructured() {
         allItems = structuredStore.listAll(category = null, limit = 500)
@@ -173,242 +179,247 @@ fun MemoryManagementScreen(
                     }
                 },
                 actions = {
-                    SettingsTopBarTextAction(
-                        text = stringResource(R.string.memory_add_short),
-                        onClick = { showAddMemoryDialog = true },
-                    )
-                    SettingsTopBarTextAction(
-                        text = stringResource(R.string.memory_settings_short),
-                        onClick = { showSettingsSheet = true },
-                    )
+                    IconButton(onClick = { showSettingsSheet = true }) {
+                        Icon(
+                            AppIcons.Settings,
+                            contentDescription = "记忆设置与原始文件",
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = pageBg),
             )
         },
+        floatingActionButton = {
+            if (currentTab == MemoryViewTab.CARDS && allItems.isNotEmpty()) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    contentColor = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 4.dp,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable { showAddMemorySheet = true },
+                ) {
+                    Text(
+                        text = "+ 添加记忆",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    )
+                }
+            }
+        },
         containerColor = pageBg,
     ) { padding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .background(pageBg),
         ) {
-            // Segmented Tab Bar: Cards vs Knowledge Graph
-            MemorySegmentedTabs(
-                selected = currentTab,
-                onSelect = { currentTab = it },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-            )
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Segmented Tab Bar: 记忆条目 (N) vs 知识图谱
+                MemorySegmentedTabs(
+                    selected = currentTab,
+                    itemCount = allItems.size,
+                    onSelect = { currentTab = it },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                )
 
-            when (currentTab) {
-                MemoryViewTab.CARDS -> {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .verticalScroll(rememberScrollState())
-                            .padding(bottom = 28.dp),
-                    ) {
-                        // 1. Cockpit summary card
-                        MemoryCockpitCard(
-                            allItems = allItems,
-                            globalOn = globalMemoryOn,
-                            autoExtractOn = autoExtractOn,
-                            semanticRecallOn = semanticRecallOn,
-                            onOpenSettings = { showSettingsSheet = true },
-                            onSyncLogs = {
-                                val imported = structuredStore.importFromMarkdownDir(
-                                    File(context.filesDir, "minis-global/memory"),
-                                )
-                                reloadStructured()
-                                android.widget.Toast.makeText(
-                                    context,
-                                    if (imported > 0) "已从历史日志同步 $imported 条记忆" else "暂无新的历史日志条目",
-                                    android.widget.Toast.LENGTH_SHORT,
-                                ).show()
-                            },
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                        )
-
-                        // 2. Search + Category chips
+                when (currentTab) {
+                    MemoryViewTab.CARDS -> {
                         Column(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 4.dp),
+                                .weight(1f)
+                                .verticalScroll(rememberScrollState())
+                                .padding(bottom = 84.dp),
                         ) {
-                            OutlinedTextField(
-                                value = searchQuery,
-                                onValueChange = { searchQuery = it },
-                                placeholder = { Text("检索记忆内容、环境或关键词...", fontSize = 13.sp) },
-                                leadingIcon = {
-                                    Icon(
-                                        AppIcons.Search,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                },
-                                singleLine = true,
+                            // 1. 轻量单行全局记忆开关条
+                            Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                                ),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            MemoryCategoryFilterRow(
-                                selectedCategory = selectedCategory,
-                                onSelect = { selectedCategory = it },
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        // 3. Memory cards list
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
-                        ) {
-                            if (structuredItems.isEmpty()) {
-                                Surface(
-                                    shape = RoundedCornerShape(18.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 28.dp),
-                                    ) {
-                                        Text(
-                                            text = if (searchQuery.isBlank()) "暂无结构化记忆" else "未检索到相关记忆",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = if (searchQuery.isBlank()) {
-                                                "对话结束后将自动提炼重要信息，也可点击右上角「+」手动录入。"
-                                            } else {
-                                                "换个关键词试试，或清空筛选查看全部维度。"
-                                            },
-                                            style = MaterialTheme.typography.bodySmall,
-                                            textAlign = TextAlign.Center,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            } else {
-                                structuredItems.forEach { item ->
-                                    StructuredMemoryCard(
-                                        item = item,
-                                        onEdit = { editingItem = item },
-                                        onDelete = { deleteMemoryItem = item },
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        // 4. Collapsible Raw Markdown Files Accordion
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
-                        ) {
-                            Column {
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                            ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable { showFilesExpanded = !showFilesExpanded }
-                                        .padding(horizontal = 14.dp, vertical = 13.dp),
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
                                 ) {
-                                    Icon(
-                                        AppIcons.Article,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp),
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(if (globalMemoryOn) Color(0xFF16A34A) else MaterialTheme.colorScheme.outline),
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
-                                    Text(
-                                        text = "原始 Markdown 记忆文件 (${files.size})",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Medium,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Text(
-                                        text = if (showFilesExpanded) "收起" else "展开",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary,
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = if (globalMemoryOn) "全局记忆已启用" else "全局记忆已暂停",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        Text(
+                                            text = "跨会话自动记住偏好与项目背景",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    androidx.compose.material3.Switch(
+                                        checked = globalMemoryOn,
+                                        onCheckedChange = { newValue ->
+                                            globalMemoryOn = newValue
+                                            MemoryGlobalPrefs.setGlobalEnabled(context, newValue)
+                                        },
                                     )
                                 }
+                            }
 
-                                AnimatedVisibility(visible = showFilesExpanded) {
-                                    Column {
-                                        HorizontalDivider(
-                                            thickness = 0.5.dp,
-                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            // 2. 搜索 + 分类筛选
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                            ) {
+                                OutlinedTextField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it },
+                                    placeholder = { Text("搜索记住的内容…", fontSize = 13.sp) },
+                                    leadingIcon = {
+                                        Icon(
+                                            AppIcons.Search,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
                                         )
-                                        if (files.isEmpty()) {
-                                            Text(
-                                                text = stringResource(R.string.memory_empty_description),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.padding(14.dp),
-                                            )
-                                        } else {
-                                            files.forEachIndexed { index, file ->
-                                                MemoryFileRow(
-                                                    file = file,
-                                                    onClick = { onFileClick(file.name, file.isGlobal) },
-                                                    onDelete = if (!file.isGlobal) { { deleteFileName = file.name } } else null,
-                                                )
-                                                if (index < files.lastIndex) {
-                                                    SettingsHairline(startInset = 46.dp)
-                                                }
-                                            }
-                                        }
+                                    },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                    ),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+
+                                Spacer(modifier = Modifier.height(10.dp))
+
+                                MemoryCategoryFilterRow(
+                                    selectedCategory = selectedCategory,
+                                    onSelect = { selectedCategory = it },
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            // 3. 记忆条目流或友好空状态引导
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp),
+                            ) {
+                                if (structuredItems.isEmpty()) {
+                                    MemoryEmptyStateGuide(
+                                        isSearching = searchQuery.isNotBlank(),
+                                        onAddFirst = { showAddMemorySheet = true },
+                                    )
+                                } else {
+                                    structuredItems.forEach { item ->
+                                        StructuredMemoryCard(
+                                            item = item,
+                                            onEdit = { editingItem = item },
+                                            onForget = {
+                                                structuredStore.deleteMemory(item.id)
+                                                deletedUndoItem = item
+                                                reloadStructured()
+                                            },
+                                        )
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                MemoryViewTab.GRAPH -> {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                    ) {
-                        MemoryCategoryFilterRow(
-                            selectedCategory = selectedCategory,
-                            onSelect = { selectedCategory = it },
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                        )
-
-                        MemoryKnowledgeGraphCanvas(
-                            graphData = graphData,
-                            onEditItem = { editingItem = it },
-                            onDeleteItem = { deleteMemoryItem = it },
-                            onFilterByKeyword = { kw ->
-                                searchQuery = kw
-                                currentTab = MemoryViewTab.CARDS
-                            },
+                    MemoryViewTab.GRAPH -> {
+                        Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                                .fillMaxWidth(),
+                        ) {
+                            MemoryCategoryFilterRow(
+                                selectedCategory = selectedCategory,
+                                onSelect = { selectedCategory = it },
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                            )
+
+                            MemoryKnowledgeGraphCanvas(
+                                graphData = graphData,
+                                onEditItem = { editingItem = it },
+                                onDeleteItem = { item ->
+                                    structuredStore.deleteMemory(item.id)
+                                    deletedUndoItem = item
+                                    reloadStructured()
+                                },
+                                onFilterByKeyword = { kw ->
+                                    searchQuery = kw
+                                    currentTab = MemoryViewTab.CARDS
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 底部轻量可撤销提示条（替代阻塞式 AlertDialog）
+            deletedUndoItem?.let { undone ->
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    contentColor = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 6.dp,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            text = "已遗忘该条记忆",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Text(
+                            text = "撤销",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF86EFAC),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable {
+                                    structuredStore.addMemory(
+                                        category = undone.category,
+                                        content = undone.content,
+                                        keywords = undone.keywords,
+                                    )
+                                    deletedUndoItem = null
+                                    reloadStructured()
+                                }
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
                         )
                     }
                 }
@@ -416,7 +427,7 @@ fun MemoryManagementScreen(
         }
     }
 
-    // Engine Settings Bottom Sheet
+    // 「记忆设置与原始文件」半屏抽屉（将高级开关与底层 .md 文件收口于此）
     if (showSettingsSheet) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
@@ -427,42 +438,33 @@ fun MemoryManagementScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 28.dp),
             ) {
                 Text(
-                    text = "记忆引擎设置",
+                    text = "记忆设置与原始文件",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                 )
-                Text(
-                    text = "端侧结构化存储与自动化整理策略",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
+                Text(
+                    text = "智能引擎",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                )
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                 ) {
                     Column {
                         SettingsSwitchRow(
-                            title = stringResource(R.string.settings_memory_global_enabled_title),
-                            subtitle = stringResource(R.string.settings_memory_global_enabled_subtitle),
-                            checked = globalMemoryOn,
-                            onCheckedChange = { newValue ->
-                                globalMemoryOn = newValue
-                                MemoryGlobalPrefs.setGlobalEnabled(context, newValue)
-                            },
-                            showDivider = true,
-                        )
-                        SettingsSwitchRow(
-                            title = "自动提炼对话记忆",
-                            subtitle = "每轮对话后后台提取偏好、环境与项目约定并自动去重更新",
+                            title = "自动提取对话记忆",
+                            subtitle = "对话结束后自动提炼偏好与事实",
                             checked = autoExtractOn,
                             onCheckedChange = { newValue ->
                                 autoExtractOn = newValue
@@ -471,8 +473,8 @@ fun MemoryManagementScreen(
                             showDivider = true,
                         )
                         SettingsSwitchRow(
-                            title = "混合语义召回",
-                            subtitle = "结合 BM25 与中文切片自动将相关长期记忆注入上下文",
+                            title = "语义联想召回",
+                            subtitle = "提问时自动匹配相关历史记忆",
                             checked = semanticRecallOn,
                             onCheckedChange = { newValue ->
                                 semanticRecallOn = newValue
@@ -480,6 +482,77 @@ fun MemoryManagementScreen(
                             },
                             showDivider = false,
                         )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text(
+                    text = "底层 Markdown 文件（高级）",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                )
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                ) {
+                    Column {
+                        if (files.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.memory_empty_description),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(14.dp),
+                            )
+                        } else {
+                            files.forEachIndexed { index, file ->
+                                MemoryFileRow(
+                                    file = file,
+                                    onClick = {
+                                        showSettingsSheet = false
+                                        onFileClick(file.name, file.isGlobal)
+                                    },
+                                    onDelete = if (!file.isGlobal) { { deleteFileName = file.name } } else null,
+                                )
+                                if (index < files.lastIndex) {
+                                    SettingsHairline(startInset = 46.dp)
+                                }
+                            }
+                        }
+                        SettingsHairline(startInset = 14.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    val imported = structuredStore.importFromMarkdownDir(
+                                        File(context.filesDir, "minis-global/memory"),
+                                    )
+                                    reloadStructured()
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        if (imported > 0) "已从历史日志同步 $imported 条记忆" else "暂无新的历史日志条目",
+                                        android.widget.Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                        ) {
+                            Text(
+                                text = "从今日日志提炼结构化记忆",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Icon(
+                                AppIcons.Refresh,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -502,16 +575,24 @@ fun MemoryManagementScreen(
         )
     }
 
-    if (showAddMemoryDialog || editingItem != null) {
+    if (showAddMemorySheet || editingItem != null) {
         val current = editingItem
-        MemoryEditDialog(
+        MemoryEditBottomSheet(
             initialCategory = current?.category ?: MemoryCategory.PREFERENCE,
             initialContent = current?.content.orEmpty(),
             isEdit = current != null,
             onDismiss = {
-                showAddMemoryDialog = false
+                showAddMemorySheet = false
                 editingItem = null
             },
+            onDelete = if (current != null) {
+                {
+                    structuredStore.deleteMemory(current.id)
+                    deletedUndoItem = current
+                    editingItem = null
+                    reloadStructured()
+                }
+            } else null,
             onConfirm = { cat, text ->
                 if (current != null) {
                     structuredStore.updateMemory(
@@ -527,32 +608,108 @@ fun MemoryManagementScreen(
                         keywords = StructuredMemoryStore.extractSimpleKeywords(text),
                     )
                 }
-                showAddMemoryDialog = false
+                showAddMemorySheet = false
                 editingItem = null
                 reloadStructured()
             },
         )
     }
+}
 
-    deleteMemoryItem?.let { target ->
-        MinisAlertDialog(
-            onDismissRequest = { deleteMemoryItem = null },
-            title = "删除该条记忆？",
-            text = target.content,
-            confirmText = stringResource(R.string.common_delete),
-            onConfirm = {
-                structuredStore.deleteMemory(target.id)
-                deleteMemoryItem = null
-                reloadStructured()
-            },
-            isDestructive = true,
+@Composable
+private fun MemoryEmptyStateGuide(
+    isSearching: Boolean,
+    onAddFirst: () -> Unit,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 36.dp),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.size(48.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.Canvas(modifier = Modifier.size(20.dp)) {
+                    val u = size.width / 24f
+                    val path = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(19f * u, 21f * u)
+                        lineTo(12f * u, 17f * u)
+                        lineTo(5f * u, 21f * u)
+                        lineTo(5f * u, 5f * u)
+                        lineTo(19f * u, 5f * u)
+                        close()
+                    }
+                    drawPath(
+                        path = path,
+                        color = Color(0xFF16A34A),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(
+                            width = 1.8f * u,
+                            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                            join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                        ),
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+            text = if (isSearching) "未检索到相关记忆" else "还没有记住任何内容",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
         )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = if (isSearching) {
+                "换个关键词试试，或清空筛选查看全部维度。"
+            } else {
+                "在对话中直接告诉 Minis 你的习惯或项目要求，它会自动为你记住，无需手动配置。"
+            },
+            style = MaterialTheme.typography.bodySmall,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (!isSearching) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+            ) {
+                Text(
+                    text = "试试说：“记住我以后优先用 Kotlin 写代码”",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.onSurface,
+                contentColor = MaterialTheme.colorScheme.surface,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onAddFirst),
+            ) {
+                Text(
+                    text = "+ 手动添加第一条记忆",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                )
+            }
+        }
     }
 }
 
 @Composable
 private fun MemorySegmentedTabs(
     selected: MemoryViewTab,
+    itemCount: Int,
     onSelect: (MemoryViewTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -569,6 +726,7 @@ private fun MemorySegmentedTabs(
         ) {
             MemoryViewTab.entries.forEach { tab ->
                 val isSelected = selected == tab
+                val labelText = if (tab == MemoryViewTab.CARDS) "${tab.label} ($itemCount)" else tab.label
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
@@ -579,7 +737,7 @@ private fun MemorySegmentedTabs(
                         .clickable { onSelect(tab) },
                 ) {
                     Text(
-                        text = tab.label,
+                        text = labelText,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (isSelected) {
@@ -788,81 +946,78 @@ private fun MemoryCategoryFilterRow(
 private fun StructuredMemoryCard(
     item: MemoryItem,
     onEdit: () -> Unit,
-    onDelete: () -> Unit,
+    onForget: () -> Unit,
 ) {
     val badgeColor = categoryAccentColor(item.category)
     val dateFmt = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
 
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onEdit),
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(IntrinsicSize.Min),
+                .padding(horizontal = 14.dp, vertical = 11.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .width(4.dp)
-                    .fillMaxHeight()
-                    .background(badgeColor.copy(alpha = 0.85f)),
-            )
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp, end = 10.dp, top = 11.dp, bottom = 12.dp),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(),
+                Surface(
+                    shape = CircleShape,
+                    color = badgeColor.copy(alpha = 0.12f),
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = badgeColor.copy(alpha = 0.13f),
-                    ) {
-                        Text(
-                            text = item.category.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = badgeColor,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "${dateFmt.format(Date(item.updatedAt))} · 引用 ${item.accessCount} 次",
+                        text = item.category.label,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                        modifier = Modifier.weight(1f),
+                        fontWeight = FontWeight.SemiBold,
+                        color = badgeColor,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                     )
-                    IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {
-                        Icon(
-                            AppIcons.Edit,
-                            contentDescription = "编辑",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(15.dp),
-                        )
-                    }
-                    IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
-                        Icon(
-                            AppIcons.Delete,
-                            contentDescription = "删除",
-                            tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
-                            modifier = Modifier.size(15.dp),
-                        )
-                    }
                 }
-                Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = item.content,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    text = dateFmt.format(Date(item.updatedAt)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = item.content,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = "编辑",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(onClick = onEdit)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "遗忘",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(onClick = onForget)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
                 )
             }
         }
@@ -1443,76 +1598,157 @@ private fun computeGalaxyLayout(
     return result
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MemoryEditDialog(
+private fun MemoryEditBottomSheet(
     initialCategory: MemoryCategory,
     initialContent: String,
     isEdit: Boolean,
     onDismiss: () -> Unit,
+    onDelete: (() -> Unit)? = null,
     onConfirm: (MemoryCategory, String) -> Unit,
 ) {
     var category by remember { mutableStateOf(initialCategory) }
     var text by remember { mutableStateOf(initialContent) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    androidx.compose.material3.AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text(if (isEdit) "编辑记忆" else "新增长期记忆") },
-        text = {
-            Column {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                ) {
-                    MemoryCategory.entries.forEach { cat ->
-                        val selected = category == cat
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = if (selected) {
-                                categoryAccentColor(cat)
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerHighest
-                            },
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .clickable { category = cat },
-                        ) {
-                            Text(
-                                text = cat.label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            )
-                        }
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp)
+                .padding(bottom = 28.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = if (isEdit) "编辑记忆" else "新增记忆",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                if (onDelete != null) {
+                    Text(
+                        text = "删除此条",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable(onClick = onDelete)
+                            .padding(horizontal = 6.dp, vertical = 3.dp),
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = "记忆分类",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+            ) {
+                MemoryCategory.entries.forEach { cat ->
+                    val selected = category == cat
+                    Surface(
+                        shape = CircleShape,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        },
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable { category = cat },
+                    ) {
+                        Text(
+                            text = cat.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
                     }
                 }
-                Spacer(modifier = Modifier.height(10.dp))
-                DialogTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    placeholder = "例如：用户偏好 Kotlin 与 Compose 现代卡片风格",
-                    singleLine = false,
-                    maxLines = 5,
-                )
             }
-        },
-        confirmButton = {
-            MinisTextButton(
-                onClick = {
-                    if (text.trim().isNotEmpty()) onConfirm(category, text.trim())
-                },
-                enabled = text.trim().isNotEmpty(),
+
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "记忆内容（简明陈述句效果最佳）",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                placeholder = { Text("例如：代码修改前先给出全场景预览图，确认后再改源码", fontSize = 13.sp) },
+                minLines = 3,
+                maxLines = 6,
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(if (isEdit) "保存" else "添加")
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(onClick = onDismiss),
+                ) {
+                    Text(
+                        text = stringResource(R.string.common_cancel),
+                        style = MaterialTheme.typography.labelLarge,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(vertical = 11.dp),
+                    )
+                }
+                val canSave = text.trim().isNotEmpty()
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (canSave) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceContainerHighest,
+                    modifier = Modifier
+                        .weight(1.4f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(enabled = canSave) { onConfirm(category, text.trim()) },
+                ) {
+                    Text(
+                        text = "保存记忆",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (canSave) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(vertical = 11.dp),
+                    )
+                }
             }
-        },
-        dismissButton = {
-            MinisTextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.common_cancel))
-            }
-        },
-    )
+        }
+    }
 }
 
 @Composable

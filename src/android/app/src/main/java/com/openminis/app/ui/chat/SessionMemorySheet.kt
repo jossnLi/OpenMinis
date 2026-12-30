@@ -78,9 +78,15 @@ fun SessionMemorySheet(
     var editedContent by remember(mode) { mutableStateOf("") }
     var savedToastVisible by remember { mutableStateOf(false) }
 
-    // Per-mode dialog state for revoke flow.
-    var showRevokeConfirm by remember { mutableStateOf(false) }
-    var mutationResult by remember { mutableStateOf<MemoryRepository.EntryMutationResult?>(null) }
+    // Inline toast state replacing blocking RevokeConfirmDialog + MutationResultDialog.
+    var inlineBannerMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(inlineBannerMessage) {
+        if (inlineBannerMessage != null) {
+            delay(2800)
+            inlineBannerMessage = null
+        }
+    }
 
     // Auto-dismiss the "Saved" pill after 1.5s (matches iOS).
     LaunchedEffect(savedToastVisible) {
@@ -147,7 +153,7 @@ fun SessionMemorySheet(
                     isEditing = false
                     savedToastVisible = true
                 } else {
-                    mutationResult = result
+                    inlineBannerMessage = "保存失败，请重试"
                 }
             }
             else -> Unit
@@ -201,7 +207,21 @@ fun SessionMemorySheet(
                     }
                 }
                 if (canRevokeCurrent && !isEditing) {
-                    IconButton(onClick = { showRevokeConfirm = true }, modifier = Modifier.size(40.dp)) {
+                    val writeMode = mode as? MemorySheetMode.Write
+                    IconButton(
+                        onClick = {
+                            if (writeMode != null) {
+                                val res = onRevokeRecord(writeMode.record)
+                                if (res is MemoryRepository.EntryMutationResult.Success) {
+                                    mode = MemorySheetMode.List
+                                    inlineBannerMessage = "已遗忘该条记录"
+                                } else {
+                                    inlineBannerMessage = "未能撤销，该条记录可能已被修改"
+                                }
+                            }
+                        },
+                        modifier = Modifier.size(40.dp),
+                    ) {
                         Icon(
                             imageVector = AppIcons.Undo,
                             contentDescription = stringResource(R.string.memory_action_revoke),
@@ -213,66 +233,69 @@ fun SessionMemorySheet(
             }
         } else null,
     ) {
-        when (val m = mode) {
-            MemorySheetMode.List -> ListBody(
-                memoryRepository = memoryRepository,
-                autoItems = autoItems,
-                toolRecords = toolRecords,
-                onAutoItemClick = { item ->
-                    mode = MemorySheetMode.AutoFile(
-                        name = item.fileName,
-                        content = item.content,
-                        editable = true,
+        Box(modifier = Modifier.fillMaxSize()) {
+            when (val m = mode) {
+                MemorySheetMode.List -> ListBody(
+                    memoryRepository = memoryRepository,
+                    autoItems = autoItems,
+                    toolRecords = toolRecords,
+                    onAutoItemClick = { item ->
+                        mode = MemorySheetMode.AutoFile(
+                            name = item.fileName,
+                            content = item.content,
+                            editable = true,
+                        )
+                    },
+                    onWriteClick = { rec -> mode = MemorySheetMode.Write(rec) },
+                    onQuickForget = { rec ->
+                        val res = onRevokeRecord(rec)
+                        inlineBannerMessage = if (res is MemoryRepository.EntryMutationResult.Success) {
+                            "已遗忘该条记录（无需二次弹窗）"
+                        } else {
+                            "未能撤销该条记录"
+                        }
+                    },
+                    onGetClick = { rec -> mode = MemorySheetMode.Get(rec) },
+                )
+
+                is MemorySheetMode.AutoFile -> MemoryFileViewerBody(
+                    initialContent = m.content,
+                    isEditing = isEditing,
+                    editedContent = editedContent,
+                    onEditedContentChange = { editedContent = it },
+                    showSavedToast = savedToastVisible,
+                )
+
+                is MemorySheetMode.Write -> MemoryWriteDetailBody(
+                    record = m.record,
+                    isEditing = isEditing,
+                    editedContent = editedContent,
+                    onEditedContentChange = { editedContent = it },
+                    showSavedToast = savedToastVisible,
+                )
+
+                is MemorySheetMode.Get -> MemoryGetDetailBody(record = m.record)
+            }
+
+            inlineBannerMessage?.let { msg ->
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    contentColor = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 4.dp,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                ) {
+                    Text(
+                        text = msg,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                     )
-                },
-                onWriteClick = { rec -> mode = MemorySheetMode.Write(rec) },
-                onGetClick = { rec -> mode = MemorySheetMode.Get(rec) },
-            )
-
-            is MemorySheetMode.AutoFile -> MemoryFileViewerBody(
-                initialContent = m.content,
-                isEditing = isEditing,
-                editedContent = editedContent,
-                onEditedContentChange = { editedContent = it },
-                showSavedToast = savedToastVisible,
-            )
-
-            is MemorySheetMode.Write -> MemoryWriteDetailBody(
-                record = m.record,
-                isEditing = isEditing,
-                editedContent = editedContent,
-                onEditedContentChange = { editedContent = it },
-                showSavedToast = savedToastVisible,
-            )
-
-            is MemorySheetMode.Get -> MemoryGetDetailBody(record = m.record)
-        }
-    }
-
-    if (showRevokeConfirm && mode is MemorySheetMode.Write) {
-        val writeMode = mode as MemorySheetMode.Write
-        RevokeConfirmDialog(
-            onConfirm = {
-                showRevokeConfirm = false
-                val result = onRevokeRecord(writeMode.record)
-                mutationResult = result
-                // On success the row is removed from toolRecords by the
-                // ViewModel; pop back to list so the user sees the list
-                // re-render without the row.
-                if (result is MemoryRepository.EntryMutationResult.Success) {
-                    mode = MemorySheetMode.List
                 }
-            },
-            onDismiss = { showRevokeConfirm = false },
-        )
-    }
-
-    val resultSnapshot = mutationResult
-    if (resultSnapshot != null) {
-        MutationResultDialog(
-            result = resultSnapshot,
-            onDismiss = { mutationResult = null },
-        )
+            }
+        }
     }
 }
 
@@ -283,10 +306,34 @@ private fun ListBody(
     toolRecords: List<MemoryToolRecord>,
     onAutoItemClick: (AutoItem) -> Unit,
     onWriteClick: (MemoryToolRecord) -> Unit,
+    onQuickForget: (MemoryToolRecord) -> Unit,
     onGetClick: (MemoryToolRecord) -> Unit,
 ) {
     LazyColumn(modifier = Modifier.fillMaxSize()) {
-        // ── Section 1: Auto-injected ──
+        // ── Section 1: 本轮新记住与检索（优先展示人类可读结果） ──
+        if (toolRecords.isNotEmpty()) {
+            item {
+                SettingsSection(
+                    header = "本轮记忆动态",
+                    footer = stringResource(R.string.memory_section_tool_activity_footer),
+                ) {
+                    toolRecords.forEachIndexed { index, record ->
+                        MemoryToolRow(
+                            record = record,
+                            onClick = {
+                                if (record.isWrite) onWriteClick(record) else onGetClick(record)
+                            },
+                            onForget = if (record.isWrite && record.writtenContent != null) {
+                                { onQuickForget(record) }
+                            } else null,
+                            showDivider = index < toolRecords.size - 1,
+                        )
+                    }
+                }
+            }
+        }
+
+        // ── Section 2: 自动加载上下文 ──
         item {
             SettingsSection(
                 header = stringResource(R.string.memory_section_auto_injected),
@@ -303,49 +350,20 @@ private fun ListBody(
             }
         }
 
-        // ── Section 2: Tool Activity (only if non-empty) ──
-        if (toolRecords.isNotEmpty()) {
-            item {
-                SettingsSection(
-                    header = stringResource(R.string.memory_section_tool_activity),
-                    footer = stringResource(R.string.memory_section_tool_activity_footer),
-                ) {
-                    toolRecords.forEachIndexed { index, record ->
-                        MemoryToolRow(
-                            record = record,
-                            onClick = {
-                                if (record.isWrite) onWriteClick(record) else onGetClick(record)
-                            },
-                            showDivider = index < toolRecords.size - 1,
-                        )
-                    }
-                }
-            }
-        }
-
         item { Spacer(modifier = Modifier.height(24.dp)) }
     }
 
     @Suppress("UNUSED_EXPRESSION") memoryRepository
 }
 
-/**
- * Row for a single memory tool call. Distinct from [SettingsValueRow] because
- * the body needs the op type and a monospace preview of what the tool wrote or
- * read.
- *
- * [T-chat-paper-sheet] Paper row: 14.5sp title, one 11.5sp monospace line
- * (`memory_write · …`) instead of a primary-tinted pill, chevron at 38% ink,
- * and the shared 7.5% hairline. The pill carried the app's only blue chip in a
- * sheet whose every other row is ink on paper.
- */
 @Composable
 private fun MemoryToolRow(
     record: MemoryToolRecord,
     onClick: () -> Unit,
+    onForget: (() -> Unit)? = null,
     showDivider: Boolean,
 ) {
-    val opLabel = if (record.isWrite) "memory_write" else "memory_get"
+    val opLabel = if (record.isWrite) "已记住" else "已召回"
     val detail = if (record.preview.isNotEmpty()) "$opLabel · ${record.preview}" else opLabel
 
     Column {
@@ -353,43 +371,48 @@ private fun MemoryToolRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onClick)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    record.title,
-                    fontSize = 14.5.sp,
+                    text = record.title,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
-                    lineHeight = 18.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = ChatColors.primaryText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    detail,
+                    text = detail,
                     fontSize = 11.5.sp,
-                    lineHeight = 15.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                    color = ChatColors.secondaryText,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(modifier = Modifier.width(8.dp))
-            Icon(
-                imageVector = AppIcons.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                modifier = Modifier.size(16.dp),
-            )
+            if (onForget != null) {
+                Spacer(modifier = Modifier.width(8.dp))
+                androidx.compose.material3.Surface(
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.1f),
+                    modifier = Modifier
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .clickable(onClick = onForget),
+                ) {
+                    Text(
+                        text = "遗忘",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                    )
+                }
+            }
         }
-
         if (showDivider) {
-            SettingsHairline(startInset = 12.dp)
+            SettingsHairline(startInset = 16.dp)
         }
     }
 }
