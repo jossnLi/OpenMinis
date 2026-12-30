@@ -931,7 +931,9 @@ fun MCPMarketplaceContent(
     }
 
     val existingServers by mcpRepository.servers.collectAsState()
-    val installedIds = remember(existingServers) { existingServers.map { it.id }.toSet() }
+    val installedIndex = remember(existingServers) {
+        buildInstalledMcpIndex(existingServers)
+    }
 
     var selectedSource by remember {
         val savedName = prefs.getString(KEY_SELECTED_SOURCE, null)
@@ -1256,7 +1258,7 @@ fun MCPMarketplaceContent(
                 isLoading && catalog.isNotEmpty() -> "正在更新 ${selectedSource.label}..."
                 isTranslating -> "共 ${filteredCatalog.size} 个服务 · 正在本地化描述..."
                 else -> buildString {
-                    append("共 ${filteredCatalog.size} 个服务 · 已添加 ${installedIds.size}")
+                    append("共 ${filteredCatalog.size} 个服务 · 已添加 ${existingServers.size}")
                     if (lastUpdatedAt > 0L) {
                         val fmt = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
                         append(" · 更新于 ${fmt.format(Date(lastUpdatedAt))}")
@@ -1362,7 +1364,9 @@ fun MCPMarketplaceContent(
             SettingsSection(topGap = 6.dp) {
                 displayedItems.forEachIndexed { index, entry ->
                     if (index > 0) SettingsHairline()
-                    val isInstalled = entry.id in installedIds
+                    val isInstalled = remember(entry, installedIndex) {
+                        installedIndex.findMatch(entry) != null
+                    }
                     val shownDesc = translatedDescriptions[entry.id] ?: entry.description
                     val brandSpec = remember(entry.id, entry.url, entry.sourceUrl, entry.description, entry.icon) {
                         resolveMarketplaceEntryBrand(entry)
@@ -1500,7 +1504,10 @@ fun MCPMarketplaceContent(
 
     detailEntry?.let { entry ->
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val isInstalled = entry.id in installedIds
+        val matchedLocal = remember(entry, installedIndex) {
+            installedIndex.findMatch(entry)
+        }
+        val isInstalled = matchedLocal != null
         val shownDesc = translatedDescriptions[entry.id] ?: entry.description
         val brandSpec = remember(entry.id, entry.url, entry.sourceUrl, entry.description, entry.icon) {
             resolveMarketplaceEntryBrand(entry)
@@ -1648,8 +1655,9 @@ fun MCPMarketplaceContent(
                         SettingsDestructiveRow(
                             title = "从 MCP 集成中移除",
                             onClick = {
-                                mcpRepository.delete(entry.id)
-                                Toast.makeText(context, "已从 MCP 集成中移除 ${entry.id}", Toast.LENGTH_SHORT).show()
+                                val removeId = matchedLocal?.id ?: entry.id
+                                mcpRepository.delete(removeId)
+                                Toast.makeText(context, "已从 MCP 集成中移除 $removeId", Toast.LENGTH_SHORT).show()
                                 detailEntry = null
                             },
                         )
@@ -1705,3 +1713,122 @@ private fun isOfficialBrandArtwork(icon: ImageVector): Boolean =
         icon === AppIcons.BrandAmap ||
         icon === AppIcons.BrandBailian ||
         icon === AppIcons.BrandContext7
+
+private val BAILIAN_SERVICE_URL_REGEX = Regex("""/api/v1/mcps/([^/]+)/mcp""", RegexOption.IGNORE_CASE)
+
+private class InstalledMcpIndex(
+    private val exactIds: Map<String, MCPRepository.MCPServerConfig>,
+    private val foldedIds: Map<String, MCPRepository.MCPServerConfig>,
+    private val endpointUrls: Map<String, MCPRepository.MCPServerConfig>,
+    private val stdioSignatures: Map<String, MCPRepository.MCPServerConfig>,
+    private val bailianServices: Map<String, MCPRepository.MCPServerConfig>,
+) {
+    fun findMatch(entry: MarketplaceMCPEntry): MCPRepository.MCPServerConfig? {
+        normalizeMcpEndpointKey(entry.url)?.let { u ->
+            endpointUrls[u]?.let { return it }
+        }
+        extractBailianServiceKey(entry.bailianServiceName, entry.url, entry.id)?.let { b ->
+            bailianServices[b]?.let { return it }
+        }
+        if (entry.isStdio) {
+            buildStdioSignature(entry.command, entry.args)?.let { sig ->
+                stdioSignatures[sig]?.let { return it }
+            }
+        }
+        val candidates = buildList {
+            entry.id.trim().takeIf { it.isNotEmpty() }?.let(::add)
+            entry.title.trim().takeIf { it.isNotEmpty() }?.let(::add)
+            val tail = entry.id.substringAfterLast('/').trim()
+            if (tail.length >= 4 && tail != entry.id) add(tail)
+        }
+        for (raw in candidates) {
+            val lower = raw.lowercase()
+            exactIds[lower]?.let { return it }
+            val folded = normalizeMcpFoldedKey(raw)
+            if (folded.length >= 3) {
+                foldedIds[folded]?.let { return it }
+            }
+        }
+        return null
+    }
+}
+
+private fun buildInstalledMcpIndex(
+    servers: List<MCPRepository.MCPServerConfig>,
+): InstalledMcpIndex {
+    val exact = LinkedHashMap<String, MCPRepository.MCPServerConfig>()
+    val folded = LinkedHashMap<String, MCPRepository.MCPServerConfig>()
+    val urls = LinkedHashMap<String, MCPRepository.MCPServerConfig>()
+    val stdios = LinkedHashMap<String, MCPRepository.MCPServerConfig>()
+    val bailians = LinkedHashMap<String, MCPRepository.MCPServerConfig>()
+
+    for (server in servers) {
+        val idTrim = server.id.trim()
+        if (idTrim.isNotEmpty()) {
+            exact.putIfAbsent(idTrim.lowercase(), server)
+            val fk = normalizeMcpFoldedKey(idTrim)
+            if (fk.length >= 3) {
+                folded.putIfAbsent(fk, server)
+            }
+            val tail = idTrim.substringAfterLast('/').trim()
+            if (tail.length >= 4 && tail != idTrim) {
+                exact.putIfAbsent(tail.lowercase(), server)
+                val tfk = normalizeMcpFoldedKey(tail)
+                if (tfk.length >= 3) folded.putIfAbsent(tfk, server)
+            }
+        }
+        normalizeMcpEndpointKey(server.url)?.let { urls.putIfAbsent(it, server) }
+        extractBailianServiceKey(null, server.url, server.id)?.let { bailians.putIfAbsent(it, server) }
+        if (server.isStdio) {
+            buildStdioSignature(server.command, server.args)?.let { stdios.putIfAbsent(it, server) }
+        }
+    }
+    return InstalledMcpIndex(
+        exactIds = exact,
+        foldedIds = folded,
+        endpointUrls = urls,
+        stdioSignatures = stdios,
+        bailianServices = bailians,
+    )
+}
+
+private fun normalizeMcpFoldedKey(raw: String): String =
+    raw.lowercase()
+        .removePrefix("bailian-")
+        .replace(Regex("""[^a-z0-9\u4e00-\u9fff]"""), "")
+
+private fun normalizeMcpEndpointKey(rawUrl: String?): String? {
+    val s = rawUrl?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val clean = s.substringBefore('#').substringBefore('?').trimEnd('/').lowercase()
+    if (clean.contains("{workspaceid}")) return null
+    return clean
+}
+
+private fun extractBailianServiceKey(
+    explicitServiceName: String?,
+    url: String?,
+    id: String?,
+): String? {
+    explicitServiceName?.trim()?.takeIf { it.isNotEmpty() }?.let {
+        return normalizeMcpFoldedKey(it)
+    }
+    url?.let {
+        BAILIAN_SERVICE_URL_REGEX.find(it)?.groupValues?.getOrNull(1)?.let { seg ->
+            val key = normalizeMcpFoldedKey(seg)
+            if (key.isNotEmpty()) return key
+        }
+    }
+    val idLower = id?.trim()?.lowercase().orEmpty()
+    if (idLower.startsWith("bailian-") || idLower == "amap-maps") {
+        val k = normalizeMcpFoldedKey(idLower)
+        if (k.isNotEmpty()) return k
+    }
+    return null
+}
+
+private fun buildStdioSignature(command: String?, args: List<String>): String? {
+    val cmd = command?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+    val cleanArgs = args.map { it.trim().lowercase() }.filter { it.isNotEmpty() && it != "-y" && it != "--yes" }
+    if (cleanArgs.isEmpty()) return null
+    return "$cmd|${cleanArgs.joinToString(" ")}"
+}
