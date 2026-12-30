@@ -117,6 +117,12 @@ jobs:
           cd scripts
           ./prepare_android_sandbox.sh
 
+      - name: Prepare llama.cpp native source
+        run: |
+          sed -i 's/\r$//' deps/prepare_llama_cpp.sh
+          chmod +x deps/prepare_llama_cpp.sh
+          ./deps/prepare_llama_cpp.sh
+
       - name: Build Rclone AAR
         run: |
           cd deps

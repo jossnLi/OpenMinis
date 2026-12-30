@@ -608,7 +608,13 @@ fun ProviderDetailScreen(
         // ─── Credential / API Key ───────────────────────────────────
         val isOAuthProvider =
             instance.credentialType == com.openminis.app.data.model.ProviderCredential.oauth
-        if (!instance.providerType.isGatewayBacked) {
+        if (instance.providerType == ProviderType.localLlama) {
+            LocalLlamaModelsSection(
+                instance = instance,
+                providerRepository = providerRepository,
+            )
+        }
+        if (!instance.providerType.isGatewayBacked && instance.providerType != ProviderType.localLlama) {
             SettingsSection(
                 header = if (isOAuthProvider) stringResource(R.string.add_provider_credential) else stringResource(R.string.provider_list_api_key),
                 footer = if (isOAuthProvider) {
@@ -700,7 +706,10 @@ fun ProviderDetailScreen(
             }
         }
 
-        if (showKeyPoolSheet && !isOAuthProvider && !instance.providerType.isGatewayBacked) {
+        if (showKeyPoolSheet && !isOAuthProvider &&
+            !instance.providerType.isGatewayBacked &&
+            instance.providerType != ProviderType.localLlama
+        ) {
             ApiKeyPoolManageSheet(
                 instanceId = instanceId,
                 providerLabel = instance.label,
@@ -735,7 +744,10 @@ fun ProviderDetailScreen(
         }
 
         // ─── Custom Base URL ────────────────────────────────────────
-        if (instance.providerType != ProviderType.openRouter && !instance.providerType.isGatewayBacked) {
+        if (instance.providerType != ProviderType.openRouter &&
+            !instance.providerType.isGatewayBacked &&
+            instance.providerType != ProviderType.localLlama
+        ) {
             SettingsSection(header = stringResource(R.string.provider_detail_custom_api_base)) {
                 // [T-settings-field-row] The URL field joins the card's row
                 // rhythm: it used to be a separate padded box floating between
@@ -974,39 +986,41 @@ fun ProviderDetailScreen(
         }
 
         // ─── Quota [T-provider-quota] ───────────────────────────────
-        if (!instance.quotaApiUrl.isNullOrBlank()) {
-            CustomQuotaSection(instance = instance, apiKey = storedKey)
-        } else if (instance.providerType.isGatewayBacked) {
-            GatewayDirectQuotaSection(
-                instance = instance,
-                rawCredential = storedKey,
-                reloadTick = gwQuotaReloadTick,
-                onManualRefresh = { gwQuotaReloadTick += 1 },
-            )
-        } else {
-            com.openminis.app.ui.quota.ProviderQuotaSection(instance = instance)
-        }
-        if (!instance.providerType.isGatewayBacked) {
-            CustomQuotaEditorSection(
-                instance = instance,
-                apiKey = storedKey,
-                onSave = { config ->
-                    providerRepository.updateInstance(
-                        instance.copy(
-                            quotaApiUrl = config.url.trim().ifEmpty { null },
-                            quotaApiJsonPath = config.path.trim().ifEmpty { null },
-                            quotaApiUnit = config.unit.trim().ifEmpty { null },
-                        ),
-                    )
-                    scope.launch {
-                        com.openminis.app.quota.QuotaStore.refresh(
-                            instance.id,
-                            forced = true,
-                            reason = "custom_quota_saved",
+        if (instance.providerType != ProviderType.localLlama) {
+            if (!instance.quotaApiUrl.isNullOrBlank()) {
+                CustomQuotaSection(instance = instance, apiKey = storedKey)
+            } else if (instance.providerType.isGatewayBacked) {
+                GatewayDirectQuotaSection(
+                    instance = instance,
+                    rawCredential = storedKey,
+                    reloadTick = gwQuotaReloadTick,
+                    onManualRefresh = { gwQuotaReloadTick += 1 },
+                )
+            } else {
+                com.openminis.app.ui.quota.ProviderQuotaSection(instance = instance)
+            }
+            if (!instance.providerType.isGatewayBacked) {
+                CustomQuotaEditorSection(
+                    instance = instance,
+                    apiKey = storedKey,
+                    onSave = { config ->
+                        providerRepository.updateInstance(
+                            instance.copy(
+                                quotaApiUrl = config.url.trim().ifEmpty { null },
+                                quotaApiJsonPath = config.path.trim().ifEmpty { null },
+                                quotaApiUnit = config.unit.trim().ifEmpty { null },
+                            ),
                         )
-                    }
-                },
-            )
+                        scope.launch {
+                            com.openminis.app.quota.QuotaStore.refresh(
+                                instance.id,
+                                forced = true,
+                                reason = "custom_quota_saved",
+                            )
+                        }
+                    },
+                )
+            }
         }
 
         // ─── Voice Service (dual visibility) ────────────────────────
@@ -3082,6 +3096,302 @@ private fun GatewayDirectQuotaSection(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LocalLlamaModelsSection(
+    instance: com.openminis.app.data.model.ProviderInstance,
+    providerRepository: ProviderRepository,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val revision by com.openminis.app.provider.local.LocalModelRegistry.revision.collectAsState()
+    val runtimeState by com.openminis.app.provider.local.LocalLlamaRuntime.state.collectAsState()
+
+    var models by remember(revision) {
+        mutableStateOf(com.openminis.app.provider.local.LocalModelRegistry.listModels(context))
+    }
+    var importProgress by remember { mutableStateOf<Float?>(null) }
+    var statusMessage by remember { mutableStateOf<String?>(null) }
+
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        statusMessage = null
+        importProgress = 0f
+        scope.launch {
+            val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.openminis.app.provider.local.LocalModelRegistry.importFromUri(
+                    context = context,
+                    uri = uri,
+                    onProgress = { p -> importProgress = p },
+                )
+            }
+            importProgress = null
+            res.onSuccess { info ->
+                models = com.openminis.app.provider.local.LocalModelRegistry.listModels(context)
+                runCatching { providerRepository.refreshModels(instance) }
+                statusMessage = "已导入 ${info.name}（${info.formattedSize()}）"
+            }.onFailure { err ->
+                statusMessage = err.message ?: "模型导入失败"
+            }
+        }
+    }
+
+    val engineReady = com.openminis.app.provider.local.LlamaNativeBridge.isAvailable
+    val runtimeSummary = when (val st = runtimeState) {
+        is com.openminis.app.provider.local.LocalRuntimeState.Idle ->
+            if (engineReady) "llama.cpp v1.2.0 就绪 · 尚未加载模型" else "原生推理库未加载（需要 arm64 真机）"
+        is com.openminis.app.provider.local.LocalRuntimeState.Loading ->
+            "正在加载 ${st.modelName}…"
+        is com.openminis.app.provider.local.LocalRuntimeState.Ready ->
+            "内存常驻: ${st.model.name}（Ctx ${st.model.contextWindow}）"
+        is com.openminis.app.provider.local.LocalRuntimeState.Error ->
+            st.message
+    }
+
+    SettingsSection(
+        header = "端侧 llama.cpp 运行时",
+        footer = "所有推理均在设备 CPU/ARM64 本地完成，不上传任何对话数据。",
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(
+                        when (runtimeState) {
+                            is com.openminis.app.provider.local.LocalRuntimeState.Ready -> Color(0xFF10B981)
+                            is com.openminis.app.provider.local.LocalRuntimeState.Error -> MaterialTheme.colorScheme.error
+                            else -> if (engineReady) Color(0xFF2563EB) else MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    ),
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "端侧离线大模型引擎",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = statusMessage ?: runtimeSummary,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (runtimeState is com.openminis.app.provider.local.LocalRuntimeState.Ready) {
+                MinisSmallTextButton(
+                    onClick = {
+                        scope.launch { com.openminis.app.provider.local.LocalLlamaRuntime.unloadChatModel() }
+                    },
+                ) {
+                    Text("卸载")
+                }
+            }
+        }
+        importProgress?.let { prog ->
+            SettingsHairline(startInset = 14.dp)
+            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                Text(
+                    text = "正在导入模型 ${(prog * 100).toInt()}%…",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(Modifier.height(6.dp))
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { prog.coerceIn(0f, 1f) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp)),
+                )
+            }
+        }
+    }
+
+    SettingsSection(
+        header = "本地 GGUF 模型（${models.size}）",
+        footer = "导入的 .gguf 模型将同步出现在「模型列表」与聊天模型选择器中；勾选「嵌入模型」后可用于离线向量检索。",
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = importProgress == null) {
+                    picker.launch(arrayOf("*/*"))
+                }
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = AppIcons.Folder,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = "从本地存储导入 .gguf 模型",
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                imageVector = AppIcons.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
+                modifier = Modifier.size(16.dp),
+            )
+        }
+
+        models.forEach { m ->
+            SettingsHairline(startInset = 14.dp)
+            val isLoaded = (runtimeState as? com.openminis.app.provider.local.LocalRuntimeState.Ready)
+                ?.model?.id == m.id
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = m.name,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val metaParts = listOfNotNull(
+                            m.formattedSize(),
+                            m.quantization.takeIf { it.isNotBlank() },
+                            if (m.isEmbeddingModel) "离线向量模型" else "对话模型",
+                        ).joinToString(" · ")
+                        Text(
+                            text = metaParts,
+                            fontSize = 12.sp,
+                            color = if (isLoaded) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    MinisSmallOutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                statusMessage = null
+                                runCatching {
+                                    com.openminis.app.provider.local.LocalLlamaRuntime.ensureChatLoaded(m)
+                                }.onSuccess {
+                                    statusMessage = "已加载模型 ${m.name}"
+                                }.onFailure { err ->
+                                    statusMessage = err.message ?: "加载失败"
+                                }
+                            }
+                        },
+                    ) {
+                        Text(if (isLoaded) "已加载" else "预加载")
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    IconButton(
+                        onClick = {
+                            scope.launch {
+                                if (isLoaded) {
+                                    com.openminis.app.provider.local.LocalLlamaRuntime.unloadChatModel()
+                                }
+                                com.openminis.app.provider.local.LocalModelRegistry.deleteModel(context, m.id)
+                                models = com.openminis.app.provider.local.LocalModelRegistry.listModels(context)
+                                runCatching { providerRepository.refreshModels(instance) }
+                            }
+                        },
+                        modifier = Modifier.size(30.dp),
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Delete,
+                            contentDescription = "删除模型",
+                            tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable {
+                                val nextCtx = when (m.contextWindow) {
+                                    2048 -> 4096
+                                    4096 -> 8192
+                                    else -> 2048
+                                }
+                                com.openminis.app.provider.local.LocalModelRegistry.updateSettings(
+                                    context = context,
+                                    id = m.id,
+                                    contextWindow = nextCtx,
+                                    threads = m.threads,
+                                )
+                                models = com.openminis.app.provider.local.LocalModelRegistry.listModels(context)
+                            },
+                    ) {
+                        Text(
+                            text = "Ctx ${m.contextWindow} · ${m.threads} 线程",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (m.isEmbeddingModel) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable {
+                                com.openminis.app.provider.local.LocalModelRegistry.updateSettings(
+                                    context = context,
+                                    id = m.id,
+                                    contextWindow = m.contextWindow,
+                                    threads = m.threads,
+                                    isEmbeddingModel = !m.isEmbeddingModel,
+                                )
+                                models = com.openminis.app.provider.local.LocalModelRegistry.listModels(context)
+                            },
+                    ) {
+                        Text(
+                            text = if (m.isEmbeddingModel) "嵌入模型: 开" else "设为嵌入模型",
+                            fontSize = 11.sp,
+                            color = if (m.isEmbeddingModel) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        )
+                    }
                 }
             }
         }

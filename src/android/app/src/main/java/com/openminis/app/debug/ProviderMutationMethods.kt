@@ -215,6 +215,7 @@ internal object ProviderMutationMethods {
             ProviderType.githubCopilot -> com.openminis.app.auth.CopilotDeviceFlow.API_BASE
             ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
             ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI,
+            ProviderType.localLlama,
             ProviderType.antigravity, ProviderType.unsupported -> ""
         }
         val probeURL = when (instance.providerType) {
@@ -232,6 +233,7 @@ internal object ProviderMutationMethods {
             // No probe endpoint for a type this build cannot drive.
             ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
             ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI,
+            ProviderType.localLlama,
             ProviderType.antigravity, ProviderType.unsupported -> baseURL
         }
         val client = com.openminis.app.network.NetworkHttp.newBuilder()
@@ -262,6 +264,7 @@ internal object ProviderMutationMethods {
             // this build cannot drive; the probe will simply fail.
             ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
             ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI,
+            ProviderType.localLlama,
             ProviderType.antigravity, ProviderType.unsupported -> { /* no auth */ }
         }
         val start = System.currentTimeMillis()

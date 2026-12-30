@@ -48,6 +48,7 @@ internal fun providerBrandMark(type: ProviderType): Pair<ImageVector, Color> = w
     ProviderType.raccoon -> AppIcons.BrandRaccoon to Color.Unspecified
     ProviderType.kiro -> AppIcons.BrandKiro to Color.Unspecified
     ProviderType.todayAI -> AppIcons.BrandTodayAI to Color.Unspecified
+    ProviderType.localLlama -> AppIcons.Memory to Color(0xFF10B981)
     // [T-android-provider-type-parity] Types that arrive only from an iOS
     // package / newer build; never offered in addableProviderTypes, but this
     // helper also renders an already-restored instance.

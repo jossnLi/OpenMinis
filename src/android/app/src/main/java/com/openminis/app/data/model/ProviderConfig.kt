@@ -44,6 +44,7 @@ enum class ProviderType(val displayName: String) {
     raccoon("小浣熊"),
     kiro("Kiro"),
     todayAI("Today AI"),
+    localLlama("本地大模型"),
 
     // [T-android-provider-type-parity] The cases below exist on iOS but were
     // missing here. They are declared so a cross-platform restore or sync can
@@ -101,7 +102,7 @@ enum class ProviderType(val displayName: String) {
             // openAIResponses included: it routes through the OpenAI provider
             // with the Responses endpoint forced on.
             anthropic, gemini, openAI, openRouter, xAI, kimiCode, openAIResponses,
-            githubCopilot, trae, loomy, workbuddy, raccoon, kiro, todayAI -> true
+            githubCopilot, trae, loomy, workbuddy, raccoon, kiro, todayAI, localLlama -> true
             antigravity, unsupported -> false
         }
 
@@ -118,7 +119,7 @@ enum class ProviderType(val displayName: String) {
             // [T-copilot-provider] Copilot's catalog is fetched live from
             // /models — a hardcoded list would offer models the signed-in
             // account may not be entitled to.
-            githubCopilot, trae, loomy, workbuddy, raccoon, kiro, todayAI,
+            githubCopilot, trae, loomy, workbuddy, raccoon, kiro, todayAI, localLlama,
             openAIResponses, antigravity, unsupported -> emptyList()
         }
 
@@ -374,9 +375,11 @@ data class ProviderInstance(
      * is just {openAI, anthropic}.
      */
     val allowsEmptyAPIKey: Boolean
-        get() = credentialType == ProviderCredential.apiKey &&
-            !customBaseURL.isNullOrBlank() &&
-            (providerType == ProviderType.openAI || providerType == ProviderType.anthropic)
+        get() = providerType == ProviderType.localLlama || (
+            credentialType == ProviderCredential.apiKey &&
+                !customBaseURL.isNullOrBlank() &&
+                (providerType == ProviderType.openAI || providerType == ProviderType.anthropic)
+            )
 
     /**
      * [T-android-image-endpoint-mode] Whether the "Image Generation" endpoint

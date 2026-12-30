@@ -150,6 +150,18 @@ object MemoryExtractor {
 
         val applied = applyOperationsJson(store, sessionId, response.text)
         if (applied > 0) {
+            // Best-effort offline vector embedding for recently touched memories when a local GGUF embedder exists
+            runCatching {
+                val recent = store.listAll(limit = applied.coerceAtMost(6))
+                for (item in recent) {
+                    if (item.embedding == null) {
+                        val emb = com.openminis.app.provider.local.LocalLlamaRuntime.embedText(context, item.content)
+                        if (emb != null) {
+                            store.updateMemory(item.id, item.category, item.content, item.keywords, embedding = emb)
+                        }
+                    }
+                }
+            }
             Log.i(TAG, "Applied $applied memory mutation(s) from session=${sessionId.take(8)}")
         }
     }

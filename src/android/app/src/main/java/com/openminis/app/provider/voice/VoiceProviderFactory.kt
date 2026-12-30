@@ -127,6 +127,7 @@ object VoiceProviderFactory {
             ProviderType.githubCopilot -> null
             ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
             ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI,
+            ProviderType.localLlama,
             // [T-android-provider-type-parity] No voice support for types this
             // build cannot drive.
             ProviderType.antigravity, ProviderType.unsupported -> null

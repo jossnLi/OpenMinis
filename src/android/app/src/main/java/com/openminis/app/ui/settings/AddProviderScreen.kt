@@ -263,6 +263,7 @@ private fun availableCredentials(type: ProviderType): List<ProviderCredential> {
         ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
         ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI ->
             listOf(ProviderCredential.oauth)
+        ProviderType.localLlama -> listOf(ProviderCredential.apiKey)
         // [T-android-provider-type-parity] Responses API instances authenticate
         // exactly like OpenAI ones (API key, or a Codex OAuth login).
         ProviderType.openAIResponses -> listOf(ProviderCredential.apiKey, ProviderCredential.oauth)
@@ -289,6 +290,7 @@ private fun ChooseProviderScreen(
     var voiceExpanded by remember { mutableStateOf(false) }
 
     val offeredTypes = providerDisplayOrder + listOf(
+        ProviderType.localLlama,
         ProviderType.githubCopilot,
         ProviderType.trae,
         ProviderType.loomy,
@@ -317,6 +319,7 @@ private fun ChooseProviderScreen(
             ProviderType.raccoon -> "小浣熊"
             ProviderType.kiro -> "Kiro"
             ProviderType.todayAI -> "Today AI"
+            ProviderType.localLlama -> "本地大模型 (llama.cpp)"
             // [T-android-provider-type-parity] 未在精选列表里的类型回落到枚举自带的
             // 显示名，避免这里漏一个就编译不过。
             ProviderType.openAIResponses,
@@ -337,6 +340,7 @@ private fun ChooseProviderScreen(
             ProviderType.raccoon -> "商汤小浣熊网页授权登录"
             ProviderType.kiro -> "AWS Builder ID 登录或 ksk_ API Key / Token 导入"
             ProviderType.todayAI -> "手机号短信验证码登录（支持国内 / 国际站点）"
+            ProviderType.localLlama -> "端侧离线直跑 .gguf 模型，无需联网与 API Key"
             ProviderType.openAIResponses,
             ProviderType.antigravity,
             ProviderType.unsupported -> stringResource(R.string.add_provider_subtitle_openai)
@@ -427,6 +431,7 @@ private fun ChooseProviderScreen(
                             ProviderType.loomy, ProviderType.todayAI -> "短信登录"
                             ProviderType.workbuddy -> "扫码授权"
                             ProviderType.kiro -> "OAuth / Key"
+                            ProviderType.localLlama -> "端侧离线"
                             else -> null
                         }
                         ProviderPickRow(
@@ -768,22 +773,76 @@ private fun ConfigureProviderScreen(
         }
 
         when (credentialType) {
-            ProviderCredential.apiKey -> ApiKeyConfigSection(
-                providerType = providerType,
-                label = label,
-                apiKey = apiKey,
-                onApiKeyChange = { apiKey = it },
-                customBaseURL = customBaseURL,
-                onCustomBaseURLChange = { customBaseURL = it },
-                iconToken = iconToken,
-                quotaConfig = quotaConfig,
-                onQuotaConfigChange = { quotaConfig = it },
-                providerRepository = providerRepository,
-                initialAppendV1 = voiceTemplate?.appendV1,
-                keyGuide = voiceTemplate?.let { voiceKeyGuideRes(it.id) }?.let { stringResource(it) },
-                keyApplyURL = voiceTemplate?.keyApplyURL,
-                onSaved = onSaved,
-            )
+            ProviderCredential.apiKey -> if (providerType == ProviderType.localLlama) {
+                SettingsSection(
+                    header = "端侧原生推理引擎",
+                    footer = "添加后可在详情页从手机本地存储导入 .gguf 格式大模型文件，支持完全离线对话与本地向量计算。",
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = "llama.cpp v1.2.0 · arm64-v8a 原生运行时",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "无需填写 API Key 或远程域名，所有推理运算均在设备本地安全完成。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+                val saveLocalOnce = rememberSaveOnce()
+                val localCtx = LocalContext.current
+                MinisButton(
+                    onClick = {
+                        if (!saveLocalOnce.claim()) return@MinisButton
+                        val instance = ProviderInstance(
+                            id = UUID.randomUUID().toString(),
+                            label = label.ifBlank { providerType.displayName },
+                            providerType = providerType,
+                            credentialType = ProviderCredential.apiKey,
+                            customIcon = iconToken,
+                        )
+                        providerRepository.addInstance(instance)
+                        providerRepository.triggerAsyncModelReconcile(instance.id)
+                        android.widget.Toast.makeText(
+                            localCtx,
+                            "已添加本地大模型供应商，请进入详情导入 .gguf 模型",
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                        onSaved()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                ) {
+                    Text(stringResource(R.string.provider_list_add_provider))
+                }
+            } else {
+                ApiKeyConfigSection(
+                    providerType = providerType,
+                    label = label,
+                    apiKey = apiKey,
+                    onApiKeyChange = { apiKey = it },
+                    customBaseURL = customBaseURL,
+                    onCustomBaseURLChange = { customBaseURL = it },
+                    iconToken = iconToken,
+                    quotaConfig = quotaConfig,
+                    onQuotaConfigChange = { quotaConfig = it },
+                    providerRepository = providerRepository,
+                    initialAppendV1 = voiceTemplate?.appendV1,
+                    keyGuide = voiceTemplate?.let { voiceKeyGuideRes(it.id) }?.let { stringResource(it) },
+                    keyApplyURL = voiceTemplate?.keyApplyURL,
+                    onSaved = onSaved,
+                )
+            }
             ProviderCredential.oauth -> if (providerType.isGatewayBacked) {
                 if (connectedAccountSummary != null) {
                     SettingsSection(

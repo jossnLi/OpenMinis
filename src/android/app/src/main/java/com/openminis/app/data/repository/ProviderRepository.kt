@@ -2849,6 +2849,11 @@ class ProviderRepository(private val context: Context) {
                             rawCredential = apiKey,
                         )
                     }
+                    ProviderType.localLlama -> {
+                        if (context == null) emptyList()
+                        else com.openminis.app.provider.local.LocalModelRegistry.listModels(context)
+                            .map { it.toLLMModel() }
+                    }
                     // [T-android-provider-type-parity] No models endpoint to
                     // query for a type this build cannot drive; the instance
                     // keeps whatever entries the restore brought with it.
@@ -3133,6 +3138,7 @@ class ProviderRepository(private val context: Context) {
             // reaching here have already exhausted effectiveBaseURL.
             ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
             ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI,
+            ProviderType.localLlama,
             ProviderType.antigravity, ProviderType.unsupported -> "https://api.openai.com/v1"
         }
     }

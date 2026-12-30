@@ -916,6 +916,7 @@ object QuotaStore {
             ProviderType.githubCopilot -> QuotaInstanceDescriptor.ProviderKind.githubCopilot
             ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
             ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI,
+            ProviderType.localLlama,
             ProviderType.unsupported -> QuotaInstanceDescriptor.ProviderKind.unsupported
         },
         isOAuth = instance.credentialType == ProviderCredential.oauth,
@@ -940,6 +941,7 @@ object QuotaStore {
         ProviderType.anthropic, ProviderType.gemini, ProviderType.antigravity,
         ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
         ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI,
+        ProviderType.localLlama,
         ProviderType.unsupported -> false
     }
 

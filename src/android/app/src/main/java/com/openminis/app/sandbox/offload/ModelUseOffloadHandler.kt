@@ -1410,6 +1410,7 @@ class ModelUseOffloadHandler(
             ProviderType.githubCopilot,
             ProviderType.trae, ProviderType.loomy, ProviderType.workbuddy,
             ProviderType.raccoon, ProviderType.kiro, ProviderType.todayAI,
+            ProviderType.localLlama,
             // [T-android-provider-type-parity] No image-param hint for types
             // this build cannot drive.
             ProviderType.antigravity, ProviderType.unsupported, null -> ""

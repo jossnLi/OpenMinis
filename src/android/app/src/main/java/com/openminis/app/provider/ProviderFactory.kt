@@ -46,6 +46,7 @@ object ProviderFactory {
     ): LLMProvider {
         val supportsPool = instance.credentialType == ProviderCredential.apiKey &&
             !instance.providerType.isGatewayBacked &&
+            instance.providerType != ProviderType.localLlama &&
             instance.providerType != ProviderType.antigravity &&
             instance.providerType != ProviderType.unsupported
 
@@ -304,6 +305,12 @@ object ProviderFactory {
                     rawCredential = apiKey,
                     model = model,
                     overrides = overrides,
+                )
+            }
+            ProviderType.localLlama -> {
+                com.openminis.app.provider.local.LocalLlamaProvider(
+                    context = context,
+                    model = model,
                 )
             }
             // [T-android-provider-type-parity] Types this build can decode and

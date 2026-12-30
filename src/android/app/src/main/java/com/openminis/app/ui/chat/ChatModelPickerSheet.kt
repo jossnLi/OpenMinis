@@ -1503,6 +1503,7 @@ private fun providerDotColor(providerType: ProviderType?): Color = when (provide
     ProviderType.raccoon -> Color(0xFF2563EB)    // SenseTime Raccoon blue
     ProviderType.kiro -> Color(0xFF8B5CF6)       // AWS Kiro purple
     ProviderType.todayAI -> Color(0xFF0EA5E9)    // Today AI sky blue
+    ProviderType.localLlama -> Color(0xFF10B981) // On-device emerald
     // [T-android-provider-type-parity] Responses API instances are
     // OpenAI under the hood — same green dot. Undrivable types share
     // the neutral gray used for "no provider".
