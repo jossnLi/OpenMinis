@@ -41,22 +41,41 @@ object ProviderFactory {
         apiKey: String,
         model: LLMModel,
         context: Context? = null,
-        /**
-         * Required on purpose ([T-android-provider-entry-rules]): every entry
-         * must say which conversation it serves - the chat's persisted id, a
-         * [oneOffSessionId] for a one-off call that is a conversation of its
-         * own, or an explicit null for none. A defaulted null let three entries
-         * (folder suggestions, vision, voice correction) silently send OpenCode
-         * Go requests it answers with 400.
-         */
         sessionId: String?,
-        /**
-         * [T-android-model-custom-params] The user's per-model overrides
-         * (temperature / top_p / custom headers / extra body params) for the
-         * entry being served. Optional and defaulted so every existing caller
-         * compiles unchanged; callers that have a ModelEntry in hand should
-         * pass `entry.overrides` so the settings actually reach the wire.
-         */
+        overrides: com.openminis.app.data.model.ModelOverrides? = null,
+    ): LLMProvider {
+        val supportsPool = instance.credentialType == ProviderCredential.apiKey &&
+            !instance.providerType.isGatewayBacked &&
+            instance.providerType != ProviderType.antigravity &&
+            instance.providerType != ProviderType.unsupported
+
+        if (!supportsPool) {
+            return createSingle(instance, apiKey, model, context, sessionId, overrides)
+        }
+
+        val candidates = ApiKeyPoolStore.getOrderedCandidates(instance.id, apiKey, context)
+        if (candidates.size > 1) {
+            return PooledLLMProvider(
+                instance = instance,
+                fallbackPrimaryKey = apiKey,
+                initialModel = model,
+                context = context,
+                sessionId = sessionId,
+                overrides = overrides,
+            ) { selectedKey, currentModel ->
+                createSingle(instance, selectedKey, currentModel, context, sessionId, overrides)
+            }
+        }
+        val effectiveKey = candidates.firstOrNull() ?: apiKey
+        return createSingle(instance, effectiveKey, model, context, sessionId, overrides)
+    }
+
+    private fun createSingle(
+        instance: ProviderInstance,
+        apiKey: String,
+        model: LLMModel,
+        context: Context? = null,
+        sessionId: String?,
         overrides: com.openminis.app.data.model.ModelOverrides? = null,
     ): LLMProvider {
         // T174: route through ProviderInstance.effectiveBaseURL instead of

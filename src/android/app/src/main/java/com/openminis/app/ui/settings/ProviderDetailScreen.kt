@@ -21,9 +21,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.BorderStroke
@@ -171,6 +175,7 @@ fun ProviderDetailScreen(
     var isEditingKey by remember { mutableStateOf(false) }
     var editKeyValue by remember { mutableStateOf("") }
     var keyVisible by remember { mutableStateOf(false) }
+    var showKeyPoolSheet by remember { mutableStateOf(false) }
 
     var isEnabled by remember { mutableStateOf(instance.isEnabled) }
     var customBaseURL by remember { mutableStateOf(instance.customBaseURL ?: "") }
@@ -648,9 +653,63 @@ fun ProviderDetailScreen(
                             keyVisible = false
                         },
                     )
+                    SettingsHairline(startInset = 0.dp)
+                    val poolRev by com.openminis.app.provider.ApiKeyPoolStore.revision.collectAsState()
+                    val poolEntries = remember(instanceId, storedKey, poolRev) {
+                        providerRepository.loadApiKeyPool(instanceId)
+                    }
+                    val nowMs = System.currentTimeMillis()
+                    val activeCount = poolEntries.count { it.enabled && !it.isInCooldown(nowMs) }
+                    val coolingCount = poolEntries.count { it.enabled && it.isInCooldown(nowMs) }
+                    val poolSummary = when {
+                        poolEntries.size <= 1 -> "可添加多把备用 Key，限流/额度耗尽时自动无感轮转"
+                        coolingCount > 0 -> "共 ${poolEntries.size} 把密钥 · $activeCount 可用 · $coolingCount 冷却中"
+                        else -> "共 ${poolEntries.size} 把密钥 · $activeCount 可用（故障自动轮转）"
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showKeyPoolSheet = true }
+                            .padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "备用密钥池",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = poolSummary,
+                                fontSize = 12.sp,
+                                color = if (coolingCount > 0) Color(0xFFD97706)
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(
+                            imageVector = AppIcons.ChevronRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
             }
             }
+        }
+
+        if (showKeyPoolSheet && !isOAuthProvider && !instance.providerType.isGatewayBacked) {
+            ApiKeyPoolManageSheet(
+                instanceId = instanceId,
+                providerLabel = instance.label,
+                providerRepository = providerRepository,
+                onPrimaryKeyChanged = { newPrimary ->
+                    storedKey = newPrimary
+                },
+                onDismiss = { showKeyPoolSheet = false },
+            )
         }
 
         // Manual Bearer Token (OAuth providers only — proxy override)
@@ -2234,6 +2293,212 @@ private fun ApiKeyCredentialBlock(
 private fun maskedKey(key: String): String {
     if (key.length <= 10) return key.replace(Regex("."), "•")
     return key.take(6) + "..." + key.takeLast(4)
+}
+
+@Composable
+private fun ApiKeyPoolManageSheet(
+    instanceId: String,
+    providerLabel: String,
+    providerRepository: ProviderRepository,
+    onPrimaryKeyChanged: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val poolRev by com.openminis.app.provider.ApiKeyPoolStore.revision.collectAsState()
+    var entries by remember(instanceId, poolRev) {
+        mutableStateOf(providerRepository.loadApiKeyPool(instanceId))
+    }
+    var batchInput by remember { mutableStateOf("") }
+    var revealAll by remember { mutableStateOf(false) }
+
+    fun persist(next: List<com.openminis.app.provider.ApiKeyPoolEntry>) {
+        entries = next
+        providerRepository.saveApiKeyPool(instanceId, next)
+        val nextPrimary = next.firstOrNull { it.enabled }?.key ?: next.firstOrNull()?.key.orEmpty()
+        onPrimaryKeyChanged(nextPrimary)
+    }
+
+    val nowMs = System.currentTimeMillis()
+    val coolingCount = entries.count { it.enabled && it.isInCooldown(nowMs) }
+
+    MinisModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .navigationBarsPadding()
+                .padding(bottom = 28.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 4.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "$providerLabel · 密钥池",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "遇 401/403/429 或额度耗尽时自动无感切换下一把可用密钥",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (entries.isNotEmpty()) {
+                    MinisSmallTextButton(onClick = { revealAll = !revealAll }) {
+                        Text(if (revealAll) "隐藏" else "明文")
+                    }
+                }
+            }
+
+            if (coolingCount > 0) {
+                SettingsSection(topGap = 8.dp) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            text = "当前有 $coolingCount 把密钥处于故障冷却期",
+                            fontSize = 12.5.sp,
+                            color = Color(0xFFD97706),
+                            modifier = Modifier.weight(1f),
+                        )
+                        MinisSmallTextButton(
+                            onClick = {
+                                providerRepository.resetApiKeyPoolCooldowns(instanceId)
+                                entries = providerRepository.loadApiKeyPool(instanceId)
+                            },
+                        ) {
+                            Text("立即恢复全部")
+                        }
+                    }
+                }
+            }
+
+            if (entries.isNotEmpty()) {
+                SettingsSection(
+                    header = "已配置密钥（${entries.size}）",
+                    topGap = 10.dp,
+                ) {
+                    entries.forEachIndexed { index, item ->
+                        if (index > 0) SettingsHairline(startInset = 14.dp)
+                        val inCooldown = item.isInCooldown(nowMs)
+                        val statusColor = when {
+                            !item.enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                            inCooldown -> Color(0xFFD97706)
+                            else -> Color(0xFF2E8B57)
+                        }
+                        val statusLabel = when {
+                            !item.enabled -> "已停用"
+                            inCooldown -> {
+                                val remSec = ((item.cooldownUntilMs - nowMs) / 1000L).coerceAtLeast(1L)
+                                val err = item.lastError?.take(36)?.let { " · $it" }.orEmpty()
+                                "冷却 ${remSec}s$err"
+                            }
+                            else -> if (index == 0) "主密钥 · 可用" else "备用 #$index · 可用"
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(statusColor),
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (revealAll) item.key else maskedKey(item.key),
+                                    fontSize = 13.5.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = if (item.enabled) MaterialTheme.colorScheme.onSurface
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = statusLabel,
+                                    fontSize = 11.5.sp,
+                                    color = statusColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            SettingsSwitch(
+                                checked = item.enabled,
+                                onCheckedChange = { checked ->
+                                    persist(
+                                        entries.map {
+                                            if (it.key == item.key) it.copy(enabled = checked) else it
+                                        },
+                                    )
+                                },
+                            )
+                            IconButton(
+                                onClick = {
+                                    persist(entries.filterNot { it.key == item.key })
+                                },
+                                modifier = Modifier.size(32.dp),
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Close,
+                                    contentDescription = "移除密钥",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            SettingsSection(
+                header = "批量添加或导入备用密钥",
+                topGap = 12.dp,
+            ) {
+                SettingsTextArea(
+                    label = "支持每行一把或逗号分隔，重复密钥自动忽略",
+                    value = batchInput,
+                    onValueChange = { batchInput = it },
+                    placeholder = "sk-...\nsk-...",
+                    minLines = 3,
+                )
+            }
+
+            Spacer(Modifier.height(14.dp))
+            ExtensionInkButton(
+                text = "加入密钥池并保存",
+                enabled = batchInput.isNotBlank(),
+                modifier = Modifier.padding(horizontal = 16.dp),
+                onClick = {
+                    val parsed = batchInput
+                        .split(Regex("[\\r\\n,;\\s]+"))
+                        .map { it.trim() }
+                        .filter { it.isNotEmpty() }
+                    if (parsed.isNotEmpty()) {
+                        val existingKeys = entries.map { it.key }.toHashSet()
+                        val appended = parsed.filter { existingKeys.add(it) }
+                            .map { com.openminis.app.provider.ApiKeyPoolEntry(key = it) }
+                        if (appended.isNotEmpty()) {
+                            persist(entries + appended)
+                        }
+                        batchInput = ""
+                    }
+                },
+            )
+        }
+    }
 }
 
 /**

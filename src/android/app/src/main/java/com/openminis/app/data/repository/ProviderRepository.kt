@@ -248,6 +248,7 @@ class ProviderRepository(private val context: Context) {
     suspend fun awaitConfigLoaded() = configLoadComplete.await()
 
     init {
+        com.openminis.app.provider.ApiKeyPoolStore.bindPrefsProvider { encryptedPrefs }
         loadScope.launch {
             var adoptedByAsyncLoader = false
             // [T-android-provider-empty-load-wipe] loadConfig() THROWS when the
@@ -3139,6 +3140,7 @@ class ProviderRepository(private val context: Context) {
     // API Key management
     fun saveApiKey(instanceId: String, key: String) {
         encryptedPrefs.edit().putString("apikey_$instanceId", key).apply()
+        com.openminis.app.provider.ApiKeyPoolStore.syncPrimaryKeySaved(instanceId, key)
         // [T-provider-quota] A new key is a new quota subject.
         com.openminis.app.quota.QuotaStore.credentialsChanged()
         ProviderCredentialEdits.changed(instanceId)
@@ -3146,6 +3148,22 @@ class ProviderRepository(private val context: Context) {
 
     fun loadApiKey(instanceId: String): String? {
         return encryptedPrefs.getString("apikey_$instanceId", null)
+    }
+
+    fun loadApiKeyPool(instanceId: String): List<com.openminis.app.provider.ApiKeyPoolEntry> =
+        com.openminis.app.provider.ApiKeyPoolStore.getPool(instanceId, context)
+
+    fun saveApiKeyPool(
+        instanceId: String,
+        entries: List<com.openminis.app.provider.ApiKeyPoolEntry>,
+    ) {
+        com.openminis.app.provider.ApiKeyPoolStore.savePool(instanceId, entries, context)
+        com.openminis.app.quota.QuotaStore.credentialsChanged()
+        ProviderCredentialEdits.changed(instanceId)
+    }
+
+    fun resetApiKeyPoolCooldowns(instanceId: String) {
+        com.openminis.app.provider.ApiKeyPoolStore.resetCooldowns(instanceId, context)
     }
 
     /**
@@ -3193,6 +3211,7 @@ class ProviderRepository(private val context: Context) {
 
     fun deleteApiKey(instanceId: String) {
         encryptedPrefs.edit().remove("apikey_$instanceId").apply()
+        com.openminis.app.provider.ApiKeyPoolStore.clearPool(instanceId, context)
         com.openminis.app.quota.QuotaStore.credentialsChanged()
         ProviderCredentialEdits.changed(instanceId)
     }
