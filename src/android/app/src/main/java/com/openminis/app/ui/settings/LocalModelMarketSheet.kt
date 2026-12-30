@@ -370,6 +370,7 @@ internal fun OnlineModelMarketSheet(
     onModelImported: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
         LocalModelDownloadManager.ensureInitialized(context)
