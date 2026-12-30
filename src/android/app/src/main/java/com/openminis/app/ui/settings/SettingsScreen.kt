@@ -486,7 +486,7 @@ fun SettingsScreen(
 // ─── Palette ──────────────────────────────────────────────────────────────────
 
 /** The six semantic tints the mock uses, independent of the MD3 scheme. */
-private object SettingsTints {
+internal object SettingsTints {
     val blue = Color(0xFF0A84FF)
     val indigo = Color(0xFF5E5CE6)
     val green = Color(0xFF2FB457)
@@ -814,6 +814,74 @@ internal object SettingsGlyphs {
         GlyphPath(circ(12.6f, 11.6f, 1.15f), detail = true),
         GlyphPath(circ(15.6f, 11.6f, 1.15f), detail = true),
     )
+
+    /** Friendly agent bot — persona role badge. */
+    val AgentBot = glyph(
+        "settings_agent_bot",
+        GlyphPath(rr(10.9f, 2.8f, 2.2f, 3.2f, 1.1f), alpha = 0.55f),
+        GlyphPath(rr(2.4f, 10.2f, 2.4f, 5.2f, 1.2f), alpha = 0.48f),
+        GlyphPath(rr(19.2f, 10.2f, 2.4f, 5.2f, 1.2f), alpha = 0.48f),
+        GlyphPath(rr(4.4f, 5.8f, 15.2f, 13.8f, 4.4f)),
+        GlyphPath(circ(9.4f, 11.8f, 1.5f), detail = true),
+        GlyphPath(circ(14.6f, 11.8f, 1.5f), detail = true),
+        GlyphPath(rr(9.2f, 15.2f, 5.6f, 1.6f, 0.8f), detail = true),
+    )
+
+    /** Fountain pen nib — writing & editing persona. */
+    val WriterPen = glyph(
+        "settings_writer_pen",
+        GlyphPath("M 14.8 3.6 l 5.6 5.6 l -2.4 2.4 l -5.6 -5.6 Z", alpha = 0.48f),
+        GlyphPath("M 12.2 6.2 l 5.6 5.6 l -3.6 7.4 l -9.2 1.8 l 1.8 -9.2 Z"),
+        GlyphPath("M 5.4 18.6 L 10.6 13.4", strokeWidth = 1.7f, detail = true),
+        GlyphPath(circ(11.6f, 12.4f, 1.35f), detail = true),
+    )
+
+    /** Open book — scholar & tutor persona. */
+    val ScholarBook = glyph(
+        "settings_scholar_book",
+        GlyphPath("M 3.6 5.6 a 2 2 0 0 1 2 -2 h 4.6 a 3 3 0 0 1 1.8 .6 v 15.2 a 3 3 0 0 0 -1.8 -.6 H 5.6 a 2 2 0 0 1 -2 -2 Z"),
+        GlyphPath("M 20.4 5.6 a 2 2 0 0 0 -2 -2 h -4.6 a 3 3 0 0 0 -1.8 .6 v 15.2 a 3 3 0 0 1 1.8 -.6 h 4.6 a 2 2 0 0 0 2 -2 Z", alpha = 0.52f),
+        GlyphPath("M 6.2 8.2 h 3.2 M 6.2 11.4 h 3.2", strokeWidth = 1.5f, detail = true),
+    )
+
+    /** Compass dial — research & exploration persona. */
+    val Compass = glyph(
+        "settings_compass",
+        GlyphPath(circ(12f, 12f, 8.8f)),
+        GlyphPath("M 15.8 8.2 L 13.6 13.6 L 8.2 15.8 L 10.4 10.4 Z", detail = true),
+        GlyphPath(circ(12f, 12f, 1.25f)),
+    )
+
+    /** Calendar card with checkmark — productivity planner persona. */
+    val Planner = glyph(
+        "settings_planner",
+        GlyphPath(rr(3.6f, 5.2f, 16.8f, 15.2f, 3.2f)),
+        GlyphPath(rr(7.4f, 2.8f, 2.2f, 3.8f, 1.1f), alpha = 0.55f),
+        GlyphPath(rr(14.4f, 2.8f, 2.2f, 3.8f, 1.1f), alpha = 0.55f),
+        GlyphPath("M 8.6 13.4 l 2.3 2.3 l 4.6 -4.8", strokeWidth = 2.1f, detail = true),
+    )
+
+    /** Photo frame — custom image / sidecar indicator. */
+    val Photo = glyph(
+        "settings_photo",
+        GlyphPath(rr(3.4f, 4.4f, 17.2f, 15.2f, 3.2f)),
+        GlyphPath(circ(8.6f, 9.2f, 1.7f), detail = true),
+        GlyphPath("M 5.4 17.2 L 10.2 12.2 L 13.4 15.2 L 15.6 13 L 18.8 17.2 Z", detail = true),
+    )
+
+    /** Circular undo arrow with soft halo — restore default. */
+    val Restore = glyph(
+        "settings_restore",
+        GlyphPath(circ(12f, 12f, 9.2f), alpha = 0.14f),
+        GlyphPath("M 7.8 9.2 H 5.2 V 6.6 M 5.8 9.2 a 6.4 6.4 0 1 1 1.1 7.2", strokeWidth = 2.0f),
+    )
+
+    /** User silhouette — personal profile default badge. */
+    val UserBadge = glyph(
+        "settings_user_badge",
+        GlyphPath(circ(12f, 8.2f, 3.8f)),
+        GlyphPath("M 4.8 19.4 c 0 -3.6 3.2 -5.6 7.2 -5.6 s 7.2 2 7.2 5.6 a 1.2 1.2 0 0 1 -1.2 1.2 H 6 a 1.2 1.2 0 0 1 -1.2 -1.2 Z", alpha = 0.55f),
+    )
 }
 
 /** Rasterises a glyph with the row tint and the card colour as its knockout. */
@@ -844,9 +912,9 @@ internal fun SettingsGlyphView(
     spec: SettingsGlyphSpec,
     tint: Color,
     size: Dp = 22.dp,
+    knockoutColor: Color = MaterialTheme.colorScheme.surface,
 ) {
-    val cardColor = MaterialTheme.colorScheme.surface
-    val vector = remember(spec, tint, cardColor) { spec.toVector(tint, cardColor) }
+    val vector = remember(spec, tint, knockoutColor) { spec.toVector(tint, knockoutColor) }
     Icon(
         imageVector = vector,
         contentDescription = null,

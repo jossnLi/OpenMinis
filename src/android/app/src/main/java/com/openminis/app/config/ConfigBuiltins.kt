@@ -1545,8 +1545,11 @@ internal object ConfigBuiltins {
                     val trimmed = raw.trim()
                     val cur = loadCurrent()
                     val next = when {
-                        // Empty clears back to the default sparkle.
+                        // Empty clears back to the default app launcher icon.
                         trimmed.isEmpty() -> ""
+
+                        // Built-in Duotone role badge (`role:<id>:<tint>`) or 12-zodiac (`zodiac:<id>`).
+                        com.openminis.app.agent.SoulIcon.isBuiltinToken(trimmed) -> trimmed
 
                         // A single emoji stays verbatim.
                         com.openminis.app.agent.SoulIcon.graphemeClusters(trimmed).size == 1 &&

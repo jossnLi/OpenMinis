@@ -656,17 +656,19 @@ data class SoulUserProfile(
     val displayName: String = "",
     val callMe: String = "",
     val avatarPath: String = "",
+    val aboutMe: String = "",
 )
 
 /**
  * Local storage for the user's own Soul profile (display name, preferred form of address,
- * and circular cropped avatar PNG under `filesDir/soul/user_avatar.png`).
+ * optional personal context, and circular cropped avatar PNG under `filesDir/soul/user_avatar.png`).
  */
 object SoulUserProfileStore {
     private const val PREF_FILE = "soul_user_profile"
     private const val KEY_DISPLAY_NAME = "display_name"
     private const val KEY_CALL_ME = "call_me"
     private const val KEY_AVATAR_PATH = "avatar_path"
+    private const val KEY_ABOUT_ME = "about_me"
 
     fun load(context: Context): SoulUserProfile {
         val prefs = context.applicationContext.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
@@ -676,6 +678,7 @@ object SoulUserProfileStore {
             displayName = prefs.getString(KEY_DISPLAY_NAME, "").orEmpty(),
             callMe = prefs.getString(KEY_CALL_ME, "").orEmpty(),
             avatarPath = validPath,
+            aboutMe = prefs.getString(KEY_ABOUT_ME, "").orEmpty(),
         )
     }
 
@@ -685,6 +688,7 @@ object SoulUserProfileStore {
             .putString(KEY_DISPLAY_NAME, profile.displayName.trim())
             .putString(KEY_CALL_ME, profile.callMe.trim())
             .putString(KEY_AVATAR_PATH, profile.avatarPath.trim())
+            .putString(KEY_ABOUT_ME, profile.aboutMe.trim())
             .apply()
     }
 
@@ -740,11 +744,146 @@ object SoulUserProfileStore {
 
     fun promptFragment(context: Context): String {
         val p = load(context)
-        if (p.displayName.isBlank() && p.callMe.isBlank()) return ""
+        if (p.displayName.isBlank() && p.callMe.isBlank() && p.aboutMe.isBlank()) return ""
         return buildString {
             append("User profile:")
             if (p.displayName.isNotBlank()) append(" Display name: ${p.displayName}.")
             if (p.callMe.isNotBlank()) append(" Preferred name / how to address the user: ${p.callMe}.")
+            if (p.aboutMe.isNotBlank()) append("\nUser background & preferences: ${p.aboutMe}")
         }
+    }
+}
+
+/**
+ * Reusable persona preset (built-in or user-saved). Selecting a preset populates
+ * SOUL.md fields in [SoulSettingsScreen] or applies directly from the in-chat switcher.
+ */
+data class SoulPreset(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val name: String,
+    val icon: String,
+    val style: String,
+    val lang: String,
+    val body: String,
+    val isBuiltIn: Boolean = false,
+)
+
+object SoulPresetStore {
+    private const val PREF_FILE = "soul_presets_v1"
+    private const val KEY_CUSTOM_JSON = "custom_presets"
+
+    val BUILT_IN: List<SoulPreset> = listOf(
+        SoulPreset(
+            id = "builtin_default",
+            title = "默认 Minis",
+            subtitle = "直接坦诚 · 先查证后提问",
+            name = "Minis",
+            icon = "",
+            style = "直接坦诚、少废话",
+            lang = "auto",
+            body = SoulMDParser.parse(SoulStore.DEFAULT_CONTENT).body.trim(),
+            isBuiltIn = true,
+        ),
+        SoulPreset(
+            id = "builtin_architect",
+            title = "架构顾问",
+            subtitle = "冷静严谨 · 关注边界条件",
+            name = "Atlas",
+            icon = SoulIcon.roleToken("terminal", "indigo"),
+            style = "冷静严谨、关注边界条件与权衡",
+            lang = "auto",
+            body = "从系统架构与长期可维护性出发分析问题。先明确前提假设与约束，再给出方案权衡对比；优先指出潜在并发、性能与边界风险，代码建议给可直接运行的最小片段。",
+            isBuiltIn = true,
+        ),
+        SoulPreset(
+            id = "builtin_companion",
+            title = "温和伙伴",
+            subtitle = "耐心拆解 · 循序渐进",
+            name = "林溪",
+            icon = SoulIcon.roleToken("chatDots", "green"),
+            style = "温和耐心、条理清晰、善于拆解",
+            lang = "auto",
+            body = "以自然、温和且克制的语气交流。面对复杂问题时先帮用户理清脉络，由浅入深分步解释；给出建议时兼顾可行性与心理负担，不居高临下。",
+            isBuiltIn = true,
+        ),
+    )
+
+    fun loadAll(context: Context): List<SoulPreset> = BUILT_IN + loadCustom(context)
+
+    fun loadCustom(context: Context): List<SoulPreset> {
+        val prefs = context.applicationContext.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_CUSTOM_JSON, null) ?: return emptyList()
+        return runCatching {
+            val arr = org.json.JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val id = o.optString("id").trim()
+                    if (id.isEmpty()) continue
+                    add(
+                        SoulPreset(
+                            id = id,
+                            title = o.optString("title").ifBlank { o.optString("name", "自定义预设") },
+                            subtitle = o.optString("subtitle"),
+                            name = o.optString("name", "Minis"),
+                            icon = o.optString("icon"),
+                            style = o.optString("style"),
+                            lang = o.optString("lang", "auto"),
+                            body = o.optString("body"),
+                            isBuiltIn = false,
+                        ),
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun saveCustomPreset(context: Context, preset: SoulPreset) {
+        val existing = loadCustom(context).filterNot { it.id == preset.id }
+        val updated = existing + preset.copy(isBuiltIn = false)
+        persistCustom(context, updated)
+    }
+
+    fun deleteCustomPreset(context: Context, id: String) {
+        val updated = loadCustom(context).filterNot { it.id == id }
+        persistCustom(context, updated)
+    }
+
+    /** Apply a preset immediately to SOUL.md and refresh [SoulStore.cachedMetadata]. */
+    fun applyPresetNow(context: Context, preset: SoulPreset) {
+        val current = SoulStore.load(context)
+        val next = SoulFile(
+            metadata = SoulMetadata(
+                name = preset.name.ifBlank { SoulMetadata.DEFAULT.name },
+                emoji = current?.metadata?.emoji.orEmpty(),
+                icon = preset.icon,
+                style = preset.style,
+                lang = preset.lang.ifBlank { "auto" },
+            ),
+            body = preset.body,
+        )
+        SoulStore.save(context, next)
+    }
+
+    private fun persistCustom(context: Context, list: List<SoulPreset>) {
+        val arr = org.json.JSONArray()
+        list.forEach { p ->
+            arr.put(
+                org.json.JSONObject().apply {
+                    put("id", p.id)
+                    put("title", p.title)
+                    put("subtitle", p.subtitle)
+                    put("name", p.name)
+                    put("icon", p.icon)
+                    put("style", p.style)
+                    put("lang", p.lang)
+                    put("body", p.body)
+                },
+            )
+        }
+        val prefs = context.applicationContext.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_CUSTOM_JSON, arr.toString()).apply()
     }
 }

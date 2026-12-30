@@ -517,6 +517,7 @@ fun ChatScreen(
     onEditProviderClick: (instanceId: String) -> Unit = {},
     onOpenSkillsClick: () -> Unit = {},
     onOpenMcpClick: () -> Unit = {},
+    onOpenSoulClick: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -3021,32 +3022,186 @@ fun ChatScreen(
                             // soul renames in Soul Settings reflect here live.
                             val topBarSoul by com.openminis.app.agent.SoulStore
                                 .cachedMetadata.collectAsState()
+                            val hasCustomSessionTitle = showChatTitlePill
+                                && sessionTitle.isNotBlank()
+                                && sessionTitle != "New Chat"
                             val displayTitle = when {
-                                showChatTitlePill
-                                    && sessionTitle.isNotBlank()
-                                    && sessionTitle != "New Chat" -> sessionTitle
+                                hasCustomSessionTitle -> sessionTitle
                                 topBarSoul.name.isNotBlank() -> topBarSoul.name
                                 else -> stringResource(R.string.app_name)
                             }
-                            Text(
-                                text = displayTitle,
-                                fontSize = 16.5.sp,
-                                lineHeight = 22.sp,
-                                letterSpacing = (-0.2).sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = ChatColors.primaryText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = noFontPad,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable {
-                                        coroutineScope.launch {
-                                            editingSession = viewModel.loadSessionEntity()
-                                        }
+                            var showPersonaQuickMenu by remember { mutableStateOf(false) }
+                            val quickPresets = remember(showPersonaQuickMenu) {
+                                com.openminis.app.agent.SoulPresetStore.loadAll(context)
+                            }
+                            Box {
+                                if (!hasCustomSessionTitle) {
+                                    // Scene 07 Left: Top-bar persona capsule with in-place quick switcher
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f))
+                                            .border(
+                                                width = 0.75.dp,
+                                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.085f),
+                                                shape = RoundedCornerShape(10.dp),
+                                            )
+                                            .clickable { showPersonaQuickMenu = true }
+                                            .padding(start = 7.dp, end = 9.dp, top = 5.dp, bottom = 5.dp),
+                                    ) {
+                                        com.openminis.app.ui.settings.SoulIconGlyph(
+                                            icon = topBarSoul.icon,
+                                            sizeDp = 19.dp,
+                                            emojiSp = 15.sp,
+                                        )
+                                        Text(
+                                            text = displayTitle,
+                                            fontSize = 14.5.sp,
+                                            lineHeight = 19.sp,
+                                            letterSpacing = (-0.15).sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = ChatColors.primaryText,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            style = noFontPad,
+                                        )
+                                        Icon(
+                                            imageVector = AppIcons.KeyboardArrowDown,
+                                            contentDescription = "切换人格",
+                                            tint = ChatColors.secondaryText,
+                                            modifier = Modifier.size(14.dp),
+                                        )
                                     }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                            )
+                                } else {
+                                    Text(
+                                        text = displayTitle,
+                                        fontSize = 16.5.sp,
+                                        lineHeight = 22.sp,
+                                        letterSpacing = (-0.2).sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = ChatColors.primaryText,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = noFontPad,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                coroutineScope.launch {
+                                                    editingSession = viewModel.loadSessionEntity()
+                                                }
+                                            }
+                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                    )
+                                }
+
+                                val menuBg = if (ChatColors.isDark) {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                } else {
+                                    Color.White
+                                }
+                                MinisMenu(
+                                    expanded = showPersonaQuickMenu,
+                                    onDismissRequest = { showPersonaQuickMenu = false },
+                                    minWidth = 248.dp,
+                                ) {
+                                    Text(
+                                        text = "切换助手人格",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = ChatColors.secondaryText,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                    )
+                                    quickPresets.forEach { preset ->
+                                        val isCurrent = preset.name == topBarSoul.name.ifBlank { "Minis" } &&
+                                            preset.icon == topBarSoul.icon
+                                        DropdownMenuItem(
+                                            text = {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                ) {
+                                                    com.openminis.app.ui.settings.SoulIconGlyph(
+                                                        icon = preset.icon,
+                                                        sizeDp = 22.dp,
+                                                        emojiSp = 17.sp,
+                                                        knockoutColor = menuBg,
+                                                    )
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(
+                                                            text = preset.title,
+                                                            fontSize = 13.5.sp,
+                                                            fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
+                                                            color = ChatColors.primaryText,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                        )
+                                                        if (preset.subtitle.isNotBlank()) {
+                                                            Text(
+                                                                text = preset.subtitle,
+                                                                fontSize = 11.sp,
+                                                                color = ChatColors.secondaryText,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                            )
+                                                        }
+                                                    }
+                                                    if (isCurrent) {
+                                                        Icon(
+                                                            imageVector = AppIcons.Check,
+                                                            contentDescription = null,
+                                                            tint = ChatColors.primaryText,
+                                                            modifier = Modifier.size(16.dp),
+                                                        )
+                                                    }
+                                                }
+                                            },
+                                            onClick = {
+                                                showPersonaQuickMenu = false
+                                                coroutineScope.launch(Dispatchers.IO) {
+                                                    com.openminis.app.agent.SoulPresetStore.applyPresetNow(context, preset)
+                                                }
+                                            },
+                                        )
+                                    }
+                                    MinisMenuDivider()
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            ) {
+                                                com.openminis.app.ui.settings.SettingsGlyphView(
+                                                    spec = com.openminis.app.ui.settings.SettingsGlyphs.Persona,
+                                                    tint = com.openminis.app.ui.settings.SettingsTints.orange,
+                                                    size = 19.dp,
+                                                    knockoutColor = menuBg,
+                                                )
+                                                Text(
+                                                    text = "打开人格工作室",
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = ChatColors.primaryText,
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                                Icon(
+                                                    imageVector = AppIcons.KeyboardArrowRight,
+                                                    contentDescription = null,
+                                                    tint = ChatColors.tertiaryText,
+                                                    modifier = Modifier.size(15.dp),
+                                                )
+                                            }
+                                        },
+                                        onClick = {
+                                            showPersonaQuickMenu = false
+                                            onOpenSoulClick()
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
                 }

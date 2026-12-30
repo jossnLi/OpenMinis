@@ -4,40 +4,37 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openminis.app.R
-import com.openminis.app.ui.components.AppLauncherMark
-import com.openminis.app.ui.theme.AppIcons
+import com.openminis.app.agent.SoulUserProfileStore
+import com.openminis.app.ui.settings.SettingsGlyphSpec
+import com.openminis.app.ui.settings.SettingsGlyphView
+import com.openminis.app.ui.settings.SettingsGlyphs
+import com.openminis.app.ui.settings.SettingsTints
 import com.openminis.app.ui.theme.ChatColors
 
 /**
- * [Plan B - Claude Warm Paper Workbench] Empty-chat welcome block:
- * editorial serif greeting, subtle workspace badge, and 2x2 outlined
- * paper capability cards matching SectionDesign's card language.
+ * Empty-chat welcome block aligned with OpenMinis Paper & Ink + Settings Duotone glyphs
+ * (Scene 07 Left).
  */
 @Composable
 internal fun ChatEmptyWelcome(
@@ -46,17 +43,26 @@ internal fun ChatEmptyWelcome(
 ) {
     data class Starter(
         val labelRes: Int,
-        val icon: ImageVector,
+        val glyph: SettingsGlyphSpec,
         val tint: Color,
     )
 
+    val context = LocalContext.current
+    val userProfile = remember(context) { SoulUserProfileStore.load(context) }
+    val preferredCall = userProfile.callMe.ifBlank { userProfile.displayName }.trim()
+    val greeting = if (preferredCall.isNotEmpty()) {
+        "你好，$preferredCall"
+    } else {
+        stringResource(R.string.chat_empty_greeting)
+    }
+
     val starters = listOf(
-        Starter(R.string.chat_empty_starter_1, AppIcons.Notes, Color(0xFFC96442)),
-        Starter(R.string.chat_empty_starter_2, AppIcons.Code, Color(0xFF528AD2)),
-        Starter(R.string.chat_empty_starter_3, AppIcons.TableChart, Color(0xFF0E9B78)),
-        Starter(R.string.chat_empty_starter_4, AppIcons.Folder, Color(0xFFD9822B)),
+        Starter(R.string.chat_empty_starter_1, SettingsGlyphs.Planner, SettingsTints.orange),
+        Starter(R.string.chat_empty_starter_2, SettingsGlyphs.Terminal, SettingsTints.blue),
+        Starter(R.string.chat_empty_starter_3, SettingsGlyphs.Bars, SettingsTints.green),
+        Starter(R.string.chat_empty_starter_4, SettingsGlyphs.FolderShare, SettingsTints.teal),
     )
-    val tileShape = RoundedCornerShape(18.dp)
+    val tileShape = RoundedCornerShape(16.dp)
 
     Column(
         modifier = modifier
@@ -64,43 +70,22 @@ internal fun ChatEmptyWelcome(
             .padding(horizontal = 4.dp),
         horizontalAlignment = Alignment.Start,
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            AppLauncherMark(size = 40.dp, cornerRadius = 12.dp)
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFFC96442).copy(alpha = 0.11f))
-                    .padding(horizontal = 9.dp, vertical = 4.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.app_name),
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFFC96442),
-                )
-            }
-        }
-        Spacer(Modifier.height(16.dp))
         Text(
-            text = stringResource(R.string.chat_empty_greeting),
-            fontFamily = FontFamily.Serif,
-            fontSize = 24.sp,
-            lineHeight = 30.sp,
+            text = greeting,
+            fontSize = 22.sp,
+            lineHeight = 28.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = (-0.25).sp,
             color = ChatColors.primaryText,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(5.dp))
         Text(
             text = stringResource(R.string.chat_empty_subtitle),
             fontSize = 13.5.sp,
             lineHeight = 19.sp,
             color = ChatColors.secondaryText,
         )
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(20.dp))
         starters.chunked(2).forEachIndexed { index, pair ->
             if (index > 0) Spacer(Modifier.height(10.dp))
             Row(
@@ -112,7 +97,7 @@ internal fun ChatEmptyWelcome(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .height(86.dp)
+                            .height(82.dp)
                             .clip(tileShape)
                             .background(ChatColors.toolBg)
                             .border(
@@ -124,11 +109,11 @@ internal fun ChatEmptyWelcome(
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Icon(
-                            imageVector = starter.icon,
-                            contentDescription = null,
+                        SettingsGlyphView(
+                            spec = starter.glyph,
                             tint = starter.tint,
-                            modifier = Modifier.size(20.dp),
+                            size = 21.dp,
+                            knockoutColor = ChatColors.toolBg,
                         )
                         Text(
                             text = label,

@@ -19,6 +19,40 @@ object SoulIcon {
     /** The stored prefix. PNG specifically: it is the format we re-encode to. */
     const val DATA_URI_PREFIX = "data:image/png;base64,"
 
+    /** Built-in Duotone role badge token prefix: `role:<id>:<tint>`. */
+    const val ROLE_PREFIX = "role:"
+
+    /** Built-in 12-zodiac minimal geometric vector token prefix: `zodiac:<id>`. */
+    const val ZODIAC_PREFIX = "zodiac:"
+
+    fun isRoleToken(value: String): Boolean = value.startsWith(ROLE_PREFIX) && value.length > ROLE_PREFIX.length
+
+    fun isZodiacToken(value: String): Boolean = value.startsWith(ZODIAC_PREFIX) && value.length > ZODIAC_PREFIX.length
+
+    fun isBuiltinToken(value: String): Boolean = isRoleToken(value) || isZodiacToken(value)
+
+    fun roleToken(roleId: String, tintKey: String = "indigo"): String = "$ROLE_PREFIX$roleId:$tintKey"
+
+    fun zodiacToken(zodiacId: String): String = "$ZODIAC_PREFIX$zodiacId"
+
+    /** Parse `role:<id>:<tint>` into (id, tint). Falls back to `indigo` when tint is omitted. */
+    fun parseRoleToken(value: String): Pair<String, String>? {
+        if (!isRoleToken(value)) return null
+        val rest = value.removePrefix(ROLE_PREFIX).trim()
+        if (rest.isEmpty()) return null
+        val parts = rest.split(':')
+        val id = parts.firstOrNull()?.trim().orEmpty()
+        if (id.isEmpty()) return null
+        val tint = parts.getOrNull(1)?.trim().takeIf { !it.isNullOrEmpty() } ?: "indigo"
+        return id to tint
+    }
+
+    /** Parse `zodiac:<id>` into `<id>`. */
+    fun parseZodiacToken(value: String): String? {
+        if (!isZodiacToken(value)) return null
+        return value.removePrefix(ZODIAC_PREFIX).trim().takeIf { it.isNotEmpty() }
+    }
+
     /** Longest edge of the stored bitmap, in pixels. ~1-4 KB as a data URI. */
     const val STORED_PIXELS = 96
 
