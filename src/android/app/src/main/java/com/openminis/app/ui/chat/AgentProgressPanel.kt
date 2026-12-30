@@ -76,133 +76,77 @@ fun AgentProgressPanel(
         expanded = isRunning || isError
     }
 
-    val totalSteps = progress.steps.size
-    val doneSteps = progress.completedStepCount
     val durationText = formatCompactDuration(progress.totalDurationMs)
+    val isDark = com.openminis.app.ui.theme.ChatColors.isDark
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        // 1. 紧凑单行触发头
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .clickable { expanded = !expanded }
-                .padding(vertical = 3.dp),
-        ) {
-            when {
-                isRunning -> PulseBlueDot()
-                isError -> StatusBadgeIcon(isError = true)
-                else -> StatusBadgeIcon(isError = false)
-            }
-            Spacer(Modifier.width(7.dp))
-            val headerTitle = when {
-                isRunning -> progress.currentFocus
-                    ?: progress.steps.firstOrNull { it.status == AgentProgressTools.StepStatus.IN_PROGRESS }?.title
-                    ?: "正在执行任务"
-                isError && totalSteps > 0 -> "任务已中断 · 完成 $doneSteps/$totalSteps 步"
-                isError -> "任务执行中断"
-                totalSteps > 0 && progress.phases.size > 1 -> "已完成 $totalSteps 个步骤 · ${progress.phases.size} 个阶段"
-                totalSteps > 0 -> "已完成 $totalSteps 个步骤"
-                else -> "已完成 ${progress.totalActionCount} 项操作"
-            }
-            Text(
-                text = headerTitle,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Medium,
-                color = if (isError) Color(0xFFB9352A) else Color(0xFF45423C),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(8.dp))
-            val rightMeta = buildString {
-                if (isRunning && totalSteps > 0) append("$doneSteps/$totalSteps · ")
-                if (durationText.isNotEmpty()) append(durationText)
-            }
-            if (rightMeta.isNotEmpty()) {
+        if (!isRunning && !isError && !expanded) {
+            // 完成态默认折叠为单行轻胶囊，不遮挡正文回复
+            val pillBg = if (isDark) Color.White.copy(alpha = 0.12f) else Color(0xFF15140F).copy(alpha = 0.045f)
+            val pillText = if (isDark) Color(0xFFF5F1E7) else Color(0xFF4A473E)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(pillBg)
+                    .clickable { expanded = true }
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+            ) {
+                StatusBadgeIcon(isError = false, sizeDp = 13f)
+                val summary = buildString {
+                    append("已完成 ${progress.totalActionCount} 项操作")
+                    if (durationText.isNotEmpty()) append(" · $durationText")
+                }
                 Text(
-                    text = rightMeta,
-                    fontSize = 11.sp,
-                    color = Color(0xFF878279),
+                    text = summary,
+                    fontSize = 11.5.sp,
+                    color = pillText,
                 )
-                Spacer(Modifier.width(4.dp))
+                Icon(
+                    imageVector = AppIcons.ExpandMore,
+                    contentDescription = null,
+                    tint = if (isDark) Color(0xFFDFDBD0) else Color(0xFF8C877D),
+                    modifier = Modifier.size(13.dp),
+                )
             }
-            Icon(
-                imageVector = if (expanded) AppIcons.ExpandMore else AppIcons.ChevronRight,
-                contentDescription = null,
-                tint = Color(0xFF8A857C),
-                modifier = Modifier.size(14.dp),
-            )
-        }
-
-        // 2. 极细 2dp 进度微条（仅运行中或中断态）
-        if ((isRunning || isError) && totalSteps > 0) {
-            val fraction = (doneSteps.toFloat() / totalSteps.coerceAtLeast(1)).let {
-                if (isRunning && it < 0.15f) 0.25f else it.coerceIn(0f, 1f)
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.dp)
-                    .clip(RoundedCornerShape(99.dp))
-                    .background(Color.Black.copy(alpha = 0.06f)),
-            ) {
-                Box(
+        } else {
+            // 运行中、失败或已展开：仅展示微观动作流（步骤计划已移至底部悬浮栏）
+            if (!isRunning) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .fillMaxWidth(fraction)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(99.dp))
-                        .background(
-                            if (isError) {
-                                Brush.horizontalGradient(listOf(Color(0xFFD94136), Color(0xFFD94136)))
-                            } else {
-                                Brush.horizontalGradient(listOf(Color(0xFF3A8DF6), Color(0xFF246BFD)))
-                            },
-                        ),
-                )
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { expanded = false }
+                        .padding(vertical = 2.dp),
+                ) {
+                    StatusBadgeIcon(isError = isError, sizeDp = 13f)
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = if (isError) "执行中断 · ${progress.totalActionCount} 项操作" else "收起动作明细 (${progress.totalActionCount})",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (isError) Color(0xFFDC2626) else Color(0xFF6B675E),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        imageVector = AppIcons.ExpandMore,
+                        contentDescription = null,
+                        tint = Color(0xFF8A857C),
+                        modifier = Modifier.size(13.dp),
+                    )
+                }
             }
-        }
 
-        // 3. 空气感左侧引导线工作区
-        AnimatedVisibility(visible = expanded) {
-            val railColor = when {
-                isRunning -> Color(0xFF246BFD).copy(alpha = 0.26f)
-                isError -> Color(0xFFD94136).copy(alpha = 0.28f)
-                else -> Color.Black.copy(alpha = 0.09f)
-            }
             Column(
-                verticalArrangement = Arrangement.spacedBy(7.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 6.dp)
-                    .drawBehind {
-                        drawLine(
-                            color = railColor,
-                            start = Offset(0f, 0f),
-                            end = Offset(0f, size.height),
-                            strokeWidth = 1.5.dp.toPx(),
-                        )
-                    }
-                    .padding(start = 11.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                if (progress.steps.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        progress.steps.forEach { step ->
-                            StepChecklistRow(step)
-                        }
-                    }
-                }
-
-                if (progress.steps.isNotEmpty() && progress.phases.isNotEmpty()) {
-                    SoftGradientDivider()
-                }
-
                 progress.phases.forEachIndexed { idx, phase ->
-                    if (progress.phases.size > 1 || (!isRunning && phase.title.isNotEmpty())) {
+                    if (phase.title.isNotEmpty()) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -210,9 +154,9 @@ fun AgentProgressPanel(
                         ) {
                             Text(
                                 text = phase.title,
-                                fontSize = 11.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF3A3833),
+                                color = if (isDark) Color(0xFFF2EFE7) else Color(0xFF2B2923),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
@@ -222,8 +166,8 @@ fun AgentProgressPanel(
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     text = pDur,
-                                    fontSize = 10.8.sp,
-                                    color = Color(0xFF8A857C),
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF8C877D),
                                 )
                             }
                         }
@@ -239,23 +183,6 @@ fun AgentProgressPanel(
                     }
                     if (idx < progress.phases.lastIndex) {
                         SoftGradientDivider()
-                    }
-                }
-
-                if (isRunning && !progress.currentFocus.isNullOrBlank()) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.padding(top = 2.dp),
-                    ) {
-                        PulseBlueDot()
-                        Text(
-                            text = progress.currentFocus,
-                            fontSize = 11.3.sp,
-                            color = Color(0xFF6B665D),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
                     }
                 }
             }
@@ -278,35 +205,6 @@ fun SoftGradientDivider(modifier: Modifier = Modifier) {
                 ),
             ),
     )
-}
-
-@Composable
-private fun StepChecklistRow(step: AgentProgressTools.StepItem) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        when (step.status) {
-            AgentProgressTools.StepStatus.DONE, AgentProgressTools.StepStatus.SKIPPED -> MutedDoneDot()
-            AgentProgressTools.StepStatus.IN_PROGRESS -> PulseBlueDot()
-            AgentProgressTools.StepStatus.FAILED -> StatusBadgeIcon(isError = true, sizeDp = 12f)
-            AgentProgressTools.StepStatus.PENDING -> PendingCircleDot()
-        }
-        Text(
-            text = step.title,
-            fontSize = 11.8.sp,
-            fontWeight = if (step.status == AgentProgressTools.StepStatus.IN_PROGRESS) FontWeight.SemiBold else FontWeight.Normal,
-            color = when (step.status) {
-                AgentProgressTools.StepStatus.DONE, AgentProgressTools.StepStatus.SKIPPED -> Color(0xFF8F8A81)
-                AgentProgressTools.StepStatus.IN_PROGRESS -> Color(0xFF191815)
-                AgentProgressTools.StepStatus.FAILED -> Color(0xFFC93A2E)
-                AgentProgressTools.StepStatus.PENDING -> Color(0xFF817D75)
-            },
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
 }
 
 private data class FormattedAction(
@@ -408,74 +306,75 @@ private fun ActionStreamRow(
         if (info.addCount != null && info.addCount > 0) {
             Text(
                 text = "+${info.addCount}",
-                fontSize = 10.2.sp,
+                fontSize = 10.5.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color(0xFF197B42),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(Color(0xFFE4F4EA))
-                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                color = Color(0xFF16A34A),
             )
         }
         if (info.delCount != null && info.delCount > 0) {
             Text(
                 text = "-${info.delCount}",
-                fontSize = 10.2.sp,
+                fontSize = 10.5.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color(0xFFC6372C),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(Color(0xFFFCEAE8))
-                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                color = Color(0xFFDC2626),
             )
         }
     }
 }
 
 @Composable
-private fun PulseBlueDot() {
-    val inf = rememberInfiniteTransition(label = "pulse")
-    val alpha by inf.animateFloat(
-        initialValue = 0.28f,
-        targetValue = 0.9f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-        label = "alpha",
+internal fun FourDotMatrixSpinner(sizeDp: Float = 14f) {
+    val inf = rememberInfiniteTransition(label = "matrix")
+    val phase by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = 4f,
+        animationSpec = infiniteRepeatable(tween(1200, easing = androidx.compose.animation.core.LinearEasing)),
+        label = "phase",
     )
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(12.dp)
-            .clip(CircleShape)
-            .background(Color(0xFF246BFD).copy(alpha = alpha * 0.24f)),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(5.5.dp)
-                .clip(CircleShape)
-                .background(Color(0xFF246BFD)),
+    Canvas(modifier = Modifier.size(sizeDp.dp)) {
+        val u = size.width / 16f
+        val centers = listOf(
+            Offset(5.2f * u, 5.2f * u),
+            Offset(10.8f * u, 5.2f * u),
+            Offset(10.8f * u, 10.8f * u),
+            Offset(5.2f * u, 10.8f * u),
         )
+        centers.forEachIndexed { idx, c ->
+            val dist = ((idx - phase) % 4f + 4f) % 4f
+            val alpha = when {
+                dist < 1f -> 0.92f
+                dist < 2f -> 0.62f
+                dist < 3f -> 0.36f
+                else -> 0.18f
+            }
+            drawCircle(
+                color = Color(0xFF272520).copy(alpha = alpha),
+                radius = 2.1f * u,
+                center = c,
+            )
+        }
     }
 }
 
 @Composable
-private fun StatusBadgeIcon(isError: Boolean, sizeDp: Float = 13f) {
-    val strokeColor = if (isError) Color(0xFFD94136) else Color(0xFF34C759)
+internal fun StatusBadgeIcon(isError: Boolean, sizeDp: Float = 14f) {
+    val strokeColor = if (isError) Color(0xFFDC2626) else Color(0xFF22A06B)
     Canvas(modifier = Modifier.size(sizeDp.dp)) {
         val u = size.width / 16f
         drawCircle(
             color = strokeColor,
             radius = 6.5f * u,
-            style = Stroke(width = 1.3f * u),
+            style = Stroke(width = 1.35f * u),
         )
         if (isError) {
-            drawLine(strokeColor, Offset(5.8f * u, 5.8f * u), Offset(10.2f * u, 10.2f * u), 1.3f * u, StrokeCap.Round)
-            drawLine(strokeColor, Offset(10.2f * u, 5.8f * u), Offset(5.8f * u, 10.2f * u), 1.3f * u, StrokeCap.Round)
+            drawLine(strokeColor, Offset(5.6f * u, 5.6f * u), Offset(10.4f * u, 10.4f * u), 1.35f * u, StrokeCap.Round)
+            drawLine(strokeColor, Offset(10.4f * u, 5.6f * u), Offset(5.6f * u, 10.4f * u), 1.35f * u, StrokeCap.Round)
         } else {
             drawPath(
                 Path().apply {
-                    moveTo(5.2f * u, 8.2f * u)
-                    lineTo(7.1f * u, 10f * u)
-                    lineTo(10.8f * u, 6.2f * u)
+                    moveTo(5.0f * u, 8.2f * u)
+                    lineTo(7.1f * u, 10.2f * u)
+                    lineTo(11.0f * u, 6.0f * u)
                 },
                 color = strokeColor,
                 style = Stroke(width = 1.4f * u, cap = StrokeCap.Round, join = StrokeJoin.Round),
@@ -485,16 +384,16 @@ private fun StatusBadgeIcon(isError: Boolean, sizeDp: Float = 13f) {
 }
 
 @Composable
-private fun MutedDoneDot() {
-    Canvas(modifier = Modifier.size(12.dp)) {
+internal fun MutedDoneDot(sizeDp: Float = 13f) {
+    Canvas(modifier = Modifier.size(sizeDp.dp)) {
         val u = size.width / 16f
-        val c = Color(0xFF9D988F)
-        drawCircle(color = c, radius = 6.4f * u, style = Stroke(width = 1.2f * u))
+        val c = Color(0xFF7C786E)
+        drawCircle(color = c, radius = 6.4f * u, style = Stroke(width = 1.25f * u))
         drawPath(
             Path().apply {
-                moveTo(5.2f * u, 8.2f * u)
-                lineTo(7.1f * u, 10f * u)
-                lineTo(10.8f * u, 6.2f * u)
+                moveTo(5.0f * u, 8.2f * u)
+                lineTo(7.1f * u, 10.2f * u)
+                lineTo(11.0f * u, 6.0f * u)
             },
             color = c,
             style = Stroke(width = 1.3f * u, cap = StrokeCap.Round, join = StrokeJoin.Round),
@@ -503,18 +402,47 @@ private fun MutedDoneDot() {
 }
 
 @Composable
-private fun PendingCircleDot() {
-    Canvas(modifier = Modifier.size(12.dp)) {
+internal fun PendingCircleDot(sizeDp: Float = 13f) {
+    Canvas(modifier = Modifier.size(sizeDp.dp)) {
         val u = size.width / 16f
         drawCircle(
-            color = Color(0xFFABA69D),
+            color = Color(0xFFB8B3A8),
             radius = 6.2f * u,
-            style = Stroke(width = 1.2f * u),
+            style = Stroke(width = 1.25f * u),
         )
     }
 }
 
-private fun formatCompactDuration(ms: Long): String {
+@Composable
+internal fun StepChecklistRow(step: AgentProgressTools.StepItem) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        when (step.status) {
+            AgentProgressTools.StepStatus.DONE, AgentProgressTools.StepStatus.SKIPPED -> MutedDoneDot()
+            AgentProgressTools.StepStatus.IN_PROGRESS -> FourDotMatrixSpinner()
+            AgentProgressTools.StepStatus.FAILED -> StatusBadgeIcon(isError = true, sizeDp = 13f)
+            AgentProgressTools.StepStatus.PENDING -> PendingCircleDot()
+        }
+        Text(
+            text = step.title,
+            fontSize = 11.8.sp,
+            fontWeight = if (step.status == AgentProgressTools.StepStatus.IN_PROGRESS) FontWeight.SemiBold else FontWeight.Normal,
+            color = when (step.status) {
+                AgentProgressTools.StepStatus.DONE, AgentProgressTools.StepStatus.SKIPPED -> Color(0xFF8C877D)
+                AgentProgressTools.StepStatus.IN_PROGRESS -> Color(0xFF15140F)
+                AgentProgressTools.StepStatus.FAILED -> Color(0xFFDC2626)
+                AgentProgressTools.StepStatus.PENDING -> Color(0xFF5C584F)
+            },
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+internal fun formatCompactDuration(ms: Long): String {
     if (ms <= 0L) return ""
     val sec = ms / 1000L
     return when {

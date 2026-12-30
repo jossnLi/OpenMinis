@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.openminis.app.ui.chat.search.ChatSearchCurrentBackground
 import com.openminis.app.ui.chat.search.ChatSearchUnits
-import com.openminis.app.ui.chat.search.LocalChatSearchPath
 import com.openminis.app.ui.chat.search.chatSearchFieldIsCurrent
 import kotlinx.coroutines.delay
 

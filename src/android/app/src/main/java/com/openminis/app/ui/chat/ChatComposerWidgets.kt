@@ -1069,20 +1069,44 @@ internal fun FloatingToolStatusBar(
     val thumbnailInset = 10.dp
     val barStartPadding = if (previewEnabled) thumbnailWidth + thumbnailInset + 8.dp else 12.dp
 
+    val isAnyToolRunning = remember(toolBlocks) {
+        toolBlocks.any {
+            it.toolStatus == ToolBlockStatus.RUNNING ||
+                it.toolStatus == ToolBlockStatus.STREAMING ||
+                it.toolStatus == ToolBlockStatus.PENDING
+        }
+    }
+    val turnProgress = remember(toolBlocks, isAnyToolRunning) {
+        com.openminis.app.tools.AgentProgressTools.parseProgress(
+            blocks = toolBlocks,
+            messageIsStreaming = isAnyToolRunning,
+        )
+    }
+    val hasPlanSteps = turnProgress != null && turnProgress.steps.isNotEmpty()
+    var stepsExpanded by remember { mutableStateOf(false) }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(top = if (previewEnabled) thumbnailOverhang else 0.dp),  // reserve space for overhang
     ) {
-        // Layer 1: Status bar (floating capsule when decoupled from composer)
+        // Layer 1: Status bar (一体圆角悬浮步骤栏，无顶部割裂线条、无多余数字)
         val barShape = if (attachedToComposer) RoundedCornerShape(0.dp)
+        else if (stepsExpanded && hasPlanSteps) RoundedCornerShape(15.dp)
         else if (previewEnabled) RoundedCornerShape(16.dp)
-        else RoundedCornerShape(999.dp)
+        else RoundedCornerShape(15.dp)
         val useLiquidGlass = !attachedToComposer && liquidGlassConfig?.enabled == true
-        Box(
+        val isDark = ChatColors.isDark
+        val cardSurface = when {
+            attachedToComposer -> if (isDark) Color(0xFF1F1D19) else Color(0xFFFAF8F4)
+            isDark -> Color(0xFF1E1D18).copy(alpha = 0.94f)
+            else -> Color.White.copy(alpha = 0.96f)
+        }
+        val cardBorderColor = if (isDark) Color.White.copy(alpha = 0.14f) else ChatColors.inputBorder
+
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(barHeight)
                 .align(Alignment.BottomCenter)
                 .then(
                     if (useLiquidGlass) {
@@ -1090,166 +1114,165 @@ internal fun FloatingToolStatusBar(
                             shape = barShape,
                             style = liquidGlassConfig!!.style,
                             elevation = 8.dp,
-                            cornerRadiusHint = if (previewEnabled) 16.dp else 999.dp,
+                            cornerRadiusHint = 15.dp,
                         )
                     } else {
                         Modifier
                             .clip(barShape)
-                            .background(if (attachedToComposer) Color(0xFFFAF8F4) else Color.White.copy(alpha = 0.96f))
+                            .background(cardSurface)
                             .then(
                                 if (attachedToComposer) Modifier
-                                else Modifier.border(0.75.dp, ChatColors.inputBorder, barShape),
+                                else Modifier.border(0.75.dp, cardBorderColor, barShape),
                             )
                     },
                 ),
         ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(barHeight)
+                    .then(
+                        if (hasPlanSteps) {
+                            Modifier.clickable { stepsExpanded = !stepsExpanded }
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .padding(start = barStartPadding, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // Status icon: 对齐参考图（进行中 2×2 四点矩阵 / 完成细圆环对勾 / 失败细圆环红叉）
+                val barRunning = if (hasPlanSteps) turnProgress!!.isStreaming else isRunning
+                val barFailed = if (hasPlanSteps) !turnProgress!!.isStreaming && turnProgress.hasFailure else isFailed
+                val barCancelled = !hasPlanSteps && isCancelled
+
+                when {
+                    barRunning -> FourDotMatrixSpinner(sizeDp = 15f)
+                    barFailed -> StatusBadgeIcon(isError = true, sizeDp = 15f)
+                    barCancelled -> Icon(AppIcons.Close, contentDescription = null, tint = ToolCancelColor, modifier = Modifier.size(15.dp))
+                    else -> StatusBadgeIcon(isError = false, sizeDp = 15f)
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                // Title
+                val displayTitle = if (hasPlanSteps) {
+                    val steps = turnProgress!!.steps
+                    val activeStep = steps.firstOrNull { it.status == com.openminis.app.tools.AgentProgressTools.StepStatus.IN_PROGRESS }
+                    val failedStep = steps.firstOrNull { it.status == com.openminis.app.tools.AgentProgressTools.StepStatus.FAILED }
+                    val dur = formatCompactDuration(turnProgress.totalDurationMs)
+                    when {
+                        stepsExpanded -> "执行计划 · ${steps.size} 个步骤"
+                        barRunning -> activeStep?.title ?: turnProgress.currentFocus ?: "正在执行任务"
+                        barFailed -> failedStep?.title ?: "任务执行中断"
+                        else -> if (dur.isNotEmpty()) "已完成 ${steps.size} 个步骤 · $dur" else "已完成 ${steps.size} 个步骤"
+                    }
+                } else {
+                    displayToolTitle(block)
+                }
+
+                Box(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = displayTitle,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (barFailed) Color(0xFFDC2626) else ChatColors.primaryText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (hasPlanSteps) {
+                                    Modifier
+                                } else {
+                                    Modifier.combinedClickable(
+                                        indication = null,
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        onLongClick = { showBarMenu = true },
+                                    ) { onOpenCurrentDetail() }
+                                },
+                            ),
+                    )
+                    DropdownMenu(expanded = showBarMenu, onDismissRequest = { showBarMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.appearance_tool_preview_title)) },
+                            trailingIcon = { if (previewEnabled) Icon(AppIcons.CheckBox, contentDescription = null) },
+                            onClick = {
+                                showBarMenu = false
+                                setToolPreview(!previewEnabled)
+                            },
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(6.dp))
+
+                // 右侧无框矢量图标组：Minis Computer 快捷入口 + 展开/收起 Chevron（去掉了数字和多余边框）
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val iconTint = if (isDark) Color(0xFFCFC9BC) else Color(0xFF78746A)
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable { onOpenCurrentDetail() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        androidx.compose.foundation.Canvas(modifier = Modifier.size(14.dp)) {
+                            val u = size.width / 24f
+                            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(
+                                width = 1.9f * u,
+                                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                                join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                            )
+                            drawRoundRect(
+                                color = iconTint,
+                                topLeft = androidx.compose.ui.geometry.Offset(3f * u, 4f * u),
+                                size = androidx.compose.ui.geometry.Size(18f * u, 13f * u),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.2f * u, 2.2f * u),
+                                style = stroke,
+                            )
+                            drawLine(iconTint, androidx.compose.ui.geometry.Offset(12f * u, 17f * u), androidx.compose.ui.geometry.Offset(12f * u, 20f * u), 1.9f * u, androidx.compose.ui.graphics.StrokeCap.Round)
+                            drawLine(iconTint, androidx.compose.ui.geometry.Offset(8f * u, 20f * u), androidx.compose.ui.geometry.Offset(16f * u, 20f * u), 1.9f * u, androidx.compose.ui.graphics.StrokeCap.Round)
+                        }
+                    }
+
+                    if (hasPlanSteps) {
+                        Icon(
+                            imageVector = if (stepsExpanded) AppIcons.ExpandMore else AppIcons.ExpandLess,
+                            contentDescription = null,
+                            tint = iconTint,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+            }
+
+            // 展开后的完整步骤清单（一体融合无硬分割线）
+            if (hasPlanSteps) {
+                androidx.compose.animation.AnimatedVisibility(visible = stepsExpanded) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = barStartPadding, end = 14.dp, bottom = 10.dp),
+                    ) {
+                        turnProgress!!.steps.forEach { step ->
+                            StepChecklistRow(step)
+                        }
+                    }
+                }
+            }
+
             if (attachedToComposer) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .height(0.5.dp)
                         .background(Color(0xFFEFEAE0)),
                 )
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(start = barStartPadding, end = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-            // Status icon
-            if (isRunning) {
-                // [T-android-decorative-anim-perf] Clock-driven arc, not
-                // Material's spinner. A layer boundary alone still left the
-                // screen at 87 fps: Material's private InfiniteTransition asks
-                // for every frame regardless of who wraps it. This records the
-                // arc once and rotates a layer at ~30 fps.
-                DecorativeSpinner(
-                    color = toolAccent,
-                    modifier = Modifier.size(15.dp),
-                    strokeWidth = 1.5.dp,
-                )
-            } else {
-                val (icon, tint) = when {
-                    isDone -> AppIcons.CheckBox to ToolCheckColor
-                    isFailed -> AppIcons.Error to ToolErrorColor
-                    isCancelled -> AppIcons.Close to ToolCancelColor
-                    else -> AppIcons.Build to MaterialTheme.colorScheme.onSurfaceVariant
-                }
-                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
-            }
-
-            Spacer(modifier = Modifier.width(6.dp))
-
-            // [T-step-timestamp v2 aa8b1128] Inline HH:mm:ss prefix
-            // removed — see ToolDetailSheet header for the new
-            // "HH:mm:ss · 3s" display, surfaced only inside the
-            // tapped-open detail sheet so the always-visible status bar
-            // stays clean.
-
-            // Tool title
-            Box(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = displayToolTitle(block),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = ChatColors.primaryText,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .combinedClickable(
-                            indication = null,
-                            interactionSource = remember { MutableInteractionSource() },
-                            onLongClick = { showBarMenu = true },
-                        ) { onOpenCurrentDetail() },
-                    overflow = TextOverflow.Ellipsis,
-                )
-                DropdownMenu(expanded = showBarMenu, onDismissRequest = { showBarMenu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.appearance_tool_preview_title)) },
-                        trailingIcon = { if (previewEnabled) Icon(AppIcons.CheckBox, contentDescription = null) },
-                        onClick = {
-                            showBarMenu = false
-                            setToolPreview(!previewEnabled)
-                        },
-                    )
-                }
-            }
-
-            // Pagination
-            if (toolBlocks.size > 1) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(0.dp),
-                ) {
-                    Icon(
-                        AppIcons.ArrowLeft,
-                        contentDescription = "Previous",
-                        tint = if (currentIndex > 0) MaterialTheme.colorScheme.onSurface
-                               else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f),
-                        modifier = Modifier
-                            .size(18.dp)
-                            // [T-android-tool-pager-longpress] Long-press jumps
-                            // to the first call. A turn can carry 60+ tool
-                            // calls, and stepping back one at a time is the
-                            // only way to reach the start otherwise. The
-                            // enabled guard already blocks both gestures at
-                            // index 0, so neither can move out of range.
-                            .combinedClickable(
-                                enabled = currentIndex > 0,
-                                indication = null,
-                                interactionSource = remember { MutableInteractionSource() },
-                                onLongClick = { currentIndex = 0 },
-                                onClick = { if (currentIndex > 0) currentIndex-- },
-                            ),
-                    )
-                    val positionLabel = stringResource(
-                        R.string.tool_pager_position,
-                        currentIndex + 1,
-                        toolBlocks.size,
-                    )
-                    Text(
-                        "${currentIndex + 1}/${toolBlocks.size}",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        // [T-android-tool-pager-a11y] Say what this counts.
-                        // It sits immediately right of the tool TITLE, so when
-                        // that title belongs to a sub agent the bare "3/12"
-                        // reads as that agent's progress. It is neither — it
-                        // pages the whole conversation's tool calls. Sighted
-                        // users can infer this by paging; a screen reader
-                        // otherwise announces only two numbers.
-                        modifier = Modifier.semantics {
-                            contentDescription = positionLabel
-                        },
-                    )
-                    Icon(
-                        AppIcons.ChevronRight,
-                        contentDescription = "Next",
-                        tint = if (currentIndex < toolBlocks.lastIndex) MaterialTheme.colorScheme.onSurface
-                               else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f),
-                        modifier = Modifier
-                            .size(18.dp)
-                            // [T-android-tool-pager-longpress] Long-press jumps
-                            // to the last call — the live one while a turn is
-                            // still running, which is the position this bar
-                            // resets to on its own.
-                            .combinedClickable(
-                                enabled = currentIndex < toolBlocks.lastIndex,
-                                indication = null,
-                                interactionSource = remember { MutableInteractionSource() },
-                                onLongClick = { currentIndex = toolBlocks.lastIndex },
-                                onClick = { if (currentIndex < toolBlocks.lastIndex) currentIndex++ },
-                            ),
-                    )
-                }
-            }
-            // T170: stop button removed from the floating bar — only the
-            // in-list ToolCallPill keeps the red square. Two stop affordances
-            // on the same active tool felt redundant on tight screens.
             }
         }
 
