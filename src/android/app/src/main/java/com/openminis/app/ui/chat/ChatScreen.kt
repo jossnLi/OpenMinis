@@ -5137,7 +5137,7 @@ fun ChatScreen(
                                     { viewModel.revertCompact() }
                                 } else null,
                             )
-                            is FlatChatItem.AssistantTyping -> if (!pipelineRunsByMessageId.containsKey(item.messageId)) {
+                            is FlatChatItem.AssistantTyping -> {
                                 // [T-android-retry-badge] "↻ n/3" before "… is thinking"
                                 // while an automatic retry runs; tap lists the retries.
                                 val retryAttempt by viewModel.autoRetryAttempt.collectAsState()
