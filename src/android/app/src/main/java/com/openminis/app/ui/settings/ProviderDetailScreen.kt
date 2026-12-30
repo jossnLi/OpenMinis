@@ -3339,6 +3339,11 @@ private fun LocalLlamaModelsSection(
     val scope = rememberCoroutineScope()
     val revision by com.openminis.app.provider.local.LocalModelRegistry.revision.collectAsState()
     val runtimeState by com.openminis.app.provider.local.LocalLlamaRuntime.state.collectAsState()
+    val downloadStates by com.openminis.app.provider.local.LocalModelDownloadManager.states.collectAsState()
+
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        com.openminis.app.provider.local.LocalModelDownloadManager.ensureInitialized(context)
+    }
 
     var models by remember(revision) {
         mutableStateOf(com.openminis.app.provider.local.LocalModelRegistry.listModels(context))
@@ -3348,6 +3353,18 @@ private fun LocalLlamaModelsSection(
     var lastBenchmarkById by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var benchmarkingId by remember { mutableStateOf<String?>(null) }
     var configModelId by remember { mutableStateOf<String?>(null) }
+    var showAcquireSheet by remember { mutableStateOf(false) }
+    var showOnlineMarket by remember { mutableStateOf(false) }
+    var pendingRepoFiles by remember {
+        mutableStateOf<Pair<String, List<com.openminis.app.provider.local.RepoGgufFile>>?>(null)
+    }
+
+    val refreshAfterDownload: () -> Unit = {
+        scope.launch(kotlinx.coroutines.Dispatchers.Main) {
+            models = com.openminis.app.provider.local.LocalModelRegistry.listModels(context)
+            runCatching { providerRepository.refreshModels(instance) }
+        }
+    }
 
     val picker = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
@@ -3664,7 +3681,95 @@ private fun LocalLlamaModelsSection(
                                 .clip(RoundedCornerShape(2.dp)),
                         )
                     }
+                } ?: if (activeReady == null) {
+                    SettingsHairline(startInset = 0.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "CPU NEON 加速 · 推荐 1B~4B 参数 · 纯离线运行",
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                } else Unit
+            }
+        }
+    }
+
+    val activeDownloadBanner = remember(downloadStates) {
+        downloadStates.entries.firstOrNull { (_, st) ->
+            st is com.openminis.app.provider.local.ModelDownloadState.Connecting ||
+                st is com.openminis.app.provider.local.ModelDownloadState.Downloading ||
+                st is com.openminis.app.provider.local.ModelDownloadState.Paused
+        }
+    }
+    if (activeDownloadBanner != null) {
+        val dlState = activeDownloadBanner.value
+        val (dlTitle, dlSub) = when (dlState) {
+            is com.openminis.app.provider.local.ModelDownloadState.Connecting ->
+                "正在连接 ${dlState.title}" to "准备下载通道…"
+            is com.openminis.app.provider.local.ModelDownloadState.Downloading -> {
+                val pct = (dlState.progress * 100).toInt()
+                val eta = if (dlState.etaText.isNotBlank()) " · ${dlState.etaText}" else ""
+                "正在拉取 ${dlState.title}" to "$pct% · ${dlState.speedText}$eta"
+            }
+            is com.openminis.app.provider.local.ModelDownloadState.Paused -> {
+                val pct = (dlState.progress * 100).toInt()
+                "已暂停 ${dlState.title}" to "$pct% · 点击右侧继续或查看进度"
+            }
+            else -> "" to ""
+        }
+        val cleanName = dlTitle.removePrefix("正在连接 ").removePrefix("正在拉取 ").removePrefix("已暂停 ")
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 10.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .clickable { showOnlineMarket = true },
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            ) {
+                com.openminis.app.ui.theme.ModelVariantIcon(
+                    modelIdOrName = cleanName,
+                    fallbackProviderType = ProviderType.localLlama,
+                    size = 21.dp,
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = dlTitle,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = dlSub,
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
+                Text(
+                    text = "查看",
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
             }
         }
     }
@@ -3690,32 +3795,45 @@ private fun LocalLlamaModelsSection(
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.76f),
             )
             Text(
-                text = if (models.isEmpty()) "+ 导入" else "+ 导入 .gguf",
+                text = "+ 获取模型",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
-                    .clickable(enabled = importProgress == null) { picker.launch(arrayOf("*/*")) }
+                    .clickable(enabled = importProgress == null) { showAcquireSheet = true }
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             )
         }
 
-        SettingsCardBlock {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
             if (models.isEmpty()) {
+                val quickPick = remember {
+                    com.openminis.app.provider.local.LocalModelDownloadManager.CURATED_CATALOG.first()
+                }
+                val quickPickState = downloadStates[quickPick.id]
+                    ?: com.openminis.app.provider.local.ModelDownloadState.Idle
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 28.dp),
+                        .padding(horizontal = 24.dp, vertical = 24.dp),
                 ) {
                     ProviderIcon(
                         type = instance.providerType,
                         customIcon = instance.customIcon,
-                        size = 48.dp,
+                        size = 44.dp,
                         labelHint = instance.label,
                     )
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(12.dp))
                     Text(
                         text = "尚未导入本地模型",
                         fontSize = 15.sp,
@@ -3724,52 +3842,143 @@ private fun LocalLlamaModelsSection(
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "从设备存储挑选 .gguf 权重文件即可开启离线对话或本地向量计算。建议选用 1B~4B 参数的 Q4_K_M 量化模型。",
+                        text = "在线精选仓库可高速下载 .gguf 权重并自动入库，或从手机存储导入已有文件。",
                         fontSize = 12.5.sp,
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(15.dp))
                     Surface(
                         shape = RoundedCornerShape(999.dp),
                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
-                            .clickable(enabled = importProgress == null) { picker.launch(arrayOf("*/*")) },
+                            .clickable(enabled = importProgress == null) { showOnlineMarket = true },
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp),
                         ) {
                             Icon(
-                                imageVector = AppIcons.Add,
+                                imageVector = AppIcons.Download,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(16.dp),
                             )
                             Text(
-                                text = "选择本地 .gguf 文件",
+                                text = "从在线模型库下载",
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(enabled = importProgress == null) { picker.launch(arrayOf("*/*")) }
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            text = "或 ",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = "选择本地 .gguf 文件",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+
+                SettingsHairline(startInset = 0.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.42f))
+                        .clickable {
+                            when (quickPickState) {
+                                is com.openminis.app.provider.local.ModelDownloadState.Idle,
+                                is com.openminis.app.provider.local.ModelDownloadState.Failed -> {
+                                    com.openminis.app.provider.local.LocalModelDownloadManager.startCatalogDownload(
+                                        context = context,
+                                        item = quickPick,
+                                        source = com.openminis.app.provider.local.DownloadMirrorSource.MODELSCOPE,
+                                        onImported = refreshAfterDownload,
+                                    )
+                                }
+                                else -> showOnlineMarket = true
+                            }
+                        }
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                ) {
+                    com.openminis.app.ui.theme.ModelVariantIcon(
+                        modelIdOrName = quickPick.displayName,
+                        fallbackProviderType = ProviderType.localLlama,
+                        size = 22.dp,
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "推荐先装 ${quickPick.displayName}",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val recSub = when (quickPickState) {
+                            is com.openminis.app.provider.local.ModelDownloadState.Connecting -> "正在连接魔搭下载源…"
+                            is com.openminis.app.provider.local.ModelDownloadState.Downloading ->
+                                "${(quickPickState.progress * 100).toInt()}% · ${quickPickState.speedText}"
+                            is com.openminis.app.provider.local.ModelDownloadState.Paused ->
+                                "已暂停 ${(quickPickState.progress * 100).toInt()}% · 点击继续"
+                            else -> "${quickPick.formattedSize()} · ${quickPick.quantization} · 魔搭国内直连"
+                        }
+                        Text(
+                            text = recSub,
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                    ) {
+                        val actionLabel = when (quickPickState) {
+                            is com.openminis.app.provider.local.ModelDownloadState.Connecting -> "连接中"
+                            is com.openminis.app.provider.local.ModelDownloadState.Downloading -> "查看"
+                            is com.openminis.app.provider.local.ModelDownloadState.Paused -> "继续"
+                            else -> "下载"
+                        }
+                        Text(
+                            text = actionLabel,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 4.5.dp),
+                        )
+                    }
                 }
             } else {
                 models.forEachIndexed { idx, m ->
                     if (idx > 0) SettingsHairline(startInset = 48.dp)
                     val isLoaded = activeReady?.model?.id == m.id
-                    val roleGlyph = if (m.isEmbeddingModel) SettingsGlyphs.Tree else SettingsGlyphs.ChatDots
-                    val roleTint = if (m.isEmbeddingModel) Color(0xFF7C3AED) else Color(0xFF10B981)
-                    val metaText = if (m.isEmbeddingModel) {
-                        listOfNotNull(m.quantization.takeIf { it.isNotBlank() }, m.formattedSize(), "已接入离线 RAG")
-                            .joinToString(" · ")
-                    } else {
-                        listOfNotNull(m.quantization.takeIf { it.isNotBlank() }, m.formattedSize(), "Ctx ${m.contextWindow}")
-                            .joinToString(" · ")
-                    }
+                    val roleDesc = if (m.isEmbeddingModel) "向量模型" else "Ctx ${m.contextWindow}"
+                    val metaText = listOfNotNull(
+                        m.formattedSize(),
+                        m.source.takeIf { it.isNotBlank() },
+                        roleDesc,
+                    ).joinToString(" · ")
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -3778,11 +3987,19 @@ private fun LocalLlamaModelsSection(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        SettingsGlyphView(
-                            spec = roleGlyph,
-                            tint = roleTint,
-                            size = 22.dp,
-                        )
+                        if (m.isEmbeddingModel && !m.name.contains("qwen", ignoreCase = true)) {
+                            SettingsGlyphView(
+                                spec = SettingsGlyphs.Layers,
+                                tint = Color(0xFF1E40AF),
+                                size = 22.dp,
+                            )
+                        } else {
+                            com.openminis.app.ui.theme.ModelVariantIcon(
+                                modelIdOrName = m.name,
+                                fallbackProviderType = ProviderType.localLlama,
+                                size = 24.dp,
+                            )
+                        }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = m.name,
@@ -3844,6 +4061,7 @@ private fun LocalLlamaModelsSection(
                     }
                 }
             }
+        }
         }
         if (models.isNotEmpty()) {
             Text(
@@ -3907,6 +4125,49 @@ private fun LocalLlamaModelsSection(
                 }
             },
             onDismiss = { configModelId = null },
+        )
+    }
+
+    if (showAcquireSheet) {
+        LocalModelAcquireSheet(
+            onOpenOnlineMarket = { showOnlineMarket = true },
+            onPickLocalFile = { picker.launch(arrayOf("*/*")) },
+            onStartCustomUrl = { url ->
+                com.openminis.app.provider.local.LocalModelDownloadManager.startCustomUrlDownload(
+                    context = context,
+                    rawUrl = url,
+                    onImported = refreshAfterDownload,
+                )
+            },
+            onOpenRepoFiles = { files, label ->
+                showAcquireSheet = false
+                pendingRepoFiles = label to files
+            },
+            onDismiss = { showAcquireSheet = false },
+        )
+    }
+
+    if (showOnlineMarket) {
+        OnlineModelMarketSheet(
+            installedModels = models,
+            onModelImported = refreshAfterDownload,
+            onDismiss = { showOnlineMarket = false },
+        )
+    }
+
+    pendingRepoFiles?.let { (repoLabel, files) ->
+        RepoFilesPickerSheet(
+            repoLabel = repoLabel,
+            files = files,
+            onPickFile = { file ->
+                pendingRepoFiles = null
+                com.openminis.app.provider.local.LocalModelDownloadManager.startCustomUrlDownload(
+                    context = context,
+                    rawUrl = file.downloadUrl,
+                    onImported = refreshAfterDownload,
+                )
+            },
+            onDismiss = { pendingRepoFiles = null },
         )
     }
 }

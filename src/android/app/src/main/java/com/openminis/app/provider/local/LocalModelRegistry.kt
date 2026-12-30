@@ -2,6 +2,7 @@ package com.openminis.app.provider.local
 
 import android.content.Context
 import android.net.Uri
+import android.os.StatFs
 import android.provider.OpenableColumns
 import com.openminis.app.data.model.LLMModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +24,7 @@ data class LocalModelInfo(
     val contextWindow: Int = 4096,
     val threads: Int = 4,
     val isEmbeddingModel: Boolean = false,
+    val source: String = "本地导入",
     val addedAt: Long = System.currentTimeMillis(),
 ) {
     fun fileExists(): Boolean = File(filePath).let { it.exists() && it.isFile && it.length() > 0L }
@@ -63,6 +65,10 @@ object LocalModelRegistry {
 
     fun modelsDir(context: Context): File =
         File(context.applicationContext.filesDir, DIR_NAME).apply { mkdirs() }
+
+    fun availableStorageBytes(context: Context): Long = runCatching {
+        StatFs(modelsDir(context).absolutePath).availableBytes
+    }.getOrDefault(-1L)
 
     private fun metaFile(context: Context): File =
         File(modelsDir(context), META_FILE)
@@ -150,7 +156,56 @@ object LocalModelRegistry {
         } ?: throw IllegalStateException("无法读取所选模型文件")
 
         onProgress(1f)
-        val info = buildInfoForFile(destFile)
+        val info = buildInfoForFile(destFile, sourceLabel = "本地导入")
+        synchronized(lock) {
+            val current = readMetaLocked(metaFile(appCtx)).toMutableList()
+            current.removeAll { it.filePath == info.filePath }
+            current.add(0, info)
+            writeMetaLocked(metaFile(appCtx), current)
+        }
+        bumpRevision()
+        info
+    }
+
+    /**
+     * Validates a finished temporary download file as GGUF, atomically moves it
+     * into [modelsDir], persists metadata, and notifies observers.
+     */
+    fun registerDownloadedFile(
+        context: Context,
+        tempFile: File,
+        targetFileName: String,
+        isEmbeddingHint: Boolean? = null,
+        sourceLabel: String = "在线下载",
+    ): Result<LocalModelInfo> = runCatching {
+        val appCtx = context.applicationContext
+        if (!tempFile.exists() || tempFile.length() < 4L) {
+            throw IllegalStateException("下载文件为空或不存在")
+        }
+        val header = ByteArray(4)
+        tempFile.inputStream().use { input ->
+            val n = input.read(header)
+            if (n < 4 || !header.contentEquals(GGUF_MAGIC)) {
+                runCatching { tempFile.delete() }
+                throw IllegalArgumentException("下载文件不是有效的 GGUF 权重（魔数校验失败）")
+            }
+        }
+        val safeName = targetFileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .let { if (it.endsWith(".gguf", ignoreCase = true)) it else "$it.gguf" }
+        val destFile = resolveUniqueTargetFile(modelsDir(appCtx), safeName)
+        if (!tempFile.renameTo(destFile)) {
+            tempFile.copyTo(destFile, overwrite = true)
+            runCatching { tempFile.delete() }
+        }
+        val baseInfo = buildInfoForFile(destFile, sourceLabel = sourceLabel)
+        val info = if (isEmbeddingHint != null && isEmbeddingHint != baseInfo.isEmbeddingModel) {
+            baseInfo.copy(
+                isEmbeddingModel = isEmbeddingHint,
+                contextWindow = if (isEmbeddingHint) 1024 else 4096,
+            )
+        } else {
+            baseInfo
+        }
         synchronized(lock) {
             val current = readMetaLocked(metaFile(appCtx)).toMutableList()
             current.removeAll { it.filePath == info.filePath }
@@ -204,7 +259,7 @@ object LocalModelRegistry {
         return true
     }
 
-    private fun buildInfoForFile(file: File): LocalModelInfo {
+    private fun buildInfoForFile(file: File, sourceLabel: String = "本地导入"): LocalModelInfo {
         val base = file.nameWithoutExtension
         val quant = Regex("(Q[0-9]_[A-Z0-9_]+|F16|BF16|IQ[0-9]_[A-Z]+)", RegexOption.IGNORE_CASE)
             .find(base)?.value?.uppercase(Locale.US).orEmpty()
@@ -218,6 +273,7 @@ object LocalModelRegistry {
             contextWindow = if (isEmb) 1024 else 4096,
             threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 6),
             isEmbeddingModel = isEmb,
+            source = sourceLabel,
             addedAt = System.currentTimeMillis(),
         )
     }
@@ -255,6 +311,7 @@ object LocalModelRegistry {
                             contextWindow = o.optInt("contextWindow", 4096),
                             threads = o.optInt("threads", 4),
                             isEmbeddingModel = o.optBoolean("isEmbeddingModel", false),
+                            source = o.optString("source", "本地导入"),
                             addedAt = o.optLong("addedAt", System.currentTimeMillis()),
                         ),
                     )
@@ -277,6 +334,7 @@ object LocalModelRegistry {
                     put("contextWindow", m.contextWindow)
                     put("threads", m.threads)
                     put("isEmbeddingModel", m.isEmbeddingModel)
+                    put("source", m.source)
                     put("addedAt", m.addedAt)
                 },
             )
