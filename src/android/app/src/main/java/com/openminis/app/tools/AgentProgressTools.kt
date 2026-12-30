@@ -1,7 +1,8 @@
 package com.openminis.app.tools
 
+import com.openminis.app.data.model.AgentSchemaNode
 import com.openminis.app.data.model.AgentToolDefinition
-import com.openminis.app.data.model.ToolParameter
+import com.openminis.app.data.model.AgentToolParam
 import com.openminis.app.ui.chat.AssistantBlock
 import com.openminis.app.ui.chat.ToolBlockStatus
 import org.json.JSONArray
@@ -29,24 +30,37 @@ Task progress reporting (optional, for multi-step work):
         name = UPDATE_STEPS,
         description = "Update the user-visible step checklist for multi-step tasks (3-6 steps). Skip for simple Q&A or 1-2 step lookups.",
         parameters = mapOf(
-            "steps" to ToolParameter(
+            "steps" to AgentToolParam(
                 type = "array",
                 description = "Ordered list of step objects: [{\"title\": \"...\", \"status\": \"pending|in_progress|done|failed|skipped\"}]",
-                required = true,
+                schema = AgentSchemaNode.Arr(
+                    description = "Ordered list of step objects",
+                    items = AgentSchemaNode.Obj(
+                        properties = listOf(
+                            "title" to AgentSchemaNode.Str(description = "Short imperative step title (2-6 words)"),
+                            "status" to AgentSchemaNode.Str(
+                                description = "Step status",
+                                enumValues = listOf("pending", "in_progress", "done", "failed", "skipped"),
+                            ),
+                        ),
+                        required = listOf("title", "status"),
+                    ),
+                ),
             ),
         ),
+        required = listOf("steps"),
     )
 
     fun updateFocusDefinition(): AgentToolDefinition = AgentToolDefinition(
         name = UPDATE_FOCUS,
         description = "Update the brief status phrase describing the current work phase (3-8 words).",
         parameters = mapOf(
-            "focus" to ToolParameter(
+            "focus" to AgentToolParam(
                 type = "string",
                 description = "Concise phase title, e.g. 'Inspecting auth token refresh'",
-                required = true,
             ),
         ),
+        required = listOf("focus"),
     )
 
     fun executeUpdateSteps(argsJson: String): ToolExecutionResult {
@@ -170,7 +184,7 @@ Task progress reporting (optional, for multi-step work):
                 }
             }
         }
-        val anyRunningAction = currentPhaseActions.any { it.status == ToolBlockStatus.RUNNING }
+        val anyRunningAction = currentPhaseActions.any { it.toolStatus == ToolBlockStatus.RUNNING }
         flushPhase(
             endMs = null,
             running = messageIsStreaming && (anyRunningAction || currentPhaseActions.isEmpty()),
@@ -178,7 +192,9 @@ Task progress reporting (optional, for multi-step work):
 
         // 若流已结束或被停止，兜底将残留 IN_PROGRESS 步骤按是否有失败转为 DONE / FAILED
         val allActions = phases.flatMap { it.actions }
-        val failedCount = allActions.count { it.status == ToolBlockStatus.ERROR }
+        val failedCount = allActions.count {
+            it.toolStatus == ToolBlockStatus.FAILED || it.toolStatus == ToolBlockStatus.TIMEOUT
+        }
         val finalizedSteps = if (!messageIsStreaming) {
             latestSteps.map { step ->
                 if (step.status == StepStatus.IN_PROGRESS) {

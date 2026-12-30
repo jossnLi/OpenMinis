@@ -4843,7 +4843,7 @@ fun ChatScreen(
                                             ) {
                                                 AgentProgressPanel(
                                                     progress = turnProgress,
-                                                    onOpenToolDetail = { viewModel.openToolDetail(it) },
+                                                    onOpenToolDetail = { viewModel.openToolDetail(it.id) },
                                                 )
                                                 if (hasFollowingText) {
                                                     Spacer(modifier = Modifier.height(6.dp))
@@ -4853,7 +4853,7 @@ fun ChatScreen(
                                         } else {
                                             AgentProgressPanel(
                                                 progress = turnProgress,
-                                                onOpenToolDetail = { viewModel.openToolDetail(it) },
+                                                onOpenToolDetail = { viewModel.openToolDetail(it.id) },
                                                 modifier = Modifier.padding(bottom = if (hasFollowingText) 6.dp else 2.dp),
                                             )
                                         }
