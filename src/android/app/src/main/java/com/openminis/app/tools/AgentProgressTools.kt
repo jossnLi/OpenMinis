@@ -21,10 +21,13 @@ object AgentProgressTools {
     const val UPDATE_FOCUS = "update_focus"
 
     const val PROMPT_GUIDANCE = """
-Task progress reporting (required for coding, file, or multi-step work):
-- Whenever a task involves writing/editing files, running shell commands, browsing, or 2+ steps, ALWAYS call `update_steps` first with 3 to 5 concise step titles (first `in_progress`, others `pending`), and update step statuses as you advance (`done`, `in_progress`, `failed`).
-- Call `update_focus` with a brief 3-8 word phrase whenever starting or switching a work phase (e.g. "Writing lottery wheel HTML" or "Running unit tests").
-- Skip both tools only for pure text Q&A that needs no tools."""
+<progress_reporting>
+- Skip both `update_steps` and `update_focus` in Advisory / Pure Q&A Mode or simple 1-step lookups.
+- Required for Builder Mode (writing/editing files, shell commands, browsing, or any 2+ step task):
+  1. Start your first tool batch with `update_steps` (3-5 concise imperative steps: first `in_progress`, others `pending`) and `update_focus` (3-8 words describing the current phase).
+  2. Update `update_steps` and call `update_focus` on every phase transition (`done`, `in_progress`, `failed`).
+  3. Mark all steps `done` before writing your final response.
+</progress_reporting>"""
 
     fun updateStepsDefinition(): AgentToolDefinition = AgentToolDefinition(
         name = UPDATE_STEPS,
