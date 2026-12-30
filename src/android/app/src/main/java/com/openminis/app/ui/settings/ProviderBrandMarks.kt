@@ -112,6 +112,7 @@ internal fun defaultOfficialBuiltinToken(type: ProviderType): String? = when (ty
     ProviderType.kiro -> "builtin:kiro"
     ProviderType.raccoon -> "builtin:sensenova"
     ProviderType.loomy -> "builtin:spark"
+    ProviderType.localLlama -> "builtin:ollama"
     else -> null
 }
 

@@ -505,14 +505,14 @@ private object SettingsTints {
  * design paints with `fill="#fff"` — they are drawn in the CARD colour so the
  * tint underneath shows through as a hole.
  */
-private data class GlyphPath(
+internal data class GlyphPath(
     val d: String,
     val alpha: Float = 1f,
     val strokeWidth: Float = 0f,
     val detail: Boolean = false,
 )
 
-private class SettingsGlyphSpec(
+internal class SettingsGlyphSpec(
     val name: String,
     val paths: List<GlyphPath>,
 )
@@ -532,7 +532,7 @@ private fun rr(x: Float, y: Float, w: Float, h: Float, r: Float): String {
         "a $r $r 0 0 1 $r ${-r} Z"
 }
 
-private object SettingsGlyphs {
+internal object SettingsGlyphs {
 
     /** Cloud with a keyhole — LLM providers. */
     val CloudKey = glyph(
@@ -630,6 +630,46 @@ private object SettingsGlyphs {
         GlyphPath(rr(4.4f, 4.4f, 15.2f, 15.2f, 3.6f)),
         GlyphPath(rr(8.4f, 8.4f, 7.2f, 7.2f, 1.9f), detail = true),
         GlyphPath(rr(10.4f, 10.4f, 3.2f, 3.2f, 1f)),
+    )
+
+    /** Bolt with halo — hardware/instruction acceleration. */
+    val BoltAccel = glyph(
+        "settings_bolt_accel",
+        GlyphPath(circ(12f, 12f, 9.5f), alpha = 0.16f),
+        GlyphPath("M 13.2 3.6 L 5.8 13 h 5.1 l -1 7.4 L 18.2 11 h -5 Z"),
+    )
+
+    /** Shield with keyhole — offline zero-credential privacy. */
+    val ShieldLock = glyph(
+        "settings_shield_lock",
+        GlyphPath("M 12 2.8 L 4.6 5.8 v 5.8 c 0 4.8 3.2 8.9 7.4 10 c 4.2 -1.1 7.4 -5.2 7.4 -10 V 5.8 L 12 2.8 Z"),
+        GlyphPath(circ(12f, 11.2f, 1.7f), detail = true),
+        GlyphPath("M 12 12.6 v 2.8", strokeWidth = 1.7f, detail = true),
+    )
+
+    /** Filled chat bubble with three knockout dots — conversational model. */
+    val ChatDots = glyph(
+        "settings_chat_dots",
+        GlyphPath(
+            "M 4.2 5.4 h 15.6 a 2.4 2.4 0 0 1 2.4 2.4 v 8.4 a 2.4 2.4 0 0 1 -2.4 2.4 " +
+                "H 9.2 L 5 21.6 V 18.6 H 4.2 a 2.4 2.4 0 0 1 -2.4 -2.4 V 7.8 a 2.4 2.4 0 0 1 2.4 -2.4 Z",
+        ),
+        GlyphPath(circ(8.6f, 12f, 1.25f), detail = true),
+        GlyphPath(circ(12f, 12f, 1.25f), detail = true),
+        GlyphPath(circ(15.4f, 12f, 1.25f), detail = true),
+    )
+
+    /** Speedometer dial — on-device inference benchmark. */
+    val SpeedDial = glyph(
+        "settings_speed_dial",
+        GlyphPath(
+            "M 12 4.5 a 8.5 8.5 0 0 0 -8.5 8.5 c 0 2.3 0.9 4.4 2.4 5.9 l 1.6 -1.6 " +
+                "a 6.3 6.3 0 1 1 9 0 l 1.6 1.6 A 8.5 8.5 0 0 0 12 4.5 Z",
+            alpha = 0.28f,
+        ),
+        GlyphPath("M 12 4.5 a 8.5 8.5 0 0 1 7.6 4.7 l -2 1 a 6.3 6.3 0 0 0 -5.6 -3.5 Z"),
+        GlyphPath("m 12 13 4.2 -4.2", strokeWidth = 2.2f),
+        GlyphPath(circ(12f, 13f, 2f)),
     )
 
     /** Four tiles — MCP servers. */
@@ -800,7 +840,7 @@ private fun SettingsGlyphSpec.toVector(tint: Color, cardColor: Color): ImageVect
 }
 
 @Composable
-private fun SettingsGlyphView(
+internal fun SettingsGlyphView(
     spec: SettingsGlyphSpec,
     tint: Color,
     size: Dp = 22.dp,

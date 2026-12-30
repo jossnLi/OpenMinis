@@ -708,7 +708,7 @@ private fun ConfigureProviderScreen(
         title = stringResource(R.string.add_provider_configure_provider, providerType.displayName),
         onBack = onBack,
     ) {
-        if (providerType.isGatewayBacked) {
+        if (providerType.isGatewayBacked || providerType == ProviderType.localLlama) {
             SettingsSection(
                 header = stringResource(R.string.add_provider_identity),
                 footer = stringResource(R.string.add_provider_the_label_is_shown_in_the_provider_list_),
@@ -775,45 +775,51 @@ private fun ConfigureProviderScreen(
         when (credentialType) {
             ProviderCredential.apiKey -> if (providerType == ProviderType.localLlama) {
                 SettingsSection(
-                    header = "端侧原生推理引擎",
-                    footer = "添加后可在详情页从手机本地存储导入 .gguf 格式大模型文件，支持完全离线对话与本地向量计算。",
+                    header = "端侧运行时规格",
+                    footer = "添加后无需配置 API Key 或域名，可在详情页从本地导入 .gguf 权重，实现完全离线的本地对话与记忆向量计算。",
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = "llama.cpp v1.2.0 · arm64-v8a 原生运行时",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = "无需填写 API Key 或远程域名，所有推理与 Embedding 计算均在设备本地完成。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("完全离线", "隐私不出端", "支持向量检索").forEach { tag ->
-                                androidx.compose.material3.Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = Color(0xFF10B981).copy(alpha = 0.12f),
-                                ) {
-                                    Text(
-                                        text = tag,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = Color(0xFF059669),
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                                    )
-                                }
-                            }
+                    val specRows = listOf(
+                        Triple(SettingsGlyphs.Memory to Color(0xFF2563EB), "推理内核", "llama.cpp v1.2.0" to true),
+                        Triple(SettingsGlyphs.BoltAccel to Color(0xFFD97706), "指令集加速", "ARM64 NEON CPU" to false),
+                        Triple(SettingsGlyphs.Layers to Color(0xFF7C3AED), "权重格式", ".gguf (Q4~Q8 / F16)" to false),
+                        Triple(SettingsGlyphs.ShieldLock to Color(0xFF10B981), "网络与凭证", "免密钥 · 纯离线" to true),
+                    )
+                    specRows.forEachIndexed { idx, (glyphAndTint, rowTitle, valAndBold) ->
+                        if (idx > 0) SettingsHairline(startInset = 48.dp)
+                        val (glyphSpec, tint) = glyphAndTint
+                        val (valText, highlightVal) = valAndBold
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SettingsGlyphView(
+                                spec = glyphSpec,
+                                tint = tint,
+                                size = 22.dp,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                text = rowTitle,
+                                fontSize = 14.5.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = valText,
+                                fontSize = 13.5.sp,
+                                fontWeight = if (highlightVal) FontWeight.SemiBold else FontWeight.Normal,
+                                color = when {
+                                    rowTitle == "网络与凭证" -> Color(0xFF059669)
+                                    highlightVal -> MaterialTheme.colorScheme.onSurface
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
                         }
                     }
                 }
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(22.dp))
                 val saveLocalOnce = rememberSaveOnce()
                 val localCtx = LocalContext.current
                 MinisButton(

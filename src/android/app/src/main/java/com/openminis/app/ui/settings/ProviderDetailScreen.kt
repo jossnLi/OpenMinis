@@ -3344,6 +3344,9 @@ private fun LocalLlamaModelsSection(
     }
     var importProgress by remember { mutableStateOf<Float?>(null) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
+    var lastBenchmarkById by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var benchmarkingId by remember { mutableStateOf<String?>(null) }
+    var configModelId by remember { mutableStateOf<String?>(null) }
 
     val picker = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
@@ -3370,348 +3373,713 @@ private fun LocalLlamaModelsSection(
         }
     }
 
-    val engineReady = com.openminis.app.provider.local.LlamaNativeBridge.isAvailable
-    val runtimeSummary = when (val st = runtimeState) {
-        is com.openminis.app.provider.local.LocalRuntimeState.Idle ->
-            if (engineReady) "llama.cpp v1.2.0 就绪 · 尚未加载模型" else "原生推理库未加载（需要 arm64 真机）"
-        is com.openminis.app.provider.local.LocalRuntimeState.Loading ->
-            "正在加载 ${st.modelName}…"
-        is com.openminis.app.provider.local.LocalRuntimeState.Ready ->
-            "内存常驻: ${st.model.name}（Ctx ${st.model.contextWindow}）"
-        is com.openminis.app.provider.local.LocalRuntimeState.Error ->
-            st.message
+    fun runBenchmark(target: com.openminis.app.provider.local.LocalModelInfo) {
+        if (benchmarkingId != null) return
+        benchmarkingId = target.id
+        statusMessage = "正在对 ${target.name} 运行端侧测速…"
+        scope.launch {
+            val t0 = System.currentTimeMillis()
+            val outTokens = runCatching {
+                com.openminis.app.provider.local.LocalLlamaRuntime.formatAndGenerate(
+                    info = target,
+                    roles = arrayOf("user"),
+                    contents = arrayOf("Reply OK in one word."),
+                    maxTokens = 24,
+                    temperature = 0.0f,
+                    onToken = {},
+                )
+            }.getOrElse { err ->
+                benchmarkingId = null
+                statusMessage = err.message ?: "推理测速失败"
+                return@launch
+            }
+            benchmarkingId = null
+            val elapsedSec = ((System.currentTimeMillis() - t0) / 1000.0).coerceAtLeast(0.05)
+            val tps = outTokens / elapsedSec
+            val summary = String.format(
+                java.util.Locale.US,
+                "%d tokens · 耗时 %.2fs · %.1f tok/s",
+                outTokens,
+                elapsedSec,
+                tps,
+            )
+            lastBenchmarkById = lastBenchmarkById + (target.id to summary)
+            statusMessage = String.format(java.util.Locale.US, "内存常驻 · %.1f tok/s", tps)
+        }
     }
 
-    SettingsSection(
-        header = "端侧 llama.cpp 运行时",
-        footer = "所有推理均在设备 CPU/ARM64 本地完成，不上传任何对话数据。",
+    val engineReady = com.openminis.app.provider.local.LlamaNativeBridge.isAvailable
+    val activeReady = runtimeState as? com.openminis.app.provider.local.LocalRuntimeState.Ready
+    val hasEmbeddingModel = models.any { it.isEmbeddingModel }
+
+    // ─── 1. 端侧运行时遥测仪表 ────────────────────────────────────
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 16.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(start = 20.dp, end = 16.dp, bottom = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(
-                        when (runtimeState) {
-                            is com.openminis.app.provider.local.LocalRuntimeState.Ready -> Color(0xFF10B981)
-                            is com.openminis.app.provider.local.LocalRuntimeState.Error -> MaterialTheme.colorScheme.error
-                            else -> if (engineReady) Color(0xFF2563EB) else MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    ),
+            Text(
+                text = "端侧运行时",
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.6.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.76f),
             )
-            Column(modifier = Modifier.weight(1f)) {
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
                 Text(
-                    text = "端侧离线大模型引擎",
-                    fontSize = 14.sp,
+                    text = if (activeReady != null) "llama.cpp · arm64" else "arm64-v8a",
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = statusMessage ?: runtimeSummary,
-                    fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
                 )
-            }
-            if (runtimeState is com.openminis.app.provider.local.LocalRuntimeState.Ready) {
-                MinisSmallTextButton(
-                    onClick = {
-                        scope.launch { com.openminis.app.provider.local.LocalLlamaRuntime.unloadChatModel() }
-                    },
-                ) {
-                    Text("卸载")
-                }
             }
         }
-        importProgress?.let { prog ->
-            SettingsHairline(startInset = 14.dp)
-            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                Text(
-                    text = "正在导入模型 ${(prog * 100).toInt()}%…",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Spacer(Modifier.height(6.dp))
-                androidx.compose.material3.LinearProgressIndicator(
-                    progress = { prog.coerceIn(0f, 1f) },
+
+        val runtimeCardBorder = if (activeReady != null) {
+            BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.34f))
+        } else {
+            BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        }
+
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = runtimeCardBorder,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(3.dp)),
-                )
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (activeReady != null) {
+                        ProviderIcon(
+                            type = instance.providerType,
+                            customIcon = instance.customIcon,
+                            size = 30.dp,
+                            labelHint = instance.label,
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = activeReady.model.name,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = statusMessage
+                                    ?: lastBenchmarkById[activeReady.model.id]?.let { "内存常驻 · $it" }
+                                    ?: "内存常驻运行中",
+                                fontSize = 12.sp,
+                                color = Color(0xFF059669),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable(enabled = benchmarkingId == null) {
+                                    runBenchmark(activeReady.model)
+                                },
+                        ) {
+                            Text(
+                                text = if (benchmarkingId == activeReady.model.id) "测速中" else "测速",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable {
+                                    scope.launch {
+                                        com.openminis.app.provider.local.LocalLlamaRuntime.unloadChatModel()
+                                        statusMessage = null
+                                    }
+                                },
+                        ) {
+                            Text(
+                                text = "卸载",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                    } else {
+                        val dotColor = when (runtimeState) {
+                            is com.openminis.app.provider.local.LocalRuntimeState.Loading -> Color(0xFF2563EB)
+                            is com.openminis.app.provider.local.LocalRuntimeState.Error -> MaterialTheme.colorScheme.error
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(dotColor),
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            val title = when (val st = runtimeState) {
+                                is com.openminis.app.provider.local.LocalRuntimeState.Loading ->
+                                    "正在加载 ${st.modelName}…"
+                                is com.openminis.app.provider.local.LocalRuntimeState.Error ->
+                                    "运行时异常"
+                                else -> if (engineReady) "引擎已就绪 · 待机" else "需 arm64 真机环境"
+                            }
+                            val sub = when (val st = runtimeState) {
+                                is com.openminis.app.provider.local.LocalRuntimeState.Error -> st.message
+                                else -> statusMessage
+                                    ?: if (models.isEmpty()) "llama.cpp v1.2.0 尚未挂载任何模型"
+                                    else "llama.cpp v1.2.0 待命中 · 点下方「挂载」即可加载"
+                            }
+                            Text(
+                                text = title,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = sub,
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+
+                if (activeReady != null) {
+                    SettingsHairline(startInset = 0.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.6f))
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                text = "${activeReady.model.contextWindow}",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "上下文窗口",
+                                fontSize = 10.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .width(0.5.dp)
+                                .height(26.dp)
+                                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                text = "${activeReady.model.threads} 线程",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "ARM64 CPU",
+                                fontSize = 10.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .width(0.5.dp)
+                                .height(26.dp)
+                                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                text = if (hasEmbeddingModel) "已就绪" else "未配置",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (hasEmbeddingModel) Color(0xFF7C3AED) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = "离线向量",
+                                fontSize = 10.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
+                importProgress?.let { prog ->
+                    SettingsHairline(startInset = 0.dp)
+                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        Text(
+                            text = "正在校验 GGUF 并导入 ${(prog * 100).toInt()}%…",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        androidx.compose.material3.LinearProgressIndicator(
+                            progress = { prog.coerceIn(0f, 1f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp)),
+                        )
+                    }
+                }
             }
         }
     }
 
-    SettingsSection(
-        header = "本地 GGUF 模型（${models.size}）",
-        footer = "导入的 .gguf 模型将同步出现在「模型列表」与聊天模型选择器中；勾选「嵌入模型」后可用于离线向量检索。",
+    // ─── 2. 本地 GGUF 模型卡片区 ──────────────────────────────────
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 16.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(enabled = importProgress == null) {
-                    picker.launch(arrayOf("*/*"))
-                }
-                .padding(horizontal = 14.dp, vertical = 13.dp),
+                .padding(start = 20.dp, end = 14.dp, bottom = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Icon(
-                imageVector = AppIcons.Folder,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(10.dp))
             Text(
-                text = "从本地存储导入 .gguf 模型",
-                fontSize = 14.5.sp,
+                text = "本地 GGUF 模型（${models.size}）",
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.weight(1f),
+                letterSpacing = 0.6.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.76f),
             )
-            Icon(
-                imageVector = AppIcons.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
-                modifier = Modifier.size(16.dp),
+            Text(
+                text = if (models.isEmpty()) "+ 导入" else "+ 导入 .gguf",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(enabled = importProgress == null) { picker.launch(arrayOf("*/*")) }
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
             )
         }
 
-        if (models.isEmpty()) {
-            SettingsHairline(startInset = 14.dp)
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 22.dp),
-            ) {
-                Icon(
-                    imageVector = AppIcons.Memory,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                    modifier = Modifier.size(28.dp),
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "尚未导入 GGUF 模型",
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "推荐选择 1B~4B 的 Q4_K_M / Q8_0 量化模型（如 Qwen2.5、Gemma、BGE），兼顾手机内存与推理速度。",
-                    fontSize = 12.sp,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        SettingsCardBlock {
+            if (models.isEmpty()) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 28.dp),
+                ) {
+                    ProviderIcon(
+                        type = instance.providerType,
+                        customIcon = instance.customIcon,
+                        size = 48.dp,
+                        labelHint = instance.label,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = "尚未导入本地模型",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "从设备存储挑选 .gguf 权重文件即可开启离线对话或本地向量计算。建议选用 1B~4B 参数的 Q4_K_M 量化模型。",
+                        fontSize = 12.5.sp,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable(enabled = importProgress == null) { picker.launch(arrayOf("*/*")) },
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.Add,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = "选择本地 .gguf 文件",
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+            } else {
+                models.forEachIndexed { idx, m ->
+                    if (idx > 0) SettingsHairline(startInset = 48.dp)
+                    val isLoaded = activeReady?.model?.id == m.id
+                    val roleGlyph = if (m.isEmbeddingModel) SettingsGlyphs.Tree else SettingsGlyphs.ChatDots
+                    val roleTint = if (m.isEmbeddingModel) Color(0xFF7C3AED) else Color(0xFF10B981)
+                    val metaText = if (m.isEmbeddingModel) {
+                        listOfNotNull(m.quantization.takeIf { it.isNotBlank() }, m.formattedSize(), "已接入离线 RAG")
+                            .joinToString(" · ")
+                    } else {
+                        listOfNotNull(m.quantization.takeIf { it.isNotBlank() }, m.formattedSize(), "Ctx ${m.contextWindow}")
+                            .joinToString(" · ")
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { configModelId = m.id }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        SettingsGlyphView(
+                            spec = roleGlyph,
+                            tint = roleTint,
+                            size = 22.dp,
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = m.name,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = metaText,
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (isLoaded) Color(0xFF10B981).copy(alpha = 0.12f)
+                            else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable {
+                                    scope.launch {
+                                        statusMessage = null
+                                        if (isLoaded) {
+                                            com.openminis.app.provider.local.LocalLlamaRuntime.unloadChatModel()
+                                        } else {
+                                            runCatching {
+                                                com.openminis.app.provider.local.LocalLlamaRuntime.ensureChatLoaded(m)
+                                            }.onFailure { err ->
+                                                statusMessage = err.message ?: "挂载失败"
+                                            }
+                                        }
+                                    }
+                                },
+                        ) {
+                            Text(
+                                text = if (isLoaded) "运行中" else "挂载",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isLoaded) Color(0xFF059669) else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                        IconButton(
+                            onClick = { configModelId = m.id },
+                            modifier = Modifier.size(26.dp),
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.MoreHoriz,
+                                contentDescription = "模型调参",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(17.dp),
+                            )
+                        }
+                    }
+                }
             }
         }
+        if (models.isNotEmpty()) {
+            Text(
+                text = "轻点任意模型条目或右侧「···」，可调节上下文窗口、CPU 线程与测速，或切换嵌入用途。",
+                fontSize = 11.5.sp,
+                lineHeight = 16.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 7.dp),
+            )
+        }
+    }
 
-        models.forEach { m ->
-            SettingsHairline(startInset = 14.dp)
-            val isLoaded = (runtimeState as? com.openminis.app.provider.local.LocalRuntimeState.Ready)
-                ?.model?.id == m.id
-            Column(
+    val editingModel = models.firstOrNull { it.id == configModelId }
+    if (editingModel != null) {
+        val isLoaded = activeReady?.model?.id == editingModel.id
+        LocalModelConfigSheet(
+            model = editingModel,
+            isLoaded = isLoaded,
+            isBenchmarking = benchmarkingId == editingModel.id,
+            benchmarkSummary = lastBenchmarkById[editingModel.id],
+            onSelectContextWindow = { nextCtx ->
+                com.openminis.app.provider.local.LocalModelRegistry.updateSettings(
+                    context = context,
+                    id = editingModel.id,
+                    contextWindow = nextCtx,
+                    threads = editingModel.threads,
+                )
+                models = com.openminis.app.provider.local.LocalModelRegistry.listModels(context)
+                runCatching { providerRepository.refreshModels(instance) }
+            },
+            onSelectThreads = { nextThreads ->
+                com.openminis.app.provider.local.LocalModelRegistry.updateSettings(
+                    context = context,
+                    id = editingModel.id,
+                    contextWindow = editingModel.contextWindow,
+                    threads = nextThreads,
+                )
+                models = com.openminis.app.provider.local.LocalModelRegistry.listModels(context)
+            },
+            onToggleEmbedding = { isEmb ->
+                com.openminis.app.provider.local.LocalModelRegistry.updateSettings(
+                    context = context,
+                    id = editingModel.id,
+                    contextWindow = editingModel.contextWindow,
+                    threads = editingModel.threads,
+                    isEmbeddingModel = isEmb,
+                )
+                models = com.openminis.app.provider.local.LocalModelRegistry.listModels(context)
+                runCatching { providerRepository.refreshModels(instance) }
+            },
+            onRunBenchmark = { runBenchmark(editingModel) },
+            onDelete = {
+                configModelId = null
+                scope.launch {
+                    if (isLoaded) {
+                        com.openminis.app.provider.local.LocalLlamaRuntime.unloadChatModel()
+                    }
+                    com.openminis.app.provider.local.LocalModelRegistry.deleteModel(context, editingModel.id)
+                    models = com.openminis.app.provider.local.LocalModelRegistry.listModels(context)
+                    runCatching { providerRepository.refreshModels(instance) }
+                }
+            },
+            onDismiss = { configModelId = null },
+        )
+    }
+}
+
+@Composable
+private fun LocalModelConfigSheet(
+    model: com.openminis.app.provider.local.LocalModelInfo,
+    isLoaded: Boolean,
+    isBenchmarking: Boolean,
+    benchmarkSummary: String?,
+    onSelectContextWindow: (Int) -> Unit,
+    onSelectThreads: (Int) -> Unit,
+    onToggleEmbedding: (Boolean) -> Unit,
+    onRunBenchmark: () -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val ctxOptions = listOf(2048, 4096, 8192)
+    val threadOptions = listOf(2, 4, 6, 8)
+    val roleLabel = if (model.isEmbeddingModel) "离线向量模型" else "对话推理模型"
+    val metaSub = listOfNotNull(
+        model.formattedSize(),
+        model.quantization.takeIf { it.isNotBlank() },
+        roleLabel,
+    ).joinToString(" · ")
+
+    MinisModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(bottom = 28.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 11.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(horizontal = 20.dp, vertical = 4.dp),
             ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = model.name,
+                        fontSize = 16.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = metaSub,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (isLoaded) Color(0xFF10B981).copy(alpha = 0.12f)
+                    else MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Text(
+                        text = if (isLoaded) "运行中" else "未挂载",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isLoaded) Color(0xFF059669) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+            }
+
+            SettingsSection(header = "上下文窗口（TOKENS）", topGap = 12.dp) {
+                val selectedIdx = ctxOptions.indexOf(model.contextWindow).let { if (it >= 0) it else 1 }
+                SettingsSegmented(
+                    items = ctxOptions.map { it.toString() },
+                    selectedIndex = selectedIdx,
+                    onSelect = { idx -> onSelectContextWindow(ctxOptions[idx]) },
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+
+            SettingsSection(header = "CPU 推理线程数", topGap = 12.dp) {
+                val selectedIdx = threadOptions.indexOf(model.threads).let { if (it >= 0) it else 1 }
+                SettingsSegmented(
+                    items = threadOptions.map { "$it 线程" },
+                    selectedIndex = selectedIdx,
+                    onSelect = { idx -> onSelectThreads(threadOptions[idx]) },
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+
+            SettingsSection(header = "用途与性能校验", topGap = 14.dp) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                 ) {
+                    SettingsGlyphView(
+                        spec = SettingsGlyphs.Tree,
+                        tint = Color(0xFF7C3AED),
+                        size = 22.dp,
+                    )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = m.name,
+                            text = "作为离线嵌入模型",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                         )
-                        val metaParts = listOfNotNull(
-                            m.formattedSize(),
-                            m.quantization.takeIf { it.isNotBlank() },
-                            if (m.isEmbeddingModel) "离线向量模型" else "对话模型",
-                        ).joinToString(" · ")
                         Text(
-                            text = metaParts,
-                            fontSize = 12.sp,
-                            color = if (isLoaded) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = "用于知识库 sqlite-vec 与记忆本地检索",
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    MinisSmallOutlinedButton(
-                        onClick = {
-                            scope.launch {
-                                statusMessage = null
-                                runCatching {
-                                    com.openminis.app.provider.local.LocalLlamaRuntime.ensureChatLoaded(m)
-                                }.onSuccess {
-                                    statusMessage = "已加载模型 ${m.name}"
-                                }.onFailure { err ->
-                                    statusMessage = err.message ?: "加载失败"
-                                }
-                            }
-                        },
-                    ) {
-                        Text(if (isLoaded) "已加载" else "预加载")
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    if (!m.isEmbeddingModel) {
-                        MinisSmallTextButton(
-                            onClick = {
-                                scope.launch {
-                                    statusMessage = "正在测速 ${m.name}…"
-                                    val t0 = System.currentTimeMillis()
-                                    val outTokens = runCatching {
-                                        com.openminis.app.provider.local.LocalLlamaRuntime.formatAndGenerate(
-                                            info = m,
-                                            roles = arrayOf("user"),
-                                            contents = arrayOf("Reply OK in one word."),
-                                            maxTokens = 24,
-                                            temperature = 0.0f,
-                                            onToken = {},
-                                        )
-                                    }.getOrElse { err ->
-                                        statusMessage = err.message ?: "测速失败"
-                                        return@launch
-                                    }
-                                    val elapsedSec = ((System.currentTimeMillis() - t0) / 1000.0).coerceAtLeast(0.05)
-                                    val tps = outTokens / elapsedSec
-                                    statusMessage = String.format(
-                                        java.util.Locale.US,
-                                        "推理测速通过：%.1f tok/s（耗时 %.2fs）",
-                                        tps,
-                                        elapsedSec,
-                                    )
-                                }
-                            },
-                        ) {
-                            Text("测速")
-                        }
-                    }
-                    IconButton(
-                        onClick = {
-                            scope.launch {
-                                if (isLoaded) {
-                                    com.openminis.app.provider.local.LocalLlamaRuntime.unloadChatModel()
-                                }
-                                com.openminis.app.provider.local.LocalModelRegistry.deleteModel(context, m.id)
-                                models = com.openminis.app.provider.local.LocalModelRegistry.listModels(context)
-                                runCatching { providerRepository.refreshModels(instance) }
-                            }
-                        },
-                        modifier = Modifier.size(30.dp),
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.Delete,
-                            contentDescription = "删除模型",
-                            tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
+                    SettingsSwitch(
+                        checked = model.isEmbeddingModel,
+                        onCheckedChange = onToggleEmbedding,
+                    )
                 }
+
+                SettingsHairline(startInset = 48.dp)
+
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .clickable {
-                                val nextCtx = when (m.contextWindow) {
-                                    2048 -> 4096
-                                    4096 -> 8192
-                                    else -> 2048
-                                }
-                                com.openminis.app.provider.local.LocalModelRegistry.updateSettings(
-                                    context = context,
-                                    id = m.id,
-                                    contextWindow = nextCtx,
-                                    threads = m.threads,
-                                )
-                                models = com.openminis.app.provider.local.LocalModelRegistry.listModels(context)
-                            },
-                    ) {
+                    SettingsGlyphView(
+                        spec = SettingsGlyphs.SpeedDial,
+                        tint = Color(0xFF2563EB),
+                        size = 22.dp,
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Ctx ${m.contextWindow}",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            text = "端侧推理速度测试",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = benchmarkSummary ?: "运行短提示检测真机实时生成速率",
+                            fontSize = 11.5.sp,
+                            color = if (benchmarkSummary != null) Color(0xFF059669)
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Surface(
                         shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
-                            .clickable {
-                                val nextThreads = when (m.threads) {
-                                    2 -> 4
-                                    4 -> 6
-                                    6 -> 8
-                                    else -> 2
-                                }
-                                com.openminis.app.provider.local.LocalModelRegistry.updateSettings(
-                                    context = context,
-                                    id = m.id,
-                                    contextWindow = m.contextWindow,
-                                    threads = nextThreads,
-                                )
-                                models = com.openminis.app.provider.local.LocalModelRegistry.listModels(context)
-                            },
+                            .clickable(enabled = !isBenchmarking) { onRunBenchmark() },
                     ) {
                         Text(
-                            text = "${m.threads} 线程",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (m.isEmbeddingModel) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .clickable {
-                                com.openminis.app.provider.local.LocalModelRegistry.updateSettings(
-                                    context = context,
-                                    id = m.id,
-                                    contextWindow = m.contextWindow,
-                                    threads = m.threads,
-                                    isEmbeddingModel = !m.isEmbeddingModel,
-                                )
-                                models = com.openminis.app.provider.local.LocalModelRegistry.listModels(context)
-                            },
-                    ) {
-                        Text(
-                            text = if (m.isEmbeddingModel) "嵌入模型: 开" else "设为嵌入模型",
-                            fontSize = 11.sp,
-                            color = if (m.isEmbeddingModel) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            text = if (isBenchmarking) "测速中" else if (benchmarkSummary != null) "重测" else "测试",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
                 }
+            }
+
+            SettingsSection(topGap = 14.dp) {
+                SettingsDestructiveRow(
+                    title = "删除本地模型并释放 ${model.formattedSize()}",
+                    onClick = onDelete,
+                )
             }
         }
     }
