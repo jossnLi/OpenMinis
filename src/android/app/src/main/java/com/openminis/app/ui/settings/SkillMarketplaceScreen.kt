@@ -488,8 +488,8 @@ fun SkillMarketplaceContent(
     }
 
     val existingSkills by skillRepository.skills.collectAsState()
-    val installedIds = remember(existingSkills) {
-        existingSkills.flatMap { listOf(it.id.lowercase(), it.name.lowercase()) }.toSet()
+    val installedIndex = remember(existingSkills) {
+        buildInstalledSkillIndex(existingSkills)
     }
 
     var selectedSource by remember {
@@ -817,8 +817,9 @@ fun SkillMarketplaceContent(
         } else {
             SettingsSection(header = "精选列表 · ${filteredCatalog.size} 项") {
                 displayedItems.forEachIndexed { index, entry ->
-                    val isInstalled = entry.id.lowercase() in installedIds ||
-                        entry.title.lowercase() in installedIds
+                    val isInstalled = remember(entry, installedIndex) {
+                        installedIndex.findMatch(entry) != null
+                    }
                     val isBusy = installingId == entry.id
                     val shownDesc = translatedDescriptions[entry.id] ?: entry.description
                     val brand = resolveSkillBrandIcon(
@@ -915,10 +916,8 @@ fun SkillMarketplaceContent(
 
     detailEntry?.let { entry ->
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val matchedLocal = existingSkills.firstOrNull {
-            it.id.equals(entry.id, ignoreCase = true) ||
-                it.name.equals(entry.title, ignoreCase = true) ||
-                it.name.equals(entry.id, ignoreCase = true)
+        val matchedLocal = remember(entry, installedIndex) {
+            installedIndex.findMatch(entry)
         }
         val isInstalled = matchedLocal != null
         val shownDesc = translatedDescriptions[entry.id] ?: entry.description
@@ -1035,4 +1034,85 @@ fun SkillMarketplaceContent(
             }
         }
     }
+}
+
+private class InstalledSkillIndex(
+    private val exactKeys: Map<String, SkillRepository.Skill>,
+    private val foldedKeys: Map<String, SkillRepository.Skill>,
+    private val normalizedUrls: Map<String, SkillRepository.Skill>,
+) {
+    fun findMatch(entry: MarketplaceSkillEntry): SkillRepository.Skill? {
+        normalizeSkillSourceUrl(entry.sourceUrl)?.let { u ->
+            normalizedUrls[u]?.let { return it }
+        }
+        normalizeSkillSourceUrl(entry.rawSkillMdUrl)?.let { u ->
+            normalizedUrls[u]?.let { return it }
+        }
+        val candidates = listOfNotNull(
+            entry.id.trim().takeIf { it.isNotEmpty() },
+            entry.title.trim().takeIf { it.isNotEmpty() },
+            extractGithubPathSlug(entry.sourceUrl),
+        )
+        for (raw in candidates) {
+            val lower = raw.lowercase()
+            exactKeys[lower]?.let { return it }
+            val folded = normalizeSkillFoldedKey(raw)
+            if (folded.length >= 3) {
+                foldedKeys[folded]?.let { return it }
+            }
+        }
+        return null
+    }
+}
+
+private fun buildInstalledSkillIndex(
+    skills: List<SkillRepository.Skill>,
+): InstalledSkillIndex {
+    val exact = LinkedHashMap<String, SkillRepository.Skill>()
+    val folded = LinkedHashMap<String, SkillRepository.Skill>()
+    val urls = LinkedHashMap<String, SkillRepository.Skill>()
+    for (skill in skills) {
+        for (raw in listOf(skill.id, skill.name)) {
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty()) continue
+            exact.putIfAbsent(trimmed.lowercase(), skill)
+            val fk = normalizeSkillFoldedKey(trimmed)
+            if (fk.length >= 3) {
+                folded.putIfAbsent(fk, skill)
+            }
+        }
+        normalizeSkillSourceUrl(skill.sourceURL)?.let { u ->
+            urls.putIfAbsent(u, skill)
+        }
+    }
+    return InstalledSkillIndex(
+        exactKeys = exact,
+        foldedKeys = folded,
+        normalizedUrls = urls,
+    )
+}
+
+private fun normalizeSkillFoldedKey(raw: String): String =
+    raw.lowercase().replace(Regex("""[^a-z0-9\u4e00-\u9fff]"""), "")
+
+private fun normalizeSkillSourceUrl(raw: String?): String? {
+    val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    return trimmed
+        .substringBefore('#')
+        .substringBefore('?')
+        .trimEnd('/')
+        .removeSuffix(".git")
+        .replace(Regex("""/(?:SKILL|skill)\.md$"""), "")
+        .trimEnd('/')
+        .lowercase()
+        .takeIf { it.isNotEmpty() }
+}
+
+private fun extractGithubPathSlug(url: String?): String? {
+    val clean = normalizeSkillSourceUrl(url) ?: return null
+    val tail = clean.substringAfterLast('/', "").trim()
+    if (tail.isEmpty() || tail in setOf("main", "master", "skills", "skill", "github.com")) {
+        return null
+    }
+    return tail
 }
