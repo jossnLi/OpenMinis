@@ -1004,27 +1004,52 @@ private fun MemoryKnowledgeGraphCanvas(
                                     PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
                                 } else null,
                             )
+
+                            val relLabel = edge.relationLabel?.takeIf { it.isNotBlank() }
+                            if (relLabel != null && (isHighlighted || zoomScale >= 1.15f)) {
+                                val mid = Offset((p1.x + p2.x) / 2f, (p1.y + p2.y) / 2f)
+                                val relMeasured = textMeasurer.measure(
+                                    text = relLabel,
+                                    style = TextStyle(
+                                        fontSize = 8.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (isHighlighted) Color(0xFF2563EB) else onSurfaceColor.copy(alpha = 0.68f),
+                                    ),
+                                )
+                                drawText(
+                                    textLayoutResult = relMeasured,
+                                    topLeft = Offset(
+                                        x = mid.x - relMeasured.size.width / 2f,
+                                        y = mid.y - relMeasured.size.height / 2f,
+                                    ),
+                                )
+                            }
                         }
 
                         // Draw nodes & labels
                         for (node in graphData.nodes) {
                             val rel = positions[node.id] ?: continue
                             val pos = center + rel * zoomScale
-                            val accent = categoryAccentColor(node.category)
+                            val accent = if (node.type == GraphNodeType.ENTITY) {
+                                Color(0xFF7C3AED)
+                            } else {
+                                categoryAccentColor(node.category)
+                            }
                             val isSelected = node.id == selectedNodeId
                             val isDimmed = selectedNodeId != null && node.id !in connectedNodeIds
 
                             val radiusDp = when (node.type) {
                                 GraphNodeType.CORE -> 22.dp
                                 GraphNodeType.CATEGORY -> 15.dp
+                                GraphNodeType.ENTITY -> 11.5.dp
                                 GraphNodeType.MEMORY -> 9.dp
                             }
                             val radiusPx = radiusDp.toPx() * zoomScale.coerceIn(0.8f, 1.35f)
                             val alpha = if (isDimmed) 0.28f else 1f
 
-                            if (isSelected || node.type == GraphNodeType.CORE) {
+                            if (isSelected || node.type == GraphNodeType.CORE || node.type == GraphNodeType.ENTITY) {
                                 drawCircle(
-                                    color = accent.copy(alpha = 0.18f * alpha),
+                                    color = accent.copy(alpha = (if (node.type == GraphNodeType.ENTITY) 0.14f else 0.18f) * alpha),
                                     radius = radiusPx * 1.48f,
                                     center = pos,
                                 )
@@ -1045,6 +1070,7 @@ private fun MemoryKnowledgeGraphCanvas(
                             val fontSizeSp = when (node.type) {
                                 GraphNodeType.CORE -> 11.sp
                                 GraphNodeType.CATEGORY -> 11.sp
+                                GraphNodeType.ENTITY -> 10.sp
                                 GraphNodeType.MEMORY -> 9.5.sp
                             }
                             val measured = textMeasurer.measure(
@@ -1079,14 +1105,19 @@ private fun MemoryKnowledgeGraphCanvas(
                         .padding(12.dp),
                 ) {
                     val crossCount = graphData.edges.count { it.isCrossLink }
-                    if (crossCount > 0) {
+                    if (graphData.entityCount > 0 || crossCount > 0) {
+                        val badgeText = if (graphData.entityCount > 0) {
+                            "${graphData.entityCount} 实体 · $crossCount 关联"
+                        } else {
+                            "$crossCount 条跨维度关联"
+                        }
                         Surface(
                             shape = RoundedCornerShape(999.dp),
                             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
                             border = BorderStroke(0.5.dp, outlineColor.copy(alpha = 0.6f)),
                         ) {
                             Text(
-                                text = "$crossCount 条跨维度关联",
+                                text = badgeText,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -1127,6 +1158,7 @@ private fun MemoryKnowledgeGraphCanvas(
                             .padding(12.dp),
                     ) {
                         val item = node.memoryItem
+                        val entity = node.entityInfo
                         if (item != null) {
                             val accent = categoryAccentColor(item.category)
                             Column(modifier = Modifier.padding(14.dp)) {
@@ -1181,6 +1213,45 @@ private fun MemoryKnowledgeGraphCanvas(
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
+                        } else if (entity != null) {
+                            val relEdges = graphData.edges.filter {
+                                (it.fromId == node.id || it.toId == node.id) && !it.relationLabel.isNullOrBlank()
+                            }
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = Color(0xFF7C3AED).copy(alpha = 0.14f),
+                                    ) {
+                                        Text(
+                                            text = "知识实体",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFF7C3AED),
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "${entity.name} · 提及 ${entity.mentionCount} 次 · 关联 ${relEdges.size} 条关系",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                val previewRels = relEdges.take(3).mapNotNull { edge ->
+                                    val otherId = if (edge.fromId == node.id) edge.toId else edge.fromId
+                                    val otherLabel = graphData.nodes.firstOrNull { it.id == otherId }?.label ?: return@mapNotNull null
+                                    "${edge.relationLabel}: $otherLabel"
+                                }
+                                if (previewRels.isNotEmpty()) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = previewRels.joinToString("  |  "),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
                         } else {
                             val childCount = graphData.edges.count {
                                 !it.isCrossLink && it.fromId == node.id
@@ -1217,6 +1288,19 @@ private fun computeGalaxyLayout(
     val baseSpan = if (minDimPx > 0f) minDimPx else 760f
     val result = HashMap<String, Offset>(graphData.nodes.size)
     result["hub_core"] = Offset.Zero
+
+    val entityNodes = graphData.nodes.filter { it.type == GraphNodeType.ENTITY }
+    if (entityNodes.isNotEmpty()) {
+        val entRadius = baseSpan * 0.13f
+        val entCount = entityNodes.size
+        entityNodes.forEachIndexed { idx, entNode ->
+            val angle = -PI / 3.0 + (2.0 * PI * idx) / entCount
+            result[entNode.id] = Offset(
+                x = (entRadius * cos(angle)).toFloat(),
+                y = (entRadius * sin(angle)).toFloat(),
+            )
+        }
+    }
 
     val categoryNodes = graphData.nodes.filter { it.type == GraphNodeType.CATEGORY }
     val catRadius = baseSpan * 0.22f

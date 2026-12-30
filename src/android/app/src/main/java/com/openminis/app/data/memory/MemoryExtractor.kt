@@ -115,9 +115,10 @@ object MemoryExtractor {
                - DELETE：用户明确推翻或要求遗忘某条已有记忆（必须填写对应的 id）
                - NOOP：没有需要新增或变更的长期记忆（返回空数组 []）
             3. category 只能是 PREFERENCE、FACT、PROJECT、ENV 之一。
-            4. 必须只输出合法 JSON 数组，不要任何解释文字或 Markdown 围栏。
+            4. 可选附带结构化实体关系三元组字段 relations，格式为 [{"subject":"实体A","relation":"关系","object":"实体B"}]，用于知识图谱关联召回。
+            5. 必须只输出合法 JSON 数组，不要任何解释文字或 Markdown 围栏。
             格式示例：
-            [{"op":"ADD","category":"ENV","content":"用户的 Android 容器当前使用 Ubuntu 24.04 arm64","keywords":"Ubuntu arm64 容器"}]
+            [{"op":"ADD","category":"ENV","content":"用户的 Android 容器当前使用 Ubuntu 24.04 arm64","keywords":"Ubuntu arm64 容器","relations":[{"subject":"Android容器","relation":"运行系统","object":"Ubuntu 24.04 arm64"}]}]
         """.trimIndent()
 
         val userPrompt = buildString {
@@ -181,6 +182,7 @@ object MemoryExtractor {
             val content = obj.optString("content").trim()
             val keywords = obj.optString("keywords").trim()
                 .ifBlank { StructuredMemoryStore.extractSimpleKeywords(content) }
+            val relations = parseRelations(obj.optJSONArray("relations"))
 
             when (op) {
                 "ADD" -> {
@@ -190,16 +192,25 @@ object MemoryExtractor {
                             content = content,
                             keywords = keywords,
                             sourceSessionId = sessionId,
+                            deduplicate = true,
+                            relations = relations,
                         )
                         applied++
                     }
                 }
                 "UPDATE" -> {
                     if (id.isNotEmpty() && content.length >= 4) {
-                        if (store.updateMemory(id, category, content, keywords)) {
+                        if (store.updateMemory(id, category, content, keywords, relations = relations.ifEmpty { null })) {
                             applied++
                         } else {
-                            store.addMemory(category, content, keywords, sourceSessionId = sessionId)
+                            store.addMemory(
+                                category = category,
+                                content = content,
+                                keywords = keywords,
+                                sourceSessionId = sessionId,
+                                deduplicate = true,
+                                relations = relations,
+                            )
                             applied++
                         }
                     }
@@ -213,5 +224,20 @@ object MemoryExtractor {
             }
         }
         return applied
+    }
+
+    private fun parseRelations(arr: JSONArray?): List<EntityRelationInput> {
+        if (arr == null || arr.length() == 0) return emptyList()
+        return buildList(arr.length()) {
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val s = obj.optString("subject").trim()
+                val r = obj.optString("relation").trim()
+                val t = obj.optString("object").trim()
+                if (s.length >= 2 && r.isNotEmpty() && t.length >= 2) {
+                    add(EntityRelationInput(source = s, relation = r, target = t))
+                }
+            }
+        }
     }
 }

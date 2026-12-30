@@ -8,6 +8,7 @@ import android.util.Log
 import org.json.JSONArray
 import java.io.File
 import java.util.UUID
+import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.sqrt
 
@@ -58,7 +59,33 @@ data class MemorySearchResult(
     val score: Double,
 )
 
-enum class GraphNodeType { CORE, CATEGORY, MEMORY }
+enum class GraphNodeType { CORE, CATEGORY, ENTITY, MEMORY }
+
+data class MemoryEntity(
+    val id: String,
+    val name: String,
+    val entityType: String = "CONCEPT",
+    val mentionCount: Int = 1,
+)
+
+data class MemoryRelationTriple(
+    val id: String,
+    val sourceEntityId: String,
+    val sourceName: String,
+    val relation: String,
+    val targetEntityId: String,
+    val targetName: String,
+    val memoryId: String,
+    val weight: Float = 1.0f,
+)
+
+data class EntityRelationInput(
+    val source: String,
+    val relation: String,
+    val target: String,
+    val sourceType: String = "CONCEPT",
+    val targetType: String = "CONCEPT",
+)
 
 data class MemoryGraphNode(
     val id: String,
@@ -66,6 +93,7 @@ data class MemoryGraphNode(
     val type: GraphNodeType,
     val category: MemoryCategory?,
     val memoryItem: MemoryItem? = null,
+    val entityInfo: MemoryEntity? = null,
 )
 
 data class MemoryGraphEdge(
@@ -78,6 +106,8 @@ data class MemoryGraphEdge(
 data class MemoryGraphData(
     val nodes: List<MemoryGraphNode>,
     val edges: List<MemoryGraphEdge>,
+    val entityCount: Int = 0,
+    val relationCount: Int = 0,
 )
 
 /**
@@ -108,10 +138,45 @@ class StructuredMemoryStore(context: Context) : SQLiteOpenHelper(
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_memories_category ON $TABLE_MEMORIES(category)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_memories_updated ON $TABLE_MEMORIES(updated_at DESC)")
+        createGraphTables(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Reserved for future schema migrations
+        if (oldVersion < 2) {
+            createGraphTables(db)
+        }
+    }
+
+    private fun createGraphTables(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS $TABLE_ENTITIES (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                normalized_name TEXT NOT NULL UNIQUE,
+                entity_type TEXT NOT NULL DEFAULT 'CONCEPT',
+                mention_count INTEGER NOT NULL DEFAULT 1,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS $TABLE_RELATIONS (
+                id TEXT PRIMARY KEY,
+                source_entity_id TEXT NOT NULL,
+                relation TEXT NOT NULL,
+                target_entity_id TEXT NOT NULL,
+                memory_id TEXT NOT NULL,
+                weight REAL NOT NULL DEFAULT 1.0,
+                created_at INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_rel_memory ON $TABLE_RELATIONS(memory_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_rel_src ON $TABLE_RELATIONS(source_entity_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_rel_tgt ON $TABLE_RELATIONS(target_entity_id)")
     }
 
     @Synchronized
@@ -121,22 +186,62 @@ class StructuredMemoryStore(context: Context) : SQLiteOpenHelper(
         keywords: String = "",
         embedding: FloatArray? = null,
         sourceSessionId: String? = null,
+        deduplicate: Boolean = false,
+        relations: List<EntityRelationInput> = emptyList(),
     ): MemoryItem {
         val cleanContent = content.trim()
         require(cleanContent.isNotEmpty()) { "Memory content must not be empty" }
+        val cleanKeywords = keywords.trim().ifBlank { extractSimpleKeywords(cleanContent) }
         val now = System.currentTimeMillis()
+        val db = writableDatabase
+
+        if (deduplicate) {
+            val duplicate = findNearDuplicateLocked(db, category, cleanContent)
+            if (duplicate != null) {
+                val mergedContent = if (cleanContent.length >= duplicate.content.length) cleanContent else duplicate.content
+                val mergedKeywords = mergeKeywords(duplicate.keywords, cleanKeywords)
+                val values = ContentValues().apply {
+                    put("content", mergedContent)
+                    put("keywords", mergedKeywords)
+                    if (embedding != null) put("embedding", encodeEmbedding(embedding))
+                    put("updated_at", now)
+                    put("access_count", duplicate.accessCount + 1)
+                }
+                db.update(TABLE_MEMORIES, values, "id = ?", arrayOf(duplicate.id))
+                val triplesToStore = relations.ifEmpty {
+                    extractHeuristicTriples(category, mergedContent, mergedKeywords)
+                }
+                if (triplesToStore.isNotEmpty()) {
+                    upsertRelationsLocked(db, duplicate.id, triplesToStore)
+                }
+                return duplicate.copy(
+                    content = mergedContent,
+                    keywords = mergedKeywords,
+                    embedding = embedding ?: duplicate.embedding,
+                    updatedAt = now,
+                    accessCount = duplicate.accessCount + 1,
+                )
+            }
+        }
+
         val item = MemoryItem(
             id = UUID.randomUUID().toString().take(12),
             category = category,
             content = cleanContent,
-            keywords = keywords.trim(),
+            keywords = cleanKeywords,
             embedding = embedding,
             sourceSessionId = sourceSessionId,
             createdAt = now,
             updatedAt = now,
             accessCount = 0,
         )
-        writableDatabase.insertOrThrow(TABLE_MEMORIES, null, item.toContentValues())
+        db.insertOrThrow(TABLE_MEMORIES, null, item.toContentValues())
+        val triplesToStore = relations.ifEmpty {
+            extractHeuristicTriples(category, cleanContent, cleanKeywords)
+        }
+        if (triplesToStore.isNotEmpty()) {
+            upsertRelationsLocked(db, item.id, triplesToStore)
+        }
         return item
     }
 
@@ -147,28 +252,48 @@ class StructuredMemoryStore(context: Context) : SQLiteOpenHelper(
         content: String,
         keywords: String? = null,
         embedding: FloatArray? = null,
+        relations: List<EntityRelationInput>? = null,
     ): Boolean {
         val cleanContent = content.trim()
         if (cleanContent.isEmpty()) return false
         val existing = getById(id) ?: return false
+        val targetCat = category ?: existing.category
+        val mergedKw = (keywords ?: existing.keywords).trim()
         val values = ContentValues().apply {
-            put("category", (category ?: existing.category).id)
+            put("category", targetCat.id)
             put("content", cleanContent)
-            put("keywords", (keywords ?: existing.keywords).trim())
+            put("keywords", mergedKw)
             if (embedding != null) {
                 put("embedding", encodeEmbedding(embedding))
             }
             put("updated_at", System.currentTimeMillis())
         }
-        return writableDatabase.update(TABLE_MEMORIES, values, "id = ?", arrayOf(id)) > 0
+        val db = writableDatabase
+        val updated = db.update(TABLE_MEMORIES, values, "id = ?", arrayOf(id)) > 0
+        if (updated) {
+            val triples = relations ?: extractHeuristicTriples(targetCat, cleanContent, mergedKw)
+            if (triples.isNotEmpty()) {
+                deleteRelationsForMemoryLocked(db, id)
+                upsertRelationsLocked(db, id, triples)
+            }
+        }
+        return updated
     }
 
     @Synchronized
-    fun deleteMemory(id: String): Boolean =
-        writableDatabase.delete(TABLE_MEMORIES, "id = ?", arrayOf(id)) > 0
+    fun deleteMemory(id: String): Boolean {
+        val db = writableDatabase
+        deleteRelationsForMemoryLocked(db, id)
+        return db.delete(TABLE_MEMORIES, "id = ?", arrayOf(id)) > 0
+    }
 
     @Synchronized
-    fun clearAll(): Int = writableDatabase.delete(TABLE_MEMORIES, null, null)
+    fun clearAll(): Int {
+        val db = writableDatabase
+        db.delete(TABLE_RELATIONS, null, null)
+        db.delete(TABLE_ENTITIES, null, null)
+        return db.delete(TABLE_MEMORIES, null, null)
+    }
 
     @Synchronized
     fun count(): Int {
@@ -325,14 +450,38 @@ class StructuredMemoryStore(context: Context) : SQLiteOpenHelper(
                 lexicalScore
             }
 
-            if (baseScore <= 0.04) continue
+            if (baseScore <= 0.03) continue
 
-            // Gentle recency & frequency boost (at most +0.12)
+            // Hierarchical temporal decay: preferences stay fresh longest, transient facts decay faster
+            val halfLifeDays = when (item.category) {
+                MemoryCategory.PREFERENCE -> 180.0
+                MemoryCategory.PROJECT -> 60.0
+                MemoryCategory.ENV -> 45.0
+                MemoryCategory.FACT -> 30.0
+            }
             val ageDays = ((now - item.updatedAt).coerceAtLeast(0L) / 86_400_000.0)
-            val recencyBoost = 0.08 * kotlin.math.exp(-ageDays / 45.0)
-            val freqBoost = (item.accessCount.coerceAtMost(10) / 10.0) * 0.04
+            val recencyBoost = 0.08 * exp(-ageDays / halfLifeDays)
+            val freqBoost = (ln(1.0 + item.accessCount.coerceAtMost(50)) / ln(51.0)) * 0.06
 
             scored.add(MemorySearchResult(item, baseScore + recencyBoost + freqBoost))
+        }
+
+        // 1-hop graph spreading activation: pull in memories sharing entities with query/seeds
+        val graphBoostMap = computeSpreadingActivation(cleanQuery, qTokens, scored)
+        if (graphBoostMap.isNotEmpty()) {
+            val scoreById = scored.associateBy { it.item.id }.toMutableMap()
+            val allById = all.associateBy { it.id }
+            for ((memId, boost) in graphBoostMap) {
+                val existing = scoreById[memId]
+                if (existing != null) {
+                    scoreById[memId] = existing.copy(score = existing.score + boost)
+                } else if (boost >= 0.08) {
+                    allById[memId]?.let { candidate ->
+                        scoreById[memId] = MemorySearchResult(candidate, boost)
+                    }
+                }
+            }
+            return scoreById.values.sortedByDescending { it.score }.take(limit)
         }
 
         return scored.sortedByDescending { it.score }.take(limit)
@@ -378,6 +527,7 @@ class StructuredMemoryStore(context: Context) : SQLiteOpenHelper(
                     category = category,
                     content = normalized.take(500),
                     keywords = extractSimpleKeywords(normalized),
+                    deduplicate = true,
                 )
                 existingContents.add(normalized)
                 imported++
@@ -389,13 +539,14 @@ class StructuredMemoryStore(context: Context) : SQLiteOpenHelper(
 
     /**
      * Build a knowledge graph connecting the central hub, category hubs,
-     * individual memory nodes, and cross-memory semantic keyword edges.
+     * persisted knowledge entities, individual memory nodes, and relation triples.
      */
     fun buildMemoryGraph(
         categoryFilter: MemoryCategory? = null,
         maxMemoryNodes: Int = 36,
     ): MemoryGraphData {
         val items = listAll(category = categoryFilter, limit = maxMemoryNodes)
+        val itemIds = items.map { it.id }.toSet()
         val nodes = mutableListOf<MemoryGraphNode>()
         val edges = mutableListOf<MemoryGraphEdge>()
 
@@ -447,7 +598,87 @@ class StructuredMemoryStore(context: Context) : SQLiteOpenHelper(
             tokenMap[nodeId] = kwSet
         }
 
-        // Cross-memory semantic links via shared keywords
+        // Inject persisted knowledge-graph entities & relation triples
+        val entities = listEntities(limit = 40).associateBy { it.id }
+        val triples = listRelations(limit = 120).filter { it.memoryId in itemIds }
+        val activeEntityCounts = HashMap<String, Int>()
+        for (t in triples) {
+            activeEntityCounts[t.sourceEntityId] = (activeEntityCounts[t.sourceEntityId] ?: 0) + 1
+            activeEntityCounts[t.targetEntityId] = (activeEntityCounts[t.targetEntityId] ?: 0) + 1
+        }
+        val selectedEntityIds = activeEntityCounts.entries
+            .sortedByDescending { it.value }
+            .take(12)
+            .map { it.key }
+            .toSet()
+
+        val addedEntityNodes = HashSet<String>()
+        for (eid in selectedEntityIds) {
+            val entity = entities[eid] ?: continue
+            val eNodeId = "ent_$eid"
+            addedEntityNodes.add(eNodeId)
+            nodes.add(
+                MemoryGraphNode(
+                    id = eNodeId,
+                    label = if (entity.name.length <= 10) entity.name else entity.name.take(9) + "…",
+                    type = GraphNodeType.ENTITY,
+                    category = null,
+                    entityInfo = entity,
+                )
+            )
+        }
+
+        val addedEdgeKeys = HashSet<String>()
+        var relationCount = 0
+        for (triple in triples) {
+            val sNodeId = "ent_${triple.sourceEntityId}"
+            val tNodeId = "ent_${triple.targetEntityId}"
+            val memNodeId = "mem_${triple.memoryId}"
+
+            if (sNodeId in addedEntityNodes && tNodeId in addedEntityNodes && sNodeId != tNodeId) {
+                val key = "$sNodeId|$tNodeId|${triple.relation}"
+                if (addedEdgeKeys.add(key)) {
+                    edges.add(
+                        MemoryGraphEdge(
+                            fromId = sNodeId,
+                            toId = tNodeId,
+                            isCrossLink = true,
+                            relationLabel = triple.relation,
+                        )
+                    )
+                    relationCount++
+                }
+            }
+            if (sNodeId in addedEntityNodes) {
+                val key = "$memNodeId|$sNodeId"
+                if (addedEdgeKeys.add(key)) {
+                    edges.add(
+                        MemoryGraphEdge(
+                            fromId = memNodeId,
+                            toId = sNodeId,
+                            isCrossLink = true,
+                            relationLabel = null,
+                        )
+                    )
+                }
+            }
+            if (tNodeId in addedEntityNodes && tNodeId != sNodeId) {
+                val key = "$memNodeId|$tNodeId"
+                if (addedEdgeKeys.add(key)) {
+                    edges.add(
+                        MemoryGraphEdge(
+                            fromId = memNodeId,
+                            toId = tNodeId,
+                            isCrossLink = true,
+                            relationLabel = triple.relation,
+                        )
+                    )
+                    relationCount++
+                }
+            }
+        }
+
+        // Fallback cross-memory semantic links via shared keywords
         val memNodes = nodes.filter { it.type == GraphNodeType.MEMORY }
         for (i in memNodes.indices) {
             val a = memNodes[i]
@@ -472,7 +703,316 @@ class StructuredMemoryStore(context: Context) : SQLiteOpenHelper(
             }
         }
 
-        return MemoryGraphData(nodes = nodes, edges = edges)
+        return MemoryGraphData(
+            nodes = nodes,
+            edges = edges,
+            entityCount = addedEntityNodes.size,
+            relationCount = relationCount,
+        )
+    }
+
+    @Synchronized
+    fun upsertRelations(memoryId: String, triples: List<EntityRelationInput>) {
+        if (triples.isEmpty()) return
+        upsertRelationsLocked(writableDatabase, memoryId, triples)
+    }
+
+    @Synchronized
+    fun listEntities(limit: Int = 100): List<MemoryEntity> {
+        val list = mutableListOf<MemoryEntity>()
+        readableDatabase.query(
+            TABLE_ENTITIES,
+            null,
+            null,
+            null,
+            null,
+            null,
+            "mention_count DESC, updated_at DESC",
+            limit.toString(),
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                list.add(
+                    MemoryEntity(
+                        id = cursor.getString(cursor.getColumnIndexOrThrow("id")),
+                        name = cursor.getString(cursor.getColumnIndexOrThrow("name")),
+                        entityType = cursor.getString(cursor.getColumnIndexOrThrow("entity_type")),
+                        mentionCount = cursor.getInt(cursor.getColumnIndexOrThrow("mention_count")),
+                    )
+                )
+            }
+        }
+        return list
+    }
+
+    @Synchronized
+    fun listRelations(limit: Int = 200): List<MemoryRelationTriple> {
+        val sql = """
+            SELECT r.id, r.source_entity_id, s.name AS src_name, r.relation,
+                   r.target_entity_id, t.name AS tgt_name, r.memory_id, r.weight
+            FROM $TABLE_RELATIONS r
+            JOIN $TABLE_ENTITIES s ON r.source_entity_id = s.id
+            JOIN $TABLE_ENTITIES t ON r.target_entity_id = t.id
+            ORDER BY r.created_at DESC
+            LIMIT ?
+        """.trimIndent()
+        val list = mutableListOf<MemoryRelationTriple>()
+        readableDatabase.rawQuery(sql, arrayOf(limit.toString())).use { c ->
+            while (c.moveToNext()) {
+                list.add(
+                    MemoryRelationTriple(
+                        id = c.getString(0),
+                        sourceEntityId = c.getString(1),
+                        sourceName = c.getString(2),
+                        relation = c.getString(3),
+                        targetEntityId = c.getString(4),
+                        targetName = c.getString(5),
+                        memoryId = c.getString(6),
+                        weight = c.getFloat(7),
+                    )
+                )
+            }
+        }
+        return list
+    }
+
+    private fun computeSpreadingActivation(
+        query: String,
+        queryTokens: List<String>,
+        seedResults: List<MemorySearchResult>,
+    ): Map<String, Double> {
+        val triples = listRelations(limit = 300)
+        if (triples.isEmpty()) return emptyMap()
+
+        val lowerQ = query.lowercase()
+        val seedMemIds = seedResults.sortedByDescending { it.score }.take(4).map { it.item.id }.toSet()
+        val activatedEntityWeights = HashMap<String, Double>()
+
+        // Activate entities matching the query text directly
+        for (triple in triples) {
+            val sLower = triple.sourceName.lowercase()
+            val tLower = triple.targetName.lowercase()
+            if (lowerQ.contains(sLower) || queryTokens.any { sLower.contains(it) }) {
+                activatedEntityWeights[triple.sourceEntityId] = maxOf(
+                    activatedEntityWeights[triple.sourceEntityId] ?: 0.0,
+                    0.85,
+                )
+            }
+            if (lowerQ.contains(tLower) || queryTokens.any { tLower.contains(it) }) {
+                activatedEntityWeights[triple.targetEntityId] = maxOf(
+                    activatedEntityWeights[triple.targetEntityId] ?: 0.0,
+                    0.85,
+                )
+            }
+            if (triple.memoryId in seedMemIds) {
+                activatedEntityWeights[triple.sourceEntityId] = maxOf(
+                    activatedEntityWeights[triple.sourceEntityId] ?: 0.0,
+                    0.55,
+                )
+                activatedEntityWeights[triple.targetEntityId] = maxOf(
+                    activatedEntityWeights[triple.targetEntityId] ?: 0.0,
+                    0.55,
+                )
+            }
+        }
+        if (activatedEntityWeights.isEmpty()) return emptyMap()
+
+        // 1-hop entity-to-entity neighbor propagation
+        val neighborWeights = HashMap(activatedEntityWeights)
+        for (triple in triples) {
+            val sw = activatedEntityWeights[triple.sourceEntityId]
+            val tw = activatedEntityWeights[triple.targetEntityId]
+            if (sw != null && sw > 0.0) {
+                val prop = sw * 0.65
+                neighborWeights[triple.targetEntityId] = maxOf(neighborWeights[triple.targetEntityId] ?: 0.0, prop)
+            }
+            if (tw != null && tw > 0.0) {
+                val prop = tw * 0.65
+                neighborWeights[triple.sourceEntityId] = maxOf(neighborWeights[triple.sourceEntityId] ?: 0.0, prop)
+            }
+        }
+
+        val memBoosts = HashMap<String, Double>()
+        for (triple in triples) {
+            val weight = maxOf(
+                neighborWeights[triple.sourceEntityId] ?: 0.0,
+                neighborWeights[triple.targetEntityId] ?: 0.0,
+            )
+            if (weight > 0.0) {
+                val contribution = (weight * 0.14).coerceAtMost(0.22)
+                memBoosts[triple.memoryId] = ((memBoosts[triple.memoryId] ?: 0.0) + contribution).coerceAtMost(0.22)
+            }
+        }
+        return memBoosts
+    }
+
+    private fun findNearDuplicateLocked(
+        db: SQLiteDatabase,
+        category: MemoryCategory,
+        content: String,
+    ): MemoryItem? {
+        val candidates = mutableListOf<MemoryItem>()
+        db.query(
+            TABLE_MEMORIES,
+            null,
+            "category = ?",
+            arrayOf(category.id),
+            null,
+            null,
+            "updated_at DESC",
+            "80",
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                candidates.add(cursor.toMemoryItem())
+            }
+        }
+        val cleanLower = content.lowercase()
+        val newTokens = tokenize(content).toSet()
+        for (item in candidates) {
+            val oldLower = item.content.lowercase()
+            if (oldLower == cleanLower) return item
+            if ((oldLower.contains(cleanLower) || cleanLower.contains(oldLower)) &&
+                kotlin.math.abs(oldLower.length - cleanLower.length) <= 12
+            ) {
+                return item
+            }
+            val oldTokens = tokenize(item.content).toSet()
+            if (newTokens.isNotEmpty() && oldTokens.isNotEmpty()) {
+                val inter = newTokens.intersect(oldTokens).size.toDouble()
+                val union = newTokens.union(oldTokens).size.toDouble()
+                if (union > 0.0 && inter / union >= 0.72) {
+                    return item
+                }
+            }
+        }
+        return null
+    }
+
+    private fun mergeKeywords(oldKw: String, newKw: String): String =
+        (oldKw.split(Regex("\\s+")) + newKw.split(Regex("\\s+")))
+            .map { it.trim() }
+            .filter { it.length >= 2 }
+            .distinct()
+            .take(12)
+            .joinToString(" ")
+
+    private fun upsertRelationsLocked(
+        db: SQLiteDatabase,
+        memoryId: String,
+        triples: List<EntityRelationInput>,
+    ) {
+        val now = System.currentTimeMillis()
+        db.beginTransaction()
+        try {
+            for (triple in triples.take(6)) {
+                val srcName = triple.source.trim().take(36)
+                val rel = triple.relation.trim().take(20)
+                val tgtName = triple.target.trim().take(36)
+                if (srcName.length < 2 || tgtName.length < 2 || rel.isEmpty()) continue
+                val srcId = ensureEntityLocked(db, srcName, triple.sourceType, now)
+                val tgtId = ensureEntityLocked(db, tgtName, triple.targetType, now)
+                db.insert(
+                    TABLE_RELATIONS,
+                    null,
+                    ContentValues().apply {
+                        put("id", UUID.randomUUID().toString().take(12))
+                        put("source_entity_id", srcId)
+                        put("relation", rel)
+                        put("target_entity_id", tgtId)
+                        put("memory_id", memoryId)
+                        put("weight", 1.0f)
+                        put("created_at", now)
+                    },
+                )
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    private fun ensureEntityLocked(
+        db: SQLiteDatabase,
+        name: String,
+        entityType: String,
+        now: Long,
+    ): String {
+        val norm = name.lowercase().replace(Regex("\\s+"), " ")
+        db.query(
+            TABLE_ENTITIES,
+            arrayOf("id", "mention_count"),
+            "normalized_name = ?",
+            arrayOf(norm),
+            null,
+            null,
+            null,
+        ).use { cursor ->
+            if (cursor.moveToFirst()) {
+                val id = cursor.getString(0)
+                val mentions = cursor.getInt(1)
+                db.update(
+                    TABLE_ENTITIES,
+                    ContentValues().apply {
+                        put("mention_count", mentions + 1)
+                        put("updated_at", now)
+                    },
+                    "id = ?",
+                    arrayOf(id),
+                )
+                return id
+            }
+        }
+        val newId = UUID.randomUUID().toString().take(12)
+        db.insert(
+            TABLE_ENTITIES,
+            null,
+            ContentValues().apply {
+                put("id", newId)
+                put("name", name)
+                put("normalized_name", norm)
+                put("entity_type", entityType.ifBlank { "CONCEPT" })
+                put("mention_count", 1)
+                put("created_at", now)
+                put("updated_at", now)
+            },
+        )
+        return newId
+    }
+
+    private fun deleteRelationsForMemoryLocked(db: SQLiteDatabase, memoryId: String) {
+        val affectedEntityIds = HashSet<String>()
+        db.query(
+            TABLE_RELATIONS,
+            arrayOf("source_entity_id", "target_entity_id"),
+            "memory_id = ?",
+            arrayOf(memoryId),
+            null,
+            null,
+            null,
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                affectedEntityIds.add(cursor.getString(0))
+                affectedEntityIds.add(cursor.getString(1))
+            }
+        }
+        db.delete(TABLE_RELATIONS, "memory_id = ?", arrayOf(memoryId))
+        for (eid in affectedEntityIds) {
+            db.rawQuery(
+                "SELECT COUNT(*) FROM $TABLE_RELATIONS WHERE source_entity_id = ? OR target_entity_id = ?",
+                arrayOf(eid, eid),
+            ).use { c ->
+                val count = if (c.moveToFirst()) c.getInt(0) else 0
+                if (count == 0) {
+                    db.delete(TABLE_ENTITIES, "id = ?", arrayOf(eid))
+                } else {
+                    db.update(
+                        TABLE_ENTITIES,
+                        ContentValues().apply { put("mention_count", count) },
+                        "id = ?",
+                        arrayOf(eid),
+                    )
+                }
+            }
+        }
     }
 
     private fun MemoryItem.toContentValues(): ContentValues = ContentValues().apply {
@@ -505,8 +1045,10 @@ class StructuredMemoryStore(context: Context) : SQLiteOpenHelper(
     companion object {
         private const val TAG = "StructuredMemoryStore"
         private const val DB_NAME = "minis_structured_memory.db"
-        private const val DB_VERSION = 1
+        private const val DB_VERSION = 2
         private const val TABLE_MEMORIES = "memories"
+        private const val TABLE_ENTITIES = "memory_entities"
+        private const val TABLE_RELATIONS = "memory_relations"
 
         @Volatile
         private var instance: StructuredMemoryStore? = null
@@ -576,6 +1118,51 @@ class StructuredMemoryStore(context: Context) : SQLiteOpenHelper(
                 .filter { it.length >= 2 }
                 .take(8)
                 .joinToString(" ")
+
+        /**
+         * Lightweight heuristic entity-relation extraction when structured triples are not explicitly provided.
+         */
+        internal fun extractHeuristicTriples(
+            category: MemoryCategory,
+            content: String,
+            keywords: String,
+        ): List<EntityRelationInput> {
+            val result = mutableListOf<EntityRelationInput>()
+            val clean = content.trim()
+            val prefMatch = Regex("""(?:偏好|喜欢|习惯|倾向|常用)\s*([A-Za-z0-9\u4e00-\u9fa5_+#.\-]{2,20})""").find(clean)
+            if (prefMatch != null) {
+                result.add(EntityRelationInput("用户", "偏好", prefMatch.groupValues[1], "PERSON", "CONCEPT"))
+            }
+            val useMatch = Regex("""(?:使用|采用|基于|运行于|运行在|部署在|框架为)\s*([A-Za-z0-9\u4e00-\u9fa5_+#.\-]{2,24})""").find(clean)
+            if (useMatch != null) {
+                val subj = if (category == MemoryCategory.PROJECT) "当前项目" else "运行环境"
+                result.add(EntityRelationInput(subj, "使用", useMatch.groupValues[1], "CONTEXT", "TECH"))
+            }
+            val namedEntities = Regex("""[A-Z][A-Za-z0-9._\-]{1,22}""").findAll(clean)
+                .map { it.value.trim('.', ',', ';', ':') }
+                .filter { it.length >= 2 && it.lowercase() !in setOf("the", "and", "for", "with", "this", "that") }
+                .distinct()
+                .take(3)
+                .toList()
+            if (result.isEmpty() && namedEntities.isNotEmpty()) {
+                val subj = when (category) {
+                    MemoryCategory.PREFERENCE -> "用户"
+                    MemoryCategory.PROJECT -> "当前项目"
+                    MemoryCategory.ENV -> "设备环境"
+                    MemoryCategory.FACT -> "事实记录"
+                }
+                for (ent in namedEntities) {
+                    result.add(EntityRelationInput(subj, category.label, ent, "HUB", "TECH"))
+                }
+            }
+            if (result.isEmpty()) {
+                val firstKw = keywords.split(Regex("\\s+")).firstOrNull { it.length >= 2 }
+                if (firstKw != null) {
+                    result.add(EntityRelationInput(category.label, "关联", firstKw, "HUB", "CONCEPT"))
+                }
+            }
+            return result.take(4)
+        }
 
         private fun cosineSimilarity(a: FloatArray, b: FloatArray): Double {
             if (a.size != b.size || a.isEmpty()) return 0.0
