@@ -70,15 +70,19 @@ fun EnhancedCodeBlockCard(
     val clipboardManager = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
     var showLineNumbers by remember { mutableStateOf(true) }
-    var autoWrap by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
     var showPreview by remember { mutableStateOf(false) }
 
     val lines = remember(code) { code.lines() }
     val isLongCode = lines.size > 18
+    val (displayLang, iconKind) = remember(language, code) {
+        resolveCodeBlockLabelAndIcon(language, code)
+    }
+    var autoWrap by remember(language, iconKind) {
+        mutableStateOf(iconKind == FileIconKind.TEXT || iconKind == FileIconKind.MARKDOWN)
+    }
     val normLang = remember(language) { language.trim().lowercase() }
     val isPreviewable = normLang == "mermaid" || normLang == "html" || normLang == "htm"
-    val iconKind = remember(language) { resolveCodeLanguageIconKind(language) }
 
     if (copied) {
         LaunchedEffect(Unit) {
@@ -121,7 +125,7 @@ fun EnhancedCodeBlockCard(
             ) {
                 OfficialFileTypeIcon(kind = iconKind, size = 14.dp)
                 Text(
-                    text = language.ifEmpty { "code" },
+                    text = displayLang,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     fontFamily = FontFamily.Monospace,
@@ -304,7 +308,7 @@ fun HighlightedCodeLinesBlock(
     val content: @Composable () -> Unit = {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .then(if (autoWrap) Modifier.fillMaxWidth() else Modifier)
                 .padding(top = 8.dp, bottom = bottomExtraPadding, end = 12.dp),
         ) {
             lines.forEachIndexed { idx, rawLine ->
@@ -313,7 +317,7 @@ fun HighlightedCodeLinesBlock(
                 }
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .then(if (autoWrap) Modifier.fillMaxWidth() else Modifier)
                         .height(IntrinsicSize.Min),
                     verticalAlignment = Alignment.Top,
                 ) {
@@ -345,13 +349,16 @@ fun HighlightedCodeLinesBlock(
                         Spacer(modifier = Modifier.width(12.dp))
                     }
 
+                    // Under horizontalScroll (autoWrap=false), maxWidth is Infinity;
+                    // Modifier.weight(1f) would collapse Text to 0px width, so only
+                    // apply weight when wrapping inside bounded viewport width.
                     Text(
                         text = highlighted,
                         fontSize = fontSize,
                         lineHeight = lineHeight,
                         fontFamily = FontFamily.Monospace,
                         softWrap = autoWrap,
-                        modifier = Modifier.weight(1f, fill = autoWrap),
+                        modifier = if (autoWrap) Modifier.weight(1f) else Modifier,
                     )
                 }
             }

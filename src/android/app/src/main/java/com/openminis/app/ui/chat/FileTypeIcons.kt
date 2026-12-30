@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
  */
 enum class FileIconKind {
     KOTLIN, PYTHON, TYPESCRIPT, JAVASCRIPT, SWIFT, JAVA, GO, RUST, HTML, MERMAID,
-    WORD, EXCEL, PPT, PDF, MARKDOWN, TEXT,
+    WORD, EXCEL, PPT, PDF, MARKDOWN, TEXT, CODE,
     JSON, YAML, SQL, IMAGE, ARCHIVE, TERMINAL, WEB,
 }
 
@@ -49,6 +49,7 @@ fun resolveFileIconKind(fileNameOrPath: String?, toolName: String? = null): File
         "ppt", "pptx", "odp", "key" -> FileIconKind.PPT
         "pdf" -> FileIconKind.PDF
         "md", "mdx", "markdown" -> FileIconKind.MARKDOWN
+        "txt", "text", "log", "plaintext" -> FileIconKind.TEXT
         "json", "jsonc", "jsonl" -> FileIconKind.JSON
         "yml", "yaml", "toml", "ini", "conf", "properties", "env" -> FileIconKind.YAML
         "sql", "db", "sqlite", "sqlite3" -> FileIconKind.SQL
@@ -253,6 +254,13 @@ fun OfficialFileTypeIcon(
 
             FileIconKind.MARKDOWN -> {
                 drawRoundRect(Color(0xFF24292F), Offset(2f * u, 4.5f * u), Size(20f * u, 15f * u), CornerRadius(2.8f * u, 2.8f * u))
+                drawRoundRect(
+                    color = Color(0xFF64748B),
+                    topLeft = Offset(2f * u, 4.5f * u),
+                    size = Size(20f * u, 15f * u),
+                    cornerRadius = CornerRadius(2.8f * u, 2.8f * u),
+                    style = Stroke(width = 1.1f * u),
+                )
                 drawPath(
                     Path().apply {
                         moveTo(5.5f * u, 15f * u); lineTo(5.5f * u, 9f * u); lineTo(8.5f * u, 12.5f * u)
@@ -343,10 +351,58 @@ fun OfficialFileTypeIcon(
             }
 
             FileIconKind.TEXT -> {
-                drawRoundRect(Color(0xFF64748B), Offset(4f * u, 2.5f * u), Size(16f * u, 19f * u), CornerRadius(2.5f * u, 2.5f * u))
-                drawLine(Color.White, Offset(7.5f * u, 9f * u), Offset(16.5f * u, 9f * u), strokeWidth = 1.6f * u, cap = StrokeCap.Round)
-                drawLine(Color.White, Offset(7.5f * u, 13f * u), Offset(16.5f * u, 13f * u), strokeWidth = 1.6f * u, cap = StrokeCap.Round)
-                drawLine(Color.White, Offset(7.5f * u, 17f * u), Offset(13.5f * u, 17f * u), strokeWidth = 1.6f * u, cap = StrokeCap.Round)
+                // Classic folded-corner plain text document icon (crisp on both dark & light themes)
+                val sheetPath = Path().apply {
+                    moveTo(4.5f * u, 2.5f * u)
+                    lineTo(14.5f * u, 2.5f * u)
+                    lineTo(19.5f * u, 7.5f * u)
+                    lineTo(19.5f * u, 20.5f * u)
+                    lineTo(4.5f * u, 20.5f * u)
+                    close()
+                }
+                drawPath(sheetPath, color = Color(0xFFF1F5F9))
+                drawPath(sheetPath, color = Color(0xFF94A3B8), style = Stroke(width = 1.1f * u, join = StrokeJoin.Round))
+                // Folded dog-ear triangle
+                drawPath(
+                    Path().apply {
+                        moveTo(14.5f * u, 2.5f * u)
+                        lineTo(14.5f * u, 7.5f * u)
+                        lineTo(19.5f * u, 7.5f * u)
+                        close()
+                    },
+                    color = Color(0xFFCBD5E1),
+                )
+                // Clean blue text alignment bars
+                drawLine(Color(0xFF2563EB), Offset(7.2f * u, 10.5f * u), Offset(16.5f * u, 10.5f * u), strokeWidth = 1.6f * u, cap = StrokeCap.Round)
+                drawLine(Color(0xFF64748B), Offset(7.2f * u, 14f * u), Offset(16.5f * u, 14f * u), strokeWidth = 1.4f * u, cap = StrokeCap.Round)
+                drawLine(Color(0xFF64748B), Offset(7.2f * u, 17.5f * u), Offset(13.2f * u, 17.5f * u), strokeWidth = 1.4f * u, cap = StrokeCap.Round)
+            }
+
+            FileIconKind.CODE -> {
+                drawRoundRect(
+                    color = Color(0xFF2563EB),
+                    topLeft = Offset(2.5f * u, 3.5f * u),
+                    size = Size(19f * u, 17f * u),
+                    cornerRadius = CornerRadius(3.8f * u, 3.8f * u),
+                )
+                // <
+                drawPath(
+                    Path().apply {
+                        moveTo(9f * u, 9f * u); lineTo(5.8f * u, 12f * u); lineTo(9f * u, 15f * u)
+                    },
+                    color = Color.White,
+                    style = Stroke(width = 1.8f * u, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                )
+                // >
+                drawPath(
+                    Path().apply {
+                        moveTo(15f * u, 9f * u); lineTo(18.2f * u, 12f * u); lineTo(15f * u, 15f * u)
+                    },
+                    color = Color.White,
+                    style = Stroke(width = 1.8f * u, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                )
+                // /
+                drawLine(Color(0xFF93C5FD), Offset(13f * u, 8.2f * u), Offset(11f * u, 15.8f * u), strokeWidth = 1.7f * u, cap = StrokeCap.Round)
             }
 
             FileIconKind.MERMAID -> {
@@ -376,8 +432,45 @@ fun resolveCodeLanguageIconKind(language: String?): FileIconKind {
         "json", "jsonc", "jsonl" -> FileIconKind.JSON
         "yaml", "yml", "toml", "ini", "env" -> FileIconKind.YAML
         "sql", "sqlite", "postgres", "mysql" -> FileIconKind.SQL
-        "md", "markdown" -> FileIconKind.MARKDOWN
+        "md", "markdown", "mdx" -> FileIconKind.MARKDOWN
+        "txt", "text", "plaintext", "log" -> FileIconKind.TEXT
         "sh", "bash", "zsh", "shell", "ash", "ps1", "powershell", "cmd", "bat" -> FileIconKind.TERMINAL
+        "code", "cpp", "c", "h", "hpp", "cs", "php", "rb", "ruby" -> FileIconKind.CODE
         else -> FileIconKind.TEXT
     }
+}
+
+/**
+ * Determine both display label and official vector icon for a fenced code block.
+ * When the model omits a language tag, infer whether the block is plain text,
+ * markdown, or generic code so plain questionnaires/prompts wear the TXT/text badge
+ * instead of a misleading `code` label.
+ */
+fun resolveCodeBlockLabelAndIcon(language: String?, code: String): Pair<String, FileIconKind> {
+    val cleanLang = language?.trim().orEmpty()
+    if (cleanLang.isNotEmpty()) {
+        val lower = cleanLang.lowercase()
+        val label = when (lower) {
+            "txt", "plaintext" -> "text"
+            else -> cleanLang
+        }
+        return label to resolveCodeLanguageIconKind(lower)
+    }
+
+    val sample = code.take(1200)
+    val looksLikeCode = Regex(
+        """(^\s*(import|package|def|class|fun|function|const|let|var|public|private|select|create|#!/)\b|=>|;\s*$|\{\s*$)""",
+        setOf(RegexOption.MULTILINE, RegexOption.IGNORE_CASE),
+    ).containsMatchIn(sample)
+    if (looksLikeCode) {
+        return "code" to FileIconKind.CODE
+    }
+
+    val mdSignals = Regex("""(^\s{0,3}#{1,6}\s+\S|^\s*[-*]\s+\*\*|\*\*[^*]+\*\*)""", RegexOption.MULTILINE)
+        .findAll(sample).take(3).count()
+    if (mdSignals >= 2) {
+        return "markdown" to FileIconKind.MARKDOWN
+    }
+
+    return "text" to FileIconKind.TEXT
 }
