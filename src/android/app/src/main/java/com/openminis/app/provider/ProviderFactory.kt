@@ -71,7 +71,7 @@ object ProviderFactory {
         return createSingle(instance, effectiveKey, model, context, sessionId, overrides)
     }
 
-    private fun createSingle(
+    internal fun createSingle(
         instance: ProviderInstance,
         apiKey: String,
         model: LLMModel,

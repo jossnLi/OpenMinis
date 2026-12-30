@@ -3194,7 +3194,7 @@ class ProviderRepository(private val context: Context) {
             ?: return@withContext ApiKeyProbeResult.Invalid("未找到对应的服务商配置")
 
         val startMs = System.currentTimeMillis()
-        val base = (instance.effectiveBaseURL ?: defaultBaseURL(instance.providerType)).trimEnd('/')
+        val base = (instance.effectiveBaseURL ?: defaultProbeBaseURL(instance.providerType)).trimEnd('/')
         val netTag = com.openminis.app.network.NetworkRuntime.providerTag(instance.id)
         val probeUrl = when (instance.providerType) {
             ProviderType.anthropic -> "$base/v1/models"
@@ -3264,7 +3264,8 @@ class ProviderRepository(private val context: Context) {
         }
 
         if (fallbackToChat) {
-            val candidateModel = modelsForInstance(instanceId).firstOrNull()?.baseModel
+            val candidateModel = config.value.modelEntries
+                .firstOrNull { it.providerInstanceId == instanceId }?.model
                 ?: instance.providerType.builtInModels.firstOrNull()
                 ?: LLMModel(id = "gpt-4o-mini", displayName = "gpt-4o-mini", provider = instance.providerType.displayName)
             try {
@@ -3287,6 +3288,8 @@ class ProviderRepository(private val context: Context) {
                         systemPrompt = null,
                         maxTokens = 4,
                         temperature = 0.0,
+                        imageParts = emptyList(),
+                        tools = emptyList(),
                         thinkingLevel = ThinkingLevel.OFF,
                     )
                 }
@@ -3311,6 +3314,16 @@ class ProviderRepository(private val context: Context) {
         }
 
         ApiKeyProbeResult.Invalid(lastHttpMsg.ifBlank { "校验失败" }, lastHttpCode)
+    }
+
+    private fun defaultProbeBaseURL(type: ProviderType): String = when (type) {
+        ProviderType.anthropic -> "https://api.anthropic.com"
+        ProviderType.gemini -> "https://generativelanguage.googleapis.com"
+        ProviderType.openAI -> "https://api.openai.com"
+        ProviderType.openRouter -> "https://openrouter.ai/api"
+        ProviderType.xAI -> "https://api.x.ai"
+        ProviderType.kimiCode -> "https://api.kimi.com/coding"
+        else -> "https://api.openai.com"
     }
 
     private fun extractProbeErrorSnippet(code: Int, body: String): String {

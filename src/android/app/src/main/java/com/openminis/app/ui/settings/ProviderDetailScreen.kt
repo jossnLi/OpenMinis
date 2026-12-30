@@ -2330,6 +2330,7 @@ private fun maskedKey(key: String): String {
     return key.take(6) + "..." + key.takeLast(4)
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun ApiKeyPoolManageSheet(
     instanceId: String,
@@ -3365,7 +3366,7 @@ private fun LocalLlamaModelsSection(
             importProgress = null
             res.onSuccess { info ->
                 models = com.openminis.app.provider.local.LocalModelRegistry.listModels(context)
-                runCatching { providerRepository.refreshModels(instance) }
+                scope.launch { runCatching { providerRepository.refreshModels(instance) } }
                 statusMessage = "已导入 ${info.name}（${info.formattedSize()}）"
             }.onFailure { err ->
                 statusMessage = err.message ?: "模型导入失败"
@@ -3871,7 +3872,7 @@ private fun LocalLlamaModelsSection(
                     threads = editingModel.threads,
                 )
                 models = com.openminis.app.provider.local.LocalModelRegistry.listModels(context)
-                runCatching { providerRepository.refreshModels(instance) }
+                scope.launch { runCatching { providerRepository.refreshModels(instance) } }
             },
             onSelectThreads = { nextThreads ->
                 com.openminis.app.provider.local.LocalModelRegistry.updateSettings(
@@ -3891,7 +3892,7 @@ private fun LocalLlamaModelsSection(
                     isEmbeddingModel = isEmb,
                 )
                 models = com.openminis.app.provider.local.LocalModelRegistry.listModels(context)
-                runCatching { providerRepository.refreshModels(instance) }
+                scope.launch { runCatching { providerRepository.refreshModels(instance) } }
             },
             onRunBenchmark = { runBenchmark(editingModel) },
             onDelete = {
@@ -3910,6 +3911,7 @@ private fun LocalLlamaModelsSection(
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun LocalModelConfigSheet(
     model: com.openminis.app.provider.local.LocalModelInfo,
