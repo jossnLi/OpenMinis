@@ -188,6 +188,34 @@ object CodeSyntaxHighlighter {
                     continue
                 }
 
+                // HTML tags (<meta, </style>, <div>)
+                if (lang == "html" && c == '<' && i + 1 < n && (line[i + 1].isLetter() || line[i + 1] == '/' || line[i + 1] == '!')) {
+                    var j = i + 1
+                    if (j < n && line[j] == '/') j++
+                    while (j < n && (line[j].isLetterOrDigit() || line[j] == '-' || line[j] == '_')) j++
+                    pushStyle(SpanStyle(color = p.punctuation))
+                    append(line[i])
+                    pop()
+                    if (j > i + 1) {
+                        pushStyle(SpanStyle(color = p.keyword, fontWeight = if (p == LightPalette) FontWeight.SemiBold else FontWeight.Normal))
+                        append(line.substring(i + 1, j))
+                        pop()
+                    }
+                    i = j
+                    continue
+                }
+
+                // CSS hex color (#0d1117, #3fb950)
+                if ((lang == "html" || lang == "css") && c == '#' && i + 1 < n && line[i + 1].isLetterOrDigit()) {
+                    var j = i + 1
+                    while (j < n && line[j].isLetterOrDigit()) j++
+                    pushStyle(SpanStyle(color = p.number))
+                    append(line.substring(i, j))
+                    pop()
+                    i = j
+                    continue
+                }
+
                 // Numbers
                 if (c.isDigit() && (i == 0 || !line[i - 1].isLetterOrDigit())) {
                     var j = i + 1
@@ -214,7 +242,9 @@ object CodeSyntaxHighlighter {
                             fontWeight = if (p == LightPalette) FontWeight.SemiBold else FontWeight.Normal,
                         )
                         k < n && line[k] == '(' -> SpanStyle(color = p.function)
-                        k < n && line[k] == ':' && (lang == "javascript" || lang == "typescript" || lang == "yaml") ->
+                        k < n && line[k] == ':' && (lang == "javascript" || lang == "typescript" || lang == "yaml" || lang == "html" || lang == "css") ->
+                            SpanStyle(color = p.propertyKey)
+                        k < n && line[k] == '=' && lang == "html" ->
                             SpanStyle(color = p.propertyKey)
                         word.length >= 2 && word.all { it.isUpperCase() || it.isDigit() || it == '_' } ->
                             SpanStyle(color = p.type)

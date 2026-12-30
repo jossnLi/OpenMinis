@@ -1573,6 +1573,7 @@ private fun EditorCard(
     val editorLang = remember(title) { CodeSyntaxHighlighter.languageFromFileName(title) }
     val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
     var showLineNumbers by remember { mutableStateOf(true) }
+    var autoWrap by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
     if (copied) {
         LaunchedEffect(Unit) {
@@ -1581,9 +1582,9 @@ private fun EditorCard(
         }
     }
     val codeLines = remember(bodyText) {
-        if (bodyText.isEmpty() || bodyText.length > 32_768) emptyList() else bodyText.lines()
+        if (bodyText.isEmpty() || bodyText.length > 131_072) emptyList() else bodyText.lines()
     }
-    val useSyntaxHighlight = editorLang.isNotEmpty() && codeLines.isNotEmpty() && codeLines.size <= 400
+    val useSyntaxHighlight = editorLang.isNotEmpty() && codeLines.isNotEmpty() && codeLines.size <= 2000
 
     Column(
         modifier = Modifier
@@ -1642,6 +1643,23 @@ private fun EditorCard(
                             color = if (showLineNumbers) titleColor else sizeColor,
                         )
                     }
+                    val wrapBg = if (autoWrap) {
+                        if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
+                    } else Color.Transparent
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(wrapBg)
+                            .clickable { autoWrap = !autoWrap }
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = "↩",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (autoWrap) titleColor else sizeColor,
+                        )
+                    }
                 }
                 if (bodyText.isNotEmpty()) {
                     if (copied) {
@@ -1689,7 +1707,7 @@ private fun EditorCard(
                             language = editorLang,
                             darkTheme = isDark,
                             showLineNumbers = showLineNumbers,
-                            autoWrap = true,
+                            autoWrap = autoWrap,
                             fontSize = 11.5.sp,
                             lineHeight = 17.sp,
                             bottomExtraPadding = 10.dp,
