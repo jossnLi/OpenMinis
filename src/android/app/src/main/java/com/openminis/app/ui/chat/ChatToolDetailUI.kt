@@ -1566,9 +1566,24 @@ private fun EditorCard(
     // Appearance) wins over the system setting. Otherwise users on Light system
     // + Dark in-app would see white card on black chat.
     val isDark = ChatColors.isDark
-    val cardBg = if (isDark) Color(0xFF1A1A1A) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f)
-    val headerBg = if (isDark) Color(0xFF212121) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)
-    val cardBorder = if (isDark) Color(0xFF404040) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+    val cardBg = if (isDark) Color(0xFF1A1A1A) else Color(0xFFF5F3ED)
+    val headerBg = if (isDark) Color(0xFF212121) else Color(0xFFEAE7DF)
+    val cardBorder = if (isDark) Color(0xFF404040) else Color.Black.copy(alpha = 0.08f)
+    val iconKind = remember(title) { resolveFileIconKind(title) }
+    val editorLang = remember(title) { CodeSyntaxHighlighter.languageFromFileName(title) }
+    val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
+    var showLineNumbers by remember { mutableStateOf(true) }
+    var copied by remember { mutableStateOf(false) }
+    if (copied) {
+        LaunchedEffect(Unit) {
+            kotlinx.coroutines.delay(1500)
+            copied = false
+        }
+    }
+    val codeLines = remember(bodyText) {
+        if (bodyText.isEmpty() || bodyText.length > 32_768) emptyList() else bodyText.lines()
+    }
+    val useSyntaxHighlight = editorLang.isNotEmpty() && codeLines.isNotEmpty() && codeLines.size <= 400
 
     Column(
         modifier = Modifier
@@ -1579,24 +1594,24 @@ private fun EditorCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(cardBg)
-                .border(0.5.dp, cardBorder, RoundedCornerShape(10.dp)),
+                .border(0.75.dp, cardBorder, RoundedCornerShape(12.dp)),
         ) {
-            // Header row
+            // Header row: 官方矢量图标 + 文件名 + 大小 + 行号/复制微按钮
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(headerBg)
-                    .padding(vertical = 10.dp, horizontal = 14.dp),
+                    .padding(vertical = 8.dp, horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) {
-                Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(14.dp))
+                OfficialFileTypeIcon(kind = iconKind, size = 16.dp)
                 Text(
                     text = title,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
                     color = titleColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1604,39 +1619,94 @@ private fun EditorCard(
                 )
                 if (sizeLabel != null) {
                     Text(
-                        text = if (isStreaming) "($sizeLabel received)" else "($sizeLabel)",
-                        fontSize = 11.sp,
-                        color = if (isStreaming) Color(0xFFFF9500).copy(alpha = 0.8f) else sizeColor,
+                        text = if (isStreaming) "$sizeLabel 接收中" else sizeLabel,
+                        fontSize = 10.5.sp,
+                        color = if (isStreaming) Color(0xFFFF9500).copy(alpha = 0.85f) else sizeColor,
                     )
+                }
+                if (useSyntaxHighlight) {
+                    val chipBg = if (showLineNumbers) {
+                        if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
+                    } else Color.Transparent
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(chipBg)
+                            .clickable { showLineNumbers = !showLineNumbers }
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = "#",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (showLineNumbers) titleColor else sizeColor,
+                        )
+                    }
+                }
+                if (bodyText.isNotEmpty()) {
+                    if (copied) {
+                        Box(
+                            modifier = Modifier
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(Color(0xFF16A34A).copy(alpha = 0.14f))
+                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = "已复制",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF16A34A),
+                            )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(if (isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.05f))
+                                .clickable {
+                                    clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(bodyText))
+                                    copied = true
+                                }
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = "❐",
+                                fontSize = 10.5.sp,
+                                color = sizeColor,
+                            )
+                        }
+                    }
                 }
             }
             HorizontalDivider(thickness = 0.5.dp, color = cardBorder)
 
             // Body
             if (bodyText.isNotEmpty()) {
-                // T193 (supersedes T191): EditorCard renders both inline in
-                // the chat LazyColumn (wrapped in SelectionContainer at L1519)
-                // AND inside the ToolLiveSheet ModalBottomSheet — two
-                // independent Compose subtrees. T191 used DisableSelection to
-                // dodge the cross-tree `findCommonAncestor` crash but lost
-                // the ability to select text. A nested SelectionContainer
-                // creates its own SelectionRegistrar; Texts inside it register
-                // there instead of the outer chat-list registrar, so the
-                // selection toolbar's coordinate walk stays within this
-                // subtree and never tries to span two hierarchies — both
-                // instances are crash-safe and individually selectable.
                 androidx.compose.foundation.text.selection.SelectionContainer {
-                    // [T-android-tool-result-lazy-render] Reveal large bodies
-                    // incrementally instead of laying the whole string out on
-                    // open (a 70KB memory_get janked the sheet for seconds).
-                    LazyRevealToolText(
-                        bodyText = bodyText,
-                        color = bodyColor,
-                        scrollState = scrollState,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 14.dp),
-                    )
+                    if (useSyntaxHighlight) {
+                        HighlightedCodeLinesBlock(
+                            lines = codeLines,
+                            language = editorLang,
+                            darkTheme = isDark,
+                            showLineNumbers = showLineNumbers,
+                            autoWrap = true,
+                            fontSize = 11.5.sp,
+                            lineHeight = 17.sp,
+                            bottomExtraPadding = 10.dp,
+                        )
+                    } else {
+                        // [T-android-tool-result-lazy-render] Reveal large bodies
+                        // incrementally instead of laying the whole string out on
+                        // open (a 70KB memory_get janked the sheet for seconds).
+                        LazyRevealToolText(
+                            bodyText = bodyText,
+                            color = bodyColor,
+                            scrollState = scrollState,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 14.dp),
+                        )
+                    }
                 }
             } else if (isStreaming) {
                 Box(

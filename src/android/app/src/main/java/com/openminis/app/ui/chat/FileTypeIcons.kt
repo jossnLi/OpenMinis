@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
  * 1:1 还原预览图中的矢量图形与配色规范。
  */
 enum class FileIconKind {
-    KOTLIN, PYTHON, TYPESCRIPT, JAVASCRIPT, SWIFT, JAVA, GO, RUST, HTML,
+    KOTLIN, PYTHON, TYPESCRIPT, JAVASCRIPT, SWIFT, JAVA, GO, RUST, HTML, MERMAID,
     WORD, EXCEL, PPT, PDF, MARKDOWN, TEXT,
     JSON, YAML, SQL, IMAGE, ARCHIVE, TERMINAL, WEB,
 }
@@ -43,6 +43,7 @@ fun resolveFileIconKind(fileNameOrPath: String?, toolName: String? = null): File
         "go" -> FileIconKind.GO
         "rs" -> FileIconKind.RUST
         "html", "htm", "css", "scss", "less", "xml", "svg" -> FileIconKind.HTML
+        "mmd", "mermaid" -> FileIconKind.MERMAID
         "doc", "docx", "rtf", "odt" -> FileIconKind.WORD
         "xls", "xlsx", "csv", "tsv", "ods" -> FileIconKind.EXCEL
         "ppt", "pptx", "odp", "key" -> FileIconKind.PPT
@@ -347,6 +348,36 @@ fun OfficialFileTypeIcon(
                 drawLine(Color.White, Offset(7.5f * u, 13f * u), Offset(16.5f * u, 13f * u), strokeWidth = 1.6f * u, cap = StrokeCap.Round)
                 drawLine(Color.White, Offset(7.5f * u, 17f * u), Offset(13.5f * u, 17f * u), strokeWidth = 1.6f * u, cap = StrokeCap.Round)
             }
+
+            FileIconKind.MERMAID -> {
+                drawRoundRect(Color(0xFFFF3670).copy(alpha = 0.18f), Offset(2f * u, 2f * u), Size(20f * u, 20f * u), CornerRadius(4.5f * u, 4.5f * u))
+                drawLine(Color(0xFFCFCAC0), Offset(8f * u, 8.5f * u), Offset(12f * u, 16f * u), strokeWidth = 1.4f * u, cap = StrokeCap.Round)
+                drawLine(Color(0xFFCFCAC0), Offset(16f * u, 8.5f * u), Offset(12f * u, 16f * u), strokeWidth = 1.4f * u, cap = StrokeCap.Round)
+                drawCircle(Color(0xFFFF5C8D), radius = 2.3f * u, center = Offset(8f * u, 8f * u))
+                drawCircle(Color(0xFFFF5C8D), radius = 2.3f * u, center = Offset(16f * u, 8f * u))
+                drawCircle(Color(0xFF5ED3B7), radius = 2.3f * u, center = Offset(12f * u, 16.5f * u))
+            }
         }
+    }
+}
+
+fun resolveCodeLanguageIconKind(language: String?): FileIconKind {
+    return when (language?.trim()?.lowercase().orEmpty()) {
+        "kt", "kotlin", "kts" -> FileIconKind.KOTLIN
+        "py", "python" -> FileIconKind.PYTHON
+        "ts", "tsx", "typescript" -> FileIconKind.TYPESCRIPT
+        "js", "jsx", "mjs", "cjs", "javascript" -> FileIconKind.JAVASCRIPT
+        "swift" -> FileIconKind.SWIFT
+        "java" -> FileIconKind.JAVA
+        "go", "golang" -> FileIconKind.GO
+        "rs", "rust" -> FileIconKind.RUST
+        "html", "htm", "css", "scss", "xml", "svg" -> FileIconKind.HTML
+        "mermaid", "mmd" -> FileIconKind.MERMAID
+        "json", "jsonc", "jsonl" -> FileIconKind.JSON
+        "yaml", "yml", "toml", "ini", "env" -> FileIconKind.YAML
+        "sql", "sqlite", "postgres", "mysql" -> FileIconKind.SQL
+        "md", "markdown" -> FileIconKind.MARKDOWN
+        "sh", "bash", "zsh", "shell", "ash", "ps1", "powershell", "cmd", "bat" -> FileIconKind.TERMINAL
+        else -> FileIconKind.TEXT
     }
 }
