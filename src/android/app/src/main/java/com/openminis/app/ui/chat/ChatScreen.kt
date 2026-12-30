@@ -915,14 +915,10 @@ fun ChatScreen(
     val coroutineScope = rememberCoroutineScope()
 
     var showModelPicker by remember { mutableStateOf(false) }
-    var showPipelineSheet by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        MultiModelPipelineStore.ensureLoaded(context)
         com.openminis.app.ui.theme.LiquidGlassStore.ensureLoaded(context)
     }
-    val pipelineConfig by MultiModelPipelineStore.config.collectAsState()
     val liquidGlassConfig by com.openminis.app.ui.theme.LiquidGlassStore.config.collectAsState()
-    val pipelineRunsByMessageId by viewModel.pipelineRunsByMessageId.collectAsState()
     // [T-android-picker-provider-edit] Reopen the picker after a hand-off to
     // a provider's settings or Model Groups (iOS shows those over the picker).
     val reopenModelPickerOnResume = com.openminis.app.ui.components.rememberReopenOnResume {
@@ -4809,46 +4805,7 @@ fun ChatScreen(
                             )
                             } // close UserBubble SideEffect + UserMessageBubble block
                             is FlatChatItem.AssistantHeader -> {
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    AssistantHeader()
-                                    val pState = pipelineRunsByMessageId[item.messageId]
-                                    if (pState != null) {
-                                        val delta = streamingById[item.messageId]
-                                        val liveBlocks = delta?.toolBlocks
-                                            ?: messages.firstOrNull { it.id == item.messageId }?.toolBlocks
-                                            ?: emptyList()
-                                        val hasTextYet = !delta?.content.isNullOrBlank() ||
-                                            liveBlocks.any { it.kind == "text" && it.content.isNotBlank() }
-                                        if ((pState.phase == PipelinePhase.PLANNING || pState.phase == PipelinePhase.EXECUTING) && !hasTextYet) {
-                                            val thinkSnippet = liveBlocks.lastOrNull { it.kind == "thinking" }?.content
-                                                ?.trim()
-                                                ?.takeLast(120)
-                                                ?: if (pState.phase == PipelinePhase.PLANNING) {
-                                                    "正在分析需求并拆解执行步骤..."
-                                                } else {
-                                                    "正在按执行计划调用工具并组织回复..."
-                                                }
-                                            val activeStageModel = if (pState.phase == PipelinePhase.PLANNING) {
-                                                pState.plannerName
-                                            } else {
-                                                pState.executorName
-                                            }
-                                            Spacer(modifier = Modifier.height(4.dp))
-                                            ThinkingShimmerCard(
-                                                label = "Thinking...",
-                                                modelName = activeStageModel,
-                                                thinkingPreview = thinkSnippet,
-                                            )
-                                        }
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        CollaborativePipelineCard(
-                                            state = pState,
-                                            toolBlocks = liveBlocks,
-                                            onConfirmExecute = { viewModel.confirmPipelineExecution() },
-                                            onCancelConfirm = { viewModel.cancelPipelineConfirmation() },
-                                        )
-                                    }
-                                }
+                                AssistantHeader()
                             }
                             is FlatChatItem.AssistantText -> BoundsTrackedBlock(
                                 messageId = item.messageId,
@@ -4901,17 +4858,26 @@ fun ChatScreen(
                                     isLastRow = item.isLastBlockOfMessage,
                                 ) {
                                 val mdSurfaceMod = if (wallpaperConfig.isActive) {
+                                    val blockShape = RoundedCornerShape(
+                                        topStart = if (item.isFirstInGroup) 16.dp else 0.dp,
+                                        topEnd = if (item.isFirstInGroup) 16.dp else 0.dp,
+                                        bottomStart = if (item.isLastInGroup) 16.dp else 0.dp,
+                                        bottomEnd = if (item.isLastInGroup) 16.dp else 0.dp,
+                                    )
                                     Modifier
                                         .fillMaxWidth()
-                                        .padding(vertical = 2.dp)
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.84f))
-                                        .border(
-                                            0.5.dp,
-                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                                            RoundedCornerShape(16.dp),
+                                        .padding(
+                                            top = if (item.isFirstInGroup) 2.dp else 0.dp,
+                                            bottom = if (item.isLastInGroup) 2.dp else 0.dp,
                                         )
-                                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                                        .clip(blockShape)
+                                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.84f))
+                                        .padding(
+                                            start = 14.dp,
+                                            end = 14.dp,
+                                            top = if (item.isFirstInGroup) 10.dp else 2.dp,
+                                            bottom = if (item.isLastInGroup) 10.dp else 2.dp,
+                                        )
                                 } else {
                                     Modifier
                                 }
@@ -4987,7 +4953,7 @@ fun ChatScreen(
                             // Replaces the bespoke one-line row, which read as a
                             // section divider and could not be opened.
                             // [T-port-fold-tools] A folded run; tap opens / closes it.
-                            is FlatChatItem.AssistantToolGroup -> if (!pipelineRunsByMessageId.containsKey(item.messageId)) {
+                            is FlatChatItem.AssistantToolGroup -> {
                                 ToolGroupRow(item) {
                                     // [T-user-ask-resolved-expand] Remember where the row is, then open / shut it.
                                     toggleAnchor.captureRow(item.key, flatItems)
@@ -7568,39 +7534,6 @@ fun ChatScreen(
                         val activeSeatProviderType = activeSeatEntry?.let { entry ->
                             seatProviderConfig.instances.firstOrNull { it.id == entry.providerInstanceId }?.providerType
                         }
-                        val seatPlannerEntry = if (pipelineConfig.enabled) {
-                            seatProviderConfig.modelEntries.firstOrNull { it.id == pipelineConfig.plannerEntryId }
-                        } else null
-                        val seatExecutorEntry = if (pipelineConfig.enabled) {
-                            seatProviderConfig.modelEntries.firstOrNull { it.id == pipelineConfig.executorEntryId }
-                        } else null
-                        val seatPlannerProviderType = seatPlannerEntry?.let { entry ->
-                            seatProviderConfig.instances.firstOrNull { it.id == entry.providerInstanceId }?.providerType
-                        }
-                        val seatExecutorProviderType = seatExecutorEntry?.let { entry ->
-                            seatProviderConfig.instances.firstOrNull { it.id == entry.providerInstanceId }?.providerType
-                        }
-                        val seatPipelineLabel = if (seatPlannerEntry != null && seatExecutorEntry != null) {
-                            val pName = seatPlannerEntry.model.displayName.ifBlank { seatPlannerEntry.model.id }
-                            val eName = seatExecutorEntry.model.displayName.ifBlank { seatExecutorEntry.model.id }
-                            val shortP = when {
-                                pName.contains("gpt", ignoreCase = true) -> "GPT"
-                                pName.contains("deepseek", ignoreCase = true) -> "DeepSeek"
-                                pName.contains("claude", ignoreCase = true) -> "Claude"
-                                pName.contains("qwen", ignoreCase = true) -> "Qwen"
-                                pName.contains("gemini", ignoreCase = true) -> "Gemini"
-                                else -> pName.substringBefore(" ").take(8)
-                            }
-                            val shortE = when {
-                                eName.contains("gpt", ignoreCase = true) -> "GPT"
-                                eName.contains("deepseek", ignoreCase = true) -> "DeepSeek"
-                                eName.contains("claude", ignoreCase = true) -> "Claude"
-                                eName.contains("qwen", ignoreCase = true) -> "Qwen"
-                                eName.contains("gemini", ignoreCase = true) -> "Gemini"
-                                else -> eName.substringBefore(" ").take(8)
-                            }
-                            "$shortP → $shortE"
-                        } else null
                         val activeSeatInstance = activeSeatEntry?.let { entry ->
                             seatProviderConfig.instances.firstOrNull { it.id == entry.providerInstanceId }
                         }
@@ -7631,13 +7564,7 @@ fun ChatScreen(
                                 else viewModel.selectEntry(opt.id)
                             },
                             onOpenFullModelPicker = { showModelPicker = true },
-                            pipelineLabel = seatPipelineLabel,
-                            pipelinePlannerModelId = seatPlannerEntry?.model?.id,
-                            pipelinePlannerProviderType = seatPlannerProviderType,
-                            pipelineExecutorModelId = seatExecutorEntry?.model?.id,
-                            pipelineExecutorProviderType = seatExecutorProviderType,
                             liquidGlassEnabled = liquidGlassConfig.enabled,
-                            onOpenPipelineSheet = { showPipelineSheet = true },
                         )
                         Spacer(modifier = Modifier.width(4.dp))
 
@@ -8544,32 +8471,6 @@ fun ChatScreen(
     com.openminis.app.ui.floating.FloatingPreviewHost()
 
     // Model Picker bottom sheet
-    if (showPipelineSheet) {
-        val pConfig by providerRepository.config.collectAsState()
-        val pActiveEntryId by viewModel.activeEntryId.collectAsState()
-        val recentIds by produceState(initialValue = emptyList<String>(), key1 = pConfig) {
-            val rows = runCatching { chatRepository.recentModelAttributions(24) }.getOrDefault(emptyList())
-            value = rows.mapNotNull { row ->
-                pConfig.modelEntries.firstOrNull {
-                    it.providerInstanceId == row.instanceId && it.model.id == row.modelId
-                }?.id
-            }.distinct()
-        }
-        MultiModelPipelineSheet(
-            initialConfig = pipelineConfig,
-            activeEntryId = pActiveEntryId,
-            providerConfig = pConfig,
-            providerRepository = providerRepository,
-            availableGroups = availableGroups,
-            selectedGroupId = selectedGroupId,
-            recentEntryIds = recentIds,
-            onSave = { nextCfg ->
-                MultiModelPipelineStore.update(context) { nextCfg }
-            },
-            onDismiss = { showPipelineSheet = false },
-        )
-    }
-
     if (showModelPicker) {
         val config by providerRepository.config.collectAsState()
         val activeEntryId by viewModel.activeEntryId.collectAsState()

@@ -351,6 +351,8 @@ internal sealed class FlatChatItem {
          * TEXT block even when tool or thinking blocks follow it.
          */
         val inFinalTextBlock: Boolean = false,
+        val isFirstInGroup: Boolean = true,
+        val isLastInGroup: Boolean = true,
     ) : FlatChatItem() {
         override val key = "mdblock:$messageId:$parentBlockId:$blockIndex"
         override val contentType = "mdblock"
@@ -364,6 +366,8 @@ internal sealed class FlatChatItem {
                 blockIndex == other.blockIndex &&
                 isLastBlockOfMessage == other.isLastBlockOfMessage &&
                 inFinalTextBlock == other.inFinalTextBlock &&
+                isFirstInGroup == other.isFirstInGroup &&
+                isLastInGroup == other.isLastInGroup &&
                 messageIsStreaming == other.messageIsStreaming &&
                 rawText.length == other.rawText.length &&
                 messageMarkdown.length == other.messageMarkdown.length
@@ -374,6 +378,8 @@ internal sealed class FlatChatItem {
             h = h * 31 + blockIndex
             h = h * 31 + isLastBlockOfMessage.hashCode()
             h = h * 31 + inFinalTextBlock.hashCode()
+            h = h * 31 + isFirstInGroup.hashCode()
+            h = h * 31 + isLastInGroup.hashCode()
             h = h * 31 + messageIsStreaming.hashCode()
             h = h * 31 + rawText.length
             h = h * 31 + messageMarkdown.length
@@ -667,6 +673,8 @@ internal fun buildFlatChatItems(
                 messageIsStreaming = item.messageIsStreaming,
                 messageMarkdown = item.messageMarkdown,
                 inFinalTextBlock = item.inFinalTextBlock,
+                isFirstInGroup = item.isFirstInGroup,
+                isLastInGroup = item.isLastInGroup,
             )
             is FlatChatItem.AssistantThinking -> item.copy(messageId = "${item.messageId}#$n")
             is FlatChatItem.AssistantToolUse -> item.copy(messageId = "${item.messageId}#$n")
@@ -914,6 +922,8 @@ internal fun buildFlatChatItems(
                                     messageIsStreaming = message.isStreaming && isLastText,
                                     messageMarkdown = joinedMarkdown,
                                     inFinalTextBlock = index == finalTextIdx,
+                                    isFirstInGroup = fragIdx == 0,
+                                    isLastInGroup = isLastFragOfText,
                                 )))
                             }
                         }

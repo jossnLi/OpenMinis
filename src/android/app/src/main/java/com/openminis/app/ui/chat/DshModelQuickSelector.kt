@@ -142,57 +142,6 @@ internal fun ModelFamilyBrandIcon(
     }
 }
 
-/**
- * 双圆叠放品牌徽章（Overlapping Avatar Stack），用于协同胶囊与推荐组合卡片。
- */
-@Composable
-internal fun OverlappingBrandIcons(
-    firstModelId: String,
-    firstProviderType: ProviderType?,
-    secondModelId: String,
-    secondProviderType: ProviderType?,
-    cutoutColor: Color = Color.White,
-    circleSize: androidx.compose.ui.unit.Dp = 22.dp,
-    iconSize: androidx.compose.ui.unit.Dp = 12.dp,
-) {
-    val overlapOffset = circleSize * 0.68f
-    Box(
-        modifier = Modifier
-            .width(circleSize + overlapOffset)
-            .height(circleSize),
-    ) {
-        Box(
-            modifier = Modifier
-                .offset(x = overlapOffset)
-                .size(circleSize)
-                .clip(CircleShape)
-                .background(Color.White)
-                .border(1.5.dp, cutoutColor, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            com.openminis.app.ui.theme.ModelVariantIcon(
-                modelIdOrName = secondModelId,
-                fallbackProviderType = secondProviderType,
-                size = iconSize,
-            )
-        }
-        Box(
-            modifier = Modifier
-                .size(circleSize)
-                .clip(CircleShape)
-                .background(Color(0xFFF4F1EA))
-                .border(1.5.dp, cutoutColor, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            com.openminis.app.ui.theme.ModelVariantIcon(
-                modelIdOrName = firstModelId,
-                fallbackProviderType = firstProviderType,
-                size = iconSize,
-            )
-        }
-    }
-}
-
 @Composable
 internal fun DshModelSeatButton(
     modelLabel: String,
@@ -212,13 +161,7 @@ internal fun DshModelSeatButton(
     onSelectThinkingLevel: (ThinkingLevel) -> Unit,
     onSelectQuickModel: (QuickModelOption) -> Unit,
     onOpenFullModelPicker: () -> Unit,
-    pipelineLabel: String? = null,
-    pipelinePlannerModelId: String? = null,
-    pipelinePlannerProviderType: ProviderType? = null,
-    pipelineExecutorModelId: String? = null,
-    pipelineExecutorProviderType: ProviderType? = null,
     liquidGlassEnabled: Boolean = false,
-    onOpenPipelineSheet: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -227,8 +170,6 @@ internal fun DshModelSeatButton(
     // 关闭时完整回退到原先的白色卡片，保证旧观感不丢。
     val liquidGlassConfig = rememberLiquidGlassConfig()
     val glassPopover = liquidGlassEnabled && liquidGlassConfig.enabled
-    val currentPipelineLabel by androidx.compose.runtime.rememberUpdatedState(pipelineLabel)
-    val currentOnOpenPipelineSheet by androidx.compose.runtime.rememberUpdatedState(onOpenPipelineSheet)
 
     val effortLevels = remember(availableThinkingLevels) {
         listOf(ThinkingLevel.OFF) + availableThinkingLevels.filter { it != ThinkingLevel.OFF }
@@ -300,12 +241,11 @@ internal fun DshModelSeatButton(
                 .background(
                     when {
                         liquidGlassEnabled -> Color.Transparent
-                        pipelineLabel != null -> Color(0xFFF4F1EA)
                         isSeatInteracting -> ChatColors.primaryText.copy(alpha = 0.05f)
                         else -> Color.Transparent
                     },
                 )
-                .pointerInput(hasSlider, effortLevels, quickModels, initialEffortIdx, currentSelectedModelIdx, pipelineLabel) {
+                .pointerInput(hasSlider, effortLevels, quickModels, initialEffortIdx, currentSelectedModelIdx) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         var totalDx = 0f
@@ -371,98 +311,37 @@ internal fun DshModelSeatButton(
                                 onSelectQuickModel(chosenModel)
                             }
                         } else {
-                            val activePipeline = currentPipelineLabel
-                            val openPipeline = currentOnOpenPipelineSheet
-                            if (activePipeline != null && openPipeline != null) {
-                                openPipeline()
-                            } else {
-                                showMenu = !showMenu
-                            }
+                            showMenu = !showMenu
                         }
                     }
                 }
-                .padding(start = if (pipelineLabel != null) 6.dp else 10.dp, end = 10.dp),
+                .padding(horizontal = 10.dp),
         ) {
-            if (pipelineLabel != null) {
-                val parts = pipelineLabel.split("→").map { it.trim() }
-                if (parts.size == 2) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.weight(1f, fill = false),
-                    ) {
-                        OverlappingBrandIcons(
-                            firstModelId = pipelinePlannerModelId ?: parts[0],
-                            firstProviderType = pipelinePlannerProviderType,
-                            secondModelId = pipelineExecutorModelId ?: parts[1],
-                            secondProviderType = pipelineExecutorProviderType,
-                            cutoutColor = if (liquidGlassEnabled) Color(0xFFF8F6F1) else Color(0xFFF4F1EA),
-                        )
-                        Text(
-                            text = "${parts[0]} · ${parts[1]}",
-                            style = TextStyle(
-                                fontSize = 12.sp,
-                                lineHeight = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = (-0.15).sp,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                lineHeightStyle = LineHeightStyle(
-                                    alignment = LineHeightStyle.Alignment.Center,
-                                    trim = LineHeightStyle.Trim.Both,
-                                ),
-                            ),
-                            color = ChatColors.primaryText.copy(alpha = 0.88f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                } else {
-                    Text(
-                        text = pipelineLabel,
-                        style = TextStyle(
-                            fontSize = 12.sp,
-                            lineHeight = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = (-0.15).sp,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            lineHeightStyle = LineHeightStyle(
-                                alignment = LineHeightStyle.Alignment.Center,
-                                trim = LineHeightStyle.Trim.Both,
-                            ),
-                        ),
-                        color = ChatColors.primaryText.copy(alpha = 0.88f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                }
-            } else {
-                ModelFamilyBrandIcon(
-                    modelNameOrId = if (modelIdHint.isNotBlank()) modelIdHint else modelLabel,
-                    fallbackProviderType = activeProviderType,
-                    customIconToken = activeCustomIcon,
-                    fallbackCustomIconToken = activeFallbackCustomIcon,
-                )
-                Text(
-                    text = modelLabel,
-                    style = TextStyle(
-                        fontSize = 13.sp,
-                        lineHeight = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        letterSpacing = (-0.15).sp,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        lineHeightStyle = LineHeightStyle(
-                            alignment = LineHeightStyle.Alignment.Center,
-                            trim = LineHeightStyle.Trim.Both,
-                        ),
+            ModelFamilyBrandIcon(
+                modelNameOrId = if (modelIdHint.isNotBlank()) modelIdHint else modelLabel,
+                fallbackProviderType = activeProviderType,
+                customIconToken = activeCustomIcon,
+                fallbackCustomIconToken = activeFallbackCustomIcon,
+            )
+            Text(
+                text = modelLabel,
+                style = TextStyle(
+                    fontSize = 13.sp,
+                    lineHeight = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = (-0.15).sp,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    lineHeightStyle = LineHeightStyle(
+                        alignment = LineHeightStyle.Alignment.Center,
+                        trim = LineHeightStyle.Trim.Both,
                     ),
-                    color = if (isAuthed) ChatColors.primaryText.copy(alpha = 0.86f) else ChatColors.tertiaryText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-            }
-            if (pipelineLabel == null && supportsThinking && currentThinkingLevel.isEnabled) {
+                ),
+                color = if (isAuthed) ChatColors.primaryText.copy(alpha = 0.86f) else ChatColors.tertiaryText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (supportsThinking && currentThinkingLevel.isEnabled) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
@@ -632,65 +511,6 @@ internal fun DshModelSeatButton(
                                 .fillMaxWidth()
                                 .padding(vertical = 4.dp),
                         ) {
-                        // Row 0: 工作模式（双模型接力协同入口）
-                        if (onOpenPipelineSheet != null) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        showMenu = false
-                                        onOpenPipelineSheet()
-                                    }
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                            ) {
-                                Text(
-                                    text = "工作模式",
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = ChatColors.primaryText,
-                                )
-                                Spacer(Modifier.weight(1f))
-                                val menuParts = pipelineLabel?.split("→")?.map { it.trim() }
-                                if (menuParts != null && menuParts.size == 2) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        OverlappingBrandIcons(
-                                            firstModelId = pipelinePlannerModelId ?: menuParts[0],
-                                            firstProviderType = pipelinePlannerProviderType,
-                                            secondModelId = pipelineExecutorModelId ?: menuParts[1],
-                                            secondProviderType = pipelineExecutorProviderType,
-                                            cutoutColor = ChatColors.inputBg,
-                                        )
-                                        Text(
-                                            text = "${menuParts[0]} · ${menuParts[1]}",
-                                            fontSize = 12.5.sp,
-                                            color = Color(0xFFC85A32),
-                                        )
-                                    }
-                                } else {
-                                    Text(
-                                        text = pipelineLabel ?: "单模型直答",
-                                        fontSize = 12.5.sp,
-                                        color = if (pipelineLabel != null) Color(0xFFC85A32) else ChatColors.secondaryText,
-                                    )
-                                }
-                                Spacer(Modifier.width(4.dp))
-                                Icon(
-                                    AppIcons.ChevronRight,
-                                    contentDescription = null,
-                                    tint = ChatColors.tertiaryText,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                            DshPopoverDivider(
-                                glass = glassPopover,
-                                fallbackColor = ChatColors.inputBorder.copy(alpha = 0.6f),
-                                modifier = Modifier.padding(horizontal = 14.dp),
-                            )
-                        }
                         // Row 1: Model selector
                         Row(
                             verticalAlignment = Alignment.CenterVertically,

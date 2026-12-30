@@ -880,20 +880,6 @@ class ChatViewModel(
     private val _streamingById = MutableStateFlow<Map<String, StreamingDelta>>(emptyMap())
     val streamingById: StateFlow<Map<String, StreamingDelta>> = _streamingById.asStateFlow()
 
-    internal val _pipelineRunsByMessageId = MutableStateFlow<Map<String, PipelineRunState>>(emptyMap())
-    val pipelineRunsByMessageId: StateFlow<Map<String, PipelineRunState>> = _pipelineRunsByMessageId.asStateFlow()
-
-    @Volatile
-    internal var pendingPipelineConfirm: kotlinx.coroutines.CompletableDeferred<Boolean>? = null
-
-    fun confirmPipelineExecution() {
-        pendingPipelineConfirm?.complete(true)
-    }
-
-    fun cancelPipelineConfirmation() {
-        pendingPipelineConfirm?.complete(false)
-    }
-
     internal fun resolveProviderForEntryId(entryId: String): Pair<LLMProvider, ModelEntry>? {
         if (entryId.isBlank()) return null
         val config = providerRepository.config.value
@@ -10050,34 +10036,14 @@ class ChatViewModel(
                     val fallbackProviders = buildFallbackProviders(provider)
 
                     try {
-                        MultiModelPipelineStore.ensureLoaded(context)
-                        val pipelineCfg = MultiModelPipelineStore.config.value
-                        val pipelinePair = if (pipelineCfg.enabled && prefill.isEmpty()) {
-                            val planner = resolveProviderForEntryId(pipelineCfg.plannerEntryId)
-                            val executor = resolveProviderForEntryId(pipelineCfg.executorEntryId)
-                            if (planner != null && executor != null) Triple(pipelineCfg, planner, executor) else null
-                        } else null
-
-                        if (pipelinePair != null) {
-                            AppLogger.info(TAG_STREAM, "send runCollaborativePipelineTurn CALL")
-                            runCollaborativePipelineTurn(
-                                pipelineConfig = pipelinePair.first,
-                                plannerPair = pipelinePair.second,
-                                executorPair = pipelinePair.third,
-                                baseSystemPrompt = systemPrompt,
-                                fallbackStrategy = activeFallbackStrategy,
-                                prefill = prefill,
-                            )
-                        } else {
-                            AppLogger.info(TAG_STREAM, "send runAgentLoop CALL")
-                            runAgentLoop(
-                                provider = provider,
-                                systemPrompt = systemPrompt,
-                                fallbackProviders = fallbackProviders,
-                                fallbackStrategy = activeFallbackStrategy,
-                                prefill = prefill,
-                            )
-                        }
+                        AppLogger.info(TAG_STREAM, "send runAgentLoop CALL")
+                        runAgentLoop(
+                            provider = provider,
+                            systemPrompt = systemPrompt,
+                            fallbackProviders = fallbackProviders,
+                            fallbackStrategy = activeFallbackStrategy,
+                            prefill = prefill,
+                        )
                         AppLogger.info(TAG_STREAM, "send runAgentLoop RETURN normal")
                         // Drain any prompts the user queued while this loop was running.
                         // Skipped on cancel: cancelled job won't reach here.
