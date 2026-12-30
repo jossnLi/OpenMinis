@@ -19,6 +19,8 @@ data class ApiKeyPoolEntry(
     val cooldownUntilMs: Long = 0L,
     val lastError: String? = null,
     val lastUsedAtMs: Long = 0L,
+    val lastLatencyMs: Long? = null,
+    val lastVerifiedAtMs: Long = 0L,
 ) {
     fun isInCooldown(nowMs: Long = System.currentTimeMillis()): Boolean =
         cooldownUntilMs > nowMs
@@ -198,7 +200,12 @@ object ApiKeyPoolStore {
         return containsKeyOrQuotaHint(error.message.orEmpty())
     }
 
-    fun reportSuccess(instanceId: String, key: String, context: Context? = null) {
+    fun reportSuccess(
+        instanceId: String,
+        key: String,
+        context: Context? = null,
+        latencyMs: Long? = null,
+    ) {
         val prefs = resolvePrefs(context) ?: return
         val clean = key.trim()
         if (clean.isEmpty()) return
@@ -209,7 +216,9 @@ object ApiKeyPoolStore {
             if (current.isEmpty()) return
             val updated = current.map { entry ->
                 if (entry.key == clean) {
-                    if (entry.failCount != 0 || entry.cooldownUntilMs != 0L || entry.lastError != null) {
+                    if (entry.failCount != 0 || entry.cooldownUntilMs != 0L ||
+                        entry.lastError != null || latencyMs != null
+                    ) {
                         changed = true
                     }
                     entry.copy(
@@ -217,6 +226,8 @@ object ApiKeyPoolStore {
                         cooldownUntilMs = 0L,
                         lastError = null,
                         lastUsedAtMs = now,
+                        lastLatencyMs = latencyMs ?: entry.lastLatencyMs,
+                        lastVerifiedAtMs = if (latencyMs != null) now else entry.lastVerifiedAtMs,
                     )
                 } else {
                     entry
@@ -227,6 +238,49 @@ object ApiKeyPoolStore {
             }
         }
         if (changed) bumpRevision()
+    }
+
+    fun recordProbeSuccess(
+        instanceId: String,
+        key: String,
+        latencyMs: Long,
+        context: Context? = null,
+    ) {
+        val prefs = resolvePrefs(context) ?: return
+        val clean = key.trim()
+        if (clean.isEmpty()) return
+        val now = System.currentTimeMillis()
+        synchronized(lock) {
+            val current = readPoolLocked(prefs, instanceId).ifEmpty {
+                listOf(ApiKeyPoolEntry(key = clean))
+            }
+            val found = current.any { it.key == clean }
+            val updated = if (found) {
+                current.map { entry ->
+                    if (entry.key == clean) {
+                        entry.copy(
+                            failCount = 0,
+                            cooldownUntilMs = 0L,
+                            lastError = null,
+                            lastUsedAtMs = now,
+                            lastLatencyMs = latencyMs,
+                            lastVerifiedAtMs = now,
+                        )
+                    } else {
+                        entry
+                    }
+                }
+            } else {
+                current + ApiKeyPoolEntry(
+                    key = clean,
+                    lastUsedAtMs = now,
+                    lastLatencyMs = latencyMs,
+                    lastVerifiedAtMs = now,
+                )
+            }
+            writePoolLocked(prefs, instanceId, updated)
+        }
+        bumpRevision()
     }
 
     fun reportFailure(
@@ -348,6 +402,8 @@ object ApiKeyPoolStore {
                             cooldownUntilMs = obj.optLong("cooldownUntilMs", 0L),
                             lastError = obj.optString("lastError", "").ifBlank { null },
                             lastUsedAtMs = obj.optLong("lastUsedAtMs", 0L),
+                            lastLatencyMs = if (obj.has("lastLatencyMs")) obj.optLong("lastLatencyMs") else null,
+                            lastVerifiedAtMs = obj.optLong("lastVerifiedAtMs", 0L),
                         ),
                     )
                 }
@@ -375,6 +431,8 @@ object ApiKeyPoolStore {
                     put("cooldownUntilMs", e.cooldownUntilMs)
                     if (!e.lastError.isNullOrEmpty()) put("lastError", e.lastError)
                     put("lastUsedAtMs", e.lastUsedAtMs)
+                    e.lastLatencyMs?.let { put("lastLatencyMs", it) }
+                    if (e.lastVerifiedAtMs > 0L) put("lastVerifiedAtMs", e.lastVerifiedAtMs)
                 },
             )
         }

@@ -3172,6 +3172,158 @@ class ProviderRepository(private val context: Context) {
         com.openminis.app.provider.ApiKeyPoolStore.resetCooldowns(instanceId, context)
     }
 
+    sealed interface ApiKeyProbeResult {
+        data class Valid(val latencyMs: Long) : ApiKeyProbeResult
+        data class Invalid(val message: String, val httpStatus: Int? = null) : ApiKeyProbeResult
+    }
+
+    /**
+     * Probe whether a specific API key in an instance's pool is valid and active.
+     * Prefers zero-token read-only `/models` auth endpoints first, then falls back
+     * to a tiny completion call for custom relays that do not expose `/models`.
+     */
+    suspend fun testPoolApiKey(
+        instanceId: String,
+        rawKey: String,
+    ): ApiKeyProbeResult = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val cleanKey = rawKey.trim()
+        if (cleanKey.isEmpty()) {
+            return@withContext ApiKeyProbeResult.Invalid("密钥不能为空")
+        }
+        val instance = config.value.instances.firstOrNull { it.id == instanceId }
+            ?: return@withContext ApiKeyProbeResult.Invalid("未找到对应的服务商配置")
+
+        val startMs = System.currentTimeMillis()
+        val base = (instance.effectiveBaseURL ?: defaultBaseURL(instance.providerType)).trimEnd('/')
+        val netTag = com.openminis.app.network.NetworkRuntime.providerTag(instance.id)
+        val probeUrl = when (instance.providerType) {
+            ProviderType.anthropic -> "$base/v1/models"
+            ProviderType.gemini -> "$base/v1beta/models?key=$cleanKey"
+            else -> if (base.endsWith("/v1")) "$base/models" else "$base/v1/models"
+        }
+
+        val reqBuilder = okhttp3.Request.Builder().url(probeUrl).get()
+        if (!instance.customUserAgent.isNullOrBlank()) {
+            reqBuilder.header("User-Agent", instance.customUserAgent!!)
+        }
+        when (instance.providerType) {
+            ProviderType.anthropic -> {
+                reqBuilder.header("x-api-key", cleanKey)
+                reqBuilder.header("anthropic-version", "2023-06-01")
+            }
+            ProviderType.gemini -> Unit
+            else -> reqBuilder.header("Authorization", "Bearer $cleanKey")
+        }
+
+        val baseClient = com.openminis.app.network.NetworkHttp.newBuilder()
+            .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+        val client = com.openminis.app.network.NetworkHttp.following(netTag, baseClient)
+
+        var fallbackToChat = false
+        var lastHttpCode: Int? = null
+        var lastHttpMsg = ""
+        try {
+            client.newCall(reqBuilder.build()).execute().use { resp ->
+                lastHttpCode = resp.code
+                val latency = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
+                if (resp.isSuccessful) {
+                    com.openminis.app.provider.ApiKeyPoolStore.recordProbeSuccess(
+                        instanceId,
+                        cleanKey,
+                        latency,
+                        context,
+                    )
+                    return@withContext ApiKeyProbeResult.Valid(latency)
+                }
+                val errBody = runCatching { resp.body?.string().orEmpty() }.getOrDefault("")
+                if (resp.code == 404 || resp.code == 405 || resp.code == 501) {
+                    fallbackToChat = true
+                } else {
+                    lastHttpMsg = extractProbeErrorSnippet(resp.code, errBody)
+                    val err = if (resp.code == 401 || resp.code == 403) {
+                        com.openminis.app.data.model.LLMError.InvalidApiKey(lastHttpMsg)
+                    } else if (resp.code == 429) {
+                        com.openminis.app.data.model.LLMError.RateLimited(detail = lastHttpMsg)
+                    } else {
+                        com.openminis.app.data.model.LLMError.ProviderError(lastHttpMsg, resp.code)
+                    }
+                    com.openminis.app.provider.ApiKeyPoolStore.reportFailure(
+                        instanceId,
+                        cleanKey,
+                        err,
+                        context,
+                    )
+                    return@withContext ApiKeyProbeResult.Invalid(lastHttpMsg, resp.code)
+                }
+            }
+        } catch (t: Throwable) {
+            lastHttpMsg = t.message?.takeIf { it.isNotBlank() } ?: "网络请求异常"
+            fallbackToChat = true
+        }
+
+        if (fallbackToChat) {
+            val candidateModel = modelsForInstance(instanceId).firstOrNull()?.baseModel
+                ?: instance.providerType.builtInModels.firstOrNull()
+                ?: LLMModel(id = "gpt-4o-mini", displayName = "gpt-4o-mini", provider = instance.providerType.displayName)
+            try {
+                val single = com.openminis.app.provider.ProviderFactory.createSingle(
+                    instance = instance,
+                    apiKey = cleanKey,
+                    model = candidateModel,
+                    context = context,
+                    sessionId = com.openminis.app.provider.ProviderFactory.oneOffSessionId(),
+                    overrides = null,
+                )
+                kotlinx.coroutines.withTimeout(15_000L) {
+                    single.sendMessageClamped(
+                        messages = listOf(
+                            com.openminis.app.data.model.LLMMessage(
+                                role = com.openminis.app.data.model.LLMMessage.Role.USER,
+                                content = "hi",
+                            ),
+                        ),
+                        systemPrompt = null,
+                        maxTokens = 4,
+                        temperature = 0.0,
+                        thinkingLevel = ThinkingLevel.OFF,
+                    )
+                }
+                val latency = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
+                com.openminis.app.provider.ApiKeyPoolStore.recordProbeSuccess(
+                    instanceId,
+                    cleanKey,
+                    latency,
+                    context,
+                )
+                return@withContext ApiKeyProbeResult.Valid(latency)
+            } catch (t: Throwable) {
+                com.openminis.app.provider.ApiKeyPoolStore.reportFailure(
+                    instanceId,
+                    cleanKey,
+                    t,
+                    context,
+                )
+                val msg = t.message?.take(72)?.ifBlank { null } ?: lastHttpMsg.ifBlank { "校验失败" }
+                return@withContext ApiKeyProbeResult.Invalid(msg, lastHttpCode)
+            }
+        }
+
+        ApiKeyProbeResult.Invalid(lastHttpMsg.ifBlank { "校验失败" }, lastHttpCode)
+    }
+
+    private fun extractProbeErrorSnippet(code: Int, body: String): String {
+        val parsed = runCatching {
+            val json = JSONObject(body)
+            json.optJSONObject("error")?.optString("message")
+                ?.takeIf { it.isNotBlank() }
+                ?: json.optString("message").takeIf { it.isNotBlank() }
+        }.getOrNull()
+        val detail = (parsed ?: body).replace(Regex("\\s+"), " ").trim().take(60)
+        return if (detail.isNotBlank()) "HTTP $code · $detail" else "HTTP $code"
+    }
+
     /**
      * [T-empty-key-compat-endpoints] The credential the ROUTING layers should
      * use: the stored key, or "" for instances where an empty key is a valid

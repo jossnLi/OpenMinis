@@ -694,6 +694,27 @@ fun ProviderDetailScreen(
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        if (poolEntries.isNotEmpty()) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(end = 8.dp),
+                            ) {
+                                poolEntries.take(4).forEach { e ->
+                                    val dotC = when {
+                                        !e.enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                                        e.isInCooldown(nowMs) -> Color(0xFFD97706)
+                                        else -> Color(0xFF2E8B57)
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(dotC),
+                                    )
+                                }
+                            }
+                        }
                         Icon(
                             imageVector = AppIcons.ChevronRight,
                             contentDescription = null,
@@ -2317,12 +2338,18 @@ private fun ApiKeyPoolManageSheet(
     onPrimaryKeyChanged: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val poolRev by com.openminis.app.provider.ApiKeyPoolStore.revision.collectAsState()
     var entries by remember(instanceId, poolRev) {
         mutableStateOf(providerRepository.loadApiKeyPool(instanceId))
     }
     var batchInput by remember { mutableStateOf("") }
     var revealAll by remember { mutableStateOf(false) }
+    var testingKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var isTestingAll by remember { mutableStateOf(false) }
+    var testAllProgress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var probeFeedback by remember { mutableStateOf<String?>(null) }
 
     fun persist(next: List<com.openminis.app.provider.ApiKeyPoolEntry>) {
         entries = next
@@ -2331,8 +2358,57 @@ private fun ApiKeyPoolManageSheet(
         onPrimaryKeyChanged(nextPrimary)
     }
 
+    fun testSingleKey(key: String) {
+        if (key in testingKeys) return
+        testingKeys = testingKeys + key
+        probeFeedback = null
+        scope.launch {
+            val res = providerRepository.testPoolApiKey(instanceId, key)
+            testingKeys = testingKeys - key
+            entries = providerRepository.loadApiKeyPool(instanceId)
+            probeFeedback = when (res) {
+                is ProviderRepository.ApiKeyProbeResult.Valid ->
+                    "密钥 ${maskedKey(key)} 可用（延迟 ${res.latencyMs}ms）"
+                is ProviderRepository.ApiKeyProbeResult.Invalid ->
+                    "密钥 ${maskedKey(key)} 不可用：${res.message}"
+            }
+        }
+    }
+
+    fun testAllEnabledKeys() {
+        if (isTestingAll) return
+        val targets = entries.filter { it.enabled }.map { it.key }
+        if (targets.isEmpty()) return
+        isTestingAll = true
+        testAllProgress = 0 to targets.size
+        probeFeedback = null
+        scope.launch {
+            var okCount = 0
+            targets.forEachIndexed { idx, key ->
+                testingKeys = testingKeys + key
+                val res = providerRepository.testPoolApiKey(instanceId, key)
+                testingKeys = testingKeys - key
+                if (res is ProviderRepository.ApiKeyProbeResult.Valid) okCount++
+                testAllProgress = (idx + 1) to targets.size
+            }
+            entries = providerRepository.loadApiKeyPool(instanceId)
+            isTestingAll = false
+            testAllProgress = null
+            probeFeedback = "批量测活完成：$okCount / ${targets.size} 把密钥可用"
+        }
+    }
+
     val nowMs = System.currentTimeMillis()
     val coolingCount = entries.count { it.enabled && it.isInCooldown(nowMs) }
+    val parsedNewKeys = remember(batchInput, entries) {
+        val existing = entries.map { it.key }.toHashSet()
+        batchInput
+            .split(Regex("[\\r\\n,;\\s]+"))
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .filter { it !in existing }
+    }
 
     MinisModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -2364,8 +2440,77 @@ private fun ApiKeyPoolManageSheet(
                     )
                 }
                 if (entries.isNotEmpty()) {
-                    MinisSmallTextButton(onClick = { revealAll = !revealAll }) {
-                        Text(if (revealAll) "隐藏" else "明文")
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable(enabled = !isTestingAll) { testAllEnabledKeys() },
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            ) {
+                                if (isTestingAll) {
+                                    androidx.compose.material3.CircularProgressIndicator(
+                                        modifier = Modifier.size(11.dp),
+                                        strokeWidth = 1.6.dp,
+                                    )
+                                }
+                                Text(
+                                    text = testAllProgress?.let { (d, t) -> "测活 $d/$t" } ?: "一键测活",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable { revealAll = !revealAll },
+                        ) {
+                            Text(
+                                text = if (revealAll) "隐藏" else "明文",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            probeFeedback?.let { msg ->
+                val isErr = msg.contains("不可用")
+                SettingsSection(topGap = 8.dp) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(if (isErr) MaterialTheme.colorScheme.error else Color(0xFF2E8B57)),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = msg,
+                            fontSize = 12.sp,
+                            color = if (isErr) MaterialTheme.colorScheme.error else Color(0xFF2E8B57),
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
             }
@@ -2403,50 +2548,115 @@ private fun ApiKeyPoolManageSheet(
                 ) {
                     entries.forEachIndexed { index, item ->
                         if (index > 0) SettingsHairline(startInset = 14.dp)
+                        val isProbing = item.key in testingKeys
                         val inCooldown = item.isInCooldown(nowMs)
                         val statusColor = when {
+                            isProbing -> Color(0xFF2563EB)
                             !item.enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
                             inCooldown -> Color(0xFFD97706)
                             else -> Color(0xFF2E8B57)
                         }
-                        val statusLabel = when {
+                        val statusChipText = when {
+                            isProbing -> "测活中"
                             !item.enabled -> "已停用"
-                            inCooldown -> {
-                                val remSec = ((item.cooldownUntilMs - nowMs) / 1000L).coerceAtLeast(1L)
-                                val err = item.lastError?.take(36)?.let { " · $it" }.orEmpty()
-                                "冷却 ${remSec}s$err"
-                            }
-                            else -> if (index == 0) "主密钥 · 可用" else "备用 #$index · 可用"
+                            inCooldown -> "冷却 ${((item.cooldownUntilMs - nowMs) / 1000L).coerceAtLeast(1L)}s"
+                            item.lastLatencyMs != null -> "可用 · ${item.lastLatencyMs}ms"
+                            else -> "可用"
                         }
+                        val roleBadge = if (index == 0) "主密钥" else "备用 #$index"
+
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                         ) {
                             Box(
+                                contentAlignment = Alignment.Center,
                                 modifier = Modifier
-                                    .size(7.dp)
+                                    .size(16.dp)
                                     .clip(CircleShape)
-                                    .background(statusColor),
-                            )
+                                    .background(statusColor.copy(alpha = 0.14f)),
+                            ) {
+                                if (isProbing) {
+                                    androidx.compose.material3.CircularProgressIndicator(
+                                        modifier = Modifier.size(10.dp),
+                                        strokeWidth = 1.5.dp,
+                                        color = statusColor,
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(statusColor),
+                                    )
+                                }
+                            }
                             Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = if (revealAll) item.key else maskedKey(item.key),
+                                        fontSize = 13.5.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = if (item.enabled) MaterialTheme.colorScheme.onSurface
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    ) {
+                                        Text(
+                                            text = roleBadge,
+                                            fontSize = 10.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                        )
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = statusColor.copy(alpha = 0.12f),
+                                    ) {
+                                        Text(
+                                            text = statusChipText,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = statusColor,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.5.dp),
+                                        )
+                                    }
+                                }
+                                if (inCooldown && !item.lastError.isNullOrBlank()) {
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = item.lastError,
+                                        fontSize = 11.sp,
+                                        color = statusColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable(enabled = !isProbing) { testSingleKey(item.key) },
+                            ) {
                                 Text(
-                                    text = if (revealAll) item.key else maskedKey(item.key),
-                                    fontSize = 13.5.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = if (item.enabled) MaterialTheme.colorScheme.onSurface
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = statusLabel,
-                                    fontSize = 11.5.sp,
-                                    color = statusColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    text = "测试",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 )
                             }
                             SettingsSwitch(
@@ -2463,13 +2673,13 @@ private fun ApiKeyPoolManageSheet(
                                 onClick = {
                                     persist(entries.filterNot { it.key == item.key })
                                 },
-                                modifier = Modifier.size(32.dp),
+                                modifier = Modifier.size(28.dp),
                             ) {
                                 Icon(
                                     imageVector = AppIcons.Close,
                                     contentDescription = "移除密钥",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(15.dp),
                                 )
                             }
                         }
@@ -2477,12 +2687,37 @@ private fun ApiKeyPoolManageSheet(
                 }
             }
 
-            SettingsSection(
-                header = "批量添加或导入备用密钥",
-                topGap = 12.dp,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 4.dp),
             ) {
+                Text(
+                    text = "批量添加或导入备用密钥",
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                MinisSmallTextButton(
+                    onClick = {
+                        val pasted = clipboard.getText()?.text.orEmpty().trim()
+                        if (pasted.isNotEmpty()) {
+                            batchInput = if (batchInput.isBlank()) pasted else "$batchInput\n$pasted"
+                        }
+                    },
+                ) {
+                    Text("粘贴剪贴板")
+                }
+            }
+            SettingsSection(topGap = 0.dp) {
                 SettingsTextArea(
-                    label = "支持每行一把或逗号分隔，重复密钥自动忽略",
+                    label = if (parsedNewKeys.isEmpty()) {
+                        "支持每行一把或逗号分隔，重复密钥自动忽略"
+                    } else {
+                        "已识别 ${parsedNewKeys.size} 把有效新密钥"
+                    },
                     value = batchInput,
                     onValueChange = { batchInput = it },
                     placeholder = "sk-...\nsk-...",
@@ -2492,21 +2727,13 @@ private fun ApiKeyPoolManageSheet(
 
             Spacer(Modifier.height(14.dp))
             ExtensionInkButton(
-                text = "加入密钥池并保存",
-                enabled = batchInput.isNotBlank(),
+                text = if (parsedNewKeys.isEmpty()) "加入密钥池并保存" else "加入 ${parsedNewKeys.size} 把密钥并保存",
+                enabled = parsedNewKeys.isNotEmpty(),
                 modifier = Modifier.padding(horizontal = 16.dp),
                 onClick = {
-                    val parsed = batchInput
-                        .split(Regex("[\\r\\n,;\\s]+"))
-                        .map { it.trim() }
-                        .filter { it.isNotEmpty() }
-                    if (parsed.isNotEmpty()) {
-                        val existingKeys = entries.map { it.key }.toHashSet()
-                        val appended = parsed.filter { existingKeys.add(it) }
-                            .map { com.openminis.app.provider.ApiKeyPoolEntry(key = it) }
-                        if (appended.isNotEmpty()) {
-                            persist(entries + appended)
-                        }
+                    if (parsedNewKeys.isNotEmpty()) {
+                        val appended = parsedNewKeys.map { com.openminis.app.provider.ApiKeyPoolEntry(key = it) }
+                        persist(entries + appended)
                         batchInput = ""
                     }
                 },
@@ -3258,6 +3485,37 @@ private fun LocalLlamaModelsSection(
             )
         }
 
+        if (models.isEmpty()) {
+            SettingsHairline(startInset = 14.dp)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 22.dp),
+            ) {
+                Icon(
+                    imageVector = AppIcons.Memory,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                    modifier = Modifier.size(28.dp),
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "尚未导入 GGUF 模型",
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "推荐选择 1B~4B 的 Q4_K_M / Q8_0 量化模型（如 Qwen2.5、Gemma、BGE），兼顾手机内存与推理速度。",
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
         models.forEach { m ->
             SettingsHairline(startInset = 14.dp)
             val isLoaded = (runtimeState as? com.openminis.app.provider.local.LocalRuntimeState.Ready)
@@ -3309,6 +3567,39 @@ private fun LocalLlamaModelsSection(
                         Text(if (isLoaded) "已加载" else "预加载")
                     }
                     Spacer(Modifier.width(6.dp))
+                    if (!m.isEmbeddingModel) {
+                        MinisSmallTextButton(
+                            onClick = {
+                                scope.launch {
+                                    statusMessage = "正在测速 ${m.name}…"
+                                    val t0 = System.currentTimeMillis()
+                                    val outTokens = runCatching {
+                                        com.openminis.app.provider.local.LocalLlamaRuntime.formatAndGenerate(
+                                            info = m,
+                                            roles = arrayOf("user"),
+                                            contents = arrayOf("Reply OK in one word."),
+                                            maxTokens = 24,
+                                            temperature = 0.0f,
+                                            onToken = {},
+                                        )
+                                    }.getOrElse { err ->
+                                        statusMessage = err.message ?: "测速失败"
+                                        return@launch
+                                    }
+                                    val elapsedSec = ((System.currentTimeMillis() - t0) / 1000.0).coerceAtLeast(0.05)
+                                    val tps = outTokens / elapsedSec
+                                    statusMessage = String.format(
+                                        java.util.Locale.US,
+                                        "推理测速通过：%.1f tok/s（耗时 %.2fs）",
+                                        tps,
+                                        elapsedSec,
+                                    )
+                                }
+                            },
+                        ) {
+                            Text("测速")
+                        }
+                    }
                     IconButton(
                         onClick = {
                             scope.launch {
@@ -3355,7 +3646,35 @@ private fun LocalLlamaModelsSection(
                             },
                     ) {
                         Text(
-                            text = "Ctx ${m.contextWindow} · ${m.threads} 线程",
+                            text = "Ctx ${m.contextWindow}",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable {
+                                val nextThreads = when (m.threads) {
+                                    2 -> 4
+                                    4 -> 6
+                                    6 -> 8
+                                    else -> 2
+                                }
+                                com.openminis.app.provider.local.LocalModelRegistry.updateSettings(
+                                    context = context,
+                                    id = m.id,
+                                    contextWindow = m.contextWindow,
+                                    threads = nextThreads,
+                                )
+                                models = com.openminis.app.provider.local.LocalModelRegistry.listModels(context)
+                            },
+                    ) {
+                        Text(
+                            text = "${m.threads} 线程",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),

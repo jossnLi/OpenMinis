@@ -401,6 +401,10 @@ fun MemoryManagementScreen(
                             graphData = graphData,
                             onEditItem = { editingItem = it },
                             onDeleteItem = { deleteMemoryItem = it },
+                            onFilterByKeyword = { kw ->
+                                searchQuery = kw
+                                currentTab = MemoryViewTab.CARDS
+                            },
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
@@ -870,6 +874,7 @@ private fun MemoryKnowledgeGraphCanvas(
     graphData: MemoryGraphData,
     onEditItem: (MemoryItem) -> Unit,
     onDeleteItem: (MemoryItem) -> Unit,
+    onFilterByKeyword: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -1012,9 +1017,31 @@ private fun MemoryKnowledgeGraphCanvas(
                                     text = relLabel,
                                     style = TextStyle(
                                         fontSize = 8.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = if (isHighlighted) Color(0xFF2563EB) else onSurfaceColor.copy(alpha = 0.68f),
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isHighlighted) Color(0xFF2563EB) else onSurfaceColor.copy(alpha = 0.72f),
                                     ),
+                                )
+                                val padH = 5.dp.toPx()
+                                val padV = 2.dp.toPx()
+                                val pillW = relMeasured.size.width + padH * 2f
+                                val pillH = relMeasured.size.height + padV * 2f
+                                val pillTopLeft = Offset(mid.x - pillW / 2f, mid.y - pillH / 2f)
+                                drawRoundRect(
+                                    color = surfaceColor.copy(alpha = 0.94f),
+                                    topLeft = pillTopLeft,
+                                    size = androidx.compose.ui.geometry.Size(pillW, pillH),
+                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(pillH / 2f, pillH / 2f),
+                                )
+                                drawRoundRect(
+                                    color = if (isHighlighted) {
+                                        Color(0xFF2563EB).copy(alpha = 0.35f)
+                                    } else {
+                                        outlineColor.copy(alpha = 0.45f)
+                                    },
+                                    topLeft = pillTopLeft,
+                                    size = androidx.compose.ui.geometry.Size(pillW, pillH),
+                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(pillH / 2f, pillH / 2f),
+                                    style = Stroke(width = 0.8.dp.toPx()),
                                 )
                                 drawText(
                                     textLayoutResult = relMeasured,
@@ -1052,6 +1079,17 @@ private fun MemoryKnowledgeGraphCanvas(
                                     color = accent.copy(alpha = (if (node.type == GraphNodeType.ENTITY) 0.14f else 0.18f) * alpha),
                                     radius = radiusPx * 1.48f,
                                     center = pos,
+                                )
+                            }
+                            if (node.type == GraphNodeType.ENTITY) {
+                                drawCircle(
+                                    color = accent.copy(alpha = 0.55f * alpha),
+                                    radius = radiusPx + 4.dp.toPx(),
+                                    center = pos,
+                                    style = Stroke(
+                                        width = 1.dp.toPx(),
+                                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f)),
+                                    ),
                                 )
                             }
 
@@ -1093,6 +1131,46 @@ private fun MemoryKnowledgeGraphCanvas(
                                 textLayoutResult = measured,
                                 topLeft = labelTopLeft,
                             )
+                        }
+                    }
+                }
+
+                // Top-left compact color legend pill
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                    border = BorderStroke(0.5.dp, outlineColor.copy(alpha = 0.6f)),
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(12.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        val legendItems = listOf(
+                            Color(0xFF2563EB) to "维度",
+                            Color(0xFF7C3AED) to "实体",
+                            Color(0xFF16A34A) to "记忆",
+                        )
+                        legendItems.forEach { (dotColor, label) ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(dotColor),
+                                )
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
@@ -1233,23 +1311,52 @@ private fun MemoryKnowledgeGraphCanvas(
                                     }
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "${entity.name} · 提及 ${entity.mentionCount} 次 · 关联 ${relEdges.size} 条关系",
+                                        text = "${entity.name} · 提及 ${entity.mentionCount} 次",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f),
                                     )
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .clickable { onFilterByKeyword(entity.name) },
+                                    ) {
+                                        Text(
+                                            text = "查看关联记忆",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                        )
+                                    }
                                 }
-                                val previewRels = relEdges.take(3).mapNotNull { edge ->
+                                val previewRels = relEdges.take(4).mapNotNull { edge ->
                                     val otherId = if (edge.fromId == node.id) edge.toId else edge.fromId
                                     val otherLabel = graphData.nodes.firstOrNull { it.id == otherId }?.label ?: return@mapNotNull null
-                                    "${edge.relationLabel}: $otherLabel"
+                                    "${edge.relationLabel} · $otherLabel"
                                 }
                                 if (previewRels.isNotEmpty()) {
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(
-                                        text = previewRels.joinToString("  |  "),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                    ) {
+                                        previewRels.forEach { relChip ->
+                                            Surface(
+                                                shape = RoundedCornerShape(999.dp),
+                                                color = Color(0xFF7C3AED).copy(alpha = 0.09f),
+                                            ) {
+                                                Text(
+                                                    text = relChip,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = Color(0xFF6D28D9),
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         } else {

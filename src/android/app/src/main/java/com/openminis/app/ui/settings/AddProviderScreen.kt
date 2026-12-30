@@ -782,19 +782,35 @@ private fun ConfigureProviderScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
                             text = "llama.cpp v1.2.0 · arm64-v8a 原生运行时",
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "无需填写 API Key 或远程域名，所有推理运算均在设备本地安全完成。",
+                            text = "无需填写 API Key 或远程域名，所有推理与 Embedding 计算均在设备本地完成。",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("完全离线", "隐私不出端", "支持向量检索").forEach { tag ->
+                                androidx.compose.material3.Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = Color(0xFF10B981).copy(alpha = 0.12f),
+                                ) {
+                                    Text(
+                                        text = tag,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Color(0xFF059669),
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
                 Spacer(Modifier.height(20.dp))
