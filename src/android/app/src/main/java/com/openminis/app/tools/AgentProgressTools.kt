@@ -124,7 +124,8 @@ object AgentProgressTools {
         if (actionBlocks.isEmpty()) return emptyList()
         val deduped = mutableListOf<StepItem>()
         for (b in actionBlocks) {
-            val title = titleResolver(b).trim().ifEmpty { continue }
+            val title = titleResolver(b).trim()
+            if (title.isEmpty()) continue
             val status = when (b.toolStatus) {
                 ToolBlockStatus.RUNNING,
                 ToolBlockStatus.STREAMING,

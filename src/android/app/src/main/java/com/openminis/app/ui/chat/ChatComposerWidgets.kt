@@ -1084,10 +1084,15 @@ internal fun FloatingToolStatusBar(
         )
     }
     val explicitSteps = turnProgress?.steps.orEmpty()
-    val fallbackSteps = remember(activeTurnBlocks, explicitSteps) {
+    val userAskTitle = stringResource(R.string.user_ask_question_for_you)
+    val fallbackSteps = remember(activeTurnBlocks, explicitSteps, userAskTitle) {
         if (explicitSteps.isNotEmpty()) emptyList()
         else com.openminis.app.tools.AgentProgressTools.deriveLiveFallbackSteps(activeTurnBlocks) { b ->
-            displayToolTitle(b)
+            if (b.toolName == com.openminis.app.agent.userask.UserAskPromptText.TOOL_NAME) {
+                userAskTitle
+            } else {
+                b.toolTitle.ifEmpty { b.toolName }
+            }
         }
     }
     val effectiveSteps = if (explicitSteps.isNotEmpty()) explicitSteps else fallbackSteps

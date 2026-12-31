@@ -45,12 +45,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.openminis.app.R
 import com.openminis.app.agent.jobs.HelperRunner
 import com.openminis.app.tools.AgentProgressTools
 import com.openminis.app.tools.FileEditTool
@@ -86,12 +88,17 @@ fun AgentProgressPanel(
     val isDark = ChatColors.isDark
     val durationText = formatCompactDuration(progress.totalDurationMs)
     val allActions = remember(progress.phases) { progress.phases.flatMap { it.actions } }
-    val effectiveSteps = remember(progress.steps, allActions) {
+    val userAskTitle = stringResource(R.string.user_ask_question_for_you)
+    val effectiveSteps = remember(progress.steps, allActions, userAskTitle) {
         if (progress.steps.isNotEmpty()) {
             progress.steps
         } else {
             AgentProgressTools.deriveLiveFallbackSteps(allActions) { b ->
-                displayToolTitle(b)
+                if (b.toolName == com.openminis.app.agent.userask.UserAskPromptText.TOOL_NAME) {
+                    userAskTitle
+                } else {
+                    b.toolTitle.ifEmpty { b.toolName }
+                }
             }
         }
     }
@@ -310,7 +317,7 @@ private fun groupPhaseActions(actions: List<AssistantBlock>): List<ActionStreamS
 
     for (block in actions) {
         val isSubagentRun = HelperRunner.isSubAgentToolName(block.toolName) &&
-            helperControlSummary(block) == null
+            !HelperRunner.isControlOnly(block.toolArgs.ifEmpty { null }, block.content.ifEmpty { null })
         if (isSubagentRun) {
             pendingSubagents.add(block)
         } else {
@@ -496,7 +503,10 @@ private data class FormattedAction(
     val showDetailChevron: Boolean = false,
 )
 
-private fun formatActionBlock(block: AssistantBlock): FormattedAction {
+private fun formatActionBlock(
+    block: AssistantBlock,
+    controlSummary: String? = null,
+): FormattedAction {
     val args = runCatching { JSONObject(block.toolArgs) }.getOrNull()
     return when (block.toolName) {
         FileReadTool.NAME -> {
@@ -565,7 +575,7 @@ private fun formatActionBlock(block: AssistantBlock): FormattedAction {
             )
         }
         else -> {
-            val label = helperControlSummary(block)
+            val label = controlSummary
                 ?: block.toolTitle.takeIf { it.isNotBlank() }
                 ?: block.toolName.takeIf { it.isNotBlank() }
                 ?: "工具"
@@ -610,7 +620,14 @@ private fun ActionStreamRow(
     isDark: Boolean,
     onClick: () -> Unit,
 ) {
-    val info = remember(block.id, block.toolArgs, block.toolTitle) { formatActionBlock(block) }
+    val controlSummary = if (HelperRunner.isSubAgentToolName(block.toolName)) {
+        helperControlSummary(block)
+    } else {
+        null
+    }
+    val info = remember(block.id, block.toolArgs, block.toolTitle, controlSummary) {
+        formatActionBlock(block, controlSummary)
+    }
     val verbColor = Color(0xFF71717A)
     val targetColor = if (isDark) Color(0xFFE4E4E7) else Color(0xFF27272A)
     var targetOverflow by remember(block.id, info.target) { mutableStateOf(false) }
