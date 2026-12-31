@@ -1,7 +1,9 @@
 package com.openminis.app.ui.sessions
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -120,80 +123,181 @@ fun GroupPickerSheet(
         else -> stringResource(R.string.group_picker_title_move)
     }
 
-    MinisModalBottomSheet(
+    val mergeSuggestion = suggestion as? SessionListViewModel.GroupSuggestion.Merge
+    val isDark = ChatColors.isDark
+    val cardBg = if (isDark) Color(0xFF201E19) else Color(0xFFFBFAF5)
+    val wash55 = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.08f else 0.055f)
+    val hairline = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.10f else 0.085f)
+
+    SessionSolidModalSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        fallbackContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         if (!createMode) {
             val showSessionTitle = sessionCount == 1 && !sessionTitle.isNullOrBlank()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(bottom = 14.dp),
+                    .padding(bottom = 18.dp),
             ) {
                 GroupEditSheetHeader(
                     title = title,
                     onClose = onDismiss,
-                    bottomPadding = if (showSessionTitle) 4.dp else 16.dp,
+                    bottomPadding = if (showSessionTitle) 2.dp else 12.dp,
                 )
                 if (showSessionTitle) {
                     Text(
                         text = sessionTitle.orEmpty(),
-                        fontSize = 13.5.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                        fontSize = 12.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
+                            .padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
                     )
                 }
 
-                GroupSheetContainer(Modifier.padding(horizontal = 20.dp)) {
+                // Unified paper-grouped folder list card (mirrors Scene 05 Right)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(cardBg)
+                        .border(0.75.dp, hairline, RoundedCornerShape(16.dp)),
+                ) {
                     LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                        item(key = "no_group") {
-                            GroupSelectRow(
-                                title = stringResource(R.string.group_none_short),
-                                selected = !anyFiled,
-                                onClick = {
-                                    if (anyFiled) onChoose(GroupChoice.RemoveFromGroup)
-                                    else onDismiss()
-                                },
-                            )
-                        }
                         items(folders, key = { it.id }) { folder ->
-                            GroupSheetDivider(startInset = 16.dp)
                             val count = memberCounts[folder.id] ?: 0
-                            GroupSelectRow(
-                                title = folder.name,
-                                subtitle = stringResource(R.string.group_n_chats, count),
-                                onClick = { onChoose(GroupChoice.Existing(folder.id)) },
-                            )
+                            val isSuggested = mergeSuggestion?.folderId == folder.id
+                            val catKey = remember(folder.name) { inferFolderCategoryKey(folder.name) }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        if (isSuggested) MaterialTheme.colorScheme.primary.copy(alpha = 0.07f)
+                                        else Color.Transparent,
+                                    )
+                                    .clickable { onChoose(GroupChoice.Existing(folder.id)) }
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                SessionCategoryBadge(
+                                    category = catKey,
+                                    boxSize = 36.dp,
+                                    iconSize = 19.dp,
+                                    lit = isSuggested,
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Text(
+                                            text = folder.name,
+                                            fontSize = 14.5.sp,
+                                            fontWeight = if (isSuggested) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (isSuggested) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(CircleShape)
+                                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                                                    .padding(horizontal = 7.dp, vertical = 2.dp),
+                                            ) {
+                                                Text(
+                                                    text = "AI 推荐",
+                                                    fontSize = 10.5.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Text(
+                                        text = stringResource(R.string.group_n_chats, count),
+                                        fontSize = 11.5.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                                    )
+                                }
+                            }
+                            GroupSheetDivider(startInset = 14.dp)
+                        }
+
+                        item(key = "no_group") {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        if (!anyFiled) MaterialTheme.colorScheme.primary.copy(alpha = 0.06f)
+                                        else Color.Transparent,
+                                    )
+                                    .clickable {
+                                        if (anyFiled) onChoose(GroupChoice.RemoveFromGroup)
+                                        else onDismiss()
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                SessionCategoryBadge(
+                                    category = "other",
+                                    boxSize = 36.dp,
+                                    iconSize = 19.dp,
+                                    lit = false,
+                                )
+                                Text(
+                                    text = if (anyFiled) "移出分组（未分组）" else stringResource(R.string.group_none_short),
+                                    fontSize = 14.5.sp,
+                                    fontWeight = if (!anyFiled) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (!anyFiled) MaterialTheme.colorScheme.onSurface
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (!anyFiled) {
+                                    Text(
+                                        text = "当前",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
 
-                Spacer(Modifier.height(10.dp))
-                GroupSheetContainer(Modifier.padding(horizontal = 20.dp)) {
-                    GroupCenteredActionRow(
-                        text = "＋ " + stringResource(R.string.group_new_row),
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Medium,
-                        onClick = { createMode = true },
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = stringResource(R.string.group_move_hint),
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
-                    textAlign = TextAlign.Center,
+                Spacer(Modifier.height(14.dp))
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
-                )
+                        .padding(horizontal = 18.dp)
+                        .height(46.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(wash55)
+                        .clickable { createMode = true },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Add,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.group_new_row),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
             }
         } else {
             Column(
@@ -352,4 +456,13 @@ fun GroupPickerSheet(
             }
         }
     }
+}
+
+/** Maps a folder's name to the closest Eta Flat semantic category badge for scannable rows. */
+private fun inferFolderCategoryKey(name: String): String {
+    val q = name.trim().lowercase()
+    if (q.isEmpty()) return "other"
+    return allSessionCategoryMetas.firstOrNull { meta ->
+        meta.keywords.split(' ').any { kw -> kw.length >= 2 && q.contains(kw) }
+    }?.key ?: "education"
 }
