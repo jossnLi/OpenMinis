@@ -223,10 +223,41 @@ internal fun Modifier.chatGlass(
     }
     val dark = ChatColors.isDark
     val params = remember(policy.level, dark) { glassParams(policy.level, dark) }
-    val look = params.look
+    val look = remember(params.look, dark, policy.level) {
+        if (dark && policy.level == GlassLevel.STRONG) {
+            params.look.copy(rimLight = 0.56f, tintAlpha = 0.42f, saturation = 1.38f)
+        } else {
+            params.look
+        }
+    }
+    val baseTintAlpha = tintAlpha ?: run {
+        val raw = params.tintAlpha(style.surface)
+        if (style.surface == GlassSurface.COMPOSER && !policy.readabilityGuard) {
+            (raw - 0.24f).coerceAtLeast(if (dark) 0.36f else 0.48f)
+        } else {
+            raw
+        }
+    }
     // The caller's alpha is a control's own, for its glyphs: every level keeps it.
-    val tint = tintColor.copy(alpha = tintAlpha ?: params.tintAlpha(style.surface))
-    val surface = params.style(style)
+    val tint = tintColor.copy(alpha = baseTintAlpha)
+    val baseSurface = params.style(style)
+    val surface = remember(baseSurface, policy.lensDp, policy.blurDp, style.surface) {
+        val targetBlur = when {
+            style.surface == GlassSurface.COMPOSER && policy.readabilityGuard ->
+                maxOf(policy.blurDp, 12f).dp
+            style.surface == GlassSurface.COMPOSER ->
+                maxOf(policy.blurDp, 6f).dp
+            else -> policy.blurDp.dp
+        }
+        val lensRatio = (policy.lensDp / 24f).coerceIn(0.35f, 1.6f)
+        baseSurface.copy(
+            blur = targetBlur,
+            refractionHeight = baseSurface.refractionHeight * lensRatio,
+            refractionAmount = baseSurface.refractionAmount * lensRatio,
+        )
+    }
+    val chromaticIntensity = if (policy.chromaticEnabled) 1.45f else 0f
+    val depthEffect = if (policy.level != GlassLevel.OFF) 0.28f else 0f
     val outlineColor = glassOutlineColor(style, dark, ChatColors.toolBorder)
     val shadow = remember(look.shadowAlpha) {
         Shadow(
@@ -239,7 +270,20 @@ internal fun Modifier.chatGlass(
     val blurred = rememberGraphicsLayer()
     // Remembered, or each recomposition (a keystroke in the composer) would throw
     // the draw cache away and build the render effect again.
-    val glass = remember(backdrop, shape, surface, floor, tintColor, tint, look, blurred, outlineColor) {
+    val glass = remember(
+        backdrop,
+        shape,
+        surface,
+        floor,
+        tintColor,
+        tint,
+        look,
+        blurred,
+        outlineColor,
+        chromaticIntensity,
+        depthEffect,
+        dark,
+    ) {
         val origin = mutableStateOf(Offset.Zero)
         Modifier
             .onGloballyPositioned { origin.value = it.positionInWindow() }
@@ -257,11 +301,13 @@ internal fun Modifier.chatGlass(
                     glassLens(surface, radius, size, this),
                     size,
                     padding.toFloat(),
+                    depthEffect = depthEffect,
+                    chromaticIntensity = chromaticIntensity,
                 )
                 blurred.topLeft = IntOffset(-padding, -padding)
                 val recorded = IntSize(size.width.toInt() + padding * 2, size.height.toInt() + padding * 2)
                 val rimStroke = glassRimStroke(look, size)
-                val rim = glassRimShader(look, radius, size, this)
+                val rim = glassRimShader(look, radius, size, this, dark = dark)
                 onDrawBehind {
                     val shift = backdrop.origin - origin.value + Offset(padding.toFloat(), padding.toFloat())
                     blurred.renderEffect = effect
@@ -297,22 +343,36 @@ internal fun interface GlassRim {
     fun draw(scope: DrawScope)
 }
 
-internal fun glassRimShader(look: GlassLook, radius: Float?, size: Size, density: Density): GlassRim? {
+internal fun glassRimShader(
+    look: GlassLook,
+    radius: Float?,
+    size: Size,
+    density: Density,
+    dark: Boolean = false,
+): GlassRim? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || radius == null) return null
-    return glassRimApi33(look, radius, size, density)
+    return glassRimApi33(look, radius, size, density, dark)
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private fun glassRimApi33(look: GlassLook, radius: Float, size: Size, density: Density): GlassRim? {
+private fun glassRimApi33(
+    look: GlassLook,
+    radius: Float,
+    size: Size,
+    density: Density,
+    dark: Boolean,
+): GlassRim? {
     val shader = ChatGlassShaders.rim ?: return null
     val rimWidth = with(density) { GLASS_RIM_WIDTH.toPx() }
     val brush = ShaderBrush(shader)
+    val bottomBoost = if (dark) 0.72f else 0.55f
     return GlassRim { scope ->
         shader.setFloatUniform("size", size.width, size.height)
         shader.setFloatUniform("cornerRadius", radius)
         shader.setFloatUniform("lightDirection", GLASS_LIGHT_AXIS, GLASS_LIGHT_AXIS)
         shader.setFloatUniform("rimWidth", rimWidth)
         shader.setFloatUniform("rimLight", look.rimLight)
+        shader.setFloatUniform("bottomRimBoost", bottomBoost)
         scope.drawRect(brush)
     }
 }

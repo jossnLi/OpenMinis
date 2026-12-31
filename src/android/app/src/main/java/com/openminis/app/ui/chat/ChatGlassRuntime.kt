@@ -7,8 +7,10 @@ import android.os.Build
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,6 +24,8 @@ import com.openminis.app.BuildConfig
 import com.openminis.app.logging.AppLogger
 import com.openminis.app.ui.settings.KEY_GLASS_STYLE
 import com.openminis.app.ui.settings.getAppearancePrefs
+import com.openminis.app.ui.theme.LiquidGlassStore
+import com.openminis.app.ui.theme.LiquidGlassStyle
 
 /** [UI-261102-08] The glass in effect here; everything that draws glass reads this. */
 internal val LocalGlassPolicy = staticCompositionLocalOf { GlassPolicy.SOLID }
@@ -118,13 +122,41 @@ internal fun rememberGlassInputs(): GlassInputs {
 
 @Composable
 internal fun rememberGlassPolicy(): GlassPolicy {
+    val context = LocalContext.current
+    LaunchedEffect(context) { LiquidGlassStore.ensureLoaded(context) }
+    val liquidConfig by LiquidGlassStore.config.collectAsState()
     val inputs = rememberGlassInputs()
-    val policy = remember(inputs) { resolveGlass(inputs.chosen, inputs.signals) { GlassDevice.tier } }
+    val chosenFromStore = remember(liquidConfig) {
+        if (!liquidConfig.enabled) GlassLevel.OFF
+        else when (liquidConfig.style) {
+            LiquidGlassStyle.TINTED -> GlassLevel.SUBTLE
+            LiquidGlassStyle.LIQUID -> GlassLevel.STANDARD
+            LiquidGlassStyle.CLEAR -> GlassLevel.STRONG
+        }
+    }
+    val resolved = remember(chosenFromStore, inputs.signals) {
+        resolveGlass(chosenFromStore, inputs.signals) { GlassDevice.tier }
+    }
+    val policy = remember(resolved, liquidConfig) {
+        resolved.copy(
+            lensDp = liquidConfig.lensStrengthDp,
+            blurDp = liquidConfig.blurDp,
+            chromaticEnabled = liquidConfig.chromaticEnabled && resolved.level != GlassLevel.OFF &&
+                GlassDevice.tier == GlassTier.REFRACTION,
+            readabilityGuard = liquidConfig.readabilityGuard,
+        )
+    }
     LaunchedEffect(policy) {
         AppLogger.info(
             "ChatGlass",
-            "[Glass] chosen=${inputs.chosen.token} effective=${policy.level.token} limit=${policy.limit} signals=${inputs.signals}",
+            "[Glass] chosen=${chosenFromStore.token} effective=${policy.level.token} limit=${policy.limit} lens=${policy.lensDp} blur=${policy.blurDp} chroma=${policy.chromaticEnabled} guard=${policy.readabilityGuard}",
         )
     }
     return policy
+}
+
+@Composable
+internal fun ProvideGlassPolicy(content: @Composable () -> Unit) {
+    val policy = rememberGlassPolicy()
+    CompositionLocalProvider(LocalGlassPolicy provides policy, content = content)
 }

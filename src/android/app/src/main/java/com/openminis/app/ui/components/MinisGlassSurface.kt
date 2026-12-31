@@ -245,10 +245,11 @@ internal fun GlassPressStyle(content: @Composable () -> Unit) {
 @Composable
 internal fun Modifier.glassPanelLight(shape: Shape): Modifier {
     if (!LocalMinisMenuGlass.current) return this
-    val look: GlassLook = glassParams(LocalGlassPolicy.current.level, ChatColors.isDark).look
+    val dark = ChatColors.isDark
+    val look: GlassLook = glassParams(LocalGlassPolicy.current.level, dark).look
     return drawWithCache {
         val clip = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
-        val rim = glassRimShader(look, glassCornerRadius(shape, size, this), size, this)
+        val rim = glassRimShader(look, glassCornerRadius(shape, size, this), size, this, dark = dark)
         val stroke = glassRimStroke(look, size)
         val edge = Stroke(MENU_RIM_EDGE.toPx())
         onDrawWithContent {

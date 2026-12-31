@@ -18,7 +18,6 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -35,6 +34,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.openminis.app.ui.settings.KEY_GLASS_STYLE
 import com.openminis.app.ui.settings.getAppearancePrefs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,15 +42,19 @@ import kotlinx.coroutines.flow.asStateFlow
 
 const val KEY_LIQUID_GLASS_ENABLED = "appearance.liquid_glass_enabled"
 const val KEY_LIQUID_GLASS_STYLE = "appearance.liquid_glass_style"
+const val KEY_LIQUID_GLASS_LENS_DP = "appearance.liquid_glass_lens_dp"
+const val KEY_LIQUID_GLASS_BLUR_DP = "appearance.liquid_glass_blur_dp"
+const val KEY_LIQUID_GLASS_CHROMATIC = "appearance.liquid_glass_chromatic"
+const val KEY_LIQUID_GLASS_READABILITY_GUARD = "appearance.liquid_glass_readability_guard"
 
 enum class LiquidGlassStyle(
     val code: Int,
     val labelZh: String,
     val labelEn: String,
 ) {
-    CLEAR(0, "通透", "Clear"),
-    LIQUID(1, "标准", "Liquid"),
-    TINTED(2, "凝霜", "Tinted");
+    CLEAR(0, "棱镜水滴", "Clear"),
+    LIQUID(1, "标准玻璃", "Liquid"),
+    TINTED(2, "轻雾面", "Tinted");
 
     companion object {
         fun fromCode(code: Int): LiquidGlassStyle =
@@ -61,6 +65,10 @@ enum class LiquidGlassStyle(
 data class LiquidGlassConfig(
     val enabled: Boolean = true,
     val style: LiquidGlassStyle = LiquidGlassStyle.LIQUID,
+    val lensStrengthDp: Float = 24f,
+    val blurDp: Float = 8f,
+    val chromaticEnabled: Boolean = true,
+    val readabilityGuard: Boolean = true,
 )
 
 object LiquidGlassStore {
@@ -75,9 +83,37 @@ object LiquidGlassStore {
         synchronized(this) {
             if (loaded) return
             val prefs = getAppearancePrefs(context)
+            var enabled = prefs.getBoolean(KEY_LIQUID_GLASS_ENABLED, true)
+            var style = LiquidGlassStyle.fromCode(
+                prefs.getInt(KEY_LIQUID_GLASS_STYLE, LiquidGlassStyle.LIQUID.code),
+            )
+            // 如果此前仅修改过旧的 KEY_GLASS_STYLE（未存过新版 KEY_LIQUID_GLASS_STYLE），保持迁移兼容
+            if (!prefs.contains(KEY_LIQUID_GLASS_STYLE) && prefs.contains(KEY_GLASS_STYLE)) {
+                when (prefs.getString(KEY_GLASS_STYLE, null)) {
+                    "off" -> enabled = false
+                    "subtle" -> {
+                        enabled = true
+                        style = LiquidGlassStyle.TINTED
+                    }
+                    "standard" -> {
+                        enabled = true
+                        style = LiquidGlassStyle.LIQUID
+                    }
+                    "strong" -> {
+                        enabled = true
+                        style = LiquidGlassStyle.CLEAR
+                    }
+                }
+            }
+            val defaultLens = defaultLensForStyle(style)
+            val defaultBlur = defaultBlurForStyle(style)
             _config.value = LiquidGlassConfig(
-                enabled = prefs.getBoolean(KEY_LIQUID_GLASS_ENABLED, true),
-                style = LiquidGlassStyle.fromCode(prefs.getInt(KEY_LIQUID_GLASS_STYLE, LiquidGlassStyle.LIQUID.code)),
+                enabled = enabled,
+                style = style,
+                lensStrengthDp = prefs.getFloat(KEY_LIQUID_GLASS_LENS_DP, defaultLens).coerceIn(8f, 36f),
+                blurDp = prefs.getFloat(KEY_LIQUID_GLASS_BLUR_DP, defaultBlur).coerceIn(0f, 24f),
+                chromaticEnabled = prefs.getBoolean(KEY_LIQUID_GLASS_CHROMATIC, true),
+                readabilityGuard = prefs.getBoolean(KEY_LIQUID_GLASS_READABILITY_GUARD, true),
             )
             loaded = true
         }
@@ -85,22 +121,93 @@ object LiquidGlassStore {
 
     fun setEnabled(context: Context, enabled: Boolean) {
         ensureLoaded(context)
-        getAppearancePrefs(context).edit().putBoolean(KEY_LIQUID_GLASS_ENABLED, enabled).apply()
+        val prefs = getAppearancePrefs(context)
+        val style = _config.value.style
+        prefs.edit()
+            .putBoolean(KEY_LIQUID_GLASS_ENABLED, enabled)
+            .putString(KEY_GLASS_STYLE, chatTokenFor(enabled, style))
+            .apply()
         _config.value = _config.value.copy(enabled = enabled)
     }
 
     fun setStyle(context: Context, style: LiquidGlassStyle) {
         ensureLoaded(context)
-        getAppearancePrefs(context).edit().putInt(KEY_LIQUID_GLASS_STYLE, style.code).apply()
-        _config.value = _config.value.copy(style = style)
+        val lens = defaultLensForStyle(style)
+        val blur = defaultBlurForStyle(style)
+        getAppearancePrefs(context).edit()
+            .putBoolean(KEY_LIQUID_GLASS_ENABLED, true)
+            .putInt(KEY_LIQUID_GLASS_STYLE, style.code)
+            .putFloat(KEY_LIQUID_GLASS_LENS_DP, lens)
+            .putFloat(KEY_LIQUID_GLASS_BLUR_DP, blur)
+            .putString(KEY_GLASS_STYLE, chatTokenFor(true, style))
+            .apply()
+        _config.value = _config.value.copy(
+            enabled = true,
+            style = style,
+            lensStrengthDp = lens,
+            blurDp = blur,
+        )
+    }
+
+    fun setLensStrengthDp(context: Context, lensDp: Float) {
+        ensureLoaded(context)
+        val clamped = lensDp.coerceIn(8f, 36f)
+        getAppearancePrefs(context).edit()
+            .putFloat(KEY_LIQUID_GLASS_LENS_DP, clamped)
+            .apply()
+        _config.value = _config.value.copy(lensStrengthDp = clamped)
+    }
+
+    fun setBlurDp(context: Context, blurDp: Float) {
+        ensureLoaded(context)
+        val clamped = blurDp.coerceIn(0f, 24f)
+        getAppearancePrefs(context).edit()
+            .putFloat(KEY_LIQUID_GLASS_BLUR_DP, clamped)
+            .apply()
+        _config.value = _config.value.copy(blurDp = clamped)
+    }
+
+    fun setChromaticEnabled(context: Context, enabled: Boolean) {
+        ensureLoaded(context)
+        getAppearancePrefs(context).edit()
+            .putBoolean(KEY_LIQUID_GLASS_CHROMATIC, enabled)
+            .apply()
+        _config.value = _config.value.copy(chromaticEnabled = enabled)
+    }
+
+    fun setReadabilityGuard(context: Context, enabled: Boolean) {
+        ensureLoaded(context)
+        getAppearancePrefs(context).edit()
+            .putBoolean(KEY_LIQUID_GLASS_READABILITY_GUARD, enabled)
+            .apply()
+        _config.value = _config.value.copy(readabilityGuard = enabled)
+    }
+
+    private fun defaultLensForStyle(style: LiquidGlassStyle): Float = when (style) {
+        LiquidGlassStyle.TINTED -> 14f
+        LiquidGlassStyle.LIQUID -> 20f
+        LiquidGlassStyle.CLEAR -> 24f
+    }
+
+    private fun defaultBlurForStyle(style: LiquidGlassStyle): Float = when (style) {
+        LiquidGlassStyle.TINTED -> 16f
+        LiquidGlassStyle.LIQUID -> 10f
+        LiquidGlassStyle.CLEAR -> 8f
+    }
+
+    private fun chatTokenFor(enabled: Boolean, style: LiquidGlassStyle): String = when {
+        !enabled -> "off"
+        style == LiquidGlassStyle.TINTED -> "subtle"
+        style == LiquidGlassStyle.LIQUID -> "standard"
+        else -> "strong"
     }
 }
 
 /**
- * iOS 26 版「Liquid Glass」液态玻璃光学材质修饰器：
- * - 多段流体渐变透射底色（Clear / Liquid / Tinted 三档通透度）
- * - 左上 145° 锐利镜面高光描边 + 底部微弱折射暗边
- * - 柔和悬浮景深投影
+ * 基于 Kyant0/AndroidLiquidGlass 设计语言的全局光学材质修饰器：
+ * - 高透流体渐变膜层（随 CLEAR / LIQUID / TINTED 与 ReadabilityGuard 动态调优）
+ * - 145° / 325° 双极月牙高光弧边，暗夜保持晶莹水滴边缘而不发灰
+ * - 开启色散时附加细腻边缘 RGB 棱镜色散反光弧
  */
 @Composable
 fun Modifier.ios26LiquidGlass(
@@ -109,47 +216,81 @@ fun Modifier.ios26LiquidGlass(
     elevation: Dp = 8.dp,
     cornerRadiusHint: Dp = 24.dp,
     isDark: Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.5f,
+    chromatic: Boolean? = null,
+    readabilityGuard: Boolean? = null,
 ): Modifier {
+    val config = rememberLiquidGlassConfig()
+    val useChromatic = chromatic ?: config.chromaticEnabled
+    val useGuard = readabilityGuard ?: config.readabilityGuard
+
     val (topAlpha, midAlpha, botAlpha) = when (style) {
-        LiquidGlassStyle.CLEAR -> Triple(0.58f, 0.36f, 0.50f)
-        LiquidGlassStyle.LIQUID -> Triple(0.74f, 0.54f, 0.68f)
-        LiquidGlassStyle.TINTED -> Triple(0.88f, 0.78f, 0.85f)
+        LiquidGlassStyle.CLEAR -> if (isDark) Triple(0.46f, 0.36f, 0.44f) else Triple(0.68f, 0.50f, 0.64f)
+        LiquidGlassStyle.LIQUID -> if (isDark) Triple(0.64f, 0.52f, 0.60f) else Triple(0.80f, 0.66f, 0.76f)
+        LiquidGlassStyle.TINTED -> Triple(0.88f, 0.80f, 0.86f)
+    }.let { (t, m, b) ->
+        if (useGuard) {
+            val floorBoost = if (isDark) 0.14f else 0.12f
+            Triple((t + floorBoost).coerceAtMost(0.95f), (m + floorBoost).coerceAtMost(0.92f), (b + floorBoost).coerceAtMost(0.94f))
+        } else {
+            Triple(t, m, b)
+        }
     }
 
     val surfaceColors = if (isDark) {
         listOf(
-            Color(0xFF2D2B27).copy(alpha = topAlpha),
-            Color(0xFF23211E).copy(alpha = midAlpha),
-            Color(0xFF2A2824).copy(alpha = botAlpha),
+            Color(0xFF1D1F25).copy(alpha = topAlpha),
+            Color(0xFF14161A).copy(alpha = midAlpha),
+            Color(0xFF1A1C22).copy(alpha = botAlpha),
         )
     } else {
         listOf(
             Color(0xFFFFFFFF).copy(alpha = topAlpha),
-            Color(0xFFFAF8F4).copy(alpha = midAlpha),
-            Color(0xFFF4F0E8).copy(alpha = botAlpha),
+            Color(0xFFFAF8F3).copy(alpha = midAlpha),
+            Color(0xFFF3EFE6).copy(alpha = botAlpha),
         )
     }
 
     val outerRimBrush = if (isDark) {
-        Brush.linearGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.28f),
-                Color.White.copy(alpha = 0.08f),
-                Color.Black.copy(alpha = 0.25f),
-            ),
-        )
+        if (useChromatic) {
+            Brush.linearGradient(
+                0f to Color.White.copy(alpha = 0.52f),
+                0.28f to Color(0xFF7DD3FC).copy(alpha = 0.28f),
+                0.55f to Color.White.copy(alpha = 0.08f),
+                0.82f to Color(0xFFC084FC).copy(alpha = 0.24f),
+                1f to Color.White.copy(alpha = 0.36f),
+            )
+        } else {
+            Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.44f),
+                    Color.White.copy(alpha = 0.10f),
+                    Color.White.copy(alpha = 0.30f),
+                ),
+            )
+        }
     } else {
-        Brush.linearGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.96f),
-                Color.White.copy(alpha = 0.62f),
-                Color(0xFF1C1B18).copy(alpha = 0.08f),
-            ),
-        )
+        if (useChromatic) {
+            Brush.linearGradient(
+                0f to Color.White.copy(alpha = 0.98f),
+                0.35f to Color(0xFFE0F2FE).copy(alpha = 0.65f),
+                0.52f to Color(0xFF1C1B18).copy(alpha = 0.08f),
+                0.85f to Color(0xFFFDE68A).copy(alpha = 0.42f),
+                1f to Color.White.copy(alpha = 0.90f),
+            )
+        } else {
+            Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.96f),
+                    Color(0xFF1C1B18).copy(alpha = 0.08f),
+                    Color.White.copy(alpha = 0.88f),
+                ),
+            )
+        }
     }
 
-    val innerSpecColor = if (isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.88f)
-    val shadowAmbient = if (isDark) Color.Black.copy(alpha = 0.36f) else Color(0xFF1C1B18).copy(alpha = 0.12f)
+    val innerTopGlow = if (isDark) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.90f)
+    val innerBotGlow = if (isDark) Color.White.copy(alpha = 0.12f) else Color(0xFF1C1B18).copy(alpha = 0.04f)
+    val shadowAmbient = if (isDark) Color.Black.copy(alpha = 0.44f) else Color(0xFF1C1B18).copy(alpha = 0.12f)
 
     return this
         .shadow(
@@ -161,23 +302,20 @@ fun Modifier.ios26LiquidGlass(
         )
         .clip(shape)
         .background(
-            brush = Brush.verticalGradient(
-                colors = surfaceColors,
-            ),
+            brush = Brush.verticalGradient(colors = surfaceColors),
         )
         .border(width = 1.dp, brush = outerRimBrush, shape = shape)
         .drawWithContent {
             drawContent()
-            // 内部光学折射高光边缘（Liquid Glass Specular Rim）
+            // 双极月牙微高光内边（Liquid Glass Dual-Pole Rim）
             val strokePx = 1.dp.toPx()
             val radiusPx = cornerRadiusHint.toPx().coerceAtMost(size.minDimension / 2f)
             drawRoundRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        innerSpecColor,
-                        Color.Transparent,
-                        if (isDark) Color.Black.copy(alpha = 0.15f) else Color(0xFF1C1B18).copy(alpha = 0.04f),
-                    ),
+                brush = Brush.linearGradient(
+                    0f to innerTopGlow,
+                    0.45f to Color.Transparent,
+                    0.58f to Color.Transparent,
+                    1f to innerBotGlow,
                 ),
                 cornerRadius = CornerRadius(radiusPx, radiusPx),
                 style = Stroke(width = strokePx),

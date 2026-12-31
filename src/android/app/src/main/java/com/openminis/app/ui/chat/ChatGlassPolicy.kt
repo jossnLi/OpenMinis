@@ -61,7 +61,14 @@ internal enum class GlassLimit { NONE, USER_OFF, SYSTEM, NO_BLUR, NO_LENS }
  * plain one: opaque surfaces with a thin border, ordinary menus, and an opaque
  * top bar over the messages that scroll behind it.
  */
-internal data class GlassPolicy(val level: GlassLevel, val limit: GlassLimit) {
+internal data class GlassPolicy(
+    val level: GlassLevel,
+    val limit: GlassLimit,
+    val lensDp: Float = 24f,
+    val blurDp: Float = 8f,
+    val chromaticEnabled: Boolean = true,
+    val readabilityGuard: Boolean = true,
+) {
     /** False: the plain look, with no recording, no render effect and no shader. */
     val glassy: Boolean get() = level != GlassLevel.OFF
 

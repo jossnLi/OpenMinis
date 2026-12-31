@@ -3745,6 +3745,7 @@ fun ChatScreen(
         // [T-android-scroll-fab-content-inset] The chat pane's own width, used
         // below to inset the scroll buttons to the capped content column.
         var chatPaneWidthPx by remember { mutableStateOf(0) }
+        val chatBackdrop = rememberChatBackdrop()
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -4598,7 +4599,7 @@ fun ChatScreen(
                 // 16-40 ms whenever the log was busy. Each row now logs each
                 // breadcrumb once.
                 val perfNewestLogged = remember(sessionId) { java.util.concurrent.ConcurrentHashMap.newKeySet<String>() }
-                Box {
+                Box(modifier = Modifier.chatBackdropSource(chatBackdrop)) {
                 AlwaysStretchOverscrollBox { sharedEffect ->
                 LazyColumn(
                     state = listState,
@@ -5757,17 +5758,24 @@ fun ChatScreen(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(end = 12.dp + fabEndInset, bottom = fabBottomBase + 42.dp)
-                            // [UI-1211-paper-chat] Flat paper chip: no drop shadow, 32dp, and
-                            // the boundary is a 0.5dp hairline on the page colour instead of a
-                            // white disc floating above it — the last "elevated card" in chat.
-                            .border(
-                                0.5.dp,
-                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
-                                CircleShape,
-                            )
-                            .size(32.dp),
+                            .size(32.dp)
+                            .then(
+                                if (liquidGlassConfig.enabled && chatBackdrop != null) {
+                                    Modifier.chatGlass(
+                                        backdrop = chatBackdrop,
+                                        shape = CircleShape,
+                                        style = GLASS_OUTLINED_BUTTON,
+                                    )
+                                } else {
+                                    Modifier.border(
+                                        0.5.dp,
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+                                        CircleShape,
+                                    )
+                                },
+                            ),
                         colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
-                            containerColor = ChatColors.background,
+                            containerColor = if (liquidGlassConfig.enabled && chatBackdrop != null) Color.Transparent else ChatColors.background,
                             contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                         ),
                     ) {
@@ -5815,17 +5823,24 @@ fun ChatScreen(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(end = 12.dp + fabEndInset, bottom = fabBottomBase)
-                            // [UI-1211-paper-chat] Flat paper chip: no drop shadow, 32dp, and
-                            // the boundary is a 0.5dp hairline on the page colour instead of a
-                            // white disc floating above it — the last "elevated card" in chat.
-                            .border(
-                                0.5.dp,
-                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
-                                CircleShape,
-                            )
-                            .size(32.dp),
+                            .size(32.dp)
+                            .then(
+                                if (liquidGlassConfig.enabled && chatBackdrop != null) {
+                                    Modifier.chatGlass(
+                                        backdrop = chatBackdrop,
+                                        shape = CircleShape,
+                                        style = GLASS_OUTLINED_BUTTON,
+                                    )
+                                } else {
+                                    Modifier.border(
+                                        0.5.dp,
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+                                        CircleShape,
+                                    )
+                                },
+                            ),
                         colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
-                            containerColor = ChatColors.background,
+                            containerColor = if (liquidGlassConfig.enabled && chatBackdrop != null) Color.Transparent else ChatColors.background,
                             contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                         ),
                     ) {
@@ -6548,12 +6563,28 @@ fun ChatScreen(
                             )
                             .then(
                                 if (liquidGlassConfig.enabled) {
-                                    Modifier.ios26LiquidGlass(
-                                        shape = RoundedCornerShape(28.dp),
-                                        style = liquidGlassConfig.style,
-                                        elevation = 10.dp,
-                                        cornerRadiusHint = 28.dp,
-                                    )
+                                    val composerShape = RoundedCornerShape(28.dp)
+                                    if (chatBackdrop != null) {
+                                        Modifier
+                                            .chatGlass(
+                                                backdrop = chatBackdrop,
+                                                shape = composerShape,
+                                                style = GLASS_COMPOSER,
+                                                floor = if (wallpaperConfig.isActive) {
+                                                    ChatColors.background.copy(alpha = 0.72f)
+                                                } else {
+                                                    ChatColors.background
+                                                },
+                                                tintColor = if (ChatColors.isDark) Color(0xFF15171C) else Color.White,
+                                            )
+                                    } else {
+                                        Modifier.ios26LiquidGlass(
+                                            shape = composerShape,
+                                            style = liquidGlassConfig.style,
+                                            elevation = 10.dp,
+                                            cornerRadiusHint = 28.dp,
+                                        )
+                                    }
                                 } else {
                                     Modifier
                                         .clip(RoundedCornerShape(24.dp))

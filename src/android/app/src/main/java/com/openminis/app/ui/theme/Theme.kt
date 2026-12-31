@@ -167,7 +167,11 @@ fun MinisTheme(
         shapes = MinisShapes,
         typography = typography,
     ) {
-        CompositionLocalProvider(LocalChatPalette provides chatPalette, content = content)
+        CompositionLocalProvider(LocalChatPalette provides chatPalette) {
+            com.openminis.app.ui.chat.ProvideGlassPolicy {
+                com.openminis.app.ui.components.GlassMenuScope(content = content)
+            }
+        }
     }
 }
 

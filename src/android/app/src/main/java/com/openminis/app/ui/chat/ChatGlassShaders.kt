@@ -16,10 +16,10 @@
    Derived from backdrop/src/commonMain/kotlin/com/kyant/backdrop/internal/Shaders.kt
    in https://github.com/Kyant0/AndroidLiquidGlass at 65ab177.
 
-   Modified by the OpenMinis authors: one corner radius instead of four, a guard
-   against normalising a zero vector in the rounded corner's gradient, no
-   dispersion variant, and a rim shader modelled on the library's Default
-   highlight (HighlightStyle.Default): a thin band lit by |dot(normal, light)|.
+   Modified by the OpenMinis authors: supports both pure refraction and
+   6-channel spectral dispersion + radial depthEffect modelled on Kyant's
+   RoundedRectRefractionWithDispersionShaderString, and dual-pole crescent
+   highlights in the rim shader.
  */
 
 package com.openminis.app.ui.chat
@@ -54,7 +54,10 @@ float2 gradSdRoundedRect(float2 coord, float2 halfSize, float radius) {
 }
 """
 
-/** Samples further in as it nears the edge, so the rim bends what is behind it like the side of a lens. */
+/**
+ * Samples further in as it nears the edge, with optional radial depth tilt and
+ * 6-channel RGB spectral dispersion matching Kyant0/AndroidLiquidGlass.
+ */
 internal const val GLASS_REFRACTION_SHADER = """
 uniform shader content;
 
@@ -63,11 +66,29 @@ uniform float2 offset;
 uniform float cornerRadius;
 uniform float refractionHeight;
 uniform float refractionAmount;
+uniform float depthEffect;
+uniform float chromaticIntensity;
 
 $ROUNDED_RECT_SDF
 
 float circleMap(float x) {
     return 1.0 - sqrt(1.0 - x * x);
+}
+
+half4 sampleDispersion(float2 refracted, float2 offsetVec) {
+    half4 red    = content.eval(refracted + offsetVec);
+    half4 orange = content.eval(refracted + offsetVec * 0.667);
+    half4 yellow = content.eval(refracted + offsetVec * 0.333);
+    half4 green  = content.eval(refracted);
+    half4 cyan   = content.eval(refracted - offsetVec * 0.333);
+    half4 blue   = content.eval(refracted - offsetVec * 0.667);
+    half4 violet = content.eval(refracted - offsetVec);
+
+    half r = red.r * 0.294 + orange.r * 0.294 + yellow.r * 0.294 + violet.r * 0.143;
+    half g = orange.g * 0.143 + yellow.g * 0.294 + green.g * 0.294 + cyan.g * 0.294;
+    half b = cyan.b * 0.345 + blue.b * 0.370 + violet.b * 0.345;
+    half a = green.a;
+    return half4(r, g, b, a);
 }
 
 half4 main(float2 coord) {
@@ -81,17 +102,26 @@ half4 main(float2 coord) {
     float d = circleMap(1.0 + sd / refractionHeight) * refractionAmount;
     float gradRadius = min(cornerRadius * 1.5, min(halfSize.x, halfSize.y));
     float2 grad = gradSdRoundedRect(centered, halfSize, gradRadius);
-    return content.eval(coord + d * grad);
+    if (depthEffect != 0.0) {
+        float cLen = max(length(centered), 0.0001);
+        grad = normalize(grad + depthEffect * (centered / cLen));
+    }
+    float2 disp = d * grad;
+    float2 refracted = coord + disp;
+    if (chromaticIntensity <= 0.0) {
+        return content.eval(refracted);
+    }
+    float normX = centered.x / max(halfSize.x, 1.0);
+    float normY = centered.y / max(halfSize.y, 1.0);
+    float edgeFactor = abs(0.42 * normX + 0.55 * (normX * normY) + 0.35 * normY);
+    float2 dispOffset = disp * (chromaticIntensity * (0.55 + edgeFactor));
+    return sampleDispersion(refracted, dispOffset);
 }
 """
 
 /**
- * [UI-261106-01] The glass's edge highlight, after the library's Default
- * highlight: a thin band along the outline, brightest where the edge faces the
- * light axis or directly away from it (|dot|), so two opposite corners catch
- * light and the sides between them fade. No inner shade: the library draws none
- * by default, and on a white page a dark band inside the edge read as a recess,
- * not glass. Premultiplied white, drawn over the tint in the same pass.
+ * Dual-pole crescent edge highlight: lit along the light axis on opposite
+ * corners, with tunable secondary pole strength for authentic dark-surface shine.
  */
 internal const val GLASS_RIM_SHADER = """
 uniform float2 size;
@@ -99,6 +129,7 @@ uniform float cornerRadius;
 uniform float2 lightDirection;
 uniform float rimWidth;
 uniform float rimLight;
+uniform float bottomRimBoost;
 
 $ROUNDED_RECT_SDF
 
@@ -108,7 +139,8 @@ half4 main(float2 coord) {
     float inner = max(-sdRoundedRect(centered, halfSize, cornerRadius), 0.0);
     float gradRadius = min(cornerRadius * 1.5, min(halfSize.x, halfSize.y));
     float2 grad = gradSdRoundedRect(centered, halfSize, gradRadius);
-    float facing = abs(dot(grad, lightDirection));
+    float d = dot(grad, lightDirection);
+    float facing = d >= 0.0 ? (0.30 + 0.70 * d) : (bottomRimBoost * abs(d));
     float rim = 1.0 - smoothstep(0.0, rimWidth, inner);
     float light = rim * rimLight * facing;
     return half4(light, light, light, light);
@@ -147,16 +179,29 @@ internal fun glassRenderEffect(
     lens: GlassLens?,
     size: Size,
     paddingPx: Float,
+    depthEffect: Float = 0.28f,
+    chromaticIntensity: Float = 0f,
 ): androidx.compose.ui.graphics.RenderEffect {
     val colour = RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(saturation) }))
-    val blurred = RenderEffect.createBlurEffect(blurPx, blurPx, colour, Shader.TileMode.CLAMP)
-    if (lens == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return blurred.asComposeRenderEffect()
-    return (lensEffect(lens, size, paddingPx)?.let { RenderEffect.createChainEffect(it, blurred) } ?: blurred)
+    val baseEffect = if (blurPx > 0.5f) {
+        RenderEffect.createBlurEffect(blurPx, blurPx, colour, Shader.TileMode.CLAMP)
+    } else {
+        colour
+    }
+    if (lens == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return baseEffect.asComposeRenderEffect()
+    return (lensEffect(lens, size, paddingPx, depthEffect, chromaticIntensity)
+        ?.let { RenderEffect.createChainEffect(it, baseEffect) } ?: baseEffect)
         .asComposeRenderEffect()
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private fun lensEffect(lens: GlassLens, size: Size, paddingPx: Float): RenderEffect? {
+private fun lensEffect(
+    lens: GlassLens,
+    size: Size,
+    paddingPx: Float,
+    depthEffect: Float,
+    chromaticIntensity: Float,
+): RenderEffect? {
     val shader = ChatGlassShaders.refraction ?: return null
     shader.setFloatUniform("size", size.width, size.height)
     shader.setFloatUniform("offset", -paddingPx, -paddingPx)
@@ -164,6 +209,8 @@ private fun lensEffect(lens: GlassLens, size: Size, paddingPx: Float): RenderEff
     shader.setFloatUniform("refractionHeight", lens.height)
     // Negative: sample inward, so the rim shows what lies further inside.
     shader.setFloatUniform("refractionAmount", -lens.amount)
+    shader.setFloatUniform("depthEffect", depthEffect)
+    shader.setFloatUniform("chromaticIntensity", chromaticIntensity)
     return RenderEffect.createRuntimeShaderEffect(shader, "content")
 }
 
