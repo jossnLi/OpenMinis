@@ -7555,6 +7555,20 @@ class ChatViewModel(
      * else (it is that login's identity string, not ours to send elsewhere).
      * The rest of the prompt is not model-specific on Android.
      */
+    private fun prependOAuthPromptIfNeeded(provider: LLMProvider, prompt: String?): String? {
+        if ((provider as? com.openminis.app.provider.anthropic.AnthropicProvider)?.isOAuth != true) {
+            val configuredPrefix = com.openminis.app.BuildConfig.ANTHROPIC_OAUTH_IDENTIFIER_PROMPT
+            return if (prompt != null && configuredPrefix.isNotEmpty() && prompt.startsWith(configuredPrefix)) {
+                prompt.removePrefix(configuredPrefix).trimStart('\n')
+            } else {
+                prompt
+            }
+        }
+        val prefix = com.openminis.app.auth.ClaudeOAuthManager.ANTHROPIC_OAUTH_IDENTIFIER_PROMPT
+        if (prefix.isEmpty()) return prompt
+        return if (prompt?.startsWith(prefix) == true) prompt else "$prefix\n\n${prompt ?: ""}"
+    }
+
     private fun systemPromptFor(provider: LLMProvider, prompt: String?): String? {
         if (isLocalLlamaProvider(provider)) {
             return buildLocalLlamaSystemPrompt()
@@ -7563,12 +7577,8 @@ class ChatViewModel(
             buildFullAgentSystemPrompt()
         } else {
             prompt
-        }
-        val prefix = com.openminis.app.auth.ClaudeOAuthManager.ANTHROPIC_OAUTH_IDENTIFIER_PROMPT
-        if (effectiveBase == null || prefix.isEmpty()) return effectiveBase
-        val bare = if (effectiveBase.startsWith(prefix)) effectiveBase.removePrefix(prefix).trimStart('\n') else effectiveBase
-        val oauth = (provider as? com.openminis.app.provider.anthropic.AnthropicProvider)?.isOAuth == true
-        return if (oauth) "$prefix\n\n$bare" else bare
+        } ?: return null
+        return prependOAuthPromptIfNeeded(provider, effectiveBase)
     }
 
     private fun isBoundToAbandonedModel(): Boolean =
@@ -8793,12 +8803,7 @@ class ChatViewModel(
         }
 
         decideUserAskExposureForRun(interactive = true)  // [T-port-user-ask]
-        val baseSystemPrompt = buildSystemPrompt()
-        val systemPrompt = if ((provider as? com.openminis.app.provider.anthropic.AnthropicProvider)?.isOAuth == true) {
-            val prefix = com.openminis.app.auth.ClaudeOAuthManager.ANTHROPIC_OAUTH_IDENTIFIER_PROMPT
-            if (baseSystemPrompt?.startsWith(prefix) == true) baseSystemPrompt
-            else "$prefix\n\n${baseSystemPrompt ?: ""}"
-        } else baseSystemPrompt
+        val systemPrompt = prependOAuthPromptIfNeeded(provider, buildSystemPrompt())
 
         // _isStreaming was already set synchronously by the caller.
         val launchedProvider = provider
@@ -10010,12 +10015,7 @@ class ChatViewModel(
             // Build system prompt
             // Anthropic OAuth requires the Claude Code prefix in the system prompt
             decideUserAskExposureForRun(interactive = !headless, userAskAnswer = userAskAnswer)  // [T-port-user-ask]
-            val baseSystemPrompt = buildSystemPrompt()
-            val systemPrompt = if ((provider as? com.openminis.app.provider.anthropic.AnthropicProvider)?.isOAuth == true) {
-                val prefix = com.openminis.app.auth.ClaudeOAuthManager.ANTHROPIC_OAUTH_IDENTIFIER_PROMPT
-                if (baseSystemPrompt?.startsWith(prefix) == true) baseSystemPrompt
-                else "$prefix\n\n${baseSystemPrompt ?: ""}"
-            } else baseSystemPrompt
+            val systemPrompt = prependOAuthPromptIfNeeded(provider, buildSystemPrompt())
 
             // Start agent loop with fallback. _isStreaming was set synchronously at top.
             streamLaunched = true
@@ -10411,12 +10411,7 @@ class ChatViewModel(
             }
 
             decideUserAskExposureForRun(interactive = true)  // [T-port-user-ask]
-            val baseSystemPrompt = buildSystemPrompt()
-            val systemPrompt = if ((provider as? com.openminis.app.provider.anthropic.AnthropicProvider)?.isOAuth == true) {
-                val prefix = com.openminis.app.auth.ClaudeOAuthManager.ANTHROPIC_OAUTH_IDENTIFIER_PROMPT
-                if (baseSystemPrompt?.startsWith(prefix) == true) baseSystemPrompt
-                else "$prefix\n\n${baseSystemPrompt ?: ""}"
-            } else baseSystemPrompt
+            val systemPrompt = prependOAuthPromptIfNeeded(provider, buildSystemPrompt())
 
             // _isStreaming was already set synchronously at the top.
             streamLaunched = true
@@ -18096,12 +18091,7 @@ Environment variables:
             }
 
             decideUserAskExposureForRun(interactive = _promptQueue.value.any { it.origin == QueuedPromptOrigin.USER })  // [T-port-user-ask]
-            val baseSystemPrompt = buildSystemPrompt()
-            val systemPrompt = if ((provider as? com.openminis.app.provider.anthropic.AnthropicProvider)?.isOAuth == true) {
-                val prefix = com.openminis.app.auth.ClaudeOAuthManager.ANTHROPIC_OAUTH_IDENTIFIER_PROMPT
-                if (baseSystemPrompt?.startsWith(prefix) == true) baseSystemPrompt
-                else "$prefix\n\n${baseSystemPrompt ?: ""}"
-            } else baseSystemPrompt
+            val systemPrompt = prependOAuthPromptIfNeeded(provider, buildSystemPrompt())
 
             // T145: claim the streaming flag synchronously before launching
             // the streamJob so a concurrent send/retry tap is rejected by the
@@ -18411,13 +18401,7 @@ Environment variables:
 
         viewModelScope.launch {
             decideUserAskExposureForRun(interactive = true)  // [T-port-user-ask]
-            val baseSystemPrompt = buildSystemPrompt()
-            val systemPrompt =
-                if ((provider as? com.openminis.app.provider.anthropic.AnthropicProvider)?.isOAuth == true) {
-                    val prefix = com.openminis.app.auth.ClaudeOAuthManager.ANTHROPIC_OAUTH_IDENTIFIER_PROMPT
-                    if (baseSystemPrompt?.startsWith(prefix) == true) baseSystemPrompt
-                    else "$prefix\n\n${baseSystemPrompt ?: ""}"
-                } else baseSystemPrompt
+            val systemPrompt = prependOAuthPromptIfNeeded(provider, buildSystemPrompt())
 
             AppLogger.info(TAG_STREAM, "resume _isStreaming=true (sid=$activeSessionId)")
             _isStreaming.value = true

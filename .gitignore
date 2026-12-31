@@ -167,3 +167,6 @@ deps/aot/.build-iphonesimulator/
 # Native llama.cpp checkout fetched by deps/prepare_llama_cpp.sh or CMake FetchContent
 src/android/app/src/main/cpp/llama.cpp/
 
+# Local / CI-injected provider customization values (kept out of git)
+src/android/app/provider-customization.properties
+

@@ -157,6 +157,15 @@ jobs:
       - name: Make Gradlew executable
         run: chmod +x src/android/gradlew
 
+      - name: Configure provider customization
+        env:
+          ANTHROPIC_OAUTH_IDENTIFIER_PROMPT: ${{ secrets.ANTHROPIC_OAUTH_IDENTIFIER_PROMPT }}
+        run: |
+          set -euo pipefail
+          if [ -n "${ANTHROPIC_OAUTH_IDENTIFIER_PROMPT:-}" ]; then
+            printf 'ANTHROPIC_OAUTH_IDENTIFIER_PROMPT=%s\n' "$ANTHROPIC_OAUTH_IDENTIFIER_PROMPT" > src/android/app/provider-customization.properties
+          fi
+
       - name: Build APK
         env:
           OPENMINIS_KEYSTORE_PASSWORD: ${{ secrets.OPENMINIS_KEYSTORE_PASSWORD }}
