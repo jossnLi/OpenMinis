@@ -397,7 +397,7 @@ fun UnifiedModelPickerSheet(
                             val groupSelected =
                                 selectedId == null ||
                                     boundGroup.memberEntryIds.contains(selectedId)
-                            val routingLabel = when (boundGroup.routingStrategy) {
+                            val routingLabel = when (boundGroup.strategy) {
                                 RoutingStrategy.fallback -> stringResource(R.string.model_group_detail_fallback)
                                 RoutingStrategy.loadBalance -> stringResource(R.string.model_group_detail_load_balance)
                             }

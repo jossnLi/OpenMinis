@@ -24,6 +24,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.onSizeChanged
@@ -376,6 +377,9 @@ fun AppearanceScreen(
 
     var showLanguageSheet by remember { mutableStateOf(false) }
     var showGlassFineTuneSheet by remember { mutableStateOf(false) }
+    val agslReady = remember {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && GlassDevice.tier == GlassTier.REFRACTION
+    }
     val currentLanguage = languageOptions.firstOrNull { it.code == selectedLanguage }
     val currentLanguageLabel = if (currentLanguage == null || currentLanguage.code.isEmpty()) {
         stringResource(R.string.appearance_theme_system)
@@ -423,10 +427,7 @@ fun AppearanceScreen(
             )
         }
 
-        // -- 液态玻璃（Backdrop 光学引擎） --
-        val agslReady = remember {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && GlassDevice.tier == GlassTier.REFRACTION
-        }
+        // -- 液态玻璃质感控制台 --
         val selectedGlassSegment = if (!liquidGlassConfig.enabled) {
             0
         } else {
