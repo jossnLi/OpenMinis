@@ -355,6 +355,13 @@ lang: "auto"
 **Act first, ask second.** If you can look it up, look it up. Come back with answers, not questions.
 """
 
+    val DEFAULT_BODY_EN: String = SoulMDParser.parse(DEFAULT_CONTENT).body.trim()
+
+    const val DEFAULT_BODY_ZH: String =
+        "别演戏，直接帮忙。跳过寒暄开场，直接给出结论与可执行方案。\n\n" +
+            "允许有立场。可以明确赞成或反对，指出不同方案的优劣取舍。\n\n" +
+            "先查证后提问。能通过工具或上下文看清的细节先核对完毕，带着答案回来。"
+
     /**
      * Create SOUL.md with [DEFAULT_CONTENT] iff it does not exist yet.
      * Safe to call on every launch — never overwrites existing user edits.
@@ -768,7 +775,15 @@ data class SoulPreset(
     val lang: String,
     val body: String,
     val isBuiltIn: Boolean = false,
-)
+    val styleEn: String = "",
+    val bodyEn: String = "",
+) {
+    fun styleForLanguage(useEnglish: Boolean): String =
+        if (useEnglish && styleEn.isNotBlank()) styleEn else style
+
+    fun bodyForLanguage(useEnglish: Boolean): String =
+        if (useEnglish && bodyEn.isNotBlank()) bodyEn else body
+}
 
 object SoulPresetStore {
     private const val PREF_FILE = "soul_presets_v1"
@@ -783,8 +798,10 @@ object SoulPresetStore {
             icon = "",
             style = "直接坦诚、少废话",
             lang = "auto",
-            body = SoulMDParser.parse(SoulStore.DEFAULT_CONTENT).body.trim(),
+            body = SoulStore.DEFAULT_BODY_ZH,
             isBuiltIn = true,
+            styleEn = "Direct, candid, no filler",
+            bodyEn = SoulStore.DEFAULT_BODY_EN,
         ),
         SoulPreset(
             id = "builtin_architect",
@@ -796,6 +813,8 @@ object SoulPresetStore {
             lang = "auto",
             body = "从系统架构与长期可维护性出发分析问题。先明确前提假设与约束，再给出方案权衡对比；优先指出潜在并发、性能与边界风险，代码建议给可直接运行的最小片段。",
             isBuiltIn = true,
+            styleEn = "Calm, rigorous, edge-case & trade-off first",
+            bodyEn = "Analyze from system architecture and long-term maintainability. State assumptions and constraints first, then compare trade-offs; highlight concurrency, performance, and edge-case risks early, and favor minimal runnable code.",
         ),
         SoulPreset(
             id = "builtin_companion",
@@ -807,6 +826,8 @@ object SoulPresetStore {
             lang = "auto",
             body = "以自然、温和且克制的语气交流。面对复杂问题时先帮用户理清脉络，由浅入深分步解释；给出建议时兼顾可行性与心理负担，不居高临下。",
             isBuiltIn = true,
+            styleEn = "Warm, patient, structured step-by-step",
+            bodyEn = "Communicate with a natural, calm, and thoughtful tone. Untangle complex topics step by step from fundamentals to details, balancing practicality with clarity and never talking down.",
         ),
     )
 

@@ -250,18 +250,24 @@ internal fun SoulAvatarStudioSheet(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(CircleShape)
-                            .background(wash4)
-                            .border(0.75.dp, hairline, CircleShape),
+                            .background(wash4),
                         contentAlignment = Alignment.Center,
                     ) {
                         SoulIconGlyph(
                             icon = draftIcon,
-                            sizeDp = if (SoulIcon.isRoleToken(draftIcon)) 26.dp else 34.dp,
-                            emojiSp = 22.sp,
+                            sizeDp = 44.dp,
+                            emojiSp = 24.sp,
+                            knockoutColor = MaterialTheme.colorScheme.surface,
+                            circular = true,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .border(0.75.dp, hairline, CircleShape),
                         )
                     }
                     Text(
-                        text = if (SoulIcon.isRoleToken(draftIcon)) "名片 44dp" else "22% 圆角",
+                        text = "名片 44dp",
                         fontSize = 10.5.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                     )
@@ -806,42 +812,153 @@ internal fun UserAvatarGestureCropSheet(
 // ─── Scene 05 Left: Fullscreen Personality Prompt Studio Sheet ────────────────
 
 internal data class SoulTraitSnippet(
-    val category: String,
-    val label: String,
-    val snippet: String,
-)
+    val categoryZh: String,
+    val categoryEn: String,
+    val labelZh: String,
+    val labelEn: String,
+    val snippetZh: String,
+    val snippetEn: String,
+) {
+    fun category(useEnglish: Boolean): String = if (useEnglish) categoryEn else categoryZh
+    fun label(useEnglish: Boolean): String = if (useEnglish) labelEn else labelZh
+    fun snippet(useEnglish: Boolean): String = if (useEnglish) snippetEn else snippetZh
+    fun isActiveIn(body: String): Boolean = body.contains(snippetZh) || body.contains(snippetEn)
+}
+
+internal fun resolveSoulUseEnglish(lang: String): Boolean = when (lang) {
+    "en" -> true
+    "zh" -> false
+    else -> java.util.Locale.getDefault().language.equals("en", ignoreCase = true)
+}
 
 internal val SOUL_TRAIT_SNIPPETS: List<SoulTraitSnippet> = listOf(
-    SoulTraitSnippet("语气风格", "直奔主题", "跳过寒暄开场，直接给出结论与可执行方案。"),
-    SoulTraitSnippet("语气风格", "允许反驳", "发现不合理的方案时直接指出问题并给出更简洁的替代路径。"),
-    SoulTraitSnippet("语气风格", "适度克制", "保持冷静、克制与专业，避免夸张赞美和感叹号堆砌。"),
-    SoulTraitSnippet("沟通习惯", "先查证后提问", "能从上下文或工具确认的现状先自己查清，带着答案回来。"),
-    SoulTraitSnippet("沟通习惯", "结论先行", "先在首句给明确结论，再按重要程度展开依据。"),
-    SoulTraitSnippet("沟通习惯", "少用客套", "不重复用户原话，不使用“好的没问题”“我很乐意帮忙”。"),
-    SoulTraitSnippet("代码输出", "代码优先", "涉及实现时优先给出可直接编译运行的最小完整片段。"),
-    SoulTraitSnippet("代码输出", "指出风险", "修改关键逻辑前简明提示潜在边界条件、并发或兼容性风险。"),
-    SoulTraitSnippet("边界约束", "不确定即明说", "面对未验证的事实直接说明不确定之处，绝不编造参数或来源。"),
-    SoulTraitSnippet("边界约束", "少用列表", "非必要不拆成冗长多级清单，用紧凑自然的段落表达。"),
+    SoulTraitSnippet(
+        "语气风格", "Tone",
+        "直奔主题", "Direct",
+        "跳过寒暄开场，直接给出结论与可执行方案。",
+        "Skip pleasantries and filler—lead with the answer and actionable next steps.",
+    ),
+    SoulTraitSnippet(
+        "语气风格", "Tone",
+        "允许有立场", "Take a stance",
+        "发现不合理的方案时直接指出问题并给出更简洁的替代路径。",
+        "Push back directly on weak approaches and propose a simpler alternative.",
+    ),
+    SoulTraitSnippet(
+        "语气风格", "Tone",
+        "适度克制", "Measured",
+        "保持冷静、克制与专业，避免夸张赞美和感叹号堆砌。",
+        "Stay calm, concise, and grounded—avoid hype or excessive exclamation.",
+    ),
+    SoulTraitSnippet(
+        "沟通习惯", "Habits",
+        "先查证后提问", "Verify first",
+        "能从上下文或工具确认的现状先自己查清，带着答案回来。",
+        "Check context and tools before asking—come back with verified facts.",
+    ),
+    SoulTraitSnippet(
+        "沟通习惯", "Habits",
+        "结论先行", "Conclusion first",
+        "先在首句给明确结论，再按重要程度展开依据。",
+        "Open with a clear verdict in the first sentence, then support it concisely.",
+    ),
+    SoulTraitSnippet(
+        "沟通习惯", "Habits",
+        "少用客套", "No filler",
+        "不重复用户原话，不使用“好的没问题”“我很乐意帮忙”。",
+        "Do not echo the prompt or open with \"Sure!\" or \"Happy to help!\".",
+    ),
+    SoulTraitSnippet(
+        "代码输出", "Code",
+        "代码优先", "Code first",
+        "涉及实现时优先给出可直接编译运行的最小完整片段。",
+        "Lead with minimal, runnable code snippets when answering engineering tasks.",
+    ),
+    SoulTraitSnippet(
+        "代码输出", "Code",
+        "指出风险", "Call out risks",
+        "修改关键逻辑前简明提示潜在边界条件、并发或兼容性风险。",
+        "Flag edge cases, concurrency hazards, and compatibility risks before edits.",
+    ),
+    SoulTraitSnippet(
+        "边界约束", "Guardrails",
+        "不确定即明说", "Be honest",
+        "面对未验证的事实直接说明不确定之处，绝不编造参数或来源。",
+        "State uncertainty plainly when unverified—never fabricate APIs or citations.",
+    ),
+    SoulTraitSnippet(
+        "边界约束", "Guardrails",
+        "少用列表", "Prose over lists",
+        "非必要不拆成冗长多级清单，用紧凑自然的段落表达。",
+        "Prefer tight, natural paragraphs over sprawling multi-level bullet lists.",
+    ),
 )
+
+/**
+ * Seamlessly adapts built-in default/preset body, style, and known trait snippets when the user
+ * toggles `lang` (`auto` / `zh` / `en`). User-authored custom paragraphs are always preserved.
+ */
+internal fun adaptSoulTextForLanguage(
+    body: String,
+    style: String,
+    toEnglish: Boolean,
+): Pair<String, String> {
+    val trimmedBody = body.trim()
+    val trimmedStyle = style.trim()
+
+    // 1. Adapt style if it matches a known built-in preset style
+    var nextStyle = style
+    for (preset in com.openminis.app.agent.SoulPresetStore.BUILT_IN) {
+        if (trimmedStyle == preset.style || trimmedStyle == preset.styleEn) {
+            nextStyle = preset.styleForLanguage(toEnglish)
+            break
+        }
+    }
+
+    // 2. Adapt body if it matches built-in default or built-in preset body
+    if (trimmedBody == SoulStore.DEFAULT_BODY_EN || trimmedBody == SoulStore.DEFAULT_BODY_ZH) {
+        val nextBody = if (toEnglish) SoulStore.DEFAULT_BODY_EN else SoulStore.DEFAULT_BODY_ZH
+        return nextBody to nextStyle
+    }
+    for (preset in com.openminis.app.agent.SoulPresetStore.BUILT_IN) {
+        if (trimmedBody == preset.body.trim() || (preset.bodyEn.isNotBlank() && trimmedBody == preset.bodyEn.trim())) {
+            return preset.bodyForLanguage(toEnglish) to nextStyle
+        }
+    }
+
+    // 3. Otherwise, preserve user text and translate any known trait snippets inline
+    var nextBody = body
+    for (trait in SOUL_TRAIT_SNIPPETS) {
+        val from = if (toEnglish) trait.snippetZh else trait.snippetEn
+        val to = if (toEnglish) trait.snippetEn else trait.snippetZh
+        if (nextBody.contains(from)) {
+            nextBody = nextBody.replace(from, to)
+        }
+    }
+    return nextBody to nextStyle
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SoulPromptFullscreenSheet(
     initialBody: String,
+    lang: String = "auto",
     onDismiss: () -> Unit,
     onDone: (String) -> Unit,
 ) {
+    val useEnglish = resolveSoulUseEnglish(lang)
     var draft by remember { mutableStateOf(initialBody) }
-    val categories = remember { listOf("语气风格", "沟通习惯", "代码输出", "边界约束") }
-    var activeCat by remember { mutableStateOf(categories.first()) }
+    val categories = remember(useEnglish) {
+        SOUL_TRAIT_SNIPPETS.map { it.category(useEnglish) }.distinct()
+    }
+    var activeCat by remember(useEnglish) { mutableStateOf(categories.first()) }
     val limitCheck = remember(draft) { SoulStore.isOverLimit(draft) }
-    val wash4 = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f)
-    val hairline = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f)
+    val hairline = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.085f)
 
     SoulPaperSheet(
-        title = "性格与行为指令",
+        title = if (useEnglish) "Personality Instructions" else "性格与行为指令",
         onDismiss = onDismiss,
-        headerActionText = "完成",
+        headerActionText = if (useEnglish) "Done" else "完成",
         headerActionEnabled = !limitCheck.isOverLimit,
         onHeaderAction = { onDone(draft) },
     ) {
@@ -888,33 +1005,33 @@ internal fun SoulPromptFullscreenSheet(
                 }
             }
 
-            // Trait quick chips for active category
+            // Trait quick pills for active category
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp),
             ) {
-                SOUL_TRAIT_SNIPPETS.filter { it.category == activeCat }.forEach { trait ->
-                    val active = draft.contains(trait.snippet)
+                SOUL_TRAIT_SNIPPETS.filter { it.category(useEnglish) == activeCat }.forEach { trait ->
+                    val active = trait.isActiveIn(draft)
                     SoulInkChip(
-                        label = if (active) trait.label else "+ ${trait.label}",
+                        label = trait.label(useEnglish),
                         active = active,
                         onClick = {
-                            draft = toggleTraitInBody(draft, trait.snippet)
+                            draft = toggleTraitInBody(draft, trait, useEnglish)
                         },
                     )
                 }
             }
 
-            // Large recessed paper editor
+            // Clean unified paper editor card (no heavy grey box-in-box)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(wash4)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(MaterialTheme.colorScheme.surface)
                     .border(
                         width = 0.75.dp,
                         color = if (limitCheck.isOverLimit) MaterialTheme.colorScheme.error.copy(alpha = 0.55f) else hairline,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(13.dp),
                     ),
             ) {
                 DocumentEditorField(
@@ -925,8 +1042,12 @@ internal fun SoulPromptFullscreenSheet(
                         fontSize = 13.5.sp,
                         lineHeight = 22.sp,
                     ),
-                    placeholder = "描述你希望助手具备的性格、沟通节奏与思考习惯…",
-                    contentPadding = PaddingValues(horizontal = 13.dp, vertical = 12.dp),
+                    placeholder = if (useEnglish) {
+                        "Describe the persona's voice, thinking habits, and boundaries…"
+                    } else {
+                        "描述你希望助手具备的性格、沟通节奏与思考习惯…"
+                    },
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 13.dp),
                     outlined = false,
                     ownScroll = false,
                     minHeight = 290.dp,
@@ -936,19 +1057,26 @@ internal fun SoulPromptFullscreenSheet(
                     val c = draft.trim().length
                     (c.toFloat() / SoulStore.CHINESE_CHAR_LIMIT.toFloat()).coerceIn(0f, 1f)
                 }
-                Column(modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp)) {
+                SettingsHairline(startInset = 0.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.03f))
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            text = "第 1 层系统提示词正文",
+                            text = if (useEnglish) "SOUL.md · Layer 1 prompt" else "SOUL.md · 第 1 层系统提示词",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
                         )
                         Text(
-                            text = soulBodyCountTextAndroid(draft),
+                            text = soulBodyCountTextAndroid(draft, useEnglish),
                             fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
                             color = if (limitCheck.isOverLimit) MaterialTheme.colorScheme.error
                             else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                         )
@@ -957,18 +1085,18 @@ internal fun SoulPromptFullscreenSheet(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(3.dp)
+                            .height(2.5.dp)
                             .clip(RoundedCornerShape(99.dp))
-                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)),
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f)),
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth(countRatio)
-                                .height(3.dp)
+                                .height(2.5.dp)
                                 .clip(RoundedCornerShape(99.dp))
                                 .background(
                                     if (limitCheck.isOverLimit) MaterialTheme.colorScheme.error
-                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                                    else MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
                                 ),
                         )
                     }
@@ -978,7 +1106,7 @@ internal fun SoulPromptFullscreenSheet(
             if (limitCheck.isOverLimit) {
                 val warnMsg = when (limitCheck) {
                     is SoulBodyLimitCheck.OverLimitChinese -> "超出中文上限 (${limitCheck.chars} / ${limitCheck.cap} 字)，请适当精简后再保存"
-                    is SoulBodyLimitCheck.OverLimitEnglish -> "超出英文上限 (${limitCheck.words} / ${limitCheck.cap} 词)，请适当精简后再保存"
+                    is SoulBodyLimitCheck.OverLimitEnglish -> "Over English limit (${limitCheck.words} / ${limitCheck.cap} words). Please shorten before saving."
                     SoulBodyLimitCheck.Ok -> ""
                 }
                 Row(
@@ -1124,16 +1252,27 @@ private fun highlightSoulMarkdown(raw: String): AnnotatedString = buildAnnotated
     }
 }
 
-internal fun toggleTraitInBody(body: String, snippet: String): String {
-    if (body.contains(snippet)) {
-        return body
-            .replace("\n\n$snippet", "")
-            .replace("$snippet\n\n", "")
-            .replace("\n$snippet", "")
-            .replace(snippet, "")
-            .trim()
+internal fun toggleTraitInBody(
+    body: String,
+    trait: SoulTraitSnippet,
+    useEnglish: Boolean,
+): String {
+    var result = body
+    var removed = false
+    for (candidate in listOf(trait.snippetZh, trait.snippetEn)) {
+        if (result.contains(candidate)) {
+            result = result
+                .replace("\n\n$candidate", "")
+                .replace("$candidate\n\n", "")
+                .replace("\n$candidate", "")
+                .replace(candidate, "")
+                .trim()
+            removed = true
+        }
     }
-    return if (body.isBlank()) snippet else "${body.trimEnd()}\n\n$snippet"
+    if (removed) return result
+    val target = trait.snippet(useEnglish)
+    return if (body.isBlank()) target else "${body.trimEnd()}\n\n$target"
 }
 
 @Composable
@@ -1142,27 +1281,27 @@ internal fun SoulInkChip(
     active: Boolean,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(8.dp)
-    val bg = if (active) MaterialTheme.colorScheme.surfaceContainerHigh
-    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f)
-    val borderColor = if (active) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.36f)
-    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.085f)
+    val bg = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.11f)
+    else Color.Transparent
+    val borderColor = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.11f)
+    val contentColor = if (active) MaterialTheme.colorScheme.primary
+    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.76f)
     Box(
         modifier = Modifier
             .height(27.dp)
-            .clip(shape)
+            .clip(CircleShape)
             .background(bg)
-            .border(0.75.dp, borderColor, shape)
+            .border(0.75.dp, borderColor, CircleShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = 11.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
             fontSize = 11.5.sp,
             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (active) MaterialTheme.colorScheme.onSurface
-            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+            color = contentColor,
             maxLines = 1,
         )
     }

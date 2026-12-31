@@ -3036,31 +3036,49 @@ fun ChatScreen(
                             }
                             Box {
                                 if (!hasCustomSessionTitle) {
-                                    // Scene 07 Left: Top-bar persona capsule with in-place quick switcher
+                                    // Minimal frameless top-bar persona trigger (circular avatar + clean title)
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(7.dp),
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f))
-                                            .border(
-                                                width = 0.75.dp,
-                                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.085f),
-                                                shape = RoundedCornerShape(10.dp),
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (showPersonaQuickMenu) {
+                                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+                                                } else {
+                                                    Color.Transparent
+                                                },
                                             )
                                             .clickable { showPersonaQuickMenu = true }
-                                            .padding(start = 7.dp, end = 9.dp, top = 5.dp, bottom = 5.dp),
+                                            .padding(horizontal = 9.dp, vertical = 5.dp),
                                     ) {
-                                        com.openminis.app.ui.settings.SoulIconGlyph(
-                                            icon = topBarSoul.icon,
-                                            sizeDp = 19.dp,
-                                            emojiSp = 15.sp,
-                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(22.dp)
+                                                .clip(CircleShape),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            com.openminis.app.ui.settings.SoulIconGlyph(
+                                                icon = topBarSoul.icon,
+                                                sizeDp = 22.dp,
+                                                emojiSp = 15.sp,
+                                                circular = true,
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .border(
+                                                        width = 0.5.dp,
+                                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+                                                        shape = CircleShape,
+                                                    ),
+                                            )
+                                        }
                                         Text(
                                             text = displayTitle,
-                                            fontSize = 14.5.sp,
-                                            lineHeight = 19.sp,
-                                            letterSpacing = (-0.15).sp,
+                                            fontSize = 15.5.sp,
+                                            lineHeight = 20.sp,
+                                            letterSpacing = (-0.2).sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = ChatColors.primaryText,
                                             maxLines = 1,
@@ -3070,7 +3088,7 @@ fun ChatScreen(
                                         Icon(
                                             imageVector = AppIcons.KeyboardArrowDown,
                                             contentDescription = "切换人格",
-                                            tint = ChatColors.secondaryText,
+                                            tint = ChatColors.secondaryText.copy(alpha = 0.6f),
                                             modifier = Modifier.size(14.dp),
                                         )
                                     }

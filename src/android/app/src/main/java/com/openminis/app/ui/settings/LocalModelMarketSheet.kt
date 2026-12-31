@@ -369,6 +369,7 @@ internal fun OnlineModelMarketSheet(
     installedModels: List<LocalModelInfo>,
     onModelImported: () -> Unit,
     onDismiss: () -> Unit,
+    initialCategory: OnlineModelCategory = OnlineModelCategory.ALL,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -378,7 +379,7 @@ internal fun OnlineModelMarketSheet(
 
     val downloadStates by LocalModelDownloadManager.states.collectAsState()
     var searchQuery by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf(OnlineModelCategory.ALL) }
+    var selectedCategory by remember(initialCategory) { mutableStateOf(initialCategory) }
     var selectedMirror by remember { mutableStateOf(DownloadMirrorSource.MODELSCOPE) }
     var mirrorMenuExpanded by remember { mutableStateOf(false) }
     var showCustomUrlBox by remember { mutableStateOf(false) }

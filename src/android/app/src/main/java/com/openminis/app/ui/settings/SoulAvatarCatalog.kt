@@ -1,9 +1,11 @@
 package com.openminis.app.ui.settings
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -125,15 +127,26 @@ internal fun SoulBuiltinIconView(
     icon: String,
     sizeDp: Dp,
     knockoutColor: Color = MaterialTheme.colorScheme.surface,
+    circular: Boolean = false,
 ) {
     SoulIcon.parseRoleToken(icon)?.let { (id, tintKey) ->
         val badge = SoulAvatarCatalog.roleById(id) ?: SoulAvatarCatalog.roleBadges.first()
         val tint = SoulAvatarCatalog.tintColor(tintKey)
-        Box(modifier = Modifier.size(sizeDp), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .size(sizeDp)
+                .then(
+                    if (circular) Modifier
+                        .clip(CircleShape)
+                        .background(tint.copy(alpha = 0.12f))
+                    else Modifier,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
             SettingsGlyphView(
                 spec = badge.spec,
                 tint = tint,
-                size = sizeDp,
+                size = if (circular) sizeDp * 0.58f else sizeDp,
                 knockoutColor = knockoutColor,
             )
         }
@@ -141,7 +154,7 @@ internal fun SoulBuiltinIconView(
     }
     SoulIcon.parseZodiacToken(icon)?.let { id ->
         val item = SoulAvatarCatalog.zodiacById(id) ?: SoulAvatarCatalog.zodiacItems.first()
-        ZodiacAvatarView(item = item, sizeDp = sizeDp)
+        ZodiacAvatarView(item = item, sizeDp = sizeDp, circular = circular)
     }
 }
 
@@ -154,13 +167,17 @@ internal fun ZodiacAvatarView(
     item: SoulZodiacItem,
     sizeDp: Dp,
     modifier: Modifier = Modifier,
+    circular: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(sizeDp * SoulIcon.CORNER_RADIUS_FRACTION)
+    val shape = if (circular) CircleShape else RoundedCornerShape(sizeDp * SoulIcon.CORNER_RADIUS_FRACTION)
     Canvas(
         modifier = modifier
             .size(sizeDp)
             .clip(shape)
-            .border(0.5.dp, Color.Black.copy(alpha = 0.08f), shape),
+            .then(
+                if (circular) Modifier
+                else Modifier.border(0.5.dp, Color.Black.copy(alpha = 0.08f), shape),
+            ),
     ) {
         // Warm ceramic subtle diagonal gradient background
         drawRect(

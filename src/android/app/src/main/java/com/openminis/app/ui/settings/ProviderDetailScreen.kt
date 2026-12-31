@@ -3355,6 +3355,9 @@ private fun LocalLlamaModelsSection(
     var configModelId by remember { mutableStateOf<String?>(null) }
     var showAcquireSheet by remember { mutableStateOf(false) }
     var showOnlineMarket by remember { mutableStateOf(false) }
+    var onlineMarketInitialCategory by remember {
+        mutableStateOf(com.openminis.app.provider.local.OnlineModelCategory.ALL)
+    }
     var pendingRepoFiles by remember {
         mutableStateOf<Pair<String, List<com.openminis.app.provider.local.RepoGgufFile>>?>(null)
     }
@@ -3602,7 +3605,11 @@ private fun LocalLlamaModelsSection(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { configModelId = activeReady.model.id }
+                                .padding(vertical = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(
@@ -3624,7 +3631,11 @@ private fun LocalLlamaModelsSection(
                                 .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
                         )
                         Column(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { configModelId = activeReady.model.id }
+                                .padding(vertical = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(
@@ -3645,15 +3656,28 @@ private fun LocalLlamaModelsSection(
                                 .height(26.dp)
                                 .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
                         )
+                        val embeddingModel = models.firstOrNull { it.isEmbeddingModel }
                         Column(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    if (embeddingModel != null) {
+                                        configModelId = embeddingModel.id
+                                    } else {
+                                        onlineMarketInitialCategory =
+                                            com.openminis.app.provider.local.OnlineModelCategory.EMBEDDING
+                                        showOnlineMarket = true
+                                    }
+                                }
+                                .padding(vertical = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(
-                                text = if (hasEmbeddingModel) "已就绪" else "未配置",
+                                text = if (hasEmbeddingModel) "已就绪" else "去配置 ›",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (hasEmbeddingModel) Color(0xFF7C3AED) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (hasEmbeddingModel) Color(0xFF7C3AED) else MaterialTheme.colorScheme.primary,
                             )
                             Text(
                                 text = "离线向量",
@@ -4130,7 +4154,10 @@ private fun LocalLlamaModelsSection(
 
     if (showAcquireSheet) {
         LocalModelAcquireSheet(
-            onOpenOnlineMarket = { showOnlineMarket = true },
+            onOpenOnlineMarket = {
+                onlineMarketInitialCategory = com.openminis.app.provider.local.OnlineModelCategory.ALL
+                showOnlineMarket = true
+            },
             onPickLocalFile = { picker.launch(arrayOf("*/*")) },
             onStartCustomUrl = { url ->
                 com.openminis.app.provider.local.LocalModelDownloadManager.startCustomUrlDownload(
@@ -4151,7 +4178,11 @@ private fun LocalLlamaModelsSection(
         OnlineModelMarketSheet(
             installedModels = models,
             onModelImported = refreshAfterDownload,
-            onDismiss = { showOnlineMarket = false },
+            onDismiss = {
+                showOnlineMarket = false
+                onlineMarketInitialCategory = com.openminis.app.provider.local.OnlineModelCategory.ALL
+            },
+            initialCategory = onlineMarketInitialCategory,
         )
     }
 

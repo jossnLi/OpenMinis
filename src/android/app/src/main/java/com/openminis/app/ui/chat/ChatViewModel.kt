@@ -1738,6 +1738,19 @@ class ChatViewModel(
      */
     private val warmUpDropByMarker = mutableMapOf<String, Int>()
     private var contextFixedTokens = 0
+    private var contextFixedTokensForLocal: Boolean? = null
+
+    private fun isLocalLlamaProvider(provider: LLMProvider? = currentProvider): Boolean =
+        provider is com.openminis.app.provider.local.LocalLlamaProvider
+
+    private fun effectiveToolsFor(
+        provider: LLMProvider? = currentProvider,
+        wrapUp: Boolean = false,
+    ): List<AgentToolDefinition> =
+        if (wrapUp || isLocalLlamaProvider(provider)) emptyList() else agentTools
+
+    private fun isCompactLocalSystemPrompt(prompt: String?): Boolean =
+        prompt != null && prompt.contains("offline on-device AI assistant running locally on Android.")
     private var lastDispatchEstimate = 0
     /** Ratio and calibrated size used for the request in flight ([CtxMeter] actual scores it). */
     private var lastDispatchRatio = 1.0
@@ -1791,8 +1804,13 @@ class ChatViewModel(
      * replaces this with the exact figure before its first request.
      */
     private fun ensureContextFixedTokens() {
-        if (contextFixedTokens > 0) return
-        contextFixedTokens = ContextSizeMeter.estimateFixedTokens(buildSystemPrompt(), agentTools)
+        val isLocal = isLocalLlamaProvider()
+        if (contextFixedTokens > 0 && contextFixedTokensForLocal == isLocal) return
+        contextFixedTokensForLocal = isLocal
+        contextFixedTokens = ContextSizeMeter.estimateFixedTokens(
+            buildSystemPrompt(),
+            effectiveToolsFor(currentProvider),
+        )
     }
 
     /**
@@ -7538,9 +7556,17 @@ class ChatViewModel(
      * The rest of the prompt is not model-specific on Android.
      */
     private fun systemPromptFor(provider: LLMProvider, prompt: String?): String? {
+        if (isLocalLlamaProvider(provider)) {
+            return buildLocalLlamaSystemPrompt()
+        }
+        val effectiveBase = if (prompt == null || isCompactLocalSystemPrompt(prompt)) {
+            buildFullAgentSystemPrompt()
+        } else {
+            prompt
+        }
         val prefix = com.openminis.app.auth.ClaudeOAuthManager.ANTHROPIC_OAUTH_IDENTIFIER_PROMPT
-        if (prompt == null || prefix.isEmpty()) return prompt
-        val bare = if (prompt.startsWith(prefix)) prompt.removePrefix(prefix).trimStart('\n') else prompt
+        if (effectiveBase == null || prefix.isEmpty()) return effectiveBase
+        val bare = if (effectiveBase.startsWith(prefix)) effectiveBase.removePrefix(prefix).trimStart('\n') else effectiveBase
         val oauth = (provider as? com.openminis.app.provider.anthropic.AnthropicProvider)?.isOAuth == true
         return if (oauth) "$prefix\n\n$bare" else bare
     }
@@ -11300,7 +11326,7 @@ class ChatViewModel(
         // [T-android-switch-model-next-request] The prompt this loop sends. A
         // var only for the mid-turn switch: the Claude Code OAuth prefix is
         // the one provider-specific part of it.
-        var loopSystemPrompt = systemPrompt
+        var loopSystemPrompt = systemPromptFor(provider, systemPrompt)
         // A flag left over from a turn that ended before it could be applied
         // is stale once this turn starts on the class-level provider; a switch
         // made after the caller captured `provider` (the class-level provider
@@ -11640,9 +11666,11 @@ class ChatViewModel(
             // request; measure them for this iteration (the helper wrap-up path
             // drops the tools) so the guards and the calibration pair see the
             // real fixed share.
+            val loopTools = effectiveToolsFor(currentProvider, wrapUp = helperWrapUpInjected)
+            contextFixedTokensForLocal = isLocalLlamaProvider(currentProvider)
             contextFixedTokens = ContextSizeMeter.estimateFixedTokens(
                 loopSystemPrompt,
-                if (helperWrapUpInjected) emptyList() else agentTools,
+                loopTools,
             )
             effectiveContextWindowTokens()?.takeIf { it > 0 }?.let { window ->
                 offloadContextIfNeeded(
@@ -12120,7 +12148,7 @@ class ChatViewModel(
                         currentProvider.streamMessage(
                             requestMessages,
                             loopSystemPrompt, dynamicMaxTokens(currentProvider, dispatchInputTokens),
-                            tools = if (helperWrapUpInjected) emptyList() else agentTools,
+                            tools = effectiveToolsFor(currentProvider, wrapUp = helperWrapUpInjected),
                             // [T-switch-model-thinking-gate] Gate on the provider that
                             // serves THIS turn. selectEntry swaps the class-level
                             // currentModel mid-turn while the turn keeps its local
@@ -16503,6 +16531,50 @@ class ChatViewModel(
         }
 
     private fun buildSystemPrompt(): String? {
+        if (helperConfig == null && isLocalLlamaProvider()) {
+            return buildLocalLlamaSystemPrompt()
+        }
+        return buildFullAgentSystemPrompt()
+    }
+
+    /**
+     * Compact offline system prompt for on-device llama.cpp models (typically 4K–8K context).
+     * Avoids injecting ~13K tokens of cloud agent tool schemas and shell manuals that local GGUF
+     * models cannot execute and that would immediately exhaust small context windows on turn 1.
+     */
+    private fun buildLocalLlamaSystemPrompt(): String {
+        val file = com.openminis.app.agent.SoulStore.load(context)
+        val meta = file?.metadata ?: com.openminis.app.agent.SoulMetadata.DEFAULT
+        val name = meta.name.trim().ifEmpty { "Minis" }
+        val style = meta.style.trim()
+        val langPref = meta.lang.trim()
+        val body = file?.body?.trim().orEmpty()
+        val profile = com.openminis.app.agent.SoulUserProfileStore.promptFragment(context)
+        val today = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE)
+
+        return buildString {
+            append("You are $name, an offline on-device AI assistant running locally on Android. ")
+            append("Answer directly and concisely without claiming to run external tools or browse the internet.")
+            when (langPref) {
+                "zh" -> append(" Always reply in Chinese unless the user asks otherwise.")
+                "en" -> append(" Always reply in English unless the user asks otherwise.")
+                else -> append(" Match the user's language.")
+            }
+            if (style.isNotEmpty()) {
+                append("\n\nResponse style: $style")
+            }
+            if (body.isNotEmpty()) {
+                val compactBody = if (body.length > 800) body.take(800) else body
+                append("\n\nPersonality:\n$compactBody")
+            }
+            if (profile.isNotEmpty()) {
+                append("\n\n$profile")
+            }
+            append("\n\nDate: $today")
+        }
+    }
+
+    private fun buildFullAgentSystemPrompt(): String? {
         // Cache-friendly layout: keep `base` byte-stable by stripping out anything
         // that varies per request, then append a "Runtime context" suffix at the
         // very end with all the dynamic bits (date, timezone, locale, configured

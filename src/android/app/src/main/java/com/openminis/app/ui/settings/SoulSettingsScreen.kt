@@ -64,6 +64,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -426,14 +427,23 @@ fun SoulSettingsScreen(onBack: () -> Unit) {
                         onOpenAvatarSheet = { showAvatarSheet = true },
                         onNameChange = { name = it },
                         onStyleChange = { style = it },
-                        onLangChange = { lang = it },
+                        onLangChange = { nextLang ->
+                            lang = nextLang
+                            val (adaptedBody, adaptedStyle) = adaptSoulTextForLanguage(
+                                body = body,
+                                style = style,
+                                toEnglish = resolveSoulUseEnglish(nextLang),
+                            )
+                            body = adaptedBody
+                            style = adaptedStyle
+                        },
                         onBodyChange = { body = it },
                         onSelectPreset = { preset ->
+                            val useEn = resolveSoulUseEnglish(lang)
                             name = preset.name
                             icon = preset.icon
-                            style = preset.style
-                            lang = preset.lang
-                            body = preset.body
+                            style = preset.styleForLanguage(useEn)
+                            body = preset.bodyForLanguage(useEn)
                         },
                         onSaveAsPreset = {
                             presetTitleDraft = name.ifBlank { "自定义人格" }
@@ -591,6 +601,7 @@ fun SoulSettingsScreen(onBack: () -> Unit) {
     if (showPromptFullscreen) {
         SoulPromptFullscreenSheet(
             initialBody = body,
+            lang = lang,
             onDismiss = { showPromptFullscreen = false },
             onDone = { updated ->
                 body = updated
@@ -675,11 +686,11 @@ fun SoulSettingsScreen(onBack: () -> Unit) {
                             .background(MaterialTheme.colorScheme.surface)
                             .border(0.75.dp, hairline, RoundedCornerShape(13.dp))
                             .clickable {
+                                val useEn = resolveSoulUseEnglish(lang)
                                 name = preset.name
                                 icon = preset.icon
-                                style = preset.style
-                                lang = preset.lang
-                                body = preset.body
+                                style = preset.styleForLanguage(useEn)
+                                body = preset.bodyForLanguage(useEn)
                                 showManagePresets = false
                             }
                             .padding(horizontal = 12.dp, vertical = 11.dp),
@@ -824,6 +835,7 @@ private fun AssistantPersonaTab(
     val wash4 = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f)
     val hairline = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.085f)
     val displayName = name.ifBlank { "Minis" }
+    val useEnglish = resolveSoulUseEnglish(lang)
 
     // 1. Live Preview Card + Mini Conversation Simulation
     SettingsSection(topGap = 4.dp) {
@@ -839,26 +851,20 @@ private fun AssistantPersonaTab(
                     .size(48.dp)
                     .clip(CircleShape)
                     .background(wash4)
-                    .border(0.75.dp, hairline, CircleShape)
                     .clickable(onClick = onOpenAvatarSheet),
                 contentAlignment = Alignment.Center,
             ) {
                 SoulIconGlyph(
                     icon = icon,
-                    sizeDp = if (SoulIcon.isRoleToken(icon)) 28.dp else 34.dp,
-                    emojiSp = 24.sp,
+                    sizeDp = 48.dp,
+                    emojiSp = 26.sp,
+                    knockoutColor = MaterialTheme.colorScheme.surface,
+                    circular = true,
                 )
-                Icon(
-                    imageVector = AppIcons.Edit,
-                    contentDescription = "更换头像",
-                    tint = MaterialTheme.colorScheme.surface,
+                Box(
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(1.dp)
-                        .size(16.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f))
-                        .padding(3.dp),
+                        .fillMaxSize()
+                        .border(0.75.dp, hairline, CircleShape),
                 )
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -893,7 +899,10 @@ private fun AssistantPersonaTab(
                     }
                 }
                 Text(
-                    text = style.ifBlank { "直接坦诚、不寒暄、先查证后给结论" },
+                    text = style.ifBlank {
+                        if (useEnglish) "Direct, candid, no filler — check first, then conclude"
+                        else "直接坦诚、不寒暄、先查证后给结论"
+                    },
                     fontSize = 12.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.68f),
                     maxLines = 1,
@@ -919,7 +928,7 @@ private fun AssistantPersonaTab(
                     .padding(horizontal = 10.dp, vertical = 5.5.dp),
             ) {
                 Text(
-                    text = "帮我排查下这个接口为什么超时",
+                    text = if (useEnglish) "Why did this API request time out?" else "帮我排查下这个接口为什么超时",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -936,12 +945,20 @@ private fun AssistantPersonaTab(
                         knockoutColor = MaterialTheme.colorScheme.surface,
                     )
                 }
-                val simReply = remember(style, lang) {
+                val simReply = remember(style, useEnglish) {
                     when {
-                        lang == "en" -> "Checked the logs: pool contention happens at step 3. Raise timeout to 8s and reuse the client."
-                        style.contains("温和") || style.contains("耐心") -> "别着急，我先帮你看完了日志：连接池在第 3 步出现了等待，我们先把超时调到 8s 试试看。"
-                        style.contains("严谨") || style.contains("边界") -> "读多写少场景成立，但缺少并发穿透保护；建议补一层 singleflight 并将超时设为 8s。"
-                        else -> "已核对日志：连接池在第 3 步被阻塞，建议将超时阈值调整至 8s 并复用实例。"
+                        useEnglish && (style.contains("rigorous", true) || style.contains("edge", true) || style.contains("严谨")) ->
+                            "Works for read-heavy traffic, but lacks stampede protection—add singleflight and raise timeout to 8s."
+                        useEnglish && (style.contains("warm", true) || style.contains("patient", true) || style.contains("温和")) ->
+                            "No worries—I checked the logs and spotted pool contention at step 3. Let's try bumping the timeout to 8s first."
+                        useEnglish ->
+                            "Checked the logs: pool contention happens at step 3. Raise timeout to 8s and reuse the client."
+                        style.contains("温和") || style.contains("耐心") ->
+                            "别着急，我先帮你看完了日志：连接池在第 3 步出现了等待，我们先把超时调到 8s 试试看。"
+                        style.contains("严谨") || style.contains("边界") ->
+                            "读多写少场景成立，但缺少并发穿透保护；建议补一层 singleflight 并将超时设为 8s。"
+                        else ->
+                            "已核对日志：连接池在第 3 步被阻塞，建议将超时阈值调整至 8s 并复用实例。"
                     }
                 }
                 Text(
@@ -1067,7 +1084,7 @@ private fun AssistantPersonaTab(
         LangPicker(lang = lang, onLangChange = onLangChange)
     }
 
-    // 4. Personality Prompt Card with quick traits + fullscreen trigger
+    // 4. Unified Frameless Paper Prompt Composer Card (single-row pills + clean paper + subtle footer)
     Column(modifier = Modifier.padding(top = 14.dp)) {
         Row(
             modifier = Modifier
@@ -1077,7 +1094,7 @@ private fun AssistantPersonaTab(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "性格指令",
+                text = if (useEnglish) "性格指令 · EN" else "性格指令",
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 0.6.sp,
@@ -1096,78 +1113,74 @@ private fun AssistantPersonaTab(
         }
 
         SettingsSection(topGap = 0.dp) {
-            Column(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp),
-            ) {
-                // Quick trait chips (top 4 most common)
-                FlowRow(
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Single-row horizontally scrollable trait pills (zero orphan line wraps)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SOUL_TRAIT_SNIPPETS.take(4).forEach { trait ->
-                        val active = body.contains(trait.snippet)
+                    SOUL_TRAIT_SNIPPETS.take(6).forEach { trait ->
+                        val active = trait.isActiveIn(body)
                         SoulInkChip(
-                            label = if (active) trait.label else "+ ${trait.label}",
+                            label = trait.label(useEnglish),
                             active = active,
-                            onClick = { onBodyChange(toggleTraitInBody(body, trait.snippet)) },
+                            onClick = { onBodyChange(toggleTraitInBody(body, trait, useEnglish)) },
                         )
                     }
                 }
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(wash4)
-                        .border(
-                            width = 0.75.dp,
-                            color = if (bodyLimitCheck.isOverLimit) {
-                                MaterialTheme.colorScheme.error.copy(alpha = 0.55f)
-                            } else {
-                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
-                            },
-                            shape = RoundedCornerShape(11.dp),
-                        ),
-                ) {
-                    DocumentEditorField(
-                        value = body,
-                        onValueChange = onBodyChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 13.sp,
-                            lineHeight = 20.sp,
-                        ),
-                        placeholder = stringResource(R.string.soul_body_placeholder),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                        outlined = false,
-                        ownScroll = false,
-                        minHeight = 160.dp,
-                    )
-                }
+                SettingsHairline(startInset = 0.dp)
 
+                // Direct-on-paper frameless writing surface (no nested grey box-in-box)
+                DocumentEditorField(
+                    value = body,
+                    onValueChange = onBodyChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 13.5.sp,
+                        lineHeight = 22.sp,
+                    ),
+                    placeholder = if (useEnglish) {
+                        "Describe the assistant's tone, stance, and working habits…"
+                    } else {
+                        stringResource(R.string.soul_body_placeholder)
+                    },
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                    outlined = false,
+                    ownScroll = false,
+                    minHeight = 148.dp,
+                )
+
+                // Subtle integrated paper status footer
+                SettingsHairline(startInset = 0.dp)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 2.dp),
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.03f))
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "注入第 1 层系统提示词 · SOUL.md",
+                        text = if (useEnglish) "SOUL.md · Layer 1 prompt" else "SOUL.md · 第 1 层系统提示词",
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.58f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.60f),
                     )
                     val indicatorText = when (val c = bodyLimitCheck) {
-                        is SoulBodyLimitCheck.Ok -> soulBodyCountTextAndroid(body)
+                        is SoulBodyLimitCheck.Ok -> soulBodyCountTextAndroid(body, useEnglish)
                         is SoulBodyLimitCheck.OverLimitChinese -> "超出上限 (${c.chars} / ${c.cap} 字)"
                         is SoulBodyLimitCheck.OverLimitEnglish -> "Over limit (${c.words} / ${c.cap} words)"
                     }
                     Text(
                         text = indicatorText,
                         fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
                         color = if (bodyLimitCheck.isOverLimit) MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.64f),
                     )
                 }
             }
@@ -1213,7 +1226,6 @@ private fun UserProfileTab(
                     .size(52.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.055f))
-                    .border(0.75.dp, hairline, CircleShape)
                     .clickable(onClick = onPickAvatar),
                 contentAlignment = Alignment.Center,
             ) {
@@ -1231,17 +1243,10 @@ private fun UserProfileTab(
                         size = 28.dp,
                     )
                 }
-                Icon(
-                    imageVector = AppIcons.Edit,
-                    contentDescription = "更换头像",
-                    tint = MaterialTheme.colorScheme.surface,
+                Box(
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(1.dp)
-                        .size(16.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f))
-                        .padding(3.dp),
+                        .fillMaxSize()
+                        .border(0.75.dp, hairline, CircleShape),
                 )
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1463,14 +1468,21 @@ internal fun SoulIconGlyph(
     emojiSp: TextUnit,
     @Suppress("UNUSED_PARAMETER") sparkleTint: Brush? = null,
     knockoutColor: Color = MaterialTheme.colorScheme.surface,
+    circular: Boolean = false,
 ) {
     val context = LocalContext.current
     if (SoulIcon.isBuiltinToken(icon)) {
-        SoulBuiltinIconView(icon = icon, sizeDp = sizeDp, knockoutColor = knockoutColor)
+        SoulBuiltinIconView(
+            icon = icon,
+            sizeDp = sizeDp,
+            knockoutColor = knockoutColor,
+            circular = circular,
+        )
         return
     }
     val bitmap = remember(icon) { SoulIcon.decode(icon) }
     val launcherIcon = remember(context) { appLauncherIconBitmap(context) }
+    val clipShape = if (circular) CircleShape else RoundedCornerShape(sizeDp * SoulIcon.CORNER_RADIUS_FRACTION)
     when {
         bitmap != null -> Image(
             bitmap = bitmap.asImageBitmap(),
@@ -1478,7 +1490,7 @@ internal fun SoulIconGlyph(
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .size(sizeDp)
-                .clip(RoundedCornerShape(sizeDp * SoulIcon.CORNER_RADIUS_FRACTION)),
+                .clip(clipShape),
         )
         icon.isNotEmpty() -> Text(text = icon, fontSize = emojiSp)
         launcherIcon != null -> Image(
@@ -1487,26 +1499,32 @@ internal fun SoulIconGlyph(
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .size(sizeDp)
-                .clip(RoundedCornerShape(sizeDp * SoulIcon.CORNER_RADIUS_FRACTION))
-                .border(
-                    width = 0.5.dp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                    shape = RoundedCornerShape(sizeDp * SoulIcon.CORNER_RADIUS_FRACTION),
+                .clip(clipShape)
+                .then(
+                    if (circular) Modifier
+                    else Modifier.border(
+                        width = 0.5.dp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                        shape = clipShape,
+                    ),
                 ),
         )
         else -> SettingsGlyphView(
             spec = SettingsGlyphs.AgentBot,
             tint = SettingsTints.indigo,
-            size = sizeDp,
+            size = if (circular) sizeDp * 0.58f else sizeDp,
             knockoutColor = knockoutColor,
         )
     }
 }
 
 @Composable
-internal fun soulBodyCountTextAndroid(body: String): String {
+internal fun soulBodyCountTextAndroid(body: String, preferEnglish: Boolean = false): String {
     val trimmed = body.trim()
-    if (trimmed.isEmpty()) return stringResource(R.string.soul_count_zero)
+    if (trimmed.isEmpty()) {
+        return if (preferEnglish) "0 / ${SoulStore.ENGLISH_WORD_LIMIT} words"
+        else stringResource(R.string.soul_count_zero)
+    }
     var cjk = 0
     var total = 0
     var i = 0
