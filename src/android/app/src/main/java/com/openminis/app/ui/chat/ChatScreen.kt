@@ -4979,8 +4979,13 @@ fun ChatScreen(
                                 val delta = streamingById[item.messageId]
                                 val liveBlocks = delta?.toolBlocks ?: ownerMsg?.toolBlocks ?: emptyList()
                                 val msgStreaming = (delta != null) || (ownerMsg?.isStreaming == true)
-                                val turnProgress = remember(liveBlocks, msgStreaming) {
-                                    com.openminis.app.tools.AgentProgressTools.parseProgress(liveBlocks, msgStreaming)
+                                val msgHasError = !ownerMsg?.error.isNullOrBlank()
+                                val turnProgress = remember(liveBlocks, msgStreaming, msgHasError) {
+                                    com.openminis.app.tools.AgentProgressTools.parseProgress(
+                                        blocks = liveBlocks,
+                                        messageIsStreaming = msgStreaming,
+                                        hasMessageError = msgHasError,
+                                    )
                                 }
                                 val hasFollowingText = !delta?.content.isNullOrBlank() ||
                                     liveBlocks.any { it.kind == "text" && it.content.isNotBlank() }

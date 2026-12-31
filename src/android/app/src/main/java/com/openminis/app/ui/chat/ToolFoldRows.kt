@@ -158,6 +158,8 @@ internal class ToolFoldController {
             // checking the stored one never folded a running task until it ended.
             val message = liveById[m.id] ?: m
             if (message.role != "assistant" || message.toolBlocks.size < ToolFoldPlanner.MINIMUM_TOOL_COUNT) continue
+            // 已由正文顶部 AgentProgressPanel 统一承接进度与动作流的消息，不再重复生成旧版绿色工具折叠胶囊
+            if (com.openminis.app.tools.AgentProgressTools.parseProgress(message.toolBlocks, message.isStreaming) != null) continue
             val runs = runsFor(message)
             if (runs.isEmpty()) continue
             val kept = runs.filter { run ->

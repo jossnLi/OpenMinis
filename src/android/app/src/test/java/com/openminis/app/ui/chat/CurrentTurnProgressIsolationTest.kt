@@ -155,4 +155,30 @@ class CurrentTurnProgressIsolationTest {
         val steerPrompt = waitPrompt.copy(id = "q2", interruptAtBoundary = true)
         assertEquals(listOf("q2"), QueuedPromptBatching.nextInsertBatch(listOf(waitPrompt, steerPrompt)).map { it.id })
     }
+
+    @Test
+    fun `intermediate exploratory failed shell with final reply does not mark turn as interrupted`() {
+        val stepsJson = """{"steps":[{"title":"定位媒体文件","status":"done"},{"title":"复制到目录","status":"in_progress"},{"title":"确认结果","status":"done"}]}"""
+        val blocks = listOf(
+            toolBlock("s1", AgentProgressTools.UPDATE_STEPS, args = stepsJson),
+            toolBlock("c1", "shell_execute", title = "查看目录", status = ToolBlockStatus.FAILED),
+            toolBlock("c2", "memory_get", title = "回忆下载记录", status = ToolBlockStatus.SUCCESS),
+            AssistantBlock(id = "txt", kind = "text", content = "我全盘找了一遍，没找到下载的图片。"),
+        )
+        val parsed = AgentProgressTools.parseProgress(blocks, messageIsStreaming = false, hasMessageError = false)!!
+        assertFalse("recovered turn with reply must not report failure", parsed.hasFailure)
+        assertEquals(AgentProgressTools.StepStatus.DONE, parsed.steps[1].status)
+    }
+
+    @Test
+    fun `terminal failed action without recovery reply still marks turn as interrupted`() {
+        val stepsJson = """{"steps":[{"title":"检查环境","status":"done"},{"title":"执行发布","status":"in_progress"}]}"""
+        val blocks = listOf(
+            toolBlock("s1", AgentProgressTools.UPDATE_STEPS, args = stepsJson),
+            toolBlock("c1", "shell_execute", title = "执行发布命令", status = ToolBlockStatus.FAILED),
+        )
+        val parsed = AgentProgressTools.parseProgress(blocks, messageIsStreaming = false, hasMessageError = false)!!
+        assertTrue(parsed.hasFailure)
+        assertEquals(AgentProgressTools.StepStatus.FAILED, parsed.steps[1].status)
+    }
 }

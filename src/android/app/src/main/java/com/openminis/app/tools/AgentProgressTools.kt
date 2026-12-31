@@ -171,6 +171,7 @@ object AgentProgressTools {
         val totalActionCount: Int,
         val failedCount: Int,
         val isStreaming: Boolean,
+        val hasUnrecoveredFailure: Boolean = false,
     ) {
         val hasProgressUi: Boolean
             get() = steps.isNotEmpty() || phases.any { it.title.isNotEmpty() }
@@ -179,7 +180,7 @@ object AgentProgressTools {
             get() = steps.count { it.status == StepStatus.DONE }
 
         val hasFailure: Boolean
-            get() = failedCount > 0 || steps.any { it.status == StepStatus.FAILED }
+            get() = hasUnrecoveredFailure || steps.any { it.status == StepStatus.FAILED }
     }
 
     /**
@@ -189,6 +190,7 @@ object AgentProgressTools {
         blocks: List<AssistantBlock>,
         messageIsStreaming: Boolean,
         nowMs: Long = System.currentTimeMillis(),
+        hasMessageError: Boolean = false,
     ): TurnProgress? {
         val toolBlocks = blocks.filter { it.kind == "tool_use" }
         val nonUserAskBlocks = toolBlocks.filter {
@@ -255,15 +257,31 @@ object AgentProgressTools {
             running = messageIsStreaming && (anyRunningAction || currentPhaseActions.isEmpty()),
         )
 
-        // 若流已结束或被停止，兜底将残留 IN_PROGRESS 步骤按是否有失败转为 DONE / FAILED
+        // 若流已结束或被停止，区分「真实未恢复的执行中断」与「排查过程碰壁后已恢复并给出完整回复」
         val allActions = phases.flatMap { it.actions }
         val failedCount = allActions.count {
             it.toolStatus == ToolBlockStatus.FAILED || it.toolStatus == ToolBlockStatus.TIMEOUT
         }
+        val lastActionBlockIdx = blocks.indexOfLast {
+            it.kind == "tool_use" &&
+                !isProgressTool(it.toolName) &&
+                it.toolName != com.openminis.app.agent.userask.UserAskPromptText.TOOL_NAME
+        }
+        val hasTrailingAnswerText = lastActionBlockIdx >= 0 &&
+            blocks.drop(lastActionBlockIdx + 1).any { it.kind == "text" && it.content.isNotBlank() }
+        val lastAction = allActions.lastOrNull()
+        val tailFailedOrCancelled = lastAction != null && (
+            lastAction.toolStatus == ToolBlockStatus.FAILED ||
+                lastAction.toolStatus == ToolBlockStatus.TIMEOUT ||
+                lastAction.toolStatus == ToolBlockStatus.CANCELLED
+            )
+        val isTerminalInterrupted = !messageIsStreaming &&
+            (hasMessageError || (tailFailedOrCancelled && !hasTrailingAnswerText))
+
         val finalizedSteps = if (!messageIsStreaming) {
             latestSteps.map { step ->
                 if (step.status == StepStatus.IN_PROGRESS) {
-                    step.copy(status = if (failedCount > 0) StepStatus.FAILED else StepStatus.DONE)
+                    step.copy(status = if (isTerminalInterrupted) StepStatus.FAILED else StepStatus.DONE)
                 } else {
                     step
                 }
@@ -284,6 +302,7 @@ object AgentProgressTools {
             totalActionCount = allActions.size,
             failedCount = failedCount,
             isStreaming = messageIsStreaming,
+            hasUnrecoveredFailure = isTerminalInterrupted,
         )
     }
 
