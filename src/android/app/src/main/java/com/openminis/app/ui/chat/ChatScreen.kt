@@ -5607,40 +5607,6 @@ fun ChatScreen(
                 // Tool bar is now seamlessly attached to the top of the composer dock shell.
                 SideEffect { toolBarHeightPx = 0 }
 
-                // [T-android-tts-capsule] Floating speech-player control for
-                // "Read replies" TTS — expand/compact capsule with mute, model
-                // switch and speed cycling. Mounted LAST in this Box so it
-                // draws above the list, the FABs and the floating tool bar
-                // (iOS mounts its SpeechPlayerControl at app root; chat-screen
-                // scope is the Android first pass).
-                // [T-android-tts-capsule-avoid] toolBarHeightPx is the same
-                // measurement bottomReserve uses — the capsule lifts above the
-                // floating tool bar instead of covering its trailing edge.
-                // [T-android-tts-capsule-avoid-fabs] The scroll FABs share the
-                // capsule's bottom-end corner and OVERLAPPED it (user report:
-                // capsule stacked on the jump-to-user-message / scroll-to-
-                // bottom buttons). Mirror their exact placement math — same
-                // visibility predicates, same base offsets as the FAB blocks
-                // below — so the capsule clears the TOP of whatever part of
-                // the FAB stack is currently visible, and drops back when the
-                // FABs hide. This is the Android stand-in for iOS's
-                // protectedRects: derived from the same layout constants
-                // instead of measured rects, which keeps it deterministic.
-                val upFabVisible = messages.isNotEmpty() && !isNearBottom.value
-                val downFabVisible =
-                    userScrolledAway && contentOverflows.value && messages.isNotEmpty()
-                val fabBaseDp = if (lastToolBlocks.isNotEmpty()) 80.dp else 8.dp
-                val fabStackTopDp = when {
-                    upFabVisible -> fabBaseDp + 46.dp + 36.dp
-                    downFabVisible -> fabBaseDp + 36.dp
-                    else -> 0.dp
-                }
-                com.openminis.app.ui.chat.voice.SpeechPlayerCapsule(
-                    bottomObstructionPx = toolBarHeightPx,
-                    additionalObstructionDp = fabStackTopDp,
-                    onEditProvider = onEditProviderClick,
-                )
-
                 // T261: tool-detail sheet hoisted out of LazyColumn item
                 // scope. Visibility driven by ViewModel state so streaming /
                 // pill-disposal / new-tool emissions can't snap it shut.
@@ -5711,146 +5677,134 @@ fun ChatScreen(
                     if (leftover > 0.dp) leftover / 2 else 0.dp
                 }
 
-                // Scroll-to-bottom FAB (iOS: circle chevron.down, bottom-right)
-                // T138 phase 2 v3: show on user-scroll intent, not transient
-                // layout state. Otherwise the FAB flickers whenever multi-tool
-                // emissions briefly bump the bottom item off-screen during
-                // re-anchoring.
-                //
-                // T170: gate also on `contentOverflows` so short sessions
-                // (one Q+A on a tall screen) never flash the FAB if an IME
-                // animation produces a synthetic drag-stop. iOS gets this
-                // for free via `maxOffset > 0`; Compose needs the explicit
-                // check.
-                // [T-android-scrollbtn-turn-walk] Floating up-button. Visibility
-                // is now the SHARED `!isNearBottom` condition (iOS dcdec3c5),
-                // replacing the separate isFarFromTop && isFarFromBottom
-                // middle-region gate: both floating buttons now appear together
-                // on the same signal, which is what the iOS refactor converged
-                // on. Sits ABOVE the scroll-to-bottom button (same BottomEnd
-                // anchor, extra bottom padding = down-button height 32dp + 10dp
-                // spacing). Tapping walks BACK one user turn at a time rather
-                // than jumping to the oldest message.
-                val fabBottomBase = with(LocalDensity.current) {
-                    if (bottomDockHeightPx > 0) bottomDockHeightPx.toDp() + 8.dp
-                    else if (lastToolBlocks.isNotEmpty()) 176.dp else 124.dp
+                // [T-android-scrollbtn-turn-walk] 将「上一条用户消息」与「回到底部」
+                // 收拢到同一 Column 内，并显式关闭 M3 48dp 最小触控尺寸膨胀，
+                // 避免 36dp 液态玻璃按钮互相压盖；随后再挂载 SpeechPlayerCapsule
+                // 并基于真实的 dockBottomDp 与 FAB 堆栈高度计算避让，彻底消除
+                // 右下角三个悬浮控件重叠挤在一起的问题。
+                val upFabVisible = messages.isNotEmpty() && !isNearBottom.value
+                val downFabVisible =
+                    userScrolledAway && contentOverflows.value && messages.isNotEmpty()
+                val dockBottomDp = with(LocalDensity.current) {
+                    if (bottomDockHeightPx > 0) bottomDockHeightPx.toDp()
+                    else if (lastToolBlocks.isNotEmpty()) 168.dp else 116.dp
                 }
-
-                if (messages.isNotEmpty() && !isNearBottom.value) {
-                    androidx.compose.material3.FilledIconButton(
-                        onClick = {
-                            // [T-android-updown-fab-asymmetry] Arm the same flag a
-                            // finger-drag would. The down-button is gated on
-                            // `userScrolledAway`, which ONLY the drag handlers set
-                            // — and `scrollToPreviousUserTurn` moves the viewport
-                            // with `listState.scrollToItem` (instant, not
-                            // animated), so `isScrollInProgress` never toggles and
-                            // the fling-settle re-arm below never runs either.
-                            // Result: walking up with this button left the user
-                            // far from the bottom with NO way back except a manual
-                            // drag. Measured (ScrollFAB2 trace):
-                            //   up=true down=false | nearBottom=false scrolledAway=false
-                            // The down-button already does the symmetric reset
-                            // (`userScrolledAway = false`); this is its mirror.
-                            userScrolledAway = true
-                            coroutineScope.launch { scrollToPreviousUserTurn() }
-                        },
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = 12.dp + fabEndInset, bottom = fabBottomBase + 42.dp)
-                            .size(32.dp)
-                            .then(
-                                if (liquidGlassConfig.enabled && chatBackdrop != null) {
-                                    Modifier.chatGlass(
-                                        backdrop = chatBackdrop,
-                                        shape = CircleShape,
-                                        style = GLASS_OUTLINED_BUTTON,
-                                    )
-                                } else {
-                                    Modifier.border(
-                                        0.5.dp,
-                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
-                                        CircleShape,
-                                    )
-                                },
-                            ),
-                        colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
-                            containerColor = if (liquidGlassConfig.enabled && chatBackdrop != null) Color.Transparent else ChatColors.background,
-                            contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-                        ),
-                    ) {
-                        Icon(
-                            // Matches iOS's `arrow.up.to.line` (AIChatView.swift:2501):
-                            // an arrow pointing at a top line reads as "jump to a top
-                            // anchor" for the turn-walk, and keeps this button visually
-                            // distinct from the down button's plain chevron.
-                            imageVector = AppIcons.VerticalAlignTop,
-                            contentDescription = "Scroll to previous message",
-                            modifier = Modifier.size(16.dp),
-                        )
+                val fabBottomBase = dockBottomDp + 8.dp
+                val fabSize = 36.dp
+                val fabGap = 10.dp
+                var fabStackHeightPx by remember { mutableStateOf(0) }
+                SideEffect {
+                    if (!upFabVisible && !downFabVisible && fabStackHeightPx != 0) {
+                        fabStackHeightPx = 0
                     }
                 }
 
-                if (userScrolledAway && contentOverflows.value && messages.isNotEmpty()) {
-                    androidx.compose.material3.FilledIconButton(
-                        onClick = {
-                            // [T-android-scroll-fab-down-stuck] Clear the
-                            // scrolled-away intent SYNCHRONOUSLY on tap — that
-                            // alone hides the FAB (its gate is userScrolledAway).
-                            // Don't rely on the at-bottom auto-reset LE
-                            // (`isNearBottom && userScrolledAway → false`): on a
-                            // long reverseLayout session scrollToItem(0,0) can
-                            // settle on a non-zero firstVisibleItemIndex while
-                            // unmeasured items resolve (logged: FAB-DOWN tap left
-                            // firstIdx=41/60, canBwd=false), so isNearBottom stays
-                            // false, the auto-reset never fires, and the FAB was
-                            // stuck visible. The user tapped "go to bottom" — the
-                            // intent is unambiguous, so reset directly.
-                            userScrolledAway = false
-                            // [T-android-scrollbtn-turn-walk] Jumping to the
-                            // bottom resets the up-button's turn-walk (iOS does
-                            // the same in its forceScrollToBottom handler).
-                            lastJumpedUserId = null
-                            coroutineScope.launch {
-                                tracedScrollToItem("FAB-DOWN", 0, 0)
-                                // Second pin after a frame: the first scroll may
-                                // land short while late-measuring items shift the
-                                // true bottom; re-issue once layout settles.
-                                kotlinx.coroutines.delay(100)
-                                tracedScrollToItem("FAB-DOWN/settle", 0, 0)
+                if (upFabVisible || downFabVisible) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 14.dp + fabEndInset, bottom = fabBottomBase)
+                            .onGloballyPositioned { coords ->
+                                if (coords.size.height != fabStackHeightPx) {
+                                    fabStackHeightPx = coords.size.height
+                                }
+                            },
+                    ) {
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            androidx.compose.material3.LocalMinimumInteractiveComponentSize provides 0.dp,
+                        ) {
+                            val fabGlassActive = liquidGlassConfig.enabled && chatBackdrop != null
+                            val fabModifier = Modifier
+                                .size(fabSize)
+                                .then(
+                                    if (fabGlassActive) {
+                                        Modifier.chatGlass(
+                                            backdrop = chatBackdrop,
+                                            shape = CircleShape,
+                                            style = GLASS_OUTLINED_BUTTON,
+                                        )
+                                    } else {
+                                        Modifier.border(
+                                            0.5.dp,
+                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+                                            CircleShape,
+                                        )
+                                    },
+                                )
+                            val fabColors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
+                                containerColor = if (fabGlassActive) Color.Transparent else ChatColors.background,
+                                contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                            )
+
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(fabGap),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                if (upFabVisible) {
+                                    androidx.compose.material3.FilledIconButton(
+                                        onClick = {
+                                            userScrolledAway = true
+                                            coroutineScope.launch { scrollToPreviousUserTurn() }
+                                        },
+                                        modifier = fabModifier,
+                                        colors = fabColors,
+                                    ) {
+                                        Icon(
+                                            imageVector = AppIcons.VerticalAlignTop,
+                                            contentDescription = "Scroll to previous message",
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
+
+                                if (downFabVisible) {
+                                    androidx.compose.material3.FilledIconButton(
+                                        onClick = {
+                                            userScrolledAway = false
+                                            lastJumpedUserId = null
+                                            coroutineScope.launch {
+                                                tracedScrollToItem("FAB-DOWN", 0, 0)
+                                                kotlinx.coroutines.delay(100)
+                                                tracedScrollToItem("FAB-DOWN/settle", 0, 0)
+                                            }
+                                        },
+                                        modifier = fabModifier,
+                                        colors = fabColors,
+                                    ) {
+                                        Icon(
+                                            imageVector = AppIcons.KeyboardArrowDown,
+                                            contentDescription = "Scroll to bottom",
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
                             }
-                        },
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = 12.dp + fabEndInset, bottom = fabBottomBase)
-                            .size(32.dp)
-                            .then(
-                                if (liquidGlassConfig.enabled && chatBackdrop != null) {
-                                    Modifier.chatGlass(
-                                        backdrop = chatBackdrop,
-                                        shape = CircleShape,
-                                        style = GLASS_OUTLINED_BUTTON,
-                                    )
-                                } else {
-                                    Modifier.border(
-                                        0.5.dp,
-                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
-                                        CircleShape,
-                                    )
-                                },
-                            ),
-                        colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
-                            containerColor = if (liquidGlassConfig.enabled && chatBackdrop != null) Color.Transparent else ChatColors.background,
-                            contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-                        ),
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.KeyboardArrowDown,
-                            contentDescription = "Scroll to bottom",
-                            modifier = Modifier.size(16.dp),
-                        )
+                        }
                     }
                 }
+
+                // [T-android-tts-capsule] 放在滚动 FAB 堆栈之后挂载并基于其真实顶部位置避让，
+                // 与 40dp 紧凑语音胶囊保持水平中心线对齐（12dp + 20dp == 14dp + 18dp）。
+                val fabVisibleCount = (if (upFabVisible) 1 else 0) + (if (downFabVisible) 1 else 0)
+                val estimatedFabStackDp = if (fabVisibleCount > 0) {
+                    fabSize * fabVisibleCount + fabGap * (fabVisibleCount - 1)
+                } else {
+                    0.dp
+                }
+                val resolvedFabStackDp = with(LocalDensity.current) {
+                    maxOf(estimatedFabStackDp, if (fabVisibleCount > 0) fabStackHeightPx.toDp() else 0.dp)
+                }
+                val capsuleObstructionDp = if (fabVisibleCount > 0) {
+                    fabBottomBase + resolvedFabStackDp
+                } else {
+                    dockBottomDp
+                }
+                com.openminis.app.ui.chat.voice.SpeechPlayerCapsule(
+                    bottomObstructionPx = toolBarHeightPx,
+                    additionalObstructionDp = capsuleObstructionDp,
+                    endInsetDp = 12.dp + fabEndInset,
+                    onEditProvider = onEditProviderClick,
+                )
 
                 // T51 / T185: the "Move to…" capsule was previously rendered
                 // here, on top of the message list. After the user actually

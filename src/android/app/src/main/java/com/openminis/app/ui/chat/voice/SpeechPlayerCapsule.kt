@@ -146,6 +146,7 @@ fun SpeechPlayerCapsule(
      * disagree about where the FABs are.
      */
     additionalObstructionDp: androidx.compose.ui.unit.Dp = 0.dp,
+    endInsetDp: androidx.compose.ui.unit.Dp = 16.dp,
     /** [T-android-picker-provider-edit] Open a provider's settings from the voice picker; null hides the button. */
     onEditProvider: ((instanceId: String) -> Unit)? = null,
 ) {
@@ -236,7 +237,7 @@ fun SpeechPlayerCapsule(
         // `top + 8dp gap − 12dp base`.
         val toolbarLift = if (bottomObstructionPx > 0) liftDp + 8.dp else 0.dp
         val fabLift =
-            if (additionalObstructionDp > 0.dp) additionalObstructionDp + 8.dp - 12.dp else 0.dp
+            if (additionalObstructionDp > 0.dp) additionalObstructionDp + 10.dp - 12.dp else 0.dp
         val animatedLift by androidx.compose.animation.core.animateDpAsState(
             targetValue = maxOf(toolbarLift, fabLift, 0.dp),
             label = "capsuleLift",
@@ -310,7 +311,7 @@ fun SpeechPlayerCapsule(
         Box(
             Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = 12.dp + animatedLift)
+                .padding(end = endInsetDp, bottom = 12.dp + animatedLift)
                 // x is always 0: the capsule stays pinned to the resting edge.
                 .offset { IntOffset(0, dragY.toInt()) }
                 .onGloballyPositioned { capsuleH = it.size.height }
