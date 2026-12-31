@@ -61,13 +61,10 @@ private val GLASS_RIM_WIDTH = 0.75.dp
  */
 private val GLASS_OUTLINE_STROKE = 1.dp
 
-/** The hairline's colour for a surface, or null when it has none. */
-internal fun glassOutlineColor(style: GlassStyle, dark: Boolean, border: Color): Color? =
-    if (style.lightOutline && !dark) border else null
+internal fun glassOutlineColor(style: GlassStyle, dark: Boolean, border: Color): Color? = null
 
-/** [UI-261106-01] The library's default Shadow: 24dp radius, dropped by a sixth of it. */
-private val GLASS_SHADOW_RADIUS = 24.dp
-private val GLASS_SHADOW_OFFSET = 4.dp
+private val GLASS_SHADOW_RADIUS = 12.dp
+private val GLASS_SHADOW_OFFSET = 2.dp
 
 /** Up and to the left, in screen coordinates. */
 private const val GLASS_LIGHT_AXIS = -0.70710677f
@@ -109,19 +106,14 @@ internal val GLASS_TINTED_BUTTON = GLASS_BUTTON.copy(hueTint = true)
  * the light theme they take the composer's faint hairline (see
  * [GLASS_COMPOSER]). Dark glass is unchanged.
  */
-internal val GLASS_OUTLINED_BUTTON = GLASS_BUTTON.copy(lightOutline = true)
-internal val GLASS_OUTLINED_TINTED_BUTTON = GLASS_TINTED_BUTTON.copy(lightOutline = true)
-/**
- * [UI-261114-10] The composer is white glass on a near-white page: its white rim
- * cannot show there and the soft shadow alone left its edge vague, so in the
- * light theme it gets a faint hairline too. Dark glass keeps the rim only.
- */
+internal val GLASS_OUTLINED_BUTTON = GLASS_BUTTON
+internal val GLASS_OUTLINED_TINTED_BUTTON = GLASS_TINTED_BUTTON
 internal val GLASS_COMPOSER = GlassStyle(
     blur = 20.dp,
     refractionHeight = 12.dp,
     refractionAmount = 16.dp,
     surface = GlassSurface.COMPOSER,
-    lightOutline = true,
+    lightOutline = false,
 )
 internal val GLASS_BAR = GlassStyle(blur = 18.dp, refractionHeight = 6.dp, refractionAmount = 8.dp, surface = GlassSurface.BAR)
 
@@ -153,8 +145,8 @@ internal data class GlassLook(
     val shadowAlpha: Float,
 )
 
-internal val GLASS_LIGHT = GlassLook(saturation = 1.48f, tintAlpha = 0.38f, rimLight = 0.66f, shadowAlpha = 0.12f)
-internal val GLASS_DARK = GlassLook(saturation = 1.36f, tintAlpha = 0.34f, rimLight = 0.44f, shadowAlpha = 0.24f)
+internal val GLASS_LIGHT = GlassLook(saturation = 1.44f, tintAlpha = 0.42f, rimLight = 0.34f, shadowAlpha = 0.04f)
+internal val GLASS_DARK = GlassLook(saturation = 1.36f, tintAlpha = 0.36f, rimLight = 0.38f, shadowAlpha = 0.14f)
 
 /** A lens that fits its shape, in pixels. */
 internal data class GlassLens(val cornerRadius: Float, val height: Float, val amount: Float)
@@ -292,7 +284,7 @@ internal fun Modifier.chatGlass(
                 val edge = Stroke(GLASS_EDGE.toPx())
                 val outlineStroke = Stroke(GLASS_OUTLINE_STROKE.toPx())
                 val blurPx = surface.blur.toPx()
-                val padding = glassPadding(blurPx)
+                val padding = maxOf(glassPadding(blurPx), 48)
                 val radius = glassCornerRadius(shape, size, this)
                 val effect = glassRenderEffect(
                     blurPx,
@@ -319,9 +311,8 @@ internal fun Modifier.chatGlass(
                         if (surface.hueTint) drawRect(tintColor, blendMode = BlendMode.Hue)
                         drawRect(tint)
                         rim?.draw(this)
-                        if (outlineColor != null) drawPath(clip, outlineColor, style = outlineStroke)
                     }
-                    if (rim == null) drawPath(clip, rimStroke, style = edge)
+                    if (rim == null && dark) drawPath(clip, rimStroke, style = edge)
                 }
             }
     }

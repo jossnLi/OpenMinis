@@ -62,6 +62,7 @@ internal const val GLASS_REFRACTION_SHADER = """
 uniform shader content;
 
 uniform float2 size;
+uniform float2 layerSize;
 uniform float2 offset;
 uniform float cornerRadius;
 uniform float refractionHeight;
@@ -75,18 +76,22 @@ float circleMap(float x) {
     return 1.0 - sqrt(1.0 - x * x);
 }
 
-half4 sampleDispersion(float2 refracted, float2 offsetVec) {
-    half4 red    = content.eval(refracted + offsetVec);
-    half4 orange = content.eval(refracted + offsetVec * 0.667);
-    half4 yellow = content.eval(refracted + offsetVec * 0.333);
-    half4 green  = content.eval(refracted);
-    half4 cyan   = content.eval(refracted - offsetVec * 0.333);
-    half4 blue   = content.eval(refracted - offsetVec * 0.667);
-    half4 violet = content.eval(refracted - offsetVec);
+float2 clampCoord(float2 p) {
+    return clamp(p, float2(1.0, 1.0), max(layerSize - float2(1.0, 1.0), float2(1.0, 1.0)));
+}
 
-    half r = red.r * 0.294 + orange.r * 0.294 + yellow.r * 0.294 + violet.r * 0.143;
-    half g = orange.g * 0.143 + yellow.g * 0.294 + green.g * 0.294 + cyan.g * 0.294;
-    half b = cyan.b * 0.345 + blue.b * 0.370 + violet.b * 0.345;
+half4 sampleDispersion(float2 refracted, float2 offsetVec) {
+    half4 red    = content.eval(clampCoord(refracted + offsetVec));
+    half4 orange = content.eval(clampCoord(refracted + offsetVec * 0.667));
+    half4 yellow = content.eval(clampCoord(refracted + offsetVec * 0.333));
+    half4 green  = content.eval(clampCoord(refracted));
+    half4 cyan   = content.eval(clampCoord(refracted - offsetVec * 0.333));
+    half4 blue   = content.eval(clampCoord(refracted - offsetVec * 0.667));
+    half4 violet = content.eval(clampCoord(refracted - offsetVec));
+
+    half r = red.r * 0.28 + orange.r * 0.28 + yellow.r * 0.28 + violet.r * 0.16;
+    half g = orange.g * 0.16 + yellow.g * 0.28 + green.g * 0.28 + cyan.g * 0.28;
+    half b = cyan.b * 0.32 + blue.b * 0.36 + violet.b * 0.32;
     half a = green.a;
     return half4(r, g, b, a);
 }
@@ -96,7 +101,7 @@ half4 main(float2 coord) {
     float2 centered = (coord + offset) - halfSize;
     float sd = sdRoundedRect(centered, halfSize, cornerRadius);
     if (-sd >= refractionHeight) {
-        return content.eval(coord);
+        return content.eval(clampCoord(coord));
     }
     sd = min(sd, 0.0);
     float d = circleMap(1.0 + sd / refractionHeight) * refractionAmount;
@@ -107,7 +112,7 @@ half4 main(float2 coord) {
         grad = normalize(grad + depthEffect * (centered / cLen));
     }
     float2 disp = d * grad;
-    float2 refracted = coord + disp;
+    float2 refracted = clampCoord(coord + disp);
     if (chromaticIntensity <= 0.0) {
         return content.eval(refracted);
     }
@@ -204,6 +209,7 @@ private fun lensEffect(
 ): RenderEffect? {
     val shader = ChatGlassShaders.refraction ?: return null
     shader.setFloatUniform("size", size.width, size.height)
+    shader.setFloatUniform("layerSize", size.width + paddingPx * 2f, size.height + paddingPx * 2f)
     shader.setFloatUniform("offset", -paddingPx, -paddingPx)
     shader.setFloatUniform("cornerRadius", lens.cornerRadius)
     shader.setFloatUniform("refractionHeight", lens.height)

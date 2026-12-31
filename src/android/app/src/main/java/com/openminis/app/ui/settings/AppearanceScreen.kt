@@ -1650,17 +1650,24 @@ private fun LiquidGlassInteractiveStage(
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(172.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(Brush.verticalGradient(listOf(base.bgTop, base.bgBottom)))
-                .border(
-                    width = 0.75.dp,
-                    color = if (base.dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f),
-                    shape = RoundedCornerShape(18.dp),
-                )
+            // 舞台外框：启用液态玻璃时移除周边细灰框线，保持自然无界融合
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(172.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Brush.verticalGradient(listOf(base.bgTop, base.bgBottom)))
+                    .then(
+                        if (!config.enabled) {
+                            Modifier.border(
+                                width = 0.75.dp,
+                                color = if (base.dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f),
+                                shape = RoundedCornerShape(18.dp),
+                            )
+                        } else {
+                            Modifier
+                        },
+                    )
                 .pointerInput(Unit) {
                     detectHorizontalDragGestures { _, dragAmount ->
                         dragShiftY = (dragShiftY + dragAmount * 0.15f).coerceIn(-16f, 16f)
@@ -1944,8 +1951,7 @@ private fun LiquidGlassFineTuneSheet(
 ) {
     val context = LocalContext.current
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val cardBg = if (isDark) Color(0xFF1D222E).copy(alpha = 0.84f) else Color.White.copy(alpha = 0.84f)
-    val borderCol = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
+    val cardBg = if (isDark) Color(0xFF1F2430).copy(alpha = 0.88f) else Color.White.copy(alpha = 0.90f)
 
     MinisModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -2007,8 +2013,7 @@ private fun LiquidGlassFineTuneSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
-                    .background(cardBg)
-                    .border(0.6.dp, borderCol, RoundedCornerShape(18.dp)),
+                    .background(cardBg),
             ) {
                 LiquidGlassSlimSliderRow(
                     title = "边缘透镜折射强度",
@@ -2037,8 +2042,7 @@ private fun LiquidGlassFineTuneSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
-                    .background(cardBg)
-                    .border(0.6.dp, borderCol, RoundedCornerShape(18.dp)),
+                    .background(cardBg),
             ) {
                 SettingsSwitchRow(
                     title = "边缘 RGB 光谱色散",

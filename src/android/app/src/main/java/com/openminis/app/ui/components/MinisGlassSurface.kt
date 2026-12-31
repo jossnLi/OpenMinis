@@ -195,11 +195,14 @@ internal fun glassToolbarShape(): Shape = if (LocalMinisMenuGlass.current) GLASS
 @Composable
 internal fun Modifier.chatPanelSurface(elevation: Dp): Modifier {
     val shape = glassToolbarShape()
-    val raised = shadow(elevation = elevation, shape = shape)
-    return (if (LocalMinisMenuGlass.current) raised.clip(shape) else raised)
+    val glassy = LocalMinisMenuGlass.current
+    val raised = shadow(elevation = if (glassy) 0.dp else elevation, shape = shape)
+    return (if (glassy) raised.clip(shape) else raised)
         .background(ChatColors.inputBg, shape)
         .glassPanelLight(shape)
-        .border(0.5.dp, ChatColors.toolBorder, shape)
+        .then(
+            if (glassy) Modifier else Modifier.border(0.5.dp, ChatColors.toolBorder, shape),
+        )
 }
 
 /**

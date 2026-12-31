@@ -1,11 +1,14 @@
 package com.openminis.app.ui.theme
 
 import android.content.Context
+import android.os.Build
+import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -18,10 +21,12 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
@@ -34,6 +39,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogWindowProvider
 import com.openminis.app.ui.settings.KEY_GLASS_STYLE
 import com.openminis.app.ui.settings.getAppearancePrefs
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -224,13 +230,13 @@ fun Modifier.ios26LiquidGlass(
     val useGuard = readabilityGuard ?: config.readabilityGuard
 
     val (topAlpha, midAlpha, botAlpha) = when (style) {
-        LiquidGlassStyle.CLEAR -> if (isDark) Triple(0.28f, 0.20f, 0.26f) else Triple(0.36f, 0.24f, 0.34f)
-        LiquidGlassStyle.LIQUID -> if (isDark) Triple(0.42f, 0.32f, 0.38f) else Triple(0.50f, 0.38f, 0.48f)
-        LiquidGlassStyle.TINTED -> if (isDark) Triple(0.68f, 0.58f, 0.64f) else Triple(0.74f, 0.66f, 0.72f)
+        LiquidGlassStyle.CLEAR -> if (isDark) Triple(0.56f, 0.50f, 0.54f) else Triple(0.80f, 0.76f, 0.78f)
+        LiquidGlassStyle.LIQUID -> if (isDark) Triple(0.68f, 0.62f, 0.66f) else Triple(0.86f, 0.82f, 0.84f)
+        LiquidGlassStyle.TINTED -> if (isDark) Triple(0.80f, 0.76f, 0.78f) else Triple(0.92f, 0.90f, 0.91f)
     }.let { (t, m, b) ->
         if (useGuard) {
-            val floorBoost = if (isDark) 0.06f else 0.06f
-            Triple((t + floorBoost).coerceAtMost(0.88f), (m + floorBoost).coerceAtMost(0.84f), (b + floorBoost).coerceAtMost(0.86f))
+            val floorBoost = 0.06f
+            Triple((t + floorBoost).coerceAtMost(0.94f), (m + floorBoost).coerceAtMost(0.92f), (b + floorBoost).coerceAtMost(0.93f))
         } else {
             Triple(t, m, b)
         }
@@ -238,96 +244,65 @@ fun Modifier.ios26LiquidGlass(
 
     val surfaceColors = if (isDark) {
         listOf(
-            Color(0xFF1D1F25).copy(alpha = topAlpha),
-            Color(0xFF14161A).copy(alpha = midAlpha),
-            Color(0xFF1A1C22).copy(alpha = botAlpha),
+            Color(0xFF1A1D24).copy(alpha = topAlpha),
+            Color(0xFF161920).copy(alpha = midAlpha),
+            Color(0xFF181B22).copy(alpha = botAlpha),
         )
     } else {
         listOf(
-            Color(0xFFFFFFFF).copy(alpha = topAlpha),
-            Color(0xFFFAF8F3).copy(alpha = midAlpha),
-            Color(0xFFF3EFE6).copy(alpha = botAlpha),
+            Color(0xFFFAF9F5).copy(alpha = topAlpha),
+            Color(0xFFF8F6F1).copy(alpha = midAlpha),
+            Color(0xFFF6F4EE).copy(alpha = botAlpha),
         )
     }
 
-    val outerRimBrush = if (isDark) {
-        if (useChromatic) {
-            Brush.linearGradient(
-                0f to Color.White.copy(alpha = 0.52f),
-                0.28f to Color(0xFF7DD3FC).copy(alpha = 0.28f),
-                0.55f to Color.White.copy(alpha = 0.08f),
-                0.82f to Color(0xFFC084FC).copy(alpha = 0.24f),
-                1f to Color.White.copy(alpha = 0.36f),
-            )
-        } else {
-            Brush.linearGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0.44f),
-                    Color.White.copy(alpha = 0.10f),
-                    Color.White.copy(alpha = 0.30f),
-                ),
-            )
-        }
-    } else {
-        if (useChromatic) {
-            Brush.linearGradient(
-                0f to Color.White.copy(alpha = 0.98f),
-                0.35f to Color(0xFFE0F2FE).copy(alpha = 0.65f),
-                0.52f to Color(0xFF1C1B18).copy(alpha = 0.08f),
-                0.85f to Color(0xFFFDE68A).copy(alpha = 0.42f),
-                1f to Color.White.copy(alpha = 0.90f),
-            )
-        } else {
-            Brush.linearGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0.96f),
-                    Color(0xFF1C1B18).copy(alpha = 0.08f),
-                    Color.White.copy(alpha = 0.88f),
-                ),
-            )
-        }
-    }
-
-    val innerTopGlow = if (isDark) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.90f)
-    val innerBotGlow = if (isDark) Color.White.copy(alpha = 0.12f) else Color(0xFF1C1B18).copy(alpha = 0.04f)
-    val shadowAmbient = if (isDark) Color.Black.copy(alpha = 0.44f) else Color(0xFF1C1B18).copy(alpha = 0.12f)
+    val innerTopGlow = if (isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.65f)
+    val shadowAmbient = if (isDark) Color.Black.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.04f)
+    val effectiveElevation = if (isDark) elevation.coerceAtMost(8.dp) else 0.dp
 
     return this
-        .shadow(
-            elevation = elevation,
-            shape = shape,
-            ambientColor = shadowAmbient,
-            spotColor = shadowAmbient,
-            clip = false,
+        .then(
+            if (effectiveElevation > 0.dp) {
+                Modifier.shadow(
+                    elevation = effectiveElevation,
+                    shape = shape,
+                    ambientColor = shadowAmbient,
+                    spotColor = shadowAmbient,
+                    clip = false,
+                )
+            } else {
+                Modifier
+            },
         )
         .clip(shape)
         .background(
             brush = Brush.verticalGradient(colors = surfaceColors),
         )
-        .border(width = 1.dp, brush = outerRimBrush, shape = shape)
+        .then(
+            if (useChromatic && isDark) {
+                Modifier.border(
+                    width = 0.6.dp,
+                    brush = Brush.linearGradient(
+                        0f to Color.White.copy(alpha = 0.24f),
+                        0.4f to Color(0xFF7DD3FC).copy(alpha = 0.14f),
+                        1f to Color.White.copy(alpha = 0.10f),
+                    ),
+                    shape = shape,
+                )
+            } else {
+                Modifier
+            },
+        )
         .drawWithContent {
             drawContent()
-            // iOS 26 立体壁厚内阴环 + 双极月牙高光（Liquid Glass Dual-Pole Rim & Bevel Depth）
-            val strokePx = 1.dp.toPx()
+            // 仅绘制极其柔和的顶部纯白微高光弧线，彻底去除深色描边与灰黑外框
+            val strokePx = 0.85.dp.toPx()
             val radiusPx = cornerRadiusHint.toPx().coerceAtMost(size.minDimension / 2f)
-            val bevelInset = 2.6.dp.toPx()
-            val bevelAlpha = if (isDark) 0.22f else 0.07f
-            drawRoundRect(
-                color = Color.Black.copy(alpha = bevelAlpha),
-                topLeft = Offset(bevelInset, bevelInset),
-                size = androidx.compose.ui.geometry.Size(
-                    (size.width - bevelInset * 2).coerceAtLeast(0f),
-                    (size.height - bevelInset * 2).coerceAtLeast(0f),
-                ),
-                cornerRadius = CornerRadius((radiusPx - bevelInset).coerceAtLeast(0f)),
-                style = Stroke(width = 2.dp.toPx()),
-            )
             drawRoundRect(
                 brush = Brush.linearGradient(
                     0f to innerTopGlow,
-                    0.45f to Color.Transparent,
-                    0.58f to Color.Transparent,
-                    1f to innerBotGlow,
+                    0.35f to Color.Transparent,
+                    1f to Color.Transparent,
                 ),
                 cornerRadius = CornerRadius(radiusPx, radiusPx),
                 style = Stroke(width = strokePx),
@@ -336,7 +311,7 @@ fun Modifier.ios26LiquidGlass(
 }
 
 /**
- * 适用于顶部全宽导航栏的 iOS 26 液态玻璃表面：保留原全宽结构，提供低遮罩流体透射底色与底部光学折射高光边。
+ * 适用于顶部全宽导航栏的 iOS 26 液态玻璃表面：零投影黑线，提供纯净流体透射底色。
  */
 @Composable
 fun Modifier.ios26LiquidGlassBar(
@@ -346,9 +321,9 @@ fun Modifier.ios26LiquidGlassBar(
     val config = rememberLiquidGlassConfig()
     val useChromatic = config.chromaticEnabled
     val (topAlpha, botAlpha) = when (style) {
-        LiquidGlassStyle.CLEAR -> if (isDark) 0.34f to 0.24f else 0.38f to 0.28f
-        LiquidGlassStyle.LIQUID -> if (isDark) 0.50f to 0.38f else 0.56f to 0.44f
-        LiquidGlassStyle.TINTED -> 0.78f to 0.68f
+        LiquidGlassStyle.CLEAR -> if (isDark) 0.54f to 0.44f else 0.70f to 0.62f
+        LiquidGlassStyle.LIQUID -> if (isDark) 0.68f to 0.58f else 0.80f to 0.72f
+        LiquidGlassStyle.TINTED -> 0.88f to 0.82f
     }
     val barColors = if (isDark) {
         listOf(
@@ -357,39 +332,32 @@ fun Modifier.ios26LiquidGlassBar(
         )
     } else {
         listOf(
-            Color(0xFFFCFBF7).copy(alpha = topAlpha),
-            Color(0xFFF4F1E8).copy(alpha = botAlpha),
+            Color(0xFFFAF9F5).copy(alpha = topAlpha),
+            Color(0xFFF6F4EE).copy(alpha = botAlpha),
         )
     }
     val bottomRimBrush = if (useChromatic) {
         Brush.horizontalGradient(
-            0f to Color.White.copy(alpha = if (isDark) 0.22f else 0.92f),
-            0.35f to Color(0xFF7DD3FC).copy(alpha = if (isDark) 0.24f else 0.55f),
-            0.70f to Color(0xFFC084FC).copy(alpha = if (isDark) 0.20f else 0.40f),
-            1f to Color.White.copy(alpha = if (isDark) 0.20f else 0.90f),
+            0f to Color.White.copy(alpha = if (isDark) 0.14f else 0.65f),
+            0.35f to Color(0xFF7DD3FC).copy(alpha = if (isDark) 0.14f else 0.25f),
+            0.70f to Color(0xFFC084FC).copy(alpha = if (isDark) 0.12f else 0.18f),
+            1f to Color.White.copy(alpha = if (isDark) 0.12f else 0.60f),
         )
     } else {
-        val c = if (isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.90f)
+        val c = if (isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.55f)
         Brush.horizontalGradient(listOf(c, c))
     }
-    val shadowAmbient = if (isDark) Color.Black.copy(alpha = 0.34f) else Color(0xFF1C1B18).copy(alpha = 0.08f)
 
     return this
-        .shadow(
-            elevation = 6.dp,
-            ambientColor = shadowAmbient,
-            spotColor = shadowAmbient,
-            clip = false,
-        )
         .background(brush = Brush.verticalGradient(colors = barColors))
         .drawWithContent {
             drawContent()
-            val yPos = size.height - 0.75.dp.toPx()
+            val yPos = size.height - 0.5.dp.toPx()
             drawLine(
                 brush = bottomRimBrush,
                 start = Offset(0f, yPos),
                 end = Offset(size.width, yPos),
-                strokeWidth = 1.25.dp.toPx(),
+                strokeWidth = 0.75.dp.toPx(),
             )
         }
 }
@@ -419,28 +387,41 @@ fun MinisModalBottomSheet(
 ) {
     val liquidGlass = rememberLiquidGlassConfig()
     if (liquidGlass.enabled) {
-        val glassShape = RoundedCornerShape(28.dp)
+        val topRoundedShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ModalBottomSheet(
             onDismissRequest = onDismissRequest,
             modifier = modifier,
             sheetState = sheetState,
+            shape = topRoundedShape,
             containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
-            scrimColor = Color.Black.copy(alpha = 0.22f),
+            scrimColor = Color.Black.copy(alpha = 0.24f),
             tonalElevation = 0.dp,
+            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
             dragHandle = null,
         ) {
+            val sheetView = LocalView.current
+            SideEffect {
+                runCatching {
+                    val window = (sheetView.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                        window.attributes = window.attributes.apply {
+                            blurBehindRadius = 48
+                        }
+                    }
+                }
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 10.dp, vertical = 10.dp)
                     .ios26LiquidGlass(
-                        shape = glassShape,
+                        shape = topRoundedShape,
                         style = liquidGlass.style,
-                        elevation = 12.dp,
+                        elevation = 0.dp,
                         cornerRadiusHint = 28.dp,
-                    ),
+                    )
+                    .navigationBarsPadding(),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     if (dragHandle != null) {

@@ -107,7 +107,7 @@ fun MinisAlertDialog(
                 window.setDimAmount(0.45f)
             }
         }
-        val dialogShape = RoundedCornerShape(if (liquidGlass.enabled) 28.dp else 22.dp)
+        val dialogShape = RoundedCornerShape(if (liquidGlass.enabled) 26.dp else 22.dp)
         Surface(
             shape = dialogShape,
             color = if (liquidGlass.enabled) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow,
@@ -116,26 +116,15 @@ fun MinisAlertDialog(
                 Modifier.ios26LiquidGlass(
                     shape = dialogShape,
                     style = liquidGlass.style,
-                    elevation = 16.dp,
-                    cornerRadiusHint = 28.dp,
+                    elevation = 0.dp,
+                    cornerRadiusHint = 26.dp,
                 )
             } else {
                 Modifier
             },
         ) {
-            val innerModifier = if (liquidGlass.enabled) {
-                Modifier
-                    .fillMaxWidth()
-                    .padding(10.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(
-                        if (isDark) Color(0xFF1D2029).copy(alpha = 0.72f)
-                        else Color.White.copy(alpha = 0.76f),
-                    )
-            } else {
-                Modifier.fillMaxWidth()
-            }
-            Column(modifier = innerModifier) {
+            // 统一使用同一块液态玻璃背景，移除二层嵌套小面板造成的背景色不一致与边缝感
+            Column(modifier = Modifier.fillMaxWidth()) {
                 if (isDestructive) {
                     // [chats-v2-dialog] The glyph used to sit alone in a 34dp
                     // error-tinted rounded square ABOVE the title, which read as

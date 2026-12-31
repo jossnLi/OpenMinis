@@ -130,14 +130,9 @@ fun UnifiedModelPickerSheet(
 
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val cardColor = if (isDark) {
-        Color(0xFF1D222E).copy(alpha = 0.84f)
+        Color(0xFF1F2430).copy(alpha = 0.88f)
     } else {
-        Color.White.copy(alpha = 0.86f)
-    }
-    val cardBorderColor = if (isDark) {
-        Color.White.copy(alpha = 0.08f)
-    } else {
-        Color.Black.copy(alpha = 0.05f)
+        Color.White.copy(alpha = 0.90f)
     }
     val cardShape = RoundedCornerShape(18.dp)
 
@@ -297,7 +292,8 @@ fun UnifiedModelPickerSheet(
                             isError = false,
                             interactionSource = searchInteraction,
                             colors = OutlinedTextFieldDefaults.colors(
-                                unfocusedBorderColor = cardBorderColor,
+                                unfocusedBorderColor = Color.Transparent,
+                                focusedBorderColor = Color.Transparent,
                                 unfocusedContainerColor = cardColor,
                                 focusedContainerColor = cardColor,
                             ),
@@ -308,7 +304,8 @@ fun UnifiedModelPickerSheet(
                                     isError = false,
                                     interactionSource = searchInteraction,
                                     colors = OutlinedTextFieldDefaults.colors(
-                                        unfocusedBorderColor = cardBorderColor,
+                                        unfocusedBorderColor = Color.Transparent,
+                                        focusedBorderColor = Color.Transparent,
                                         unfocusedContainerColor = cardColor,
                                         focusedContainerColor = cardColor,
                                     ),
@@ -346,8 +343,7 @@ fun UnifiedModelPickerSheet(
                             modifier = Modifier
                                 .padding(horizontal = 16.dp, vertical = 6.dp)
                                 .clip(cardShape)
-                                .background(cardColor)
-                                .border(0.6.dp, cardBorderColor, cardShape),
+                                .background(cardColor),
                         ) {
                             val editTrailing: (@Composable () -> Unit)? =
                                 if (onEditGroups == null) null else {
@@ -527,8 +523,7 @@ fun UnifiedModelPickerSheet(
                                 modifier = Modifier
                                     .padding(horizontal = 16.dp, vertical = 6.dp)
                                     .clip(cardShape)
-                                    .background(cardColor)
-                                    .border(0.6.dp, cardBorderColor, cardShape),
+                                    .background(cardColor),
                             ) {
                                 PickerSectionHeader(
                                     label = boundGroupName ?: stringResource(R.string.model_picker_groups_section),
@@ -629,8 +624,7 @@ fun UnifiedModelPickerSheet(
                             modifier = Modifier
                                 .padding(horizontal = 16.dp, vertical = 6.dp)
                                 .clip(cardShape)
-                                .background(cardColor)
-                                .border(0.6.dp, cardBorderColor, cardShape),
+                                .background(cardColor),
                         ) {
                             PickerSectionHeader(stringResource(R.string.voice_input_picker_system))
                             systemEntries.forEachIndexed { i, entry ->
@@ -765,8 +759,7 @@ fun UnifiedModelPickerSheet(
                             modifier = Modifier
                                 .padding(horizontal = 16.dp, vertical = 6.dp)
                                 .clip(cardShape)
-                                .background(cardColor)
-                                .border(0.6.dp, cardBorderColor, cardShape),
+                                .background(cardColor),
                         ) {
                             singleModelProviders.forEachIndexed { idx, (inst, entries) ->
                                 val entry = entries.first()
@@ -860,8 +853,7 @@ fun UnifiedModelPickerSheet(
                             modifier = Modifier
                                 .padding(horizontal = 16.dp, vertical = 6.dp)
                                 .clip(cardShape)
-                                .background(cardColor)
-                                .border(0.6.dp, cardBorderColor, cardShape),
+                                .background(cardColor),
                         ) {
                             Row(
                                 modifier = Modifier

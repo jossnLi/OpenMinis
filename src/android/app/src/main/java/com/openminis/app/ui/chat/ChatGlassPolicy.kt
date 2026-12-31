@@ -242,10 +242,10 @@ internal fun glassParams(level: GlassLevel, dark: Boolean): GlassParams = when (
 
 private fun GlassStyle.flat() = copy(blur = 0.dp, refractionHeight = 0.dp, refractionAmount = 0.dp)
 
-private val GLASS_LIGHT_SUBTLE = GlassLook(saturation = 1.28f, tintAlpha = 0.64f, rimLight = 0.45f, shadowAlpha = 0.08f)
-private val GLASS_DARK_SUBTLE = GlassLook(saturation = 1.20f, tintAlpha = 0.60f, rimLight = 0.28f, shadowAlpha = 0.18f)
-private val GLASS_LIGHT_STRONG = GlassLook(saturation = 1.56f, tintAlpha = 0.22f, rimLight = 0.84f, shadowAlpha = 0.14f)
-private val GLASS_DARK_STRONG = GlassLook(saturation = 1.48f, tintAlpha = 0.22f, rimLight = 0.62f, shadowAlpha = 0.28f)
+private val GLASS_LIGHT_SUBTLE = GlassLook(saturation = 1.24f, tintAlpha = 0.66f, rimLight = 0.24f, shadowAlpha = 0.03f)
+private val GLASS_DARK_SUBTLE = GlassLook(saturation = 1.20f, tintAlpha = 0.60f, rimLight = 0.24f, shadowAlpha = 0.14f)
+private val GLASS_LIGHT_STRONG = GlassLook(saturation = 1.54f, tintAlpha = 0.28f, rimLight = 0.42f, shadowAlpha = 0.04f)
+private val GLASS_DARK_STRONG = GlassLook(saturation = 1.48f, tintAlpha = 0.26f, rimLight = 0.48f, shadowAlpha = 0.20f)
 
 /** One pass fewer than [CHAT_BACKDROP_BANDS], and more blur to make up for it. */
 internal val GLASS_SUBTLE_BANDS = listOf(
