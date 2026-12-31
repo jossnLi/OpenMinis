@@ -1011,83 +1011,48 @@ internal fun shouldAutoCollapseThinking(isStreaming: Boolean, userIntent: Boolea
 }
 
 @Composable
-internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: Boolean = true) {
-    // Per-block expand state, keyed by block.id so the user's manual toggle on
-    // an earlier (finished) thinking block survives recomposition while a
-    // later block is still streaming. The previous LaunchedEffect snapped
-    // every non-last block back to collapsed on each `isLast` flip, which
-    // fought the user's tap and produced a flicker that read as "tapping the
-    // earlier block shows the streaming block's content."
-    // [T-thinking-auto-expand-toggle] The initial auto-expand of a new
-    // streaming block is gated on the Appearance setting (default ON =
-    // historical behavior). When the user turned it off, a new streaming block
-    // starts collapsed; a manual header tap still expands it (recording the
-    // user's intent below, so nothing fights them). Read once at mount —
-    // mirrors iOS ThinkingBlockView,
-    // where the same UserDefaults gate sits at the one-shot auto-expand site.
+internal fun ThinkingBlock(
+    block: AssistantBlock,
+    isStreaming: Boolean,
+    isLast: Boolean = true,
+    compactInline: Boolean = false,
+) {
     val context = LocalContext.current
     val autoExpandThinking = remember { autoExpandThinkingEnabled(context) }
     var expanded by remember(block.id) { mutableStateOf(autoExpandThinking && isLast && isStreaming) }
-    // [T-android-thinking-collapse-latch] What the user last chose, or null if
-    // they have not touched THIS block. Deliberately tri-state rather than the
-    // old `userTouched: Boolean`.
-    //
-    // The bug that flag caused: the block auto-expands while streaming, the
-    // user taps once to collapse it and again to re-open and keep reading —
-    // and `userTouched` is now latched true forever, so the stream-end
-    // auto-collapse below never fires and the block stays open for the rest of
-    // the conversation. Reported as "thinking blocks don't collapse again once
-    // you've expanded them".
-    //
-    // "Never fight the user" is still the rule; the flag simply could not tell
-    // WHICH way the user had pushed. A user who collapsed a block means "keep
-    // it shut" and auto-collapse must not reopen it (it never would) — but a
-    // user who EXPANDED it was asking to read it *while it streamed*, which is
-    // the same thing the auto-expand does, and there is nothing to defend once
-    // the stream ends. So only an explicit collapse suppresses the auto-
-    // collapse; an explicit expand lets it run.
     var userIntent by remember(block.id) { mutableStateOf<Boolean?>(null) }
-    // [T-thinking-autoexpand-toggle-longpress] Long-press the header for an
-    // "Expand Thinking While Streaming" toggle (port of iOS b556ea8f8).
     var showThinkingMenu by remember { mutableStateOf(false) }
     LaunchedEffect(block.id, isStreaming) {
-        // One-shot auto-collapse when streaming for this block ends.
         if (shouldAutoCollapseThinking(isStreaming, userIntent)) expanded = false
     }
-    val thinkingAccent = Color(0xFFC96442)
+    val thinkingAccent = if (compactInline) Color(0xFF71717A) else Color(0xFFC96442)
     val thinkingBlue = thinkingAccent
     val charCount = block.content.length
     val charLabel = when {
         charCount >= 1000 -> "${charCount / 1000}K"
         else -> "$charCount"
     }
-    // [T-thinking-render-perf-android] Compose `Text` measures/lays out the
-    // ENTIRE string even when only ~300dp is visible, so a 200k-char thinking
-    // block froze the UI (and a per-token recomposition re-measured all 200k
-    // each tick). Two tiers guard this:
-    //  • > HARD_CAP: the inline scroller can't render it at all — show a
-    //    "View full content" entry that opens the chunked full-thinking
-    //    viewer ([#467] ThinkingFullDialog; it replaced a TextView dialog).
-    //  • otherwise: render only the last WINDOW chars (tail) — capping layout
-    //    cost to O(WINDOW) regardless of total length.
     val thinkingWindowSize = 8000
     val thinkingHardCap = 100_000
     val overHardCap = charCount > thinkingHardCap
-    // [#467] The full-thinking viewer opens only once the block has stopped
-    // streaming: while tokens arrive the text keeps changing and chunking it
-    // on every one would cost what the tail window saves.
     val canOpenFull = !isStreaming
     var showFullContent by remember(block.id) { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
+    val containerModifier = if (compactInline) {
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 11.dp, top = 2.dp, bottom = 2.dp)
+    } else {
+        Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(ChatColors.toolBg)
-            .border(0.75.dp, ChatColors.toolBorder, RoundedCornerShape(16.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-    ) {
+            .border(0.75.dp, ChatColors.toolBorder, RoundedCornerShape(14.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    }
+
+    Column(modifier = containerModifier) {
         Box {
             DropdownMenu(expanded = showThinkingMenu, onDismissRequest = { showThinkingMenu = false }) {
                 val on = autoExpandThinkingEnabled(context)
@@ -1097,35 +1062,17 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
                     onClick = {
                         showThinkingMenu = false
                         getAppearancePrefs(context).edit().putBoolean(KEY_AUTO_EXPAND_THINKING, !on).apply()
-                        // Applied to the block that is streaming right now so
-                        // the change is visible; a block the user already
-                        // opened or closed by hand is left as it is, the rule
-                        // the auto-expand / auto-collapse follow. Finished
-                        // blocks are untouched.
                         if (isStreaming && isLast && userIntent == null && !overHardCap) expanded = !on
                     },
                 )
             }
         }
-        // Header row — only the header reacts to taps. Mirrors iOS, where
-        // .onTapGesture is on the header HStack, not the whole VStack. With
-        // clickable on the outer Column, a release after dragging in the
-        // inner scroller registered as a tap and toggled `expanded`.
-        // [ISS-017] No ripple on this expand header; see expandToggleClickable.
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
                 .expandToggleClickable(onLongClick = { showThinkingMenu = true }) {
-                    // [T-android-thinking-collapse-latch] Record the direction,
-                    // not merely that a tap happened. `overHardCap` opens the
-                    // native viewer instead of toggling, so it expresses no
-                    // expand/collapse intent and must not touch this.
                     if (!overHardCap) userIntent = !expanded
-                    // [T-thinking-render-perf-android] Over the hard cap the
-                    // inline scroller is bypassed entirely; tapping the header
-                    // opens the native full-content viewer instead of toggling
-                    // the (never-shown) inline expansion.
                     if (overHardCap) {
                         if (canOpenFull) showFullContent = true
                     } else {
@@ -1134,15 +1081,13 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
                 },
         ) {
             if (isStreaming && block.toolStatus != ToolBlockStatus.SUCCESS) {
-                // iOS: ProgressView().controlSize(.mini) while streaming
-                // [T-android-decorative-anim-perf] See DecorativeAnimation.kt.
                 DecorativeSpinner(
                     color = thinkingBlue,
-                    modifier = Modifier.size(13.dp),
+                    modifier = Modifier.size(if (compactInline) 11.dp else 13.dp),
                     strokeWidth = 1.5.dp,
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-            } else {
+            } else if (!compactInline) {
                 Icon(
                     imageVector = AppIcons.Memory,
                     contentDescription = null,
@@ -1151,40 +1096,69 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
                 )
                 Spacer(modifier = Modifier.width(6.dp))
             }
-            Text(
-                text = stringResource(R.string.chat_thinking_block_title),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = thinkingBlue,
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            if (charCount > 0) {
+            if (compactInline) {
+                val durStr = if (block.durationMs > 0L) formatCompactDuration(block.durationMs) else ""
+                val inlineTitle = buildString {
+                    append(stringResource(R.string.chat_thinking_block_title))
+                    if (durStr.isNotEmpty()) append(" · $durStr")
+                    else if (charCount > 0) append(" · $charLabel")
+                }
                 Text(
-                    text = charLabel,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    fontFamily = FontFamily.Monospace,
-                    color = thinkingBlue.copy(alpha = 0.6f),
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-            }
-            if (overHardCap) {
-                // [T-thinking-render-perf-android] No expand/collapse chevron —
-                // the content is too large for the inline Compose scroller.
-                // Offer the full-content viewer instead, once streaming ends.
-                if (canOpenFull) Text(
-                    text = stringResource(R.string.thinking_view_full),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
+                    text = inlineTitle,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Normal,
                     color = thinkingBlue,
                 )
+                if (overHardCap && canOpenFull) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.thinking_view_full),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFF528AD2),
+                    )
+                } else {
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Icon(
+                        imageVector = if (expanded) AppIcons.KeyboardArrowUp else AppIcons.KeyboardArrowDown,
+                        contentDescription = if (expanded) "Collapse" else "Expand",
+                        tint = thinkingBlue.copy(alpha = 0.7f),
+                        modifier = Modifier.size(13.dp),
+                    )
+                }
             } else {
-                Icon(
-                    imageVector = if (expanded) AppIcons.KeyboardArrowUp else AppIcons.KeyboardArrowDown,
-                    contentDescription = if (expanded) "Collapse" else "Expand",
-                    tint = thinkingBlue.copy(alpha = 0.5f),
-                    modifier = Modifier.size(14.dp),
+                Text(
+                    text = stringResource(R.string.chat_thinking_block_title),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = thinkingBlue,
                 )
+                Spacer(modifier = Modifier.weight(1f))
+                if (charCount > 0) {
+                    Text(
+                        text = charLabel,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        color = thinkingBlue.copy(alpha = 0.6f),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                }
+                if (overHardCap) {
+                    if (canOpenFull) Text(
+                        text = stringResource(R.string.thinking_view_full),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = thinkingBlue,
+                    )
+                } else {
+                    Icon(
+                        imageVector = if (expanded) AppIcons.KeyboardArrowUp else AppIcons.KeyboardArrowDown,
+                        contentDescription = if (expanded) "Collapse" else "Expand",
+                        tint = thinkingBlue.copy(alpha = 0.5f),
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
             }
         }
 
@@ -1266,7 +1240,24 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
             }
             Column(
                 modifier = Modifier
-                    .padding(top = 6.dp)
+                    .padding(top = if (compactInline) 4.dp else 6.dp)
+                    .then(
+                        if (compactInline) {
+                            val barColor = Color(0xFF71717A).copy(alpha = 0.28f)
+                            Modifier
+                                .drawBehind {
+                                    drawLine(
+                                        color = barColor,
+                                        start = Offset(2.dp.toPx(), 2.dp.toPx()),
+                                        end = Offset(2.dp.toPx(), size.height - 2.dp.toPx()),
+                                        strokeWidth = 2.dp.toPx(),
+                                    )
+                                }
+                                .padding(start = 11.dp)
+                        } else {
+                            Modifier
+                        },
+                    )
                     .heightIn(max = 300.dp)
                     .verticalScroll(scrollState),
             ) {
@@ -1280,21 +1271,15 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
                             ),
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
-                            // [T-thinking-hint-align] Vertical padding only. The iOS
-                            // original insets BOTH the hint and the thinking text by
-                            // 12pt; here the text below has no horizontal inset, so a
-                            // 12dp one on the hint alone left it indented past the
-                            // text's left edge.
                             modifier = Modifier.padding(vertical = 4.dp).weight(1f, fill = false),
                         )
-                        // [#467] The cut-off start is otherwise out of reach.
                         if (canOpenFull) {
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = stringResource(R.string.thinking_show_full),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = thinkingBlue,
+                                color = if (compactInline) Color(0xFF528AD2) else thinkingBlue,
                                 modifier = Modifier
                                     .clickable { showFullContent = true }
                                     .padding(vertical = 4.dp),
@@ -1304,9 +1289,9 @@ internal fun ThinkingBlock(block: AssistantBlock, isStreaming: Boolean, isLast: 
                 }
                 Text(
                     text = displayContent,
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
-                    lineHeight = 19.sp,
+                    fontSize = if (compactInline) 12.sp else 13.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (compactInline) 0.56f else 0.45f),
+                    lineHeight = if (compactInline) 17.5.sp else 19.sp,
                 )
             }
         }

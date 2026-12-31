@@ -18,4 +18,13 @@ object BatchToolOrder {
         if (index !in names.indices || names[index] !in READERS) return emptyList()
         return (0 until index).filter { names[it] in WRITERS }
     }
+
+    /**
+     * 先规划后执行：当同一批工具中既包含 `update_steps` / `update_focus`，又包含其他业务
+     * 执行工具时，让所有非进度工具先等待同批的进度工具完成落盘，确保步骤条先于执行展示。
+     */
+    fun progressToolsForExecution(index: Int, names: List<String>): List<Int> {
+        if (index !in names.indices || AgentProgressTools.isProgressTool(names[index])) return emptyList()
+        return names.indices.filter { it != index && AgentProgressTools.isProgressTool(names[it]) }
+    }
 }

@@ -312,11 +312,14 @@ internal fun UserMessageBubble(
                 }
 
                 if (message.content.isNotBlank()) {
-                    // Queued: transparent bg + dashed border + dimmed text +
-                    // a red withdraw button alongside. Mirrors iOS
-                    // AIChatView.swift queued-bubble overlay.
                     val secondaryTextColor = ChatColors.secondaryText
                     val userBubbleColor = ChatColors.userBubble
+                    val isDark = ChatColors.isDark
+                    var lineCount by remember(message.id, message.content) { mutableStateOf(0) }
+                    val isCollapsible = !isQueued && lineCount > 3 && message.content.length < 32_000
+                    var isCollapsed by remember(message.id) { mutableStateOf(true) }
+                    val showCollapsedOverlay = isCollapsible && isCollapsed
+
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -324,6 +327,9 @@ internal fun UserMessageBubble(
                         val textColor = if (isQueued) secondaryTextColor else MaterialTheme.colorScheme.onSurface
                         val bubbleBg = if (isQueued) Color.Transparent else userBubbleColor
                         val shape = RoundedCornerShape(16.dp)
+                        val bubbleBorderColor = MaterialTheme.colorScheme.onSurface.copy(
+                            alpha = if (isDark) 0.10f else 0.085f,
+                        )
                         val dashedStroke = if (isQueued) {
                             Modifier.drawBehind {
                                 val stroke = androidx.compose.ui.graphics.drawscope.Stroke(
@@ -332,9 +338,6 @@ internal fun UserMessageBubble(
                                         floatArrayOf(5.dp.toPx(), 4.dp.toPx()), 0f
                                     ),
                                 )
-                                // 16dp, matching shape — the dashed box used to
-                                // trace an 18dp corner inside a 16dp clip, so the
-                                // line drifted off the fill at every corner.
                                 val r = 16.dp.toPx()
                                 drawRoundRect(
                                     color = secondaryTextColor.copy(alpha = 0.5f),
@@ -343,62 +346,98 @@ internal fun UserMessageBubble(
                                 )
                             }
                         } else Modifier
-                        // The whole LazyColumn is wrapped in a SelectionContainer,
-                        // which by default starts text-selection on long-press. We
-                        // want long-press on a user bubble to open the Copy/Retry
-                        // menu instead, with NO selection ever registered against
-                        // this Text. If we let selection register and the user
-                        // taps "Retry", retryFromMessage truncates the list and
-                        // the SelectionManager toolbar update then sorts stale
-                        // LayoutCoordinates → IllegalArgumentException
-                        // ("layouts are not part of the same hierarchy").
-                        // DisableSelection scopes the bubble out of selection.
-                        // Long-press is captured on the outer Box (above) so
-                        // press coords share a LayoutCoordinates space with the
-                        // menu anchor.
+
                         androidx.compose.foundation.text.selection.DisableSelection {
-                            // T167: when queued, leave room for the 44dp cancel
-                            // IconButton sibling. Without weight(1f, fill=false)
-                            // a wide bubble would consume the full 80% width
-                            // cap and squeeze the cancel button off-screen.
                             val bubbleModifier = if (isQueued && onWithdraw != null) {
                                 Modifier.weight(1f, fill = false)
                             } else Modifier
-                            // T-android-gc-storm-issue17: long user messages (rare,
-                            // but legacy sessions can carry pasted log dumps) blow
-                            // up text layout the same way large assistant content
-                            // does. User bubbles never stream so isStreaming=false.
                             LargeContentGuard(
                                 content = message.content,
                                 isStreaming = false,
                                 stableKey = "user:${message.id}",
                             ) {
-                                Text(
-                                    // [T-in-chat-search] matches painted in place
-                                    text = com.openminis.app.ui.chat.search.rememberChatSearchHighlighted(message.content, com.openminis.app.ui.chat.search.ChatSearchUnits.BODY),
-                                    color = textColor,
-                                    // [T-mainflow-p2] 16sp, not 16.5sp: the half
-                                    // point made long bubbles feel loose next
-                                    // to the 15.5sp assistant body; padding
-                                    // 14/9 keeps two-line bubbles optically
-                                    // square.
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp),
-                                    lineHeight = 23.sp,
-                                    modifier = bubbleModifier
-                                        .background(bubbleBg, shape)
-                                        .clip(shape)
-                                        .then(dashedStroke)
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                                )
+                                Box(
+                                    modifier = bubbleModifier.then(
+                                        if (isCollapsible) Modifier.padding(bottom = 11.dp) else Modifier,
+                                    ),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(shape)
+                                            .background(bubbleBg, shape)
+                                            .then(
+                                                if (isQueued) dashedStroke
+                                                else Modifier.border(0.75.dp, bubbleBorderColor, shape),
+                                            )
+                                            .then(
+                                                if (showCollapsedOverlay) Modifier.heightIn(max = 66.dp) else Modifier,
+                                            ),
+                                    ) {
+                                        Text(
+                                            text = com.openminis.app.ui.chat.search.rememberChatSearchHighlighted(
+                                                message.content,
+                                                com.openminis.app.ui.chat.search.ChatSearchUnits.BODY,
+                                            ),
+                                            color = textColor,
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.5.sp),
+                                            lineHeight = 21.sp,
+                                            onTextLayout = { layout ->
+                                                if (layout.lineCount != lineCount) lineCount = layout.lineCount
+                                            },
+                                            modifier = Modifier
+                                                .then(
+                                                    if (showCollapsedOverlay) Modifier.padding(
+                                                        start = 14.dp,
+                                                        end = 14.dp,
+                                                        top = 8.dp,
+                                                        bottom = 15.dp,
+                                                    ) else Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                                ),
+                                        )
+                                        if (showCollapsedOverlay) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(24.dp)
+                                                    .align(Alignment.BottomCenter)
+                                                    .background(
+                                                        Brush.verticalGradient(
+                                                            listOf(
+                                                                bubbleBg.copy(alpha = 0f),
+                                                                bubbleBg.copy(alpha = 0.96f),
+                                                            ),
+                                                        ),
+                                                    ),
+                                            )
+                                        }
+                                    }
+                                    if (isCollapsible) {
+                                        val toggleBg = if (isDark) Color(0xFF24262B) else Color.White
+                                        val toggleBorder = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .align(Alignment.BottomCenter)
+                                                .offset(y = 11.dp)
+                                                .size(26.dp)
+                                                .shadow(2.dp, CircleShape, clip = false)
+                                                .clip(CircleShape)
+                                                .background(toggleBg)
+                                                .border(0.75.dp, toggleBorder, CircleShape)
+                                                .clickable { isCollapsed = !isCollapsed },
+                                        ) {
+                                            Icon(
+                                                imageVector = if (isCollapsed) AppIcons.KeyboardArrowDown else AppIcons.KeyboardArrowUp,
+                                                contentDescription = if (isCollapsed) "展开消息" else "收起消息",
+                                                tint = secondaryTextColor,
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                         if (isQueued && onWithdraw != null) {
-                            // T52: bring the withdraw target up to Material's
-                            // 44dp recommended minimum so it can be hit
-                            // reliably from the soft-IME-keyboard region;
-                            // 28dp was below the spec and frustrating on
-                            // Pixel-class displays. Icon nudged to 24dp to
-                            // stay visually centred in the larger ring.
                             IconButton(
                                 onClick = onWithdraw,
                                 modifier = Modifier.size(44.dp),
@@ -408,6 +447,50 @@ internal fun UserMessageBubble(
                                     contentDescription = "Withdraw queued message",
                                     tint = Color(0xFFFF3B30),
                                     modifier = Modifier.size(24.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    // 气泡下方右对齐轻量元信息行（相对时间 + 复制 + 重试）
+                    if (!isQueued) {
+                        val relTime = remember(message.createdAtMs) {
+                            message.createdAtMs?.let { formatRelativeUserTime(it) }
+                        }
+                        val metaTint = secondaryTextColor.copy(alpha = 0.65f)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(top = 2.dp, end = 4.dp),
+                        ) {
+                            if (!relTime.isNullOrEmpty()) {
+                                Text(
+                                    text = relTime,
+                                    fontSize = 11.5.sp,
+                                    color = metaTint,
+                                )
+                            }
+                            Icon(
+                                imageVector = AppIcons.ContentCopy,
+                                contentDescription = stringResource(R.string.chat_longpress_copy),
+                                tint = metaTint,
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .clickable {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onCopy()
+                                    },
+                            )
+                            if (onRetry != null) {
+                                Icon(
+                                    imageVector = AppIcons.RotateCcw,
+                                    contentDescription = stringResource(R.string.chat_longpress_retry),
+                                    tint = metaTint,
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .clickable { onRetry() },
                                 )
                             }
                         }
@@ -741,12 +824,18 @@ private fun ImageGalleryDialog(
     }
 }
 
-// ─── Assistant Message (left-aligned, no bubble, with "Minis" header like iOS) ─
+private fun formatRelativeUserTime(
+    createdAtMs: Long,
+    nowMs: Long = System.currentTimeMillis(),
+): String {
+    val diffSec = ((nowMs - createdAtMs) / 1000L).coerceAtLeast(0L)
+    return when {
+        diffSec < 60L -> "Just now"
+        diffSec < 3600L -> "${diffSec / 60L}m ago"
+        diffSec < 86_400L -> "${diffSec / 3600L}h ago"
+        else -> java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
+            .format(java.util.Date(createdAtMs))
+    }
+}
 
-// ─── Flattened chat items ────────────────────────────────────────────────────
-// Each message is expanded into a sequence of independent LazyColumn items (header,
-// text block, tool pill, etc.). This makes scroll-hovering stable during streaming:
-// LazyListState anchors on a stable per-item key, so only the trailing streaming item
-// changes height while earlier items remain frozen and their scroll positions
-// untouched.
 

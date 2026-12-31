@@ -192,6 +192,7 @@ data class ChatMessage(
     // only when usage is present.
     val tokenUsage: ChatTokenUsage? = null,
     val completedAt: Long? = null,
+    val createdAtMs: Long? = null,
 ) {
     /**
      * [T-bridge-message-ui-leak-android] True when this UI message is the

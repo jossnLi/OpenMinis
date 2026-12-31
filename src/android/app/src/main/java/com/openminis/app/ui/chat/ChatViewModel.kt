@@ -9159,6 +9159,7 @@ class ChatViewModel(
             attachmentUris = attachmentUris,
             isQueued = true,
             queuedPromptId = prompt.id,
+            createdAtMs = System.currentTimeMillis(),
         )
         _messages.value = _messages.value + chatMsg
         if (PromptAttachments.clearsComposer(ownsComposer)) clearAttachments()
@@ -9391,6 +9392,7 @@ class ChatViewModel(
                 imageUris = prepared.imageUris,
                 attachmentNames = prepared.attachmentNames,
                 attachmentUris = prepared.nonImageUris,
+                createdAtMs = userEntity.createdAt,
             )
             val nextAssistantMsg = ChatMessage(
                 id = newAssistantId,
@@ -9952,6 +9954,7 @@ class ChatViewModel(
                 // ChatMessage.attachmentNames depends on.
                 attachmentNames = prepared.attachmentNames + (pasted?.uiNames ?: emptyList()),
                 attachmentUris = prepared.nonImageUris + (pasted?.uiUris ?: emptyList()),
+                createdAtMs = persistedUser.createdAt,
             )
             _messages.value = _messages.value + userMsg
             val imageParts = prepared.imageParts
@@ -11230,6 +11233,7 @@ class ChatViewModel(
         // toolInputMap)` continues to slice only the current turn's blocks
         // (turnStartBlockIndex is captured at iteration start to 0 after reset).
         var assistantId = precreatedAssistantId ?: "assistant_${System.currentTimeMillis()}"
+        var planFirstRemindedThisRun = false
         val continuingExistingBubble = resumeBubbleId != null && assistantId == resumeBubbleId
         liveTurn.markAssistant(turnGen, assistantId)
         // [T-android-concurrent-tools] Synchronized because the tool-dispatch
@@ -11624,6 +11628,7 @@ class ChatViewModel(
                         id = steerRow?.id ?: "steer_${System.currentTimeMillis()}",
                         role = "user",
                         content = note,
+                        createdAtMs = steerRow?.createdAt ?: System.currentTimeMillis(),
                     )
                     // Insert BEFORE the assistant bubble this turn streams into,
                     // not at the end. runAgentLoop appends that bubble before the
@@ -13656,17 +13661,25 @@ class ChatViewModel(
             // happens before the reader takes a slot, so it never holds one a
             // writer needs.
             val batchNames = toolCalls.map { it.second }
+            val batchHasExplicitPlan = batchNames.any { it == com.openminis.app.tools.AgentProgressTools.UPDATE_STEPS }
+            val currentTurnAlreadyPlanned = batchHasExplicitPlan ||
+                allToolBlocks.any { it.toolName == com.openminis.app.tools.AgentProgressTools.UPDATE_STEPS } ||
+                com.openminis.app.ui.chat.floatingToolBarCurrentTurnBlocks(_messages.value).blocks.any {
+                    it.toolName == com.openminis.app.tools.AgentProgressTools.UPDATE_STEPS
+                }
+            val planReminderIssuedInBatch = java.util.concurrent.atomic.AtomicBoolean(false)
             val slotJobs = arrayOfNulls<kotlinx.coroutines.Job>(toolCalls.size)
             kotlinx.coroutines.coroutineScope {
                 toolCalls.mapIndexed { slotIndex, (id, name, args) ->
                     async {
                         val earlierWriters = BatchToolOrder.writersBefore(slotIndex, batchNames)
-                        if (earlierWriters.isNotEmpty()) {
+                        val progressDeps = BatchToolOrder.progressToolsForExecution(slotIndex, batchNames)
+                        if (earlierWriters.isNotEmpty() || progressDeps.isNotEmpty()) {
                             val waitStart = System.currentTimeMillis()
-                            earlierWriters.forEach { slotJobs[it]?.join() }
+                            (earlierWriters + progressDeps).distinct().forEach { slotJobs[it]?.join() }
                             android.util.Log.i(
                                 "ToolChain[VM]",
-                                "[BatchOrder] $name [$slotIndex] waited ${System.currentTimeMillis() - waitStart}ms for writer(s) $earlierWriters in the same batch",
+                                "[BatchOrder] $name [$slotIndex] waited ${System.currentTimeMillis() - waitStart}ms for writer/progress deps",
                             )
                         }
                         // Per-slot collector. `resultParts` was shared and
@@ -13951,11 +13964,24 @@ class ChatViewModel(
                         // [T-tool-title-reminder] Same channel as the loop warning:
                         // the detector counts titled calls with no tool_title and
                         // hands back the soft reminder on the 1st, 11th, 21st… of them.
-                        val outputForLLM = if (toolLoopDetector.recordToolTitle(args, name in titledTools) != null) {
+                        val outputWithTitleNote = if (toolLoopDetector.recordToolTitle(args, name in titledTools) != null) {
                             Log.i(TAG, "[ToolTitleReminder] $name came back without tool_title — soft reminder appended")
                             ToolTitleReminder.appending(outputWithLoopWarning)
                         } else {
                             outputWithLoopWarning
+                        }
+                        // 先规划后执行提醒：主代理当前任务未先调用 update_steps 就执行重工具时，仅首条注入提醒
+                        val outputForLLM = if (
+                            helperConfig == null &&
+                            !currentTurnAlreadyPlanned &&
+                            !planFirstRemindedThisRun &&
+                            com.openminis.app.tools.AgentProgressTools.isExecutionToolNeedingPlan(name) &&
+                            planReminderIssuedInBatch.compareAndSet(false, true)
+                        ) {
+                            planFirstRemindedThisRun = true
+                            outputWithTitleNote + com.openminis.app.tools.AgentProgressTools.planFirstReminderText(name)
+                        } else {
+                            outputWithTitleNote
                         }
 
                         val blockIdx = allToolBlocks.indexOfFirst { it.id == id }
@@ -14019,6 +14045,12 @@ class ChatViewModel(
                                 browserURL = result.pageURL ?: allToolBlocks[blockIdx].browserURL,
                                 imageFilePath = result.imageFilePath ?: allToolBlocks[blockIdx].imageFilePath,
                             )
+                            if (com.openminis.app.tools.AgentProgressTools.isProgressTool(name)) {
+                                // 先规划后执行：步骤/焦点落盘后立即刷新 UI，不等同批后续耗时工具结束
+                                withContext(Dispatchers.Main) {
+                                    updateAssistantMessage(assistantId, accumulatedText, true, allToolBlocks)
+                                }
+                            }
                         }
 
                         // [T-truncated-args-visibility #119] Tell the MODEL its own
@@ -16617,17 +16649,20 @@ class ChatViewModel(
         // surfacing the state in the prompt lets it explain why memories
         // aren't reachable when the user asks. The fragment / tool dual
         // gate is symmetrical: enable both or disable both, never mismatch.
+        val delegationOffered = !isHelper &&
+            com.openminis.app.agent.jobs.AgentSettings.isEnabled(context)
+        val subAgentPromptBullets = buildString {
+            append(com.openminis.app.agent.jobs.HelperRunner.systemPromptBullet(delegationOffered))
+            append(subAgentRosterPromptSection())
+        }
         val memoryOn = _memoryEnabled.value
         val toolListMemoryBullets = if (memoryOn) {
             """
-${com.openminis.app.agent.jobs.HelperRunner.systemPromptBullet(!isHelper && com.openminis.app.agent.jobs.AgentSettings.isEnabled(context))}${subAgentRosterPromptSection()}- memory_write: Save a memory entry to today's daily log (YYYY-MM-DD.md). Use proactively to note user preferences, project patterns, and important context.
+${subAgentPromptBullets}- memory_write: Save a memory entry to today's daily log (YYYY-MM-DD.md). Use proactively to note user preferences, project patterns, and important context.
 - memory_get: Recall memories with keyword search. Check memory at the start of new topics to leverage past knowledge."""
         } else {
-            // Empty — no memory_write / memory_get bullets when disabled.
-            // The "Memory system:" section below also collapses, so the
-            // model gets a coherent picture rather than half-mentioned
-            // tools it can't actually call.
-            ""
+            // 仅关闭 memory 工具提示；subagent_task 与子代理花名册保持可见
+            if (subAgentPromptBullets.isNotEmpty()) "\n$subAgentPromptBullets" else ""
         }
         val memorySystemSection = if (memoryOn) {
             """
@@ -16668,13 +16703,22 @@ Memory system (currently DISABLED):
         // look like plausible ways to hand work off, and neither runs a tool
         // loop. Pointing at subagent_task from the place the wrong choice is
         // being made is what makes the redirect land.
-        val delegationOffered = !isHelper &&
-            com.openminis.app.agent.jobs.AgentSettings.isEnabled(context)
         val scheduledDelegateNote = if (delegationOffered) {
             " (Do NOT run minis-scheduled to delegate work you could hand to subagent_task.)"
         } else ""
         val modelUseDelegateNote = if (delegationOffered) {
             " For delegating a whole task that needs tools and multiple rounds, use the subagent_task tool instead."
+        } else ""
+        val dynamicDelegationGuidance = if (delegationOffered) {
+            """
+
+<dynamic_delegation>
+Adaptively offload work to `subagent_task` to keep the main context light and finish multi-part tasks faster:
+- **Batch / parallel workloads (3+ independent items)**: When a task involves reading or transcribing multiple images (e.g., 4+ screenshots/photos via `read_image`), fetching multiple URLs, inspecting several files/modules, or running independent checks, do NOT process them one-by-one in the main loop (which bloats main context and slows down execution). Split items evenly into 2-3 parallel `subagent_task` calls (`wait=false`, e.g., items 1-4, 5-8, 9-12) in the same turn (up to ${com.openminis.app.agent.jobs.AgentJobRegistry.MAX_CONCURRENT_CHILD_JOBS_PER_PARENT} run concurrently; extra shards queue automatically), instruct each sub agent to return only concise structured output, and synthesize the final result once `<agent_callback>` messages arrive.
+- **Heavy exploration or noisy output**: Delegate multi-round repo surveys, long log diagnostics, or package/script troubleshooting so raw intermediate output stays in the child session rather than exhausting the main context.
+- **Direct execution**: Handle 1-2 step lookups, tight conversational edits, or tasks requiring mid-way `user_ask` confirmation directly without spawning a sub agent.
+- **Progress sync**: Update `update_steps` / `update_focus` when dispatching parallel sub agent batches and when merging their results.
+</dynamic_delegation>"""
         } else ""
         val browserPromptBullet = if (browserToolEnabled) """- browser_use: Web browsing (navigate, screenshot, click, type, get_text, scroll, scroll_and_collect, get_readable, get_backbone, fetch, etc.). Starts with a desktop Chrome user agent. Use screenshot to see the page.
   当 browser_use 触达 Google 登录 / OAuth 页（accounts.google.com、signin.google.com、myaccount.google.com、oauth2.googleapis.com 等）或网页返回 "disallowed_useragent" / 403 包含 "browser is not secure" 字样时，**不要重试或尝试登录** — Google 永久禁止 in-app WebView 完成登录，重试只会浪费 turn。改为告诉用户："此页面需要在系统 Chrome 完成登录" 并给出可点击的 Markdown link [在 Chrome 中打开](https://accounts.google.com/...)。点该 link 时 app 会跳出 Custom Tab；用户在 Chrome 完成操作后，请他**把所需结果（邮件正文 / 文档摘要 / 表格数据）粘贴回 chat**，你再继续帮他处理。这是 Android 平台限制，不是 bug。${toolListMemoryBullets}""" else ""
@@ -16737,7 +16781,7 @@ Shell, packages & search guidelines:
 - **Builder / Action Mode** (coding, file edits, commands, documents, web UI): Suppress routine low-risk tool narration ("Let me check..."); execute cleanly and report results with `minis://` links.
 - For mixed requests (e.g., explain X and build a demo): complete the build steps quietly, then deliver the full structured explanation.
 </tone_and_mode>
-${if (helperConfig == null) com.openminis.app.tools.AgentProgressTools.PROMPT_GUIDANCE else ""}
+${if (helperConfig == null) com.openminis.app.tools.AgentProgressTools.PROMPT_GUIDANCE else ""}${dynamicDelegationGuidance}
 
 <device_and_memory>
 Android framework CLIs on PATH (`/usr/local/bin/android-*`, print JSON, run `<cmd> --help` for full usage; Shizuku/A11y tools return `permission_denied` when ungranted — guide user to [Settings → Permissions](minis://settings/permissions)):
@@ -18824,6 +18868,7 @@ Environment variables:
                     ChatTokenUsage.parse(entity.tokenUsage)
                 } else null,
                 completedAt = if (entity.role == "assistant") entity.createdAt else null,
+                createdAtMs = entity.createdAt,
                 // [T-error-persist-android] Restore the persisted terminal error
                 // so the inline error banner + Retry button survive a reload.
                 // Coalesce a blank value to null: the UI gate is `error?.let`, so

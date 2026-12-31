@@ -409,6 +409,7 @@ internal sealed class FlatChatItem {
         // restored / legacy items render collapsed (the pre-change
         // behaviour for non-trailing thinking).
         val isLastBlockOverall: Boolean = false,
+        val inlineWithProgress: Boolean = false,
     ) : FlatChatItem() {
         override val key = "thinking:$messageId:${block.id}"
         override val contentType = "thinking"
@@ -505,6 +506,40 @@ internal sealed class FlatChatItem {
             return h
         }
     }
+}
+
+internal data class CurrentTurnToolBlocks(
+    val turnKey: String,
+    val blocks: List<AssistantBlock>,
+)
+
+/**
+ * 仅提取「最近一次真实用户输入」以来（包含其后的模型多轮工具与子代理
+ * `<agent_callback>` 续写，排除更早历史轮次与已压缩消息）的工具调用，
+ * 让底部步骤条（`update_steps` / `update_focus` / 实时进度）严格跟随当前任务。
+ */
+internal fun floatingToolBarCurrentTurnBlocks(
+    messages: List<ChatMessage>,
+): CurrentTurnToolBlocks {
+    val activeMessages = messages.filter { !it.isCompactedHistory }
+    val lastRealUserIdx = activeMessages.indexOfLast { m ->
+        m.role == "user" &&
+            !AssistantHeaderRule.isSystemWrittenTurn(m) &&
+            !m.content.trimStart().startsWith("<system-reminder>")
+    }
+    val turnSlice = if (lastRealUserIdx >= 0) {
+        activeMessages.drop(lastRealUserIdx + 1)
+    } else {
+        activeMessages
+    }
+    val turnKey = activeMessages.getOrNull(lastRealUserIdx)?.id
+        ?: turnSlice.firstOrNull { it.role == "assistant" }?.id
+        ?: "empty"
+    val blocks = turnSlice
+        .filter(::feedsFloatingToolBar)
+        .flatMap { it.toolBlocks }
+        .filter(::isFloatingToolBarBlock)
+    return CurrentTurnToolBlocks(turnKey = turnKey, blocks = blocks)
 }
 
 /**
@@ -943,6 +978,7 @@ internal fun buildFlatChatItems(
                     messageIsStreaming = message.isStreaming,
                     messageThinkingLevel = message.thinkingLevel,
                     isLastBlockOverall = block.id == lastBlockId,
+                    inlineWithProgress = hasProgressPanel,
                 )))
                 "info" -> out.add(dedupe(FlatChatItem.AssistantInfo(
                     messageId = message.id,

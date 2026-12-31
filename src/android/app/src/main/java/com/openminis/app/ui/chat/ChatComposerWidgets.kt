@@ -992,39 +992,39 @@ internal fun FloatingToolStatusBar(
     // jumps when a new tool starts mid-view).
     onOpenDetail: (String) -> Unit = {},
     liquidGlassConfig: com.openminis.app.ui.theme.LiquidGlassConfig? = null,
+    activeTurnBlocks: List<AssistantBlock> = toolBlocks,
+    turnKey: String = "",
+    isSessionStreaming: Boolean = false,
 ) {
-    var currentIndex by remember { mutableStateOf(toolBlocks.lastIndex.coerceAtLeast(0)) }
+    var currentIndex by remember(turnKey) { mutableStateOf(toolBlocks.lastIndex.coerceAtLeast(0)) }
     val lastIndex = toolBlocks.lastIndex
-    // [T-android-tool-bar-stuck-on-finished] The follow rule below is keyed on
-    // the DISPLAYED block's status, not on lastIndex alone.
-    //
-    // Keying on lastIndex meant this only ever re-ran when a tool was ADDED.
-    // A background sub agent finishes without adding one: writeDelegateBlock
-    // rewrites its existing block in place (blocks.map { it.copy(...) }), so
-    // the list length is unchanged and the status flip from RUNNING to
-    // FAILED/SUCCESS produced no recomposition key change. The bar stayed on
-    // the finished agent until the parent happened to start another tool —
-    // and with a background delegation that gap is exactly the period the
-    // parent is idle waiting for the callback, so it is long and very visible.
-    //
-    // Including the status makes the flip itself the trigger. Manual paging is
-    // preserved: parking on a still-running block keeps its status stable, so
-    // the effect does not re-fire and does not yank the view away.
     val currentStatus = toolBlocks.getOrNull(currentIndex)?.toolStatus
-    LaunchedEffect(lastIndex, currentStatus) {
+    LaunchedEffect(lastIndex, currentStatus, turnKey, activeTurnBlocks.size) {
         val isCurrentActive = currentStatus == ToolBlockStatus.RUNNING ||
             currentStatus == ToolBlockStatus.STREAMING ||
             currentStatus == ToolBlockStatus.PENDING
-        if (!isCurrentActive) {
-            // Prefer the newest STILL-ACTIVE tool; only fall back to the last
-            // block when nothing is running, which is the idle case where the
-            // most recent result is the right thing to show.
-            val newestActive = toolBlocks.indexOfLast {
+        if (!isCurrentActive || activeTurnBlocks.isNotEmpty()) {
+            // 优先锁定当前轮次里最新的活跃工具或最后一个非进度动作，再回退全会话
+            val targetId = activeTurnBlocks.lastOrNull {
                 it.toolStatus == ToolBlockStatus.RUNNING ||
                     it.toolStatus == ToolBlockStatus.STREAMING ||
                     it.toolStatus == ToolBlockStatus.PENDING
+            }?.id
+                ?: activeTurnBlocks.lastOrNull {
+                    !com.openminis.app.tools.AgentProgressTools.isProgressTool(it.toolName)
+                }?.id
+                ?: activeTurnBlocks.lastOrNull()?.id
+            val mappedIdx = if (targetId != null) toolBlocks.indexOfFirst { it.id == targetId } else -1
+            if (mappedIdx >= 0) {
+                currentIndex = mappedIdx
+            } else if (!isCurrentActive) {
+                val newestActive = toolBlocks.indexOfLast {
+                    it.toolStatus == ToolBlockStatus.RUNNING ||
+                        it.toolStatus == ToolBlockStatus.STREAMING ||
+                        it.toolStatus == ToolBlockStatus.PENDING
+                }
+                currentIndex = if (newestActive >= 0) newestActive else lastIndex.coerceAtLeast(0)
             }
-            currentIndex = if (newestActive >= 0) newestActive else lastIndex.coerceAtLeast(0)
         }
     }
     val block = toolBlocks.getOrNull(currentIndex) ?: return
@@ -1069,21 +1069,30 @@ internal fun FloatingToolStatusBar(
     val thumbnailInset = 10.dp
     val barStartPadding = if (previewEnabled) thumbnailWidth + thumbnailInset + 8.dp else 12.dp
 
-    val isAnyToolRunning = remember(toolBlocks) {
-        toolBlocks.any {
+    val isActiveTurnToolRunning = remember(activeTurnBlocks) {
+        activeTurnBlocks.any {
             it.toolStatus == ToolBlockStatus.RUNNING ||
                 it.toolStatus == ToolBlockStatus.STREAMING ||
                 it.toolStatus == ToolBlockStatus.PENDING
         }
     }
-    val turnProgress = remember(toolBlocks, isAnyToolRunning) {
+    val isTurnLive = isSessionStreaming || isActiveTurnToolRunning
+    val turnProgress = remember(activeTurnBlocks, isTurnLive) {
         com.openminis.app.tools.AgentProgressTools.parseProgress(
-            blocks = toolBlocks,
-            messageIsStreaming = isAnyToolRunning,
+            blocks = activeTurnBlocks,
+            messageIsStreaming = isTurnLive,
         )
     }
-    val hasPlanSteps = turnProgress != null && turnProgress.steps.isNotEmpty()
-    var stepsExpanded by remember { mutableStateOf(false) }
+    val explicitSteps = turnProgress?.steps.orEmpty()
+    val fallbackSteps = remember(activeTurnBlocks, explicitSteps) {
+        if (explicitSteps.isNotEmpty()) emptyList()
+        else com.openminis.app.tools.AgentProgressTools.deriveLiveFallbackSteps(activeTurnBlocks) { b ->
+            displayToolTitle(b)
+        }
+    }
+    val effectiveSteps = if (explicitSteps.isNotEmpty()) explicitSteps else fallbackSteps
+    val hasPlanSteps = explicitSteps.isNotEmpty() || fallbackSteps.size >= 2
+    var stepsExpanded by remember(turnKey) { mutableStateOf(false) }
 
     Box(
         modifier = modifier
@@ -1141,10 +1150,20 @@ internal fun FloatingToolStatusBar(
                     .padding(start = barStartPadding, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Status icon: 对齐参考图（进行中 2×2 四点矩阵 / 完成细圆环对勾 / 失败细圆环红叉）
-                val barRunning = if (hasPlanSteps) turnProgress!!.isStreaming else isRunning
-                val barFailed = if (hasPlanSteps) !turnProgress!!.isStreaming && turnProgress.hasFailure else isFailed
-                val barCancelled = !hasPlanSteps && isCancelled
+                // Status icon: 仅依据当前轮次的实际进展展示状态，不把历史轮次失败带入新任务
+                val planningFreshTurn = activeTurnBlocks.isEmpty() && isSessionStreaming
+                val barRunning = when {
+                    planningFreshTurn -> true
+                    hasPlanSteps -> isTurnLive
+                    else -> isRunning || isSessionStreaming
+                }
+                val barFailed = when {
+                    planningFreshTurn || barRunning -> false
+                    hasPlanSteps -> turnProgress?.hasFailure == true ||
+                        effectiveSteps.any { it.status == com.openminis.app.tools.AgentProgressTools.StepStatus.FAILED }
+                    else -> isFailed
+                }
+                val barCancelled = !planningFreshTurn && !hasPlanSteps && isCancelled
 
                 when {
                     barRunning -> FourDotMatrixSpinner(sizeDp = 15f)
@@ -1156,19 +1175,49 @@ internal fun FloatingToolStatusBar(
                 Spacer(modifier = Modifier.width(8.dp))
 
                 // Title
-                val displayTitle = if (hasPlanSteps) {
-                    val steps = turnProgress!!.steps
-                    val activeStep = steps.firstOrNull { it.status == com.openminis.app.tools.AgentProgressTools.StepStatus.IN_PROGRESS }
-                    val failedStep = steps.firstOrNull { it.status == com.openminis.app.tools.AgentProgressTools.StepStatus.FAILED }
-                    val dur = formatCompactDuration(turnProgress.totalDurationMs)
-                    when {
-                        stepsExpanded -> "执行计划 · ${steps.size} 个步骤"
-                        barRunning -> activeStep?.title ?: turnProgress.currentFocus ?: "正在执行任务"
-                        barFailed -> failedStep?.title ?: "任务执行中断"
-                        else -> if (dur.isNotEmpty()) "已完成 ${steps.size} 个步骤 · $dur" else "已完成 ${steps.size} 个步骤"
+                val displayTitle = when {
+                    planningFreshTurn -> "正在规划执行步骤…"
+                    hasPlanSteps -> {
+                        val activeIdx = effectiveSteps.indexOfFirst {
+                            it.status == com.openminis.app.tools.AgentProgressTools.StepStatus.IN_PROGRESS
+                        }
+                        val activeStep = if (activeIdx >= 0) effectiveSteps[activeIdx] else null
+                        val failedStep = effectiveSteps.lastOrNull {
+                            it.status == com.openminis.app.tools.AgentProgressTools.StepStatus.FAILED
+                        }
+                        val runningAction = activeTurnBlocks.lastOrNull {
+                            !com.openminis.app.tools.AgentProgressTools.isProgressTool(it.toolName) &&
+                                (it.toolStatus == ToolBlockStatus.RUNNING ||
+                                    it.toolStatus == ToolBlockStatus.STREAMING ||
+                                    it.toolStatus == ToolBlockStatus.PENDING)
+                        }
+                        val latestAction = activeTurnBlocks.lastOrNull {
+                            !com.openminis.app.tools.AgentProgressTools.isProgressTool(it.toolName)
+                        }
+                        val dur = formatCompactDuration(turnProgress?.totalDurationMs ?: 0L)
+                        when {
+                            stepsExpanded -> "执行计划 · ${effectiveSteps.size} 个步骤"
+                            barRunning -> {
+                                val stepLabel = runningAction?.let { displayToolTitle(it) }
+                                    ?: activeStep?.title
+                                    ?: turnProgress?.currentFocus
+                                    ?: latestAction?.let { displayToolTitle(it) }
+                                    ?: "正在执行任务"
+                                if (explicitSteps.isNotEmpty() && activeIdx >= 0) {
+                                    "步骤 ${activeIdx + 1}/${effectiveSteps.size} · $stepLabel"
+                                } else {
+                                    stepLabel
+                                }
+                            }
+                            barFailed -> failedStep?.title ?: "任务执行中断"
+                            else -> if (dur.isNotEmpty()) {
+                                "已完成 ${effectiveSteps.size} 个步骤 · $dur"
+                            } else {
+                                "已完成 ${effectiveSteps.size} 个步骤"
+                            }
+                        }
                     }
-                } else {
-                    displayToolTitle(block)
+                    else -> displayToolTitle(block)
                 }
 
                 Box(modifier = Modifier.weight(1f)) {
@@ -1261,7 +1310,7 @@ internal fun FloatingToolStatusBar(
                             .fillMaxWidth()
                             .padding(start = barStartPadding, end = 14.dp, bottom = 10.dp),
                     ) {
-                        turnProgress!!.steps.forEach { step ->
+                        effectiveSteps.forEach { step ->
                             StepChecklistRow(step)
                         }
                     }
@@ -1320,6 +1369,105 @@ internal fun FloatingToolStatusBar(
                 }
             }
         }
+    }
+}
+
+/**
+ * 对照 v2 设计终稿场景 2：当用户上滑浏览历史消息且当前轮次正在执行时，
+ * 在输入胶囊上方按需浮现一条极窄半透明状态锚点胶囊，点击一键回到底部查看进度。
+ * 贴底跟流时完全隐藏，彻底取代原有庞大的底部步骤重复面板。
+ */
+@Composable
+internal fun ProgressScrollAnchorPill(
+    activeTurnBlocks: List<AssistantBlock>,
+    isSessionStreaming: Boolean,
+    liquidGlassConfig: com.openminis.app.ui.theme.LiquidGlassConfig? = null,
+    onJumpToLatest: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isDark = ChatColors.isDark
+    val isActiveTurnToolRunning = remember(activeTurnBlocks) {
+        activeTurnBlocks.any {
+            it.toolStatus == ToolBlockStatus.RUNNING ||
+                it.toolStatus == ToolBlockStatus.STREAMING ||
+                it.toolStatus == ToolBlockStatus.PENDING
+        }
+    }
+    val isTurnLive = isSessionStreaming || isActiveTurnToolRunning
+    val turnProgress = remember(activeTurnBlocks, isTurnLive) {
+        com.openminis.app.tools.AgentProgressTools.parseProgress(
+            blocks = activeTurnBlocks,
+            messageIsStreaming = isTurnLive,
+        )
+    }
+    val steps = turnProgress?.steps.orEmpty()
+    val runningAction = remember(activeTurnBlocks) {
+        activeTurnBlocks.lastOrNull {
+            !com.openminis.app.tools.AgentProgressTools.isProgressTool(it.toolName) &&
+                (it.toolStatus == ToolBlockStatus.RUNNING ||
+                    it.toolStatus == ToolBlockStatus.STREAMING ||
+                    it.toolStatus == ToolBlockStatus.PENDING)
+        }
+    }
+    val activeIdx = steps.indexOfFirst {
+        it.status == com.openminis.app.tools.AgentProgressTools.StepStatus.IN_PROGRESS
+    }
+    val label = buildString {
+        if (activeIdx >= 0 && steps.isNotEmpty()) {
+            append("步骤 ${activeIdx + 1}/${steps.size} · ")
+        }
+        val focusOrAction = turnProgress?.currentFocus
+            ?: runningAction?.let { displayToolTitle(it) }
+            ?: steps.getOrNull(activeIdx)?.title
+            ?: "正在执行任务"
+        append(focusOrAction)
+    }
+
+    val useLiquidGlass = liquidGlassConfig?.enabled == true
+    val bgColor = if (isDark) Color(0xFF1C1E22).copy(alpha = 0.90f) else Color.White.copy(alpha = 0.92f)
+    val borderColor = if (isDark) Color.White.copy(alpha = 0.11f) else Color(0xFF18181B).copy(alpha = 0.09f)
+    val textColor = if (isDark) Color(0xFFE4E4E7) else Color(0xFF27272A)
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        modifier = modifier
+            .widthIn(max = 310.dp)
+            .then(
+                if (useLiquidGlass) {
+                    Modifier.ios26LiquidGlass(
+                        shape = CircleShape,
+                        style = liquidGlassConfig!!.style,
+                        elevation = 6.dp,
+                        cornerRadiusHint = 18.dp,
+                    )
+                } else {
+                    Modifier
+                        .shadow(4.dp, CircleShape, clip = false)
+                        .clip(CircleShape)
+                        .background(bgColor)
+                        .border(0.75.dp, borderColor, CircleShape)
+                },
+            )
+            .clickable(onClick = onJumpToLatest)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    ) {
+        FourDotMatrixSpinner(sizeDp = 12.5f)
+        Text(
+            text = label,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = textColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Icon(
+            imageVector = AppIcons.ArrowDownward,
+            contentDescription = "回到底部查看进度",
+            tint = Color(0xFF71717A),
+            modifier = Modifier.size(13.dp),
+        )
     }
 }
 

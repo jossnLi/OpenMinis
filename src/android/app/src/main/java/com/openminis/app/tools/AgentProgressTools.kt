@@ -23,15 +23,37 @@ object AgentProgressTools {
     const val PROMPT_GUIDANCE = """
 <progress_reporting>
 - Skip both `update_steps` and `update_focus` in Advisory / Pure Q&A Mode or simple 1-step lookups.
-- Required for Builder Mode (writing/editing files, shell commands, browsing, or any 2+ step task):
-  1. Start your first tool batch with `update_steps` (3-5 concise imperative steps: first `in_progress`, others `pending`) and `update_focus` (3-8 words describing the current phase).
-  2. Update `update_steps` and call `update_focus` on every phase transition (`done`, `in_progress`, `failed`).
-  3. Mark all steps `done` before writing your final response.
+- Required Plan-First workflow for Builder / Multi-step Mode (writing/editing files, shell commands, browsing, batch media/OCR, subagent delegation, or any 2+ step task):
+  1. **Plan first**: On every new user task (replacing any prior turn's plan), call `update_steps` (3-6 concise imperative steps: first `in_progress`, remaining `pending`) and `update_focus` (3-8 words) FIRST before running execution tools (`shell_execute`, `file_write`, `file_edit`, `browser_use`, `subagent_task`) so the user sees the execution plan ahead of execution.
+  2. **Execute & sync**: Execute steps (or parallel `subagent_task` batches) according to the plan, updating `update_steps` and `update_focus` on every phase transition (`done`, `in_progress`, `failed`).
+  3. **Finish**: Mark all steps `done` before writing your final response.
 </progress_reporting>"""
+
+    const val PLAN_FIRST_REMINDER_MARKER = "[minis:plan-first-reminder]"
+
+    private val EXECUTION_TOOLS_NEEDING_PLAN = setOf(
+        "shell_execute",
+        FileWriteTool.NAME,
+        FileEditTool.NAME,
+        "browser_use",
+        com.openminis.app.agent.jobs.HelperRunner.TOOL_NAME,
+        com.openminis.app.agent.jobs.HelperRunner.LEGACY_TOOL_NAME,
+        ConnectorTools.TOOL_CONNECTOR_ACTION,
+        ReadImageTool.NAME,
+    )
+
+    fun isExecutionToolNeedingPlan(toolName: String?): Boolean =
+        toolName in EXECUTION_TOOLS_NEEDING_PLAN
+
+    fun planFirstReminderText(toolName: String): String =
+        "\n\n<system-reminder>$PLAN_FIRST_REMINDER_MARKER You called `$toolName` before creating a step plan. " +
+            "For multi-step tasks, follow Plan-First: call `update_steps` (3-6 steps, current step `in_progress`, " +
+            "remaining `pending`) and `update_focus` right now before continuing further execution so the user's " +
+            "progress bar displays the plan first.</system-reminder>"
 
     fun updateStepsDefinition(): AgentToolDefinition = AgentToolDefinition(
         name = UPDATE_STEPS,
-        description = "Update the user-visible step checklist for multi-step tasks (3-6 steps). Skip for simple Q&A or 1-2 step lookups.",
+        description = "Plan FIRST, execute SECOND: establish or update the user-visible step checklist for multi-step tasks (3-6 steps). Always call this BEFORE running execution tools on multi-step tasks, and update statuses as steps complete. Skip only for pure Q&A or simple 1-step lookups.",
         parameters = mapOf(
             "steps" to AgentToolParam(
                 type = "array",
@@ -89,6 +111,41 @@ object AgentProgressTools {
 
     fun isProgressTool(toolName: String?): Boolean =
         toolName == UPDATE_STEPS || toolName == UPDATE_FOCUS
+
+    /**
+     * 当模型在当前任务中未主动调用 `update_steps` 时，直接将当前轮次的真实工具调用
+     * 归并为实时步骤清单，确保底部步骤条始终跟随当前对话正在执行的任务动态变化。
+     */
+    fun deriveLiveFallbackSteps(
+        blocks: List<AssistantBlock>,
+        titleResolver: (AssistantBlock) -> String,
+    ): List<StepItem> {
+        val actionBlocks = blocks.filter { !isProgressTool(it.toolName) }
+        if (actionBlocks.isEmpty()) return emptyList()
+        val deduped = mutableListOf<StepItem>()
+        for (b in actionBlocks) {
+            val title = titleResolver(b).trim().ifEmpty { continue }
+            val status = when (b.toolStatus) {
+                ToolBlockStatus.RUNNING,
+                ToolBlockStatus.STREAMING,
+                ToolBlockStatus.PENDING,
+                -> StepStatus.IN_PROGRESS
+                ToolBlockStatus.FAILED,
+                ToolBlockStatus.TIMEOUT,
+                -> StepStatus.FAILED
+                ToolBlockStatus.CANCELLED -> StepStatus.SKIPPED
+                ToolBlockStatus.SUCCESS, null -> StepStatus.DONE
+            }
+            val last = deduped.lastOrNull()
+            if (last != null && last.title == title) {
+                // 连续同名操作合并更新状态，避免列表重复刷屏
+                deduped[deduped.lastIndex] = last.copy(status = status)
+            } else {
+                deduped.add(StepItem(title = title, status = status))
+            }
+        }
+        return if (deduped.size > 6) deduped.takeLast(6) else deduped
+    }
 
     enum class StepStatus { PENDING, IN_PROGRESS, DONE, FAILED, SKIPPED }
 

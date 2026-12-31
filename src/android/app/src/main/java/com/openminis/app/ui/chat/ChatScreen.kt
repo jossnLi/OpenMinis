@@ -3787,6 +3787,9 @@ fun ChatScreen(
 
             // Messages + scroll-to-bottom button (full-bleed so content passes beneath floating dock)
             var attachedToolBlocks by remember { mutableStateOf<List<AssistantBlock>>(emptyList()) }
+            var currentTurnToolBlocks by remember {
+                mutableStateOf(CurrentTurnToolBlocks(turnKey = "", blocks = emptyList()))
+            }
             Box(modifier = Modifier.fillMaxSize()) {
                 var toolBarHeightPx by remember { mutableStateOf(0) }
                 // [T-p2-agent-callback] Synthetic delegate block behind a tapped
@@ -3871,13 +3874,6 @@ fun ChatScreen(
                     label = "listEntryAlpha",
                 )
                 val streamingById by viewModel.streamingById.collectAsState()
-                val hasFloatingTools = remember(messages, streamingById) {
-                    val merged = if (streamingById.isEmpty()) messages
-                                 else mergeStreamingOverlay(messages, streamingById)
-                    // [T-android-toolbar-reserve-compaction] The bar's own
-                    // predicate, compaction cut included.
-                    hasFloatingToolBarBlocks(merged)
-                }
                 // Halve the breathing room above the input bar in both
                 // states — felt too sparse before. The thumbnail's 65dp
                 // physical height is preserved (it has to clear the
@@ -3912,10 +3908,7 @@ fun ChatScreen(
                 val bottomDockHeightDp = if (bottomDockHeightPx > 0) {
                     with(LocalDensity.current) { bottomDockHeightPx.toDp() }
                 } else 104.dp
-                val bottomReserve =
-                    bottomDockHeightDp + if (hasFloatingTools && toolPreviewEnabled) {
-                        FloatingToolBarMetrics.THUMBNAIL_HEIGHT - FloatingToolBarMetrics.BAR_HEIGHT + FloatingToolBarMetrics.ROW_GAP
-                    } else 8.dp
+                val bottomReserve = bottomDockHeightDp + 8.dp
                 // [T-android-reserve-anchor] The reserve is the reversed list's
                 // bottom contentPadding, which sits BEFORE every item: when it
                 // grows (the floating tool bar appears with a turn's first
@@ -4982,7 +4975,7 @@ fun ChatScreen(
                                 val ownerMsg = messages.firstOrNull { it.id == item.messageId }
                                 val delta = streamingById[item.messageId]
                                 val liveBlocks = delta?.toolBlocks ?: ownerMsg?.toolBlocks ?: emptyList()
-                                val msgStreaming = ownerMsg?.isStreaming == true
+                                val msgStreaming = (delta != null) || (ownerMsg?.isStreaming == true)
                                 val turnProgress = remember(liveBlocks, msgStreaming) {
                                     com.openminis.app.tools.AgentProgressTools.parseProgress(liveBlocks, msgStreaming)
                                 }
@@ -5155,6 +5148,7 @@ fun ChatScreen(
                                         block = item.block,
                                         isStreaming = item.isLastBlockOverall && item.messageIsStreaming,
                                         isLast = item.isLast,
+                                        compactInline = item.inlineWithProgress,
                                     )
                                 }
                             }
@@ -5597,10 +5591,11 @@ fun ChatScreen(
                         viewModel.streamingById,
                     ) { msgs, stream ->
                         val merged = if (stream.isEmpty()) msgs else mergeStreamingOverlay(msgs, stream)
-                        floatingToolBarBlocks(merged)
-                    }.collect {
-                        lastToolBlocks = it
-                        attachedToolBlocks = it
+                        floatingToolBarBlocks(merged) to floatingToolBarCurrentTurnBlocks(merged)
+                    }.collect { (allBlocks, turnBlocks) ->
+                        lastToolBlocks = allBlocks
+                        attachedToolBlocks = allBlocks
+                        currentTurnToolBlocks = turnBlocks
                     }
                 }
                 val allToolBlocks = lastToolBlocks
@@ -5687,7 +5682,7 @@ fun ChatScreen(
                     userScrolledAway && contentOverflows.value && messages.isNotEmpty()
                 val dockBottomDp = with(LocalDensity.current) {
                     if (bottomDockHeightPx > 0) bottomDockHeightPx.toDp()
-                    else if (lastToolBlocks.isNotEmpty()) 168.dp else 116.dp
+                    else 104.dp
                 }
                 val fabBottomBase = dockBottomDp + 8.dp
                 val fabSize = 36.dp
@@ -6476,21 +6471,43 @@ fun ChatScreen(
                         .navigationBarsPadding()
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
-                    if (attachedToolBlocks.isNotEmpty() && !chatSearch.isActive) {
+                    val hasLiveTurnTool = remember(currentTurnToolBlocks.blocks) {
+                        currentTurnToolBlocks.blocks.any {
+                            it.toolStatus == ToolBlockStatus.RUNNING ||
+                                it.toolStatus == ToolBlockStatus.STREAMING ||
+                                it.toolStatus == ToolBlockStatus.PENDING
+                        }
+                    }
+                    val showScrollAnchorPill = (isStreaming || hasLiveTurnTool) &&
+                        !isNearBottom.value &&
+                        contentOverflows.value &&
+                        !chatSearch.isActive
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = showScrollAnchorPill,
+                        enter = fadeIn(tween(180)) + androidx.compose.animation.slideInVertically(tween(200)) { it / 2 },
+                        exit = fadeOut(tween(150)) + androidx.compose.animation.slideOutVertically(tween(160)) { it / 2 },
+                    ) {
                         Box(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 8.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            FloatingToolStatusBar(
-                                toolBlocks = attachedToolBlocks,
-                                attachedToComposer = false,
-                                onStop = { blockId -> viewModel.stopTool(blockId) },
-                                onOpenTerminalWithCommand = onOpenTerminalWithCommand,
-                                onOpenDetail = { viewModel.openToolDetail(it) },
+                            ProgressScrollAnchorPill(
+                                activeTurnBlocks = currentTurnToolBlocks.blocks,
+                                isSessionStreaming = isStreaming,
                                 liquidGlassConfig = liquidGlassConfig,
+                                onJumpToLatest = {
+                                    userScrolledAway = false
+                                    lastJumpedUserId = null
+                                    coroutineScope.launch {
+                                        tracedScrollToItem("ANCHOR-PILL-DOWN", 0, 0)
+                                        kotlinx.coroutines.delay(100)
+                                        tracedScrollToItem("ANCHOR-PILL-DOWN/settle", 0, 0)
+                                    }
+                                },
                             )
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
                     }
                     Column(
                         modifier = Modifier

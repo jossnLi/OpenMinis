@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -14,6 +15,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.openminis.app.ui.theme.ChatColors
 
 /**
  * 市面主流办公文档、编程语言、配置数据、媒体与工具的官方多色矢量徽标映射。
@@ -66,6 +68,8 @@ fun OfficialFileTypeIcon(
     modifier: Modifier = Modifier,
     size: Dp = 14.dp,
 ) {
+    val isDark = ChatColors.isDark
+    val neutralInk = if (isDark) Color(0xFFA1A1AA) else Color(0xFF52525B)
     Canvas(modifier = modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
@@ -73,41 +77,54 @@ fun OfficialFileTypeIcon(
 
         when (kind) {
             FileIconKind.KOTLIN -> {
-                drawPath(
-                    Path().apply {
-                        moveTo(2f * u, 2f * u); lineTo(12f * u, 2f * u); lineTo(2f * u, 12.5f * u); close()
-                    },
-                    color = Color(0xFF7F52FF),
+                // Antigravity 同款紫粉渐变双折线空心线性 K 标
+                val ktBrush = Brush.linearGradient(
+                    colors = listOf(
+                        Color(0xFF7F52FF),
+                        Color(0xFFA855F7),
+                        Color(0xFFD946EF),
+                    ),
+                    start = Offset(4f * u, 20f * u),
+                    end = Offset(20f * u, 4f * u),
                 )
                 drawPath(
                     Path().apply {
-                        moveTo(2f * u, 12.5f * u); lineTo(12f * u, 2f * u); lineTo(22f * u, 2f * u); lineTo(2f * u, 22f * u); close()
+                        moveTo(4.5f * u, 4.5f * u)
+                        lineTo(19.5f * u, 4.5f * u)
+                        lineTo(12f * u, 12f * u)
+                        lineTo(19.5f * u, 19.5f * u)
+                        lineTo(4.5f * u, 19.5f * u)
+                        close()
                     },
-                    color = Color(0xFF0095D5),
+                    brush = ktBrush,
+                    style = Stroke(width = 1.95f * u, cap = StrokeCap.Round, join = StrokeJoin.Round),
                 )
-                drawPath(
-                    Path().apply {
-                        moveTo(2f * u, 22f * u); lineTo(12f * u, 12f * u); lineTo(22f * u, 22f * u); close()
-                    },
-                    color = Color(0xFFF88909),
+                drawLine(
+                    brush = ktBrush,
+                    start = Offset(4.5f * u, 19.5f * u),
+                    end = Offset(12f * u, 12f * u),
+                    strokeWidth = 1.75f * u,
+                    cap = StrokeCap.Round,
                 )
             }
 
             FileIconKind.PYTHON -> {
                 drawRoundRect(
                     color = Color(0xFF3776AB),
-                    topLeft = Offset(4f * u, 2.5f * u),
-                    size = Size(12f * u, 9.5f * u),
-                    cornerRadius = CornerRadius(4f * u, 4f * u),
+                    topLeft = Offset(4.5f * u, 3f * u),
+                    size = Size(11f * u, 8.5f * u),
+                    cornerRadius = CornerRadius(3.5f * u, 3.5f * u),
+                    style = Stroke(width = 1.75f * u),
                 )
                 drawRoundRect(
-                    color = Color(0xFFFFD43B),
-                    topLeft = Offset(8f * u, 12f * u),
-                    size = Size(12f * u, 9.5f * u),
-                    cornerRadius = CornerRadius(4f * u, 4f * u),
+                    color = Color(0xFFEAB308),
+                    topLeft = Offset(8.5f * u, 12.5f * u),
+                    size = Size(11f * u, 8.5f * u),
+                    cornerRadius = CornerRadius(3.5f * u, 3.5f * u),
+                    style = Stroke(width = 1.75f * u),
                 )
-                drawCircle(Color.White, radius = 1.2f * u, center = Offset(8f * u, 5.5f * u))
-                drawCircle(Color.White, radius = 1.2f * u, center = Offset(16f * u, 18.5f * u))
+                drawCircle(Color(0xFF3776AB), radius = 1.15f * u, center = Offset(8f * u, 6f * u))
+                drawCircle(Color(0xFFEAB308), radius = 1.15f * u, center = Offset(16f * u, 18f * u))
             }
 
             FileIconKind.TYPESCRIPT -> {
@@ -253,29 +270,44 @@ fun OfficialFileTypeIcon(
             }
 
             FileIconKind.MARKDOWN -> {
-                drawRoundRect(Color(0xFF24292F), Offset(2f * u, 4.5f * u), Size(20f * u, 15f * u), CornerRadius(2.8f * u, 2.8f * u))
-                drawRoundRect(
-                    color = Color(0xFF64748B),
-                    topLeft = Offset(2f * u, 4.5f * u),
-                    size = Size(20f * u, 15f * u),
-                    cornerRadius = CornerRadius(2.8f * u, 2.8f * u),
-                    style = Stroke(width = 1.1f * u),
+                val mdBlue = Color(0xFF3B82F6)
+                drawPath(
+                    Path().apply {
+                        moveTo(14f * u, 2.8f * u)
+                        lineTo(6.5f * u, 2.8f * u)
+                        lineTo(4.5f * u, 4.8f * u)
+                        lineTo(4.5f * u, 19.2f * u)
+                        lineTo(6.5f * u, 21.2f * u)
+                        lineTo(17.5f * u, 21.2f * u)
+                        lineTo(19.5f * u, 19.2f * u)
+                        lineTo(19.5f * u, 8.2f * u)
+                        close()
+                    },
+                    color = mdBlue,
+                    style = Stroke(width = 1.75f * u, cap = StrokeCap.Round, join = StrokeJoin.Round),
                 )
                 drawPath(
                     Path().apply {
-                        moveTo(5.5f * u, 15f * u); lineTo(5.5f * u, 9f * u); lineTo(8.5f * u, 12.5f * u)
-                        lineTo(11.5f * u, 9f * u); lineTo(11.5f * u, 15f * u)
+                        moveTo(14f * u, 2.8f * u); lineTo(14f * u, 8.2f * u); lineTo(19.5f * u, 8.2f * u)
                     },
-                    color = Color.White,
-                    style = Stroke(width = 1.6f * u, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    color = mdBlue,
+                    style = Stroke(width = 1.75f * u, cap = StrokeCap.Round, join = StrokeJoin.Round),
                 )
-                drawLine(Color.White, Offset(16.5f * u, 9f * u), Offset(16.5f * u, 14.5f * u), strokeWidth = 1.7f * u, cap = StrokeCap.Round)
                 drawPath(
                     Path().apply {
-                        moveTo(14.2f * u, 12.5f * u); lineTo(16.5f * u, 15f * u); lineTo(18.8f * u, 12.5f * u)
+                        moveTo(8.5f * u, 15.5f * u); lineTo(8.5f * u, 11.7f * u); lineTo(10.3f * u, 13.6f * u)
+                        lineTo(12.1f * u, 11.7f * u); lineTo(12.1f * u, 15.5f * u)
                     },
-                    color = Color.White,
-                    style = Stroke(width = 1.6f * u, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    color = mdBlue,
+                    style = Stroke(width = 1.65f * u, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                )
+                drawPath(
+                    Path().apply {
+                        moveTo(15.8f * u, 11.7f * u); lineTo(15.8f * u, 15.5f * u)
+                        moveTo(14.4f * u, 14.1f * u); lineTo(15.8f * u, 15.5f * u); lineTo(17.2f * u, 14.1f * u)
+                    },
+                    color = mdBlue,
+                    style = Stroke(width = 1.65f * u, cap = StrokeCap.Round, join = StrokeJoin.Round),
                 )
             }
 
@@ -314,68 +346,89 @@ fun OfficialFileTypeIcon(
             }
 
             FileIconKind.IMAGE -> {
-                drawRoundRect(Color(0xFF10B981), Offset(2.5f * u, 3.5f * u), Size(19f * u, 17f * u), CornerRadius(3.2f * u, 3.2f * u))
-                drawCircle(Color.White, radius = 1.8f * u, center = Offset(8f * u, 8.5f * u))
+                val imgGreen = Color(0xFF10B981)
+                drawRoundRect(
+                    color = imgGreen,
+                    topLeft = Offset(3.5f * u, 3.5f * u),
+                    size = Size(17f * u, 17f * u),
+                    cornerRadius = CornerRadius(3.2f * u, 3.2f * u),
+                    style = Stroke(width = 1.8f * u),
+                )
+                drawCircle(imgGreen, radius = 1.45f * u, center = Offset(8.8f * u, 8.8f * u))
                 drawPath(
                     Path().apply {
-                        moveTo(5f * u, 18f * u); lineTo(9.5f * u, 12.5f * u); lineTo(12.8f * u, 16.2f * u)
-                        lineTo(15.5f * u, 13f * u); lineTo(19f * u, 18f * u); close()
+                        moveTo(20f * u, 15.2f * u); lineTo(15.6f * u, 11f * u); lineTo(7f * u, 20f * u)
                     },
-                    color = Color.White,
+                    color = imgGreen,
+                    style = Stroke(width = 1.8f * u, cap = StrokeCap.Round, join = StrokeJoin.Round),
                 )
             }
 
             FileIconKind.ARCHIVE -> {
-                drawRoundRect(Color(0xFFD97706), Offset(3.5f * u, 2.5f * u), Size(17f * u, 19f * u), CornerRadius(3.2f * u, 3.2f * u))
-                drawRect(Color.White, Offset(10.5f * u, 4.5f * u), Size(3f * u, 2f * u))
-                drawRect(Color.White, Offset(10.5f * u, 8f * u), Size(3f * u, 2f * u))
-                drawRoundRect(Color.White, Offset(9.5f * u, 12f * u), Size(5f * u, 6f * u), CornerRadius(1.2f * u, 1.2f * u))
+                drawRoundRect(
+                    Color(0xFFD97706),
+                    Offset(3.5f * u, 2.5f * u),
+                    Size(17f * u, 19f * u),
+                    CornerRadius(3.2f * u, 3.2f * u),
+                    style = Stroke(width = 1.75f * u),
+                )
+                drawRect(Color(0xFFD97706), Offset(10.5f * u, 5f * u), Size(3f * u, 2f * u))
+                drawRect(Color(0xFFD97706), Offset(10.5f * u, 8.5f * u), Size(3f * u, 2f * u))
+                drawRoundRect(
+                    Color(0xFFD97706),
+                    Offset(9.5f * u, 12.5f * u),
+                    Size(5f * u, 5.5f * u),
+                    CornerRadius(1.2f * u, 1.2f * u),
+                    style = Stroke(width = 1.4f * u),
+                )
             }
 
             FileIconKind.TERMINAL -> {
-                drawRoundRect(Color(0xFF2B303A), Offset(2.5f * u, 4f * u), Size(19f * u, 16f * u), CornerRadius(3.2f * u, 3.2f * u))
+                drawRoundRect(
+                    neutralInk,
+                    Offset(3.5f * u, 4.5f * u),
+                    Size(17f * u, 15f * u),
+                    CornerRadius(2.8f * u, 2.8f * u),
+                    style = Stroke(width = 1.75f * u),
+                )
                 drawPath(
                     Path().apply {
-                        moveTo(7f * u, 9.5f * u); lineTo(10.5f * u, 12f * u); lineTo(7f * u, 14.5f * u)
+                        moveTo(7.5f * u, 9.5f * u); lineTo(10.3f * u, 12f * u); lineTo(7.5f * u, 14.5f * u)
                     },
-                    color = Color(0xFF5CE6A0),
-                    style = Stroke(width = 1.9f * u, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    color = neutralInk,
+                    style = Stroke(width = 1.75f * u, cap = StrokeCap.Round, join = StrokeJoin.Round),
                 )
-                drawLine(Color(0xFF5CE6A0), Offset(12.5f * u, 14.5f * u), Offset(16.5f * u, 14.5f * u), strokeWidth = 1.9f * u, cap = StrokeCap.Round)
+                drawLine(neutralInk, Offset(12.5f * u, 14.5f * u), Offset(16.5f * u, 14.5f * u), strokeWidth = 1.75f * u, cap = StrokeCap.Round)
             }
 
             FileIconKind.WEB -> {
-                drawCircle(Color(0xFF2563EB), radius = 9.5f * u, center = Offset(12f * u, 12f * u))
-                drawOval(Color.White, Offset(7.8f * u, 3f * u), Size(8.4f * u, 18f * u), style = Stroke(1.3f * u))
-                drawLine(Color.White, Offset(3f * u, 12f * u), Offset(21f * u, 12f * u), strokeWidth = 1.2f * u)
+                val webBlue = Color(0xFF3B82F6)
+                drawCircle(webBlue, radius = 9.2f * u, center = Offset(12f * u, 12f * u), style = Stroke(1.75f * u))
+                drawOval(webBlue, Offset(7.8f * u, 3f * u), Size(8.4f * u, 18f * u), style = Stroke(1.35f * u))
+                drawLine(webBlue, Offset(3.2f * u, 12f * u), Offset(20.8f * u, 12f * u), strokeWidth = 1.35f * u)
             }
 
             FileIconKind.TEXT -> {
-                // Classic folded-corner plain text document icon (crisp on both dark & light themes)
+                val docInk = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
                 val sheetPath = Path().apply {
-                    moveTo(4.5f * u, 2.5f * u)
-                    lineTo(14.5f * u, 2.5f * u)
-                    lineTo(19.5f * u, 7.5f * u)
-                    lineTo(19.5f * u, 20.5f * u)
-                    lineTo(4.5f * u, 20.5f * u)
+                    moveTo(5f * u, 3f * u)
+                    lineTo(14.5f * u, 3f * u)
+                    lineTo(19f * u, 7.5f * u)
+                    lineTo(19f * u, 20.5f * u)
+                    lineTo(5f * u, 20.5f * u)
                     close()
                 }
-                drawPath(sheetPath, color = Color(0xFFF1F5F9))
-                drawPath(sheetPath, color = Color(0xFF94A3B8), style = Stroke(width = 1.1f * u, join = StrokeJoin.Round))
-                // Folded dog-ear triangle
+                drawPath(sheetPath, color = docInk, style = Stroke(width = 1.65f * u, join = StrokeJoin.Round))
                 drawPath(
                     Path().apply {
-                        moveTo(14.5f * u, 2.5f * u)
-                        lineTo(14.5f * u, 7.5f * u)
-                        lineTo(19.5f * u, 7.5f * u)
-                        close()
+                        moveTo(14.5f * u, 3f * u); lineTo(14.5f * u, 7.5f * u); lineTo(19f * u, 7.5f * u)
                     },
-                    color = Color(0xFFCBD5E1),
+                    color = docInk,
+                    style = Stroke(width = 1.55f * u, cap = StrokeCap.Round, join = StrokeJoin.Round),
                 )
-                // Clean blue text alignment bars
-                drawLine(Color(0xFF2563EB), Offset(7.2f * u, 10.5f * u), Offset(16.5f * u, 10.5f * u), strokeWidth = 1.6f * u, cap = StrokeCap.Round)
-                drawLine(Color(0xFF64748B), Offset(7.2f * u, 14f * u), Offset(16.5f * u, 14f * u), strokeWidth = 1.4f * u, cap = StrokeCap.Round)
-                drawLine(Color(0xFF64748B), Offset(7.2f * u, 17.5f * u), Offset(13.2f * u, 17.5f * u), strokeWidth = 1.4f * u, cap = StrokeCap.Round)
+                drawLine(Color(0xFF3B82F6), Offset(8f * u, 11.2f * u), Offset(16f * u, 11.2f * u), strokeWidth = 1.65f * u, cap = StrokeCap.Round)
+                drawLine(docInk, Offset(8f * u, 14.5f * u), Offset(16f * u, 14.5f * u), strokeWidth = 1.5f * u, cap = StrokeCap.Round)
+                drawLine(docInk, Offset(8f * u, 17.6f * u), Offset(13f * u, 17.6f * u), strokeWidth = 1.5f * u, cap = StrokeCap.Round)
             }
 
             FileIconKind.CODE -> {
