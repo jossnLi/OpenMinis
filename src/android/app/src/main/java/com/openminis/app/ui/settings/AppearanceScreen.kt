@@ -1,6 +1,7 @@
 package com.openminis.app.ui.settings
 
 import com.openminis.app.ui.chat.GLASS_BUTTON
+import com.openminis.app.ui.chat.GLASS_COMPOSER
 import com.openminis.app.ui.chat.GlassDevice
 import com.openminis.app.ui.chat.GlassTier
 import com.openminis.app.ui.chat.ThinkingShimmerCard
@@ -13,6 +14,7 @@ import com.openminis.app.ui.theme.GlobalWallpaperStore
 import com.openminis.app.ui.theme.LiquidGlassConfig
 import com.openminis.app.ui.theme.LiquidGlassStore
 import com.openminis.app.ui.theme.LiquidGlassStyle
+import com.openminis.app.ui.theme.MinisModalBottomSheet
 import com.openminis.app.ui.theme.TypingIndicatorStyle
 import com.openminis.app.ui.theme.TypingIndicatorStyleStore
 import com.openminis.app.ui.theme.WallpaperPreset
@@ -20,12 +22,14 @@ import com.openminis.app.ui.theme.WallpaperArtworkLayer
 import com.openminis.app.ui.theme.ios26LiquidGlass
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import kotlinx.coroutines.launch
 import com.openminis.app.R
@@ -371,6 +375,7 @@ fun AppearanceScreen(
     val inkIcon = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
 
     var showLanguageSheet by remember { mutableStateOf(false) }
+    var showGlassFineTuneSheet by remember { mutableStateOf(false) }
     val currentLanguage = languageOptions.firstOrNull { it.code == selectedLanguage }
     val currentLanguageLabel = if (currentLanguage == null || currentLanguage.code.isEmpty()) {
         stringResource(R.string.appearance_theme_system)
@@ -432,8 +437,8 @@ fun AppearanceScreen(
             }
         }
         SettingsSection(
-            header = "液态玻璃（BACKDROP 光学引擎）",
-            footer = "已合并全局液态玻璃与对话光学策略；支持 API 33+ AGSL 6 通道色散与低版本平滑降级。",
+            header = "液态玻璃质感",
+            footer = "“通透”与“棱镜”采用 iOS 26 低白膜配方，让顶栏、弹窗、对话框与输入胶囊都呈现真实流体折射。",
         ) {
             LiquidGlassInteractiveStage(
                 config = liquidGlassConfig,
@@ -441,8 +446,8 @@ fun AppearanceScreen(
             )
 
             SettingsSwitchRow(
-                title = "启用液态玻璃材质",
-                subtitle = "作用于悬浮输入栏、导航水滴与抽屉边缘",
+                title = "启用液态玻璃",
+                subtitle = "悬浮输入栏、顶栏与弹窗呈现真实水滴折射",
                 checked = liquidGlassConfig.enabled,
                 onCheckedChange = { LiquidGlassStore.setEnabled(context, it) },
                 icon = AppIcons.LiquidGlass,
@@ -451,7 +456,7 @@ fun AppearanceScreen(
             )
 
             SettingsSegmented(
-                items = listOf("关闭", "轻雾面", "标准玻璃", "棱镜水滴"),
+                items = listOf("关闭", "轻雾", "通透", "棱镜"),
                 selectedIndex = selectedGlassSegment,
                 onSelect = { idx ->
                     when (idx) {
@@ -465,39 +470,31 @@ fun AppearanceScreen(
 
             if (liquidGlassConfig.enabled) {
                 SectionHairline(inset = 16.dp)
-                LiquidGlassSliderRow(
-                    title = "边缘透镜曲率折射（Lens）",
-                    valueText = "${liquidGlassConfig.lensStrengthDp.roundToInt()} dp",
-                    value = liquidGlassConfig.lensStrengthDp,
-                    valueRange = 8f..36f,
-                    onValueChange = { LiquidGlassStore.setLensStrengthDp(context, it) },
-                )
-                SectionHairline(inset = 16.dp)
-                LiquidGlassSliderRow(
-                    title = "背板透视模糊（Blur）",
-                    valueText = "${liquidGlassConfig.blurDp.roundToInt()} dp · ${if (liquidGlassConfig.blurDp <= 10f) "通透" else "柔雾"}",
-                    value = liquidGlassConfig.blurDp,
-                    valueRange = 0f..24f,
-                    onValueChange = { LiquidGlassStore.setBlurDp(context, it) },
-                )
-                SectionHairline(inset = 16.dp)
-                SettingsSwitchRow(
-                    title = "边缘 RGB 光谱色散（Chromatic）",
-                    subtitle = if (agslReady) "仅在弧面高光边缘呈现柔和棱镜色散，API 33+ 已就绪" else "当前系统将使用柔和双极高光代偿",
-                    checked = liquidGlassConfig.chromaticEnabled,
-                    onCheckedChange = { LiquidGlassStore.setChromaticEnabled(context, it) },
-                    icon = AppIcons.AutoAwesome,
-                    iconColor = inkIcon,
-                    showDivider = true,
-                )
-                SettingsSwitchRow(
-                    title = "文本可读性护栏",
-                    subtitle = "输入栏与确认弹窗自动加深雾面护栏并适配无障碍降级",
-                    checked = liquidGlassConfig.readabilityGuard,
-                    onCheckedChange = { LiquidGlassStore.setReadabilityGuard(context, it) },
+                SettingsRow(
+                    title = "光学效果微调",
+                    subtitle = "折射强度、模糊度与可读性保护",
                     icon = AppIcons.Tune,
                     iconColor = inkIcon,
+                    onClick = { showGlassFineTuneSheet = true },
                     showDivider = false,
+                    trailing = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = "${liquidGlassConfig.lensStrengthDp.roundToInt()}dp · ${if (liquidGlassConfig.chromaticEnabled) "色散" else "晶透"}",
+                                fontSize = 12.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                            )
+                            Icon(
+                                imageVector = AppIcons.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    },
                 )
             }
         }
@@ -1225,6 +1222,14 @@ fun AppearanceScreen(
             },
         )
     }
+
+    if (showGlassFineTuneSheet) {
+        LiquidGlassFineTuneSheet(
+            config = liquidGlassConfig,
+            agslReady = agslReady,
+            onDismiss = { showGlassFineTuneSheet = false },
+        )
+    }
 }
 
 // ─── Font-size block ───────────────────────────────────────────────────────────
@@ -1621,8 +1626,8 @@ private val GLASS_STAGE_BASES = listOf(
 )
 
 /**
- * 统一光学实景舞台：支持切换深浅背景基底，并可拖动悬浮水滴焦点横跨真实图标列，
- * 在 API 33+ 上实时驱动 AGSL 6 通道 RGB 色散与边缘凸镜弯折。
+ * 统一光学实景舞台：还原 OpenMinis 真实对话气泡与悬浮水晶输入胶囊，
+ * 底部高亮参照卡片半穿过玻璃胶囊下沿，直观展现 API 33+ 凹凸凸镜弯折与 RGB 色散；支持拖动微移。
  */
 @Composable
 private fun LiquidGlassInteractiveStage(
@@ -1632,13 +1637,11 @@ private fun LiquidGlassInteractiveStage(
     var baseIdx by remember { mutableIntStateOf(0) }
     val base = GLASS_STAGE_BASES[baseIdx]
     val stageBackdrop = rememberChatBackdrop()
-    var barWidthPx by remember { mutableIntStateOf(0) }
-    var dropletFraction by remember { mutableFloatStateOf(0.37f) }
-    val animatedFraction by animateFloatAsState(
-        targetValue = dropletFraction,
-        label = "glassStageDroplet",
+    var dragShiftY by remember { mutableFloatStateOf(0f) }
+    val animatedShiftY by animateFloatAsState(
+        targetValue = dragShiftY,
+        label = "glassStageShift",
     )
-    val density = LocalDensity.current
 
     Column(
         modifier = Modifier
@@ -1649,213 +1652,249 @@ private fun LiquidGlassInteractiveStage(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(166.dp)
+                .height(172.dp)
                 .clip(RoundedCornerShape(18.dp))
                 .background(Brush.verticalGradient(listOf(base.bgTop, base.bgBottom)))
                 .border(
                     width = 0.75.dp,
                     color = if (base.dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f),
                     shape = RoundedCornerShape(18.dp),
-                ),
+                )
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures { _, dragAmount ->
+                        dragShiftY = (dragShiftY + dragAmount * 0.15f).coerceIn(-16f, 16f)
+                    }
+                },
         ) {
-            // 舞台背板层：由 chatBackdropSource 实时采集，供水滴透镜折射与色散
+            // 舞台背板层：由 chatBackdropSource 实时采集，供悬浮输入胶囊实时折射
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .chatBackdropSource(stageBackdrop)
                     .background(Brush.verticalGradient(listOf(base.bgTop, base.bgBottom)))
-                    .padding(14.dp),
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
             ) {
-                // 柔和极光背景斑点，凸显底部悬浮条穿过时的色散光感
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 18.dp)
-                        .fillMaxWidth(0.75f)
-                        .height(34.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    base.accentGlow.copy(alpha = 0.25f),
-                                    Color(0xFF4D6BFE).copy(alpha = 0.28f),
-                                    Color(0xFFD97757).copy(alpha = 0.22f),
-                                ),
-                            ),
-                        ),
-                )
-
-                Row(
+                // 上半部用户气泡与 Minis 简答
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .align(Alignment.TopStart),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top,
+                        .offset { IntOffset(0, animatedShiftY.roundToInt()) },
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.End)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (base.dark) Color(0xFF232938) else Color.White)
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            text = "帮我整理一份结构设计对比",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (base.dark) Color(0xFFF2EFE7) else Color(0xFF26241F),
+                        )
+                    }
+
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(9.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(
                             imageVector = AppIcons.BrandClaude,
                             contentDescription = null,
                             tint = Color.Unspecified,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(14.dp),
                         )
-                        Column {
-                            Text(
-                                text = "Claude Sonnet 4.5 · 设计架构",
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (base.dark) Color(0xFFF2EFE7) else Color(0xFF1F1D19),
-                            )
-                            Text(
-                                text = "正在以 Backdrop 光学公式渲染悬浮控制栏",
-                                fontSize = 10.5.sp,
-                                color = if (base.dark) Color(0xFF9EA4B3) else Color(0xFF706B61),
-                            )
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(
-                                if (base.dark) Color.White.copy(alpha = 0.12f)
-                                else Color.Black.copy(alpha = 0.06f),
-                            )
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                    ) {
                         Text(
-                            text = if (agslReady && config.enabled) "可拖动焦点 · 实时色散" else "可拖动焦点 · 预览",
-                            fontSize = 9.8.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = if (base.dark) Color(0xFFDCDEE3) else Color(0xFF3E3B35),
+                            text = "Minis",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (base.dark) Color(0xFFEAE6DD) else Color(0xFF1E1C18),
                         )
                     }
-                }
 
-                // 底层导航内容条（流经水滴透镜下方时产生弯曲与 RGB 边缘色散）
-                val tabs = listOf(
-                    "对话" to AppIcons.Chat,
-                    "模型" to AppIcons.Apps,
-                    "探索" to AppIcons.Public,
-                    "我的" to AppIcons.Person,
-                )
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .clip(RoundedCornerShape(27.dp))
-                        .background(
-                            if (base.dark) Color(0xFF12141A).copy(alpha = 0.62f)
-                            else Color.White.copy(alpha = 0.72f),
-                        )
-                        .border(
-                            0.75.dp,
-                            if (base.dark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f),
-                            RoundedCornerShape(27.dp),
-                        )
-                        .padding(horizontal = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val activeTabIdx = (animatedFraction * 4f).toInt().coerceIn(0, 3)
-                    tabs.forEachIndexed { i, (label, icon) ->
-                        val isActive = i == activeTabIdx
-                        val tintColor = when {
-                            isActive && base.dark -> Color(0xFF47E1BF)
-                            isActive -> Color(0xFF1E56C5)
-                            base.dark -> Color(0xFFD1D5DF)
-                            else -> Color(0xFF4A463E)
+                    // 高饱和参照卡片（穿过下方悬浮输入栏产生明显物理弯曲与边缘光弧）
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(74.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (base.dark) Color(0xFF182032) else Color(0xFFE3EAF6))
+                            .padding(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(0.42f)
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFF36B397), Color(0xFF4D6BFE), Color(0xFFEC4899)),
+                                    ),
+                                )
+                                .padding(8.dp),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Text(
+                                text = "Claude · UI Spec",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                            )
                         }
                         Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(0.58f)
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (base.dark) Color(0xFF263046) else Color.White)
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalArrangement = Arrangement.Center,
                         ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = tintColor,
-                                modifier = Modifier.size(16.dp),
+                            Text(
+                                text = "tint = 0.22f // crystal",
+                                fontSize = 9.5.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = if (base.dark) Color(0xFF93C5FD) else Color(0xFF2353B8),
+                                maxLines = 1,
                             )
                             Text(
-                                text = label,
+                                text = "lens = ${config.lensStrengthDp.roundToInt()}dp // ${if (agslReady && config.chromaticEnabled) "rgb" else "rim"}",
                                 fontSize = 9.5.sp,
-                                fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
-                                color = tintColor,
+                                fontFamily = FontFamily.Monospace,
+                                color = if (base.dark) Color(0xFF6EE7B7) else Color(0xFF059669),
+                                maxLines = 1,
                             )
                         }
                     }
                 }
             }
 
-            // 上层可拖动嵌套水滴透镜（真正叠加在背板流上方进行手势交互）
-            Box(
+            // 前景真实悬浮 iOS 26 液态玻璃输入胶囊（无四格伪导航栏！）
+            val composerShape = RoundedCornerShape(28.dp)
+            val barModifier = if (config.enabled) {
+                if (stageBackdrop != null) {
+                    Modifier.chatGlass(
+                        backdrop = stageBackdrop,
+                        shape = composerShape,
+                        style = GLASS_COMPOSER,
+                        floor = base.bgBottom,
+                        tintColor = Color.White,
+                        tintAlpha = if (base.dark) 0.24f else 0.22f,
+                    )
+                } else {
+                    Modifier.ios26LiquidGlass(
+                        shape = composerShape,
+                        style = config.style,
+                        elevation = 8.dp,
+                        cornerRadiusHint = 28.dp,
+                        isDark = base.dark,
+                        chromatic = config.chromaticEnabled,
+                        readabilityGuard = false,
+                    )
+                }
+            } else {
+                Modifier
+                    .clip(composerShape)
+                    .background(if (base.dark) Color(0xFF1A1E28) else Color.White)
+                    .border(
+                        0.75.dp,
+                        if (base.dark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f),
+                        composerShape,
+                    )
+            }
+
+            Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(horizontal = 14.dp, vertical = 14.dp)
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
                     .fillMaxWidth()
                     .height(54.dp)
-                    .onSizeChanged { barWidthPx = it.width }
-                    .pointerInput(Unit) {
-                        detectTapGestures { offset ->
-                            if (barWidthPx > 0) {
-                                dropletFraction = (offset.x / barWidthPx).coerceIn(0.12f, 0.88f)
-                            }
-                        }
-                    }
-                    .pointerInput(Unit) {
-                        detectHorizontalDragGestures { change, _ ->
-                            change.consume()
-                            if (barWidthPx > 0) {
-                                dropletFraction = (change.position.x / barWidthPx).coerceIn(0.12f, 0.88f)
-                            }
-                        }
-                    },
+                    .then(barModifier)
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) {
-                val dropletWidthDp = 82.dp
-                val dropletWidthPx = with(density) { dropletWidthDp.toPx() }
-                val travelPx = (barWidthPx - dropletWidthPx).coerceAtLeast(0f)
-                val offsetX = ((animatedFraction - 0.12f) / 0.76f).coerceIn(0f, 1f) * travelPx
-                val dropletModifier = if (config.enabled) {
-                    if (stageBackdrop != null) {
-                        Modifier.chatGlass(
-                            backdrop = stageBackdrop,
-                            shape = CircleShape,
-                            style = GLASS_BUTTON,
-                            floor = base.bgBottom,
-                            tintColor = if (base.dark) Color.White else Color.White,
-                            tintAlpha = if (base.dark) 0.12f else 0.22f,
-                        )
-                    } else {
-                        Modifier.ios26LiquidGlass(
-                            shape = CircleShape,
-                            style = config.style,
-                            elevation = 6.dp,
-                            cornerRadiusHint = 30.dp,
-                            isDark = base.dark,
-                            chromatic = config.chromaticEnabled,
-                            readabilityGuard = false,
-                        )
-                    }
-                } else {
-                    Modifier
-                        .clip(CircleShape)
-                        .background(
-                            if (base.dark) Color.White.copy(alpha = 0.14f)
-                            else Color.Black.copy(alpha = 0.08f),
-                        )
-                }
+                // + 按钮局部柔底托底
                 Box(
                     modifier = Modifier
-                        .offset { IntOffset(offsetX.roundToInt(), -with(density) { 3.dp.toPx() }.roundToInt()) }
-                        .width(dropletWidthDp)
-                        .height(60.dp)
-                        .then(dropletModifier),
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(if (base.dark) Color(0xFF141822).copy(alpha = 0.65f) else Color.White.copy(alpha = 0.78f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        AppIcons.Add,
+                        contentDescription = null,
+                        tint = if (base.dark) Color(0xFFF2EFE7) else Color(0xFF1E1C18),
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
+
+                // 模型胶囊局部托底
+                Row(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(if (base.dark) Color(0xFF141822).copy(alpha = 0.72f) else Color.White.copy(alpha = 0.84f))
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        AppIcons.BrandDeepSeek,
+                        contentDescription = null,
+                        tint = Color.Unspecified,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = "DeepSeek-V4.1",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (base.dark) Color(0xFFF2EFE7) else Color(0xFF1D356A),
+                        maxLines = 1,
+                    )
+                }
+
+                Text(
+                    text = "发消息给 Minis...",
+                    fontSize = 11.sp,
+                    color = if (base.dark) Color.White.copy(alpha = 0.90f) else Color(0xFF111827),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
+
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(if (base.dark) Color(0xFF141822).copy(alpha = 0.65f) else Color.White.copy(alpha = 0.78f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        AppIcons.Mic,
+                        contentDescription = null,
+                        tint = if (base.dark) Color(0xFFF2EFE7) else Color(0xFF1F1D19),
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(if (base.dark) Color.White else Color(0xFF1B1A16)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        AppIcons.ArrowUpward,
+                        contentDescription = null,
+                        tint = if (base.dark) Color(0xFF111216) else Color.White,
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
             }
         }
 
@@ -1891,18 +1930,163 @@ private fun LiquidGlassInteractiveStage(
     }
 }
 
+/**
+ * 渐进披露的「光学效果微调」液态玻璃底部抽屉：
+ * 配备定制 4dp 细轨滑块与 18dp 悬浮白圆钮、光谱色散及可读性保护切换。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LiquidGlassSliderRow(
+private fun LiquidGlassFineTuneSheet(
+    config: LiquidGlassConfig,
+    agslReady: Boolean,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val cardBg = if (isDark) Color(0xFF1D222E).copy(alpha = 0.84f) else Color.White.copy(alpha = 0.84f)
+    val borderCol = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
+
+    MinisModalBottomSheet(
+        onDismissRequest = onDismiss,
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp, bottom = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 36.dp, height = 4.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.20f)),
+                )
+            }
+        },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "光学效果微调",
+                    fontSize = 16.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "恢复推荐",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f))
+                        .clickable {
+                            LiquidGlassStore.setStyle(context, config.style)
+                            LiquidGlassStore.setChromaticEnabled(context, true)
+                            LiquidGlassStore.setReadabilityGuard(context, true)
+                        }
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(cardBg)
+                    .border(0.6.dp, borderCol, RoundedCornerShape(18.dp)),
+            ) {
+                LiquidGlassSlimSliderRow(
+                    title = "边缘透镜折射强度",
+                    valueText = "${config.lensStrengthDp.roundToInt()} dp",
+                    value = config.lensStrengthDp,
+                    valueRange = 8f..36f,
+                    onValueChange = { LiquidGlassStore.setLensStrengthDp(context, it) },
+                )
+                SettingsHairline(startInset = 16.dp)
+                LiquidGlassSlimSliderRow(
+                    title = "玻璃内部透射柔化",
+                    valueText = "${config.blurDp.roundToInt()} dp · ${
+                        when {
+                            config.blurDp <= 4f -> "水晶"
+                            config.blurDp <= 10f -> "清透"
+                            else -> "柔雾"
+                        }
+                    }",
+                    value = config.blurDp,
+                    valueRange = 0f..24f,
+                    onValueChange = { LiquidGlassStore.setBlurDp(context, it) },
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(cardBg)
+                    .border(0.6.dp, borderCol, RoundedCornerShape(18.dp)),
+            ) {
+                SettingsSwitchRow(
+                    title = "边缘 RGB 光谱色散",
+                    subtitle = if (agslReady) "悬浮输入栏、弹窗、顶栏弧边呈现三棱镜色散" else "在弧面边缘呈现双极光谱高光补偿",
+                    checked = config.chromaticEnabled,
+                    onCheckedChange = { LiquidGlassStore.setChromaticEnabled(context, it) },
+                    icon = AppIcons.AutoAwesome,
+                    iconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                    showDivider = true,
+                )
+                SettingsSwitchRow(
+                    title = "内嵌控件可读性托底",
+                    subtitle = "保持高透晶体外观同时确保按钮与文字清晰",
+                    checked = config.readabilityGuard,
+                    onCheckedChange = { LiquidGlassStore.setReadabilityGuard(context, it) },
+                    icon = AppIcons.Tune,
+                    iconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                    showDivider = false,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiquidGlassSlimSliderRow(
     title: String,
     valueText: String,
     value: Float,
     valueRange: ClosedFloatingPointRange<Float>,
     onValueChange: (Float) -> Unit,
 ) {
+    var trackWidthPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val thumbSize = 18.dp
+    val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.001f)
+    val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
+
+    fun dispatchPosition(x: Float) {
+        if (trackWidthPx <= 0) return
+        val ratio = (x / trackWidthPx).coerceIn(0f, 1f)
+        onValueChange(valueRange.start + span * ratio)
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1922,15 +2106,48 @@ private fun LiquidGlassSliderRow(
                 color = Color(0xFFC85A32),
             )
         }
-        Slider(
-            value = value,
-            onValueChange = onValueChange,
-            valueRange = valueRange,
-            colors = SliderDefaults.colors(
-                thumbColor = Color(0xFFC85A32),
-                activeTrackColor = Color(0xFFC85A32),
-                inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-            ),
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(24.dp)
+                .onSizeChanged { trackWidthPx = it.width }
+                .pointerInput(valueRange) {
+                    detectTapGestures { offset -> dispatchPosition(offset.x) }
+                }
+                .pointerInput(valueRange) {
+                    detectHorizontalDragGestures { change, _ ->
+                        change.consume()
+                        dispatchPosition(change.position.x)
+                    }
+                },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(fraction)
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFC85A32)),
+                )
+            }
+            val thumbPx = with(density) { thumbSize.toPx() }
+            val offsetX = (fraction * (trackWidthPx - thumbPx).coerceAtLeast(0f)).roundToInt()
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(offsetX, 0) }
+                    .size(thumbSize)
+                    .shadow(3.dp, CircleShape)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .border(0.5.dp, Color.Black.copy(alpha = 0.08f), CircleShape),
+            )
+        }
     }
 }

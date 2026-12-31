@@ -59,6 +59,8 @@ import com.openminis.app.R
 import com.openminis.app.ui.components.MinisSmallTextButton
 import com.openminis.app.ui.components.SectionDesign
 import com.openminis.app.i18n.uppercaseForDisplay
+import com.openminis.app.ui.theme.ios26LiquidGlassBar
+import com.openminis.app.ui.theme.rememberLiquidGlassConfig
 
 /**
  * Shared primitives for settings pages. Grouped-card layout matching the
@@ -136,17 +138,29 @@ fun SettingsScaffold(
         bottomBar = { bottomBar?.invoke() },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
-        // T183: imePadding() shrinks the scroll container by the IME's height
-        // while the keyboard is up, so Modifier.bringIntoView() has a meaningful
-        // "above the keyboard" rect to scroll a focused TextField into.
-        val baseMod = Modifier
-            .fillMaxSize()
-            .padding(padding)
-            .imePadding()
-        Column(
-            modifier = if (scrollable) baseMod.verticalScroll(rememberScrollState()) else baseMod,
-            content = content,
-        )
+        val liquidGlass = rememberLiquidGlassConfig()
+        // 开启液态玻璃时，让可滚动设置页面内容从顶部 Navbar 背后穿过，实现真实顶栏折射透视
+        if (scrollable && liquidGlass.enabled) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = padding.calculateBottomPadding())
+                    .imePadding(),
+            ) {
+                Spacer(Modifier.height(padding.calculateTopPadding()))
+                content()
+            }
+        } else {
+            val baseMod = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .imePadding()
+            Column(
+                modifier = if (scrollable) baseMod.verticalScroll(rememberScrollState()) else baseMod,
+                content = content,
+            )
+        }
     }
 }
 
@@ -170,8 +184,22 @@ private fun SettingsTopBar(
     @Suppress("UNUSED_PARAMETER") centerTitle: Boolean,
     titleContent: (@Composable () -> Unit)?,
 ) {
-    Surface(color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.statusBarsPadding()) {
+    val liquidGlass = rememberLiquidGlassConfig()
+    Surface(
+        color = if (liquidGlass.enabled) Color.Transparent else MaterialTheme.colorScheme.background,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (liquidGlass.enabled) {
+                        Modifier.ios26LiquidGlassBar(style = liquidGlass.style)
+                    } else {
+                        Modifier
+                    },
+                )
+                .statusBarsPadding(),
+        ) {
             // [T-topbar-unify] Same geometry as MinisTopBar: 56dp tall, symmetric
             // side slots, title dead-centre. Settings used to left-align a 21sp
             // title, which made every sub-page read as a different app from the
@@ -251,10 +279,12 @@ private fun SettingsTopBar(
                 }
             }
 
-            HorizontalDivider(
-                thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-            )
+            if (!liquidGlass.enabled) {
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                )
+            }
         }
     }
 }

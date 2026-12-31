@@ -153,8 +153,8 @@ internal data class GlassLook(
     val shadowAlpha: Float,
 )
 
-internal val GLASS_LIGHT = GlassLook(saturation = 1.4f, tintAlpha = 0.64f, rimLight = 0.5f, shadowAlpha = 0.1f)
-internal val GLASS_DARK = GlassLook(saturation = 1.25f, tintAlpha = 0.62f, rimLight = 0.28f, shadowAlpha = 0.2f)
+internal val GLASS_LIGHT = GlassLook(saturation = 1.48f, tintAlpha = 0.38f, rimLight = 0.66f, shadowAlpha = 0.12f)
+internal val GLASS_DARK = GlassLook(saturation = 1.36f, tintAlpha = 0.34f, rimLight = 0.44f, shadowAlpha = 0.24f)
 
 /** A lens that fits its shape, in pixels. */
 internal data class GlassLens(val cornerRadius: Float, val height: Float, val amount: Float)
@@ -232,8 +232,8 @@ internal fun Modifier.chatGlass(
     }
     val baseTintAlpha = tintAlpha ?: run {
         val raw = params.tintAlpha(style.surface)
-        if (style.surface == GlassSurface.COMPOSER && !policy.readabilityGuard) {
-            (raw - 0.24f).coerceAtLeast(if (dark) 0.36f else 0.48f)
+        if (style.surface == GlassSurface.COMPOSER && policy.readabilityGuard) {
+            (raw + 0.06f).coerceAtMost(if (dark) 0.40f else 0.44f)
         } else {
             raw
         }
@@ -242,22 +242,21 @@ internal fun Modifier.chatGlass(
     val tint = tintColor.copy(alpha = baseTintAlpha)
     val baseSurface = params.style(style)
     val surface = remember(baseSurface, policy.lensDp, policy.blurDp, style.surface) {
+        // 保留水晶透明低模糊区间，防止强行拉高至 12dp 把背面文字全糊死
         val targetBlur = when {
             style.surface == GlassSurface.COMPOSER && policy.readabilityGuard ->
-                maxOf(policy.blurDp, 12f).dp
-            style.surface == GlassSurface.COMPOSER ->
-                maxOf(policy.blurDp, 6f).dp
-            else -> policy.blurDp.dp
+                policy.blurDp.coerceIn(2f, 8f).dp
+            else -> policy.blurDp.coerceIn(0f, 16f).dp
         }
-        val lensRatio = (policy.lensDp / 24f).coerceIn(0.35f, 1.6f)
+        val lensRatio = (policy.lensDp / 24f).coerceIn(0.45f, 1.8f)
         baseSurface.copy(
             blur = targetBlur,
             refractionHeight = baseSurface.refractionHeight * lensRatio,
             refractionAmount = baseSurface.refractionAmount * lensRatio,
         )
     }
-    val chromaticIntensity = if (policy.chromaticEnabled) 1.45f else 0f
-    val depthEffect = if (policy.level != GlassLevel.OFF) 0.28f else 0f
+    val chromaticIntensity = if (policy.chromaticEnabled) 2.2f else 0f
+    val depthEffect = if (policy.level != GlassLevel.OFF) 0.38f else 0f
     val outlineColor = glassOutlineColor(style, dark, ChatColors.toolBorder)
     val shadow = remember(look.shadowAlpha) {
         Shadow(

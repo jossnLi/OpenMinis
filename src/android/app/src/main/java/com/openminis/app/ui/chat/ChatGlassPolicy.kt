@@ -201,51 +201,51 @@ internal fun glassParams(level: GlassLevel, dark: Boolean): GlassParams = when (
     )
     GlassLevel.SUBTLE -> GlassParams(
         control = GLASS_BUTTON.copy(blur = 14.dp, refractionHeight = 8.dp, refractionAmount = 12.dp),
-        composer = GLASS_COMPOSER.copy(blur = 24.dp, refractionHeight = 8.dp, refractionAmount = 8.dp),
-        bar = GLASS_BAR.copy(blur = 20.dp, refractionHeight = 4.dp, refractionAmount = 4.dp),
+        composer = GLASS_COMPOSER.copy(blur = 14.dp, refractionHeight = 10.dp, refractionAmount = 14.dp),
+        bar = GLASS_BAR.copy(blur = 12.dp, refractionHeight = 6.dp, refractionAmount = 8.dp),
         look = if (dark) GLASS_DARK_SUBTLE else GLASS_LIGHT_SUBTLE,
         textTintFloor = 0f,
         bands = GLASS_SUBTLE_BANDS,
-        scrimMaxAlpha = 0.9f,
+        scrimMaxAlpha = 0.86f,
         scrimEndAlpha = SCRIM_END_ALPHA_SUBTLE,
-        menuTintAlpha = if (dark) 0.76f else 0.80f,
-        barBackdropKeep = 0.35f,
-        composerTint = if (dark) 0.86f else 0.88f,
+        menuTintAlpha = if (dark) 0.56f else 0.62f,
+        barBackdropKeep = 0.52f,
+        composerTint = if (dark) 0.60f else 0.64f,
     )
     GlassLevel.STANDARD -> GlassParams(
-        control = GLASS_BUTTON,
-        composer = GLASS_COMPOSER,
-        bar = GLASS_BAR,
+        control = GLASS_BUTTON.copy(blur = 6.dp, refractionHeight = 18.dp, refractionAmount = 32.dp),
+        composer = GLASS_COMPOSER.copy(blur = 8.dp, refractionHeight = 18.dp, refractionAmount = 28.dp),
+        bar = GLASS_BAR.copy(blur = 8.dp, refractionHeight = 12.dp, refractionAmount = 18.dp),
         look = if (dark) GLASS_DARK else GLASS_LIGHT,
-        textTintFloor = 0f,
+        textTintFloor = 0.24f,
         bands = CHAT_BACKDROP_BANDS,
-        scrimMaxAlpha = SCRIM_MAX_ALPHA_OVER_BLUR,
-        scrimEndAlpha = SCRIM_END_ALPHA,
-        menuTintAlpha = glassMenuTintAlpha(dark),
-        barBackdropKeep = 0.45f,
-        composerTint = if (dark) 0.78f else 0.80f,
+        scrimMaxAlpha = 0.68f,
+        scrimEndAlpha = 0.34f,
+        menuTintAlpha = if (dark) 0.42f else 0.46f,
+        barBackdropKeep = 0.68f,
+        composerTint = if (dark) 0.36f else 0.40f,
     )
     GlassLevel.STRONG -> GlassParams(
-        control = GLASS_BUTTON.copy(refractionHeight = 14.dp, refractionAmount = 30.dp),
-        composer = GLASS_COMPOSER.copy(refractionHeight = 14.dp, refractionAmount = 22.dp),
-        bar = GLASS_BAR.copy(refractionHeight = 7.dp, refractionAmount = 11.dp),
+        control = GLASS_BUTTON.copy(blur = 3.dp, refractionHeight = 24.dp, refractionAmount = 46.dp),
+        composer = GLASS_COMPOSER.copy(blur = 3.dp, refractionHeight = 24.dp, refractionAmount = 42.dp),
+        bar = GLASS_BAR.copy(blur = 4.dp, refractionHeight = 16.dp, refractionAmount = 24.dp),
         look = if (dark) GLASS_DARK_STRONG else GLASS_LIGHT_STRONG,
-        textTintFloor = if (dark) 0.52f else 0.54f,
+        textTintFloor = 0.18f,
         bands = GLASS_STRONG_BANDS,
-        scrimMaxAlpha = SCRIM_MAX_ALPHA_STRONG,
-        scrimEndAlpha = SCRIM_END_ALPHA_STRONG,
-        menuTintAlpha = glassMenuTintAlpha(dark),
-        barBackdropKeep = 0.55f,
-        composerTint = if (dark) 0.70f else 0.72f,
+        scrimMaxAlpha = 0.48f,
+        scrimEndAlpha = 0.22f,
+        menuTintAlpha = if (dark) 0.32f else 0.36f,
+        barBackdropKeep = 0.80f,
+        composerTint = if (dark) 0.22f else 0.24f,
     )
 }
 
 private fun GlassStyle.flat() = copy(blur = 0.dp, refractionHeight = 0.dp, refractionAmount = 0.dp)
 
-private val GLASS_LIGHT_SUBTLE = GlassLook(saturation = 1.2f, tintAlpha = 0.76f, rimLight = 0.38f, shadowAlpha = 0.07f)
-private val GLASS_DARK_SUBTLE = GlassLook(saturation = 1.12f, tintAlpha = 0.74f, rimLight = 0.2f, shadowAlpha = 0.16f)
-private val GLASS_LIGHT_STRONG = GlassLook(saturation = 1.5f, tintAlpha = 0.48f, rimLight = 0.6f, shadowAlpha = 0.12f)
-private val GLASS_DARK_STRONG = GlassLook(saturation = 1.32f, tintAlpha = 0.46f, rimLight = 0.34f, shadowAlpha = 0.24f)
+private val GLASS_LIGHT_SUBTLE = GlassLook(saturation = 1.28f, tintAlpha = 0.64f, rimLight = 0.45f, shadowAlpha = 0.08f)
+private val GLASS_DARK_SUBTLE = GlassLook(saturation = 1.20f, tintAlpha = 0.60f, rimLight = 0.28f, shadowAlpha = 0.18f)
+private val GLASS_LIGHT_STRONG = GlassLook(saturation = 1.56f, tintAlpha = 0.22f, rimLight = 0.84f, shadowAlpha = 0.14f)
+private val GLASS_DARK_STRONG = GlassLook(saturation = 1.48f, tintAlpha = 0.22f, rimLight = 0.62f, shadowAlpha = 0.28f)
 
 /** One pass fewer than [CHAT_BACKDROP_BANDS], and more blur to make up for it. */
 internal val GLASS_SUBTLE_BANDS = listOf(

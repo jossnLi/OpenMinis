@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -23,7 +25,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -36,7 +37,11 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
+import com.openminis.app.ui.theme.MinisModalBottomSheet
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -153,7 +158,9 @@ fun QuickTestSheet(
         runAll(scope, context, entry, providerRepository, runs)
     }
 
-    ModalBottomSheet(
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+
+    MinisModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
@@ -164,41 +171,68 @@ fun QuickTestSheet(
                 .padding(bottom = 24.dp)
                 .verticalScroll(rememberScrollState()),
         ) {
-            // Toolbar row: title + Run again / Done.
+            // 顶部重构栏：标题 + 水晶圆形重测/关闭钮
             Row(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = stringResource(R.string.quicktest_title),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(
-                    onClick = { runAll(scope, context, entry, providerRepository, runs) },
-                    enabled = !isRunning,
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isDark) Color.White.copy(alpha = 0.08f)
+                            else Color.Black.copy(alpha = 0.05f),
+                        )
+                        .clickable(enabled = !isRunning) {
+                            runAll(scope, context, entry, providerRepository, runs)
+                        },
+                    contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         AppIcons.Refresh,
                         contentDescription = stringResource(R.string.quicktest_run_again),
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isRunning) 0.38f else 0.85f),
+                        modifier = Modifier.size(16.dp),
                     )
                 }
-                MinisTextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.quicktest_done))
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isDark) Color.White.copy(alpha = 0.08f)
+                            else Color.Black.copy(alpha = 0.05f),
+                        )
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        AppIcons.Close,
+                        contentDescription = stringResource(R.string.quicktest_done),
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                        modifier = Modifier.size(16.dp),
+                    )
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
 
             // Header: icon + name + id.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(38.dp)
                         .background(
                             MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                            RoundedCornerShape(8.dp),
+                            RoundedCornerShape(11.dp),
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -209,11 +243,12 @@ fun QuickTestSheet(
                         modifier = Modifier.size(20.dp),
                     )
                 }
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(12.dp))
                 Column {
                     Text(
                         entry.model.displayName,
                         style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         entry.model.id,
@@ -235,14 +270,15 @@ fun QuickTestSheet(
 
 @Composable
 private fun TestCard(run: QuickTestRun) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                MaterialTheme.colorScheme.surfaceContainerLow,
-                RoundedCornerShape(12.dp),
+                if (isDark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.80f),
+                RoundedCornerShape(16.dp),
             )
-            .padding(12.dp),
+            .padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(

@@ -34,6 +34,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.openminis.app.ui.theme.ios26LiquidGlassBar
+import com.openminis.app.ui.theme.rememberLiquidGlassConfig
 
 /** Hairline under every page header; theme-aware so dark mode keeps a visible edge. */
 @Composable
@@ -71,10 +73,18 @@ fun MinisTopBar(
     colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(),
     @Suppress("UNUSED_PARAMETER") scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
+    val liquidGlass = rememberLiquidGlassConfig()
+    val useGlassBar = liquidGlass.enabled && colors.containerColor != Color.Transparent
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(colors.containerColor),
+            .then(
+                if (useGlassBar) {
+                    Modifier.ios26LiquidGlassBar(style = liquidGlass.style)
+                } else {
+                    Modifier.background(colors.containerColor)
+                },
+            ),
     ) {
         Box(
             modifier = Modifier
@@ -138,7 +148,9 @@ fun MinisTopBar(
                 }
             }
         }
-        HorizontalDivider(thickness = 0.5.dp, color = topBarHairline())
+        if (!useGlassBar) {
+            HorizontalDivider(thickness = 0.5.dp, color = topBarHairline())
+        }
     }
 }
 

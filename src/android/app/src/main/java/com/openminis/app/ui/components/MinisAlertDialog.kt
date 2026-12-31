@@ -1,5 +1,7 @@
 package com.openminis.app.ui.components
 
+import android.os.Build
+import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,16 +13,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -28,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import com.openminis.app.R
 import com.openminis.app.ui.components.MinisTextButton
 import com.openminis.app.ui.theme.AppIcons
@@ -84,7 +91,23 @@ fun MinisAlertDialog(
         properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = true),
     ) {
         val liquidGlass = rememberLiquidGlassConfig()
-        val dialogShape = RoundedCornerShape(if (liquidGlass.enabled) 26.dp else 22.dp)
+        val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+        val dialogView = LocalView.current
+        SideEffect {
+            val window = (dialogView.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+            if (liquidGlass.enabled) {
+                window.setDimAmount(0.22f)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                    window.attributes = window.attributes.apply {
+                        blurBehindRadius = 24
+                    }
+                }
+            } else {
+                window.setDimAmount(0.45f)
+            }
+        }
+        val dialogShape = RoundedCornerShape(if (liquidGlass.enabled) 28.dp else 22.dp)
         Surface(
             shape = dialogShape,
             color = if (liquidGlass.enabled) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow,
@@ -93,14 +116,26 @@ fun MinisAlertDialog(
                 Modifier.ios26LiquidGlass(
                     shape = dialogShape,
                     style = liquidGlass.style,
-                    elevation = 14.dp,
-                    cornerRadiusHint = 26.dp,
+                    elevation = 16.dp,
+                    cornerRadiusHint = 28.dp,
                 )
             } else {
                 Modifier
             },
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            val innerModifier = if (liquidGlass.enabled) {
+                Modifier
+                    .fillMaxWidth()
+                    .padding(10.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(
+                        if (isDark) Color(0xFF1D2029).copy(alpha = 0.72f)
+                        else Color.White.copy(alpha = 0.76f),
+                    )
+            } else {
+                Modifier.fillMaxWidth()
+            }
+            Column(modifier = innerModifier) {
                 if (isDestructive) {
                     // [chats-v2-dialog] The glyph used to sit alone in a 34dp
                     // error-tinted rounded square ABOVE the title, which read as

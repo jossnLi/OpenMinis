@@ -1,12 +1,11 @@
 package com.openminis.app.ui.components
 
-import com.openminis.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,8 +27,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -41,44 +38,40 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openminis.app.R
 import com.openminis.app.data.model.ModelEntry
 import com.openminis.app.data.model.ModelGroup
+import com.openminis.app.data.model.ProviderInstance
+import com.openminis.app.data.model.RoutingStrategy
 import com.openminis.app.data.model.SystemVoiceEntries
 import com.openminis.app.data.model.SystemVoiceIds
 import com.openminis.app.data.repository.ProviderRepository
 import com.openminis.app.speech.VoiceOutputState
-import com.openminis.app.ui.settings.ProviderBrandMark
+import com.openminis.app.ui.theme.AppIcons
 import com.openminis.app.ui.theme.ChatColors
+import com.openminis.app.ui.theme.MinisModalBottomSheet
 
 /**
- * [T-android-unified-model-picker] Android counterpart of iOS
- * UnifiedModelPicker: ONE single-select model picker sheet, parameterized the
- * way iOS parameterizes ModelPickerConfig (voiceInput() / voiceOutput() are
- * just configs over the same view).
- *
- * [T-android-picker-mainsheet-language] Rendered in the MAIN model picker's
- * visual language (ChatModelPickerSheet.ModelPickerSheet): 42dp capsule
- * search directly under the title, section CARDS on surfaceContainerHigh
- * with 14dp corners and EMBEDDED headers, titleMedium SemiBold header
- * typography, expandable bound-group row, per-provider cards with collapse
- * chevrons, provider dots, modality chips and Quick Test bolts. The previous
- * cut borrowed AddModelsToGroup's flat multi-select rows
- * (modelEntryPickerItems), which read as a different app next to the main
- * picker — the exact drift iOS avoids by having one UnifiedModelPicker.
- *
- * Selection semantics (unchanged): tap = select + dismiss; selecting the
- * bound group row clears the override (null = follow the group).
+ * [T-android-unified-model-picker] Android counterpart of iOS UnifiedModelPicker,
+ * rebuilt on the iOS 26 Liquid Glass sheet architecture:
+ * - Uses [MinisModalBottomSheet] for glass elevation & translucency.
+ * - Top scenario header + circular close icon button instead of orphan "Done" text.
+ * - Integrated search field + segmented "All / Group" scope toggle.
+ * - Left-aligned brand/voice vector icons and right-aligned Quick Test + standard ring checkmark,
+ *   eliminating the previous colliding left check circle + logo and single-model card bloat.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -93,27 +86,14 @@ fun UnifiedModelPickerSheet(
     selectedId: String?,
     onSelect: (String?) -> Unit,
     onDismiss: () -> Unit,
-    /**
-     * [T-android-picker-mainsheet-language] Optional "Edit" affordance on the
-     * group card's header (mirrors the main picker's onEditGroups and iOS's
-     * group-section Edit). Null hides the button — callers without a
-     * navigation route (the floating capsule) simply don't show it.
-     */
     onEditGroups: (() -> Unit)? = null,
-    /**
-     * [T-android-picker-provider-edit] Edit button on each provider section
-     * header, as in the chat picker and iOS UnifiedModelPicker (698cc65c6).
-     * Only stored instances have sections here; the built-in System card has
-     * no detail page and never gets the button. Null hides it.
-     */
     onEditProvider: ((instanceId: String) -> Unit)? = null,
 ) {
     val config by providerRepository.config.collectAsState()
     var quickTestEntry by remember { mutableStateOf<ModelEntry?>(null) }
     var searchText by remember { mutableStateOf("") }
     var groupExpanded by remember { mutableStateOf(false) }
-    // [T-android-system-voice-catalog] Device TTS voice rows (voice-output
-    // scenarios only) + the currently-picked voice for selection marks.
+
     val pickerContext = androidx.compose.ui.platform.LocalContext.current
     var systemVoices by remember {
         mutableStateOf(emptyList<com.openminis.app.speech.SystemTtsVoiceCatalog.SystemVoice>())
@@ -126,13 +106,8 @@ fun UnifiedModelPickerSheet(
             systemVoices = com.openminis.app.speech.SystemTtsVoiceCatalog.voices(pickerContext)
         }
     }
-    // Voice scenarios keep provider sections expanded (iOS d4e3798f
-    // seedCollapse note: multi-voice vendors would fold all-but-one voice).
+
     var collapsedInstanceIds by remember { mutableStateOf(setOf<String>()) }
-    // [T-picker-scope-search-first] All providers vs the bound group's own
-    // members. Group is only offered when a group is bound; without one the
-    // pill row collapses to a single "All" pill, which still earns its place
-    // because it states the total.
     var pickerScope by remember { mutableStateOf(PickerScope.ALL) }
 
     fun select(id: String?) {
@@ -140,15 +115,9 @@ fun UnifiedModelPickerSheet(
         onDismiss()
     }
 
-    // [T-picker-search-debounce] [T-picker-search-relevance] Same search as
-    // the chat picker: debounced, and scored (exact > prefix > word prefix >
-    // substring > subsequence) instead of a plain `contains`.
     val query = rememberDebouncedQuery(searchText)
     fun matches(text: String): Boolean = query.isEmpty() || ModelSearch.score(text, query) > 0
 
-    // [T-android-voice-picker-active] Which group member actually serves the
-    // next request — recomputed whenever the config changes so the badge can't
-    // go stale after an instance is disabled or a member is removed.
     val activeGroupMemberId = remember(config, modalityFilter) {
         when (modalityFilter) {
             PickerModalityFilter.AUDIO_INPUT ->
@@ -159,125 +128,100 @@ fun UnifiedModelPickerSheet(
         }
     }
 
-    val cardColor = MaterialTheme.colorScheme.surfaceContainerHigh
-    val cardShape = RoundedCornerShape(14.dp)
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val cardColor = if (isDark) {
+        Color(0xFF1D222E).copy(alpha = 0.84f)
+    } else {
+        Color.White.copy(alpha = 0.86f)
+    }
+    val cardBorderColor = if (isDark) {
+        Color.White.copy(alpha = 0.08f)
+    } else {
+        Color.Black.copy(alpha = 0.05f)
+    }
+    val cardShape = RoundedCornerShape(18.dp)
 
-    ModalBottomSheet(
+    MinisModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        // Slim drag handle, same as the main picker / StandardChatSheet — the
-        // Material default puts ~44dp of whitespace above the title.
         dragHandle = {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 6.dp, bottom = 4.dp),
+                    .padding(top = 8.dp, bottom = 4.dp),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 Box(
                     modifier = Modifier
-                        .width(32.dp)
+                        .width(36.dp)
                         .height(4.dp)
                         .background(
-                            color = ChatColors.secondaryText.copy(alpha = 0.4f),
+                            color = ChatColors.secondaryText.copy(alpha = 0.35f),
                             shape = RoundedCornerShape(2.dp),
                         ),
                 )
             }
         },
     ) {
-        // 0.9f fixed height + nav-bar inset, exactly like the main picker —
-        // a content-wrapping column here let the voice pickers (whose provider
-        // sections seed expanded) grow to cover the full screen.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.9f)
+                .fillMaxHeight(0.88f)
                 .navigationBarsPadding(),
         ) {
-            // [T-picker-scope-search-first] The old title bar stacked a centred
-            // "Select Model" over the search field, so the sheet spent its two
-            // most valuable rows on a label the caller already knows and on a
-            // search box nobody had typed into yet. The title is gone: search
-            // takes the row, "Done" rides its right edge, and the scope pills
-            // sit directly under it where the eye lands next.
-            val searchInteraction = remember { MutableInteractionSource() }
+            // 顶部重构 Header：左情景主标题 + 右水晶圆形关闭按钮（替代孤立蓝色「完成」）
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
+                    .padding(start = 18.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BasicTextField(
-                    value = searchText,
-                    onValueChange = { searchText = it },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(42.dp),
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = title,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
-                    ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    interactionSource = searchInteraction,
-                    decorationBox = { innerTextField ->
-                        OutlinedTextFieldDefaults.DecorationBox(
-                            value = searchText,
-                            visualTransformation = VisualTransformation.None,
-                            innerTextField = innerTextField,
-                            placeholder = { Text(stringResource(R.string.model_picker_search_placeholder)) },
-                            label = null,
-                            leadingIcon = {
-                                Icon(
-                                    AppIcons.Search,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            },
-                            trailingIcon = {
-                                if (searchText.isNotEmpty()) {
-                                    IconButton(onClick = { searchText = "" }) {
-                                        Icon(
-                                            AppIcons.Close,
-                                            contentDescription = stringResource(R.string.model_picker_search_clear),
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
-                                }
-                            },
-                            singleLine = true,
-                            enabled = true,
-                            isError = false,
-                            interactionSource = searchInteraction,
-                            colors = OutlinedTextFieldDefaults.colors(),
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                            container = {
-                                OutlinedTextFieldDefaults.Container(
-                                    enabled = true,
-                                    isError = false,
-                                    interactionSource = searchInteraction,
-                                    colors = OutlinedTextFieldDefaults.colors(),
-                                    shape = RoundedCornerShape(50),
-                                )
-                            },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (!boundGroupName.isNullOrBlank()) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = boundGroupName,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                    },
-                )
-                MinisTextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.model_picker_done))
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isDark) Color.White.copy(alpha = 0.10f)
+                            else Color.Black.copy(alpha = 0.06f),
+                        )
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Close,
+                        contentDescription = stringResource(R.string.model_picker_done),
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f),
+                        modifier = Modifier.size(16.dp),
+                    )
                 }
             }
 
-            // ── Scope pills ──
-            // "All" vs "Group" answers the one question this sheet is opened
-            // with: do I pick from everything, or from the group that is already
-            // bound? Previously the only way to narrow was to type — the group
-            // card sat at the top of a list that still held every provider, so
-            // "pick from the group" was a scroll-and-hunt.
-            //
-            // Counts are shown per pill: they are the sheet's map ("12 models
-            // total, 2 in the group") and they cost nothing to compute.
+            // 搜索栏 + 一体化分段胶囊并排布局
             val groupMemberIds = remember(boundGroup) {
                 boundGroup?.memberEntryIds?.toSet() ?: emptySet()
             }
@@ -290,32 +234,103 @@ fun UnifiedModelPickerSheet(
                         SystemVoiceEntries.resolve(id) != null
                 }
             }
+
+            val searchInteraction = remember { MutableInteractionSource() }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                PickerScopePill(
-                    label = stringResource(R.string.model_picker_scope_all),
-                    count = allScopedCount,
-                    selected = pickerScope == PickerScope.ALL,
-                    onClick = { pickerScope = PickerScope.ALL },
+                BasicTextField(
+                    value = searchText,
+                    onValueChange = { searchText = it },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(40.dp),
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 13.5.sp,
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    interactionSource = searchInteraction,
+                    decorationBox = { innerTextField ->
+                        OutlinedTextFieldDefaults.DecorationBox(
+                            value = searchText,
+                            visualTransformation = VisualTransformation.None,
+                            innerTextField = innerTextField,
+                            placeholder = {
+                                Text(
+                                    stringResource(R.string.model_picker_search_placeholder),
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            label = null,
+                            leadingIcon = {
+                                Icon(
+                                    AppIcons.Search,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                            trailingIcon = {
+                                if (searchText.isNotEmpty()) {
+                                    IconButton(
+                                        onClick = { searchText = "" },
+                                        modifier = Modifier.size(28.dp),
+                                    ) {
+                                        Icon(
+                                            AppIcons.Close,
+                                            contentDescription = stringResource(R.string.model_picker_search_clear),
+                                            modifier = Modifier.size(15.dp),
+                                        )
+                                    }
+                                }
+                            },
+                            singleLine = true,
+                            enabled = true,
+                            isError = false,
+                            interactionSource = searchInteraction,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                unfocusedBorderColor = cardBorderColor,
+                                unfocusedContainerColor = cardColor,
+                                focusedContainerColor = cardColor,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                            container = {
+                                OutlinedTextFieldDefaults.Container(
+                                    enabled = true,
+                                    isError = false,
+                                    interactionSource = searchInteraction,
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        unfocusedBorderColor = cardBorderColor,
+                                        unfocusedContainerColor = cardColor,
+                                        focusedContainerColor = cardColor,
+                                    ),
+                                    shape = RoundedCornerShape(50),
+                                )
+                            },
+                        )
+                    },
                 )
                 if (boundGroup != null) {
-                    PickerScopePill(
-                        label = stringResource(R.string.model_picker_scope_group),
-                        count = groupScopedCount,
-                        selected = pickerScope == PickerScope.GROUP,
-                        onClick = { pickerScope = PickerScope.GROUP },
+                    PickerScopeSegmented(
+                        allLabel = stringResource(R.string.model_picker_scope_all),
+                        allCount = allScopedCount,
+                        groupLabel = stringResource(R.string.model_picker_scope_group),
+                        groupCount = groupScopedCount,
+                        selectedScope = pickerScope,
+                        onSelectScope = { pickerScope = it },
+                        isDark = isDark,
                     )
                 }
             }
 
-
-            // [T-android-picker-scroll-guard] See rememberSheetScrollGuard: fling
-            // momentum is absorbed, a deliberate drag still dismisses.
             val unifiedPickerScrollGuard = rememberSheetScrollGuard()
 
             LazyColumn(
@@ -330,95 +345,105 @@ fun UnifiedModelPickerSheet(
                         Column(
                             modifier = Modifier
                                 .padding(horizontal = 16.dp, vertical = 6.dp)
-                                .background(cardColor, cardShape)
-                                .clip(cardShape),
+                                .clip(cardShape)
+                                .background(cardColor)
+                                .border(0.6.dp, cardBorderColor, cardShape),
                         ) {
                             val editTrailing: (@Composable () -> Unit)? =
                                 if (onEditGroups == null) null else {
                                     {
-                                        MinisTextButton(
-                                            onClick = onEditGroups,
-                                            modifier = Modifier.padding(end = 8.dp),
-                                        ) {
-                                            Text(stringResource(R.string.model_picker_groups_edit))
-                                        }
+                                        Text(
+                                            text = stringResource(R.string.model_picker_groups_edit),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontSize = 12.5.sp,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier
+                                                .padding(end = 6.dp)
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .clickable(onClick = onEditGroups)
+                                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        )
                                     }
                                 }
                             PickerSectionHeader(
                                 stringResource(R.string.model_picker_groups_section),
-                                trailing = editTrailing,
+                                trailing = {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(end = 12.dp, top = 8.dp),
+                                    ) {
+                                        editTrailing?.invoke()
+                                        Box(
+                                            modifier = Modifier
+                                                .size(24.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                                                )
+                                                .clickable { groupExpanded = !groupExpanded },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                if (groupExpanded) AppIcons.KeyboardArrowUp
+                                                else AppIcons.KeyboardArrowDown,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(15.dp),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                },
                             )
+                            val groupSelected =
+                                selectedId == null ||
+                                    boundGroup.memberEntryIds.contains(selectedId)
+                            val routingLabel = when (boundGroup.routingStrategy) {
+                                RoutingStrategy.fallback -> stringResource(R.string.model_group_detail_fallback)
+                                RoutingStrategy.loadBalance -> stringResource(R.string.model_group_detail_load_balance)
+                            }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { select(null) }
-                                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                // Group-row anatomy copied from the MAIN picker
-                                // (ChatModelPickerSheet:600-762): GREEN check,
-                                // blue Layers glyph, icon+text strategy badge,
-                                // bodySmall member count, 24dp circled chevron.
-                                //
-                                // The group stays CHECKED while the effective
-                                // choice is one of its own members — group
-                                // membership and entry selection are separate
-                                // axes, exactly as iOS models them
-                                // (isGroupSelected == currentGroupId, tested
-                                // independently of the entry's isActive). Keying
-                                // this on `selectedId == null` alone made
-                                // pinning a member look like leaving the group,
-                                // even though the group is still what's bound
-                                // and still what the override falls back to.
-                                val groupSelected =
-                                    selectedId == null ||
-                                        boundGroup.memberEntryIds.contains(selectedId)
-                                SelectionMark(selected = groupSelected)
-                                Spacer(Modifier.width(10.dp))
-                                Icon(
-                                    AppIcons.Layers,
-                                    contentDescription = null,
-                                    tint = Color(0xFF007AFF),
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(Modifier.width(10.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(Color(0xFF2353B8).copy(alpha = 0.11f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        AppIcons.Layers,
+                                        contentDescription = null,
+                                        tint = Color(0xFF2353B8),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                                Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
                                             boundGroupName ?: "",
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
                                         )
-                                        Spacer(Modifier.width(6.dp))
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            text = routingLabel,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFF2353B8),
                                             modifier = Modifier
-                                                .background(
-                                                    MaterialTheme.colorScheme.surfaceContainerHigh,
-                                                    RoundedCornerShape(8.dp),
-                                                )
-                                                .padding(horizontal = 5.dp, vertical = 1.dp),
-                                        ) {
-                                            Icon(
-                                                AppIcons.ArrowCircleDown,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(9.dp),
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                            )
-                                            Spacer(Modifier.width(2.dp))
-                                            Text(
-                                                "FB",
-                                                fontSize = 9.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                            )
-                                        }
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(Color(0xFF2353B8).copy(alpha = 0.10f))
+                                                .padding(horizontal = 6.dp, vertical = 1.5.dp),
+                                        )
                                     }
-                                    // Count what the expansion can actually
-                                    // RENDER, not the raw member-id count —
-                                    // otherwise a member that no longer
-                                    // resolves still inflates the number and
-                                    // the row promises rows it can't show.
+                                    Spacer(Modifier.height(2.dp))
                                     Text(
                                         stringResource(
                                             R.string.voice_input_picker_group_models,
@@ -428,62 +453,24 @@ fun UnifiedModelPickerSheet(
                                             },
                                         ),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                                     )
                                 }
-                                Box(
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .background(
-                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
-                                            CircleShape,
-                                        )
-                                        .clip(CircleShape)
-                                        .clickable { groupExpanded = !groupExpanded },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        if (groupExpanded) AppIcons.KeyboardArrowUp
-                                        else AppIcons.KeyboardArrowDown,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
+                                Spacer(Modifier.width(10.dp))
+                                SelectionMark(selected = groupSelected)
                             }
-                            if (groupExpanded) {
-                                // Fall back to the VIRTUAL system entries: the
-                                // default voice groups are seeded with
-                                // "__builtin_system_speech__/…" member ids,
-                                // which are synthesized on demand and never
-                                // live in config.modelEntries. Resolving only
-                                // against modelEntries dropped every member of
-                                // those groups, so "2 models" expanded to an
-                                // empty list. Same fallback ModelGroupDetail
-                                // already uses.
+                            if (groupExpanded && pickerScope == PickerScope.ALL) {
                                 val members = boundGroup.memberEntryIds.mapNotNull { id ->
                                     config.modelEntries.find { it.id == id }
                                         ?: SystemVoiceEntries.resolve(id)
                                 }
                                 members.forEach { entry ->
                                     HorizontalDivider(
-                                        modifier = Modifier.padding(start = 52.dp, end = 16.dp),
+                                        modifier = Modifier.padding(start = 62.dp, end = 14.dp),
                                         thickness = 0.5.dp,
                                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
                                     )
-                                    val inst = config.instances
-                                        .find { it.id == entry.providerInstanceId }
-                                    // "In effect" — the member that actually
-                                    // serves the next request, from EITHER
-                                    // source: an explicit override pointing at
-                                    // it, or (group-follow) the member the
-                                    // group routes to. iOS fills the member
-                                    // checkmark from exactly this
-                                    // (UnifiedModelPicker expandedEntryRow's
-                                    // isActive), not from the override alone —
-                                    // a filled circle here means "this is the
-                                    // one", which is the question the
-                                    // expansion exists to answer.
+                                    val inst = config.instances.find { it.id == entry.providerInstanceId }
                                     val isActive = if (selectedId != null) {
                                         selectedId == entry.id
                                     } else {
@@ -493,42 +480,17 @@ fun UnifiedModelPickerSheet(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clickable { select(entry.id) }
-                                            .padding(
-                                                start = 46.dp,
-                                                end = 16.dp,
-                                                top = 10.dp,
-                                                bottom = 10.dp,
-                                            ),
+                                            .padding(start = 24.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        SelectionMark(selected = isActive)
-                                        Spacer(Modifier.width(10.dp))
-                                        // [T-picker-brand-marks] The 6dp provider
-                                        // dot said "same vendor family, roughly" in
-                                        // colour alone; the brand mark says which
-                                        // vendor outright, at no extra width.
-                                        if (inst != null) {
-                                            com.openminis.app.ui.theme.ModelVariantIcon(
-                                                modelIdOrName = entry.model.id,
-                                                fallbackProviderType = inst.providerType,
-                                                size = 26.dp,
-                                                customIconToken = entry.customIcon,
-                                                fallbackCustomIconToken = inst.customIcon,
-                                            )
-                                        } else {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(6.dp)
-                                                    .background(
-                                                        providerDotColor(null),
-                                                        CircleShape,
-                                                    ),
-                                            )
-                                        }
-                                        Spacer(Modifier.width(10.dp))
-                                        // [T-model-row-premature-wrap] Name and badge on one
-                                        // line when they fit, else the name keeps the width
-                                        // and the badge drops below (iOS ViewThatFits).
+                                        UnifiedRowIconBox(
+                                            inst = inst,
+                                            modelIdOrName = entry.model.id,
+                                            customIconToken = entry.customIcon,
+                                            isOfflineVoice = entry.model.id == SystemVoiceIds.SYSTEM_ASR_OFFLINE,
+                                            isDark = isDark,
+                                        )
+                                        Spacer(Modifier.width(12.dp))
                                         FitOrWrapLine(
                                             modifier = Modifier.weight(1f),
                                             lead = {
@@ -538,119 +500,207 @@ fun UnifiedModelPickerSheet(
                                                 )
                                             },
                                             tags = {
-                                                // Badge only in the group-follow case:
-                                                // it explains WHY a row is checked when
-                                                // the user didn't pick it. With an
-                                                // explicit override the check is
-                                                // self-explanatory and the badge would
-                                                // just be noise.
                                                 if (isActive && selectedId == null) ModelActiveBadge()
                                             },
                                         )
+                                        Spacer(Modifier.width(10.dp))
+                                        SelectionMark(selected = isActive)
                                     }
                                 }
-                                // The last member's 10dp row padding alone left
-                                // it visually crowding the card's bottom edge —
-                                // the collapsed row's own 13dp padding sets the
-                                // expectation, so pad the expansion to match.
                                 Spacer(Modifier.height(6.dp))
                             }
                         }
                     }
-                    item("group_footer") {
-                        Text(
-                            stringResource(R.string.voice_input_picker_group_footer),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp),
-                        )
+                }
+
+                // 当切换到「分组」视图时：直接呈现有序回退链卡片（#1 首选 / #2 / #3），清晰对齐图 3 场景 8
+                if (boundGroup != null && pickerScope == PickerScope.GROUP) {
+                    val chainMembers = boundGroup.memberEntryIds
+                        .mapNotNull { id ->
+                            config.modelEntries.find { it.id == id }
+                                ?: SystemVoiceEntries.resolve(id)
+                        }
+                        .filter { matches(it.model.displayName) || matches(it.baseModel.id) }
+                    if (chainMembers.isNotEmpty()) {
+                        item("group_chain_card") {
+                            Column(
+                                modifier = Modifier
+                                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                                    .clip(cardShape)
+                                    .background(cardColor)
+                                    .border(0.6.dp, cardBorderColor, cardShape),
+                            ) {
+                                PickerSectionHeader(
+                                    label = boundGroupName ?: stringResource(R.string.model_picker_groups_section),
+                                )
+                                chainMembers.forEachIndexed { idx, entry ->
+                                    if (idx > 0) {
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(start = 62.dp, end = 14.dp),
+                                            thickness = 0.5.dp,
+                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+                                        )
+                                    }
+                                    val inst = config.instances.find { it.id == entry.providerInstanceId }
+                                    val isActive = if (selectedId != null) {
+                                        selectedId == entry.id
+                                    } else {
+                                        entry.id == activeGroupMemberId
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { select(entry.id) }
+                                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        UnifiedRowIconBox(
+                                            inst = inst,
+                                            modelIdOrName = entry.model.id,
+                                            customIconToken = entry.customIcon,
+                                            isOfflineVoice = entry.model.id == SystemVoiceIds.SYSTEM_ASR_OFFLINE,
+                                            isDark = isDark,
+                                        )
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            ) {
+                                                Text(
+                                                    text = "#${idx + 1}",
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = if (isActive) Color(0xFF059669) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(5.dp))
+                                                        .background(
+                                                            if (isActive) Color(0xFF10B981).copy(alpha = 0.14f)
+                                                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                                                        )
+                                                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                                                )
+                                                if (isActive && selectedId == null) ModelActiveBadge()
+                                            }
+                                            Spacer(Modifier.height(3.dp))
+                                            Text(
+                                                text = entry.model.displayName.ifBlank { entry.model.id },
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                            )
+                                            val badges = modalityBadges(entry.model)
+                                            FitOrWrapLine(
+                                                separator = if (badges.isNotEmpty()) {
+                                                    { ModelRowSeparatorDot() }
+                                                } else null,
+                                                lead = {
+                                                    val ctx = entry.model.contextWindowTokens
+                                                    Text(
+                                                        text = if (ctx > 0) "${entry.baseModel.id} · ${contextWindowLabel(ctx)}" else entry.baseModel.id,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    )
+                                                },
+                                                tags = { badges.forEach { badge -> UnifiedModalityBadge(badge, modalityFilter) } },
+                                            )
+                                        }
+                                        if (inst != null) {
+                                            QuickTestIconButton(
+                                                onClick = { quickTestEntry = entry },
+                                                isDark = isDark,
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                        }
+                                        SelectionMark(selected = isActive)
+                                    }
+                                }
+                                Spacer(Modifier.height(4.dp))
+                            }
+                        }
                     }
                 }
 
-                // ── System card ──
+                // ── System card（补齐专属声波图标 + 右对齐圆环勾选）──
                 val systemEntries = modalityFilter.systemEntries()
                     .filter { matches(it.model.displayName) }
-                // Group scope lists group members only — the System card is not
-                // one of them unless a member id resolves to it, in which case
-                // it is already shown through the provider cards.
                 if (systemEntries.isNotEmpty() && pickerScope == PickerScope.ALL) {
                     item("system_card") {
                         Column(
                             modifier = Modifier
                                 .padding(horizontal = 16.dp, vertical = 6.dp)
-                                .background(cardColor, cardShape)
-                                .clip(cardShape),
+                                .clip(cardShape)
+                                .background(cardColor)
+                                .border(0.6.dp, cardBorderColor, cardShape),
                         ) {
                             PickerSectionHeader(stringResource(R.string.voice_input_picker_system))
                             systemEntries.forEachIndexed { i, entry ->
                                 if (i > 0) {
                                     HorizontalDivider(
-                                        modifier = Modifier.padding(start = 52.dp, end = 16.dp),
+                                        modifier = Modifier.padding(start = 62.dp, end = 14.dp),
                                         thickness = 0.5.dp,
                                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
                                     )
                                 }
+                                val isOffline = entry.model.id == SystemVoiceIds.SYSTEM_ASR_OFFLINE
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable {
-                                            // Auto row: clear any picked voice.
                                             if (modalityFilter == PickerModalityFilter.AUDIO_OUTPUT) {
                                                 VoiceOutputState.setSystemVoice(null, null)
                                             }
                                             select(entry.id)
                                         }
-                                        .padding(horizontal = 16.dp, vertical = 13.dp),
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    // In effect from EITHER source, same rule as
-                                    // the group members above. The extra TTS
-                                    // clause stands: once a specific device
-                                    // voice is picked, the mark belongs to that
-                                    // voice's row, not to this "Auto" row.
                                     val systemInEffect =
                                         (if (selectedId != null) selectedId == entry.id
                                         else entry.id == activeGroupMemberId) &&
                                             (modalityFilter != PickerModalityFilter.AUDIO_OUTPUT ||
                                                 pickedSystemVoice == null)
-                                    SelectionMark(selected = systemInEffect)
-                                    Spacer(Modifier.width(10.dp))
+                                    UnifiedRowIconBox(
+                                        inst = null,
+                                        modelIdOrName = entry.model.id,
+                                        customIconToken = null,
+                                        isOfflineVoice = isOffline,
+                                        isDark = isDark,
+                                    )
+                                    Spacer(Modifier.width(12.dp))
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            entry.model.displayName,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                entry.model.displayName,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                modifier = Modifier.weight(1f, fill = false),
+                                            )
+                                            if (systemInEffect && selectedId == null) {
+                                                Spacer(Modifier.width(6.dp))
+                                                ModelActiveBadge()
+                                            }
+                                        }
                                         Text(
                                             systemEntrySubtitle(entry),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
-                                    if (systemInEffect && selectedId == null) {
-                                        Spacer(Modifier.width(6.dp))
-                                        ModelActiveBadge()
-                                    }
+                                    Spacer(Modifier.width(10.dp))
+                                    SelectionMark(selected = systemInEffect)
                                 }
                             }
-                            // [T-android-system-voice-catalog] Every device TTS
-                            // voice as its own selectable row — what makes the
-                            // iOS System section list "Tingting (Chinese)…,
-                            // Anna (German)…" individually. The voice choice is
-                            // a system-engine detail (VoiceOutputState pref),
-                            // layered under the entry-level selection: tapping a
-                            // voice both records it and selects the system
-                            // engine. Auto (the plain row above) clears it.
                             if (modalityFilter == PickerModalityFilter.AUDIO_OUTPUT) {
                                 systemVoices
                                     .filter { matches(it.label) }
                                     .forEach { v ->
                                         HorizontalDivider(
-                                            modifier = Modifier.padding(start = 52.dp, end = 16.dp),
+                                            modifier = Modifier.padding(start = 62.dp, end = 14.dp),
                                             thickness = 0.5.dp,
                                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
                                         )
                                         val sysId = systemEntries.firstOrNull()?.id
+                                        val voiceSelected = selectedId == sysId && pickedSystemVoice == v.name
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -658,78 +708,165 @@ fun UnifiedModelPickerSheet(
                                                     VoiceOutputState.setSystemVoice(v.name, v.label)
                                                     select(sysId)
                                                 }
-                                                .padding(horizontal = 16.dp, vertical = 11.dp),
+                                                .padding(horizontal = 14.dp, vertical = 11.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
-                                            SelectionMark(
-                                                selected = selectedId == sysId &&
-                                                    pickedSystemVoice == v.name,
+                                            UnifiedRowIconBox(
+                                                inst = null,
+                                                modelIdOrName = SystemVoiceIds.SYSTEM_TTS,
+                                                customIconToken = null,
+                                                isOfflineVoice = false,
+                                                isDark = isDark,
                                             )
-                                            Spacer(Modifier.width(10.dp))
+                                            Spacer(Modifier.width(12.dp))
                                             Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    v.label,
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                )
+                                                Text(v.label, style = MaterialTheme.typography.bodyMedium)
                                                 Text(
                                                     v.name,
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 )
                                             }
+                                            Spacer(Modifier.width(10.dp))
+                                            SelectionMark(selected = voiceSelected)
                                         }
                                     }
                             }
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(4.dp))
                         }
                     }
                 }
 
-                // ── Per-provider cards ──
-                val entriesByInstance = config.instances
-                    .filter { it.isEnabled }
-                    .mapNotNull { inst ->
-                        // [T-model-release-ranking] Provider sections follow the
-                        // user's arrangement; models INSIDE a section follow
-                        // release date. This list is built from the config
-                        // snapshot rather than ProviderRepository.entriesFor(),
-                        // so it does not inherit that accessor's sort — without
-                        // this call the picker shows models in raw config order
-                        // (instance cluster, then id alphabetically) while the
-                        // provider-detail list right next to it shows them
-                        // newest-first. iOS fixed the same divergence in
-                        // UnifiedModelPicker.swift.
-                        val sectionEntries = com.openminis.app.data.repository.ModelEntryRanking
-                            .sortedByReleaseRank(
-                                config.modelEntries.filter { e ->
-                                    e.providerInstanceId == inst.id && !e.isHidden &&
-                                        modalityFilter.matches(e.model) &&
-                                        (pickerScope == PickerScope.ALL || groupMemberIds.contains(e.id))
-                                },
-                            )
-                        // A provider-name hit shows the whole section (iOS
-                        // T-picker-search-provider-name); otherwise matches,
-                        // most relevant first — ties keep newest-first.
-                        val entries = if (matches(inst.label.ifEmpty { inst.providerType.displayName })) sectionEntries
-                            else ModelSearch.rank(sectionEntries, query)
-                        if (entries.isEmpty()) null else inst to entries
+                // ── Per-provider cards（对单模型服务商自动紧凑归并；多模型保持独立折叠卡；动作右置消除撞车）──
+                val entriesByInstance = if (pickerScope == PickerScope.ALL) {
+                    config.instances
+                        .filter { it.isEnabled }
+                        .mapNotNull { inst ->
+                            val sectionEntries = com.openminis.app.data.repository.ModelEntryRanking
+                                .sortedByReleaseRank(
+                                    config.modelEntries.filter { e ->
+                                        e.providerInstanceId == inst.id && !e.isHidden &&
+                                            modalityFilter.matches(e.model)
+                                    },
+                                )
+                            val entries = if (matches(inst.label.ifEmpty { inst.providerType.displayName })) sectionEntries
+                                else ModelSearch.rank(sectionEntries, query)
+                            if (entries.isEmpty()) null else inst to entries
+                        }
+                } else {
+                    emptyList()
+                }
+                val singleModelProviders = entriesByInstance.filter { it.second.size == 1 }
+                val multiModelProviders = entriesByInstance.filter { it.second.size > 1 }
+
+                if (singleModelProviders.isNotEmpty()) {
+                    item("compact_providers_card") {
+                        Column(
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                                .clip(cardShape)
+                                .background(cardColor)
+                                .border(0.6.dp, cardBorderColor, cardShape),
+                        ) {
+                            singleModelProviders.forEachIndexed { idx, (inst, entries) ->
+                                val entry = entries.first()
+                                if (idx > 0) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(start = 62.dp, end = 14.dp),
+                                        thickness = 0.5.dp,
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+                                    )
+                                }
+                                val providerName = inst.label.ifEmpty { inst.providerType.displayName }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { select(entry.id) }
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    UnifiedRowIconBox(
+                                        inst = inst,
+                                        modelIdOrName = entry.model.id,
+                                        customIconToken = entry.customIcon,
+                                        isOfflineVoice = false,
+                                        isDark = isDark,
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Text(
+                                                text = providerName,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            if (onEditProvider != null) {
+                                                Text(
+                                                    text = stringResource(R.string.model_picker_groups_edit),
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(4.dp))
+                                                        .clickable { onEditProvider(inst.id) }
+                                                        .padding(horizontal = 4.dp, vertical = 1.dp),
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            entry.model.displayName.ifBlank { entry.model.id },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        val badges = modalityBadges(entry.model)
+                                        FitOrWrapLine(
+                                            separator = if (badges.isNotEmpty()) {
+                                                { ModelRowSeparatorDot() }
+                                            } else null,
+                                            lead = {
+                                                val ctx = entry.model.contextWindowTokens
+                                                Text(
+                                                    text = if (ctx > 0) "${entry.baseModel.id} · ${contextWindowLabel(ctx)}" else entry.baseModel.id,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            },
+                                            tags = { badges.forEach { badge -> UnifiedModalityBadge(badge, modalityFilter) } },
+                                        )
+                                    }
+                                    QuickTestIconButton(
+                                        onClick = { quickTestEntry = entry },
+                                        isDark = isDark,
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    SelectionMark(selected = selectedId == entry.id)
+                                }
+                            }
+                            Spacer(Modifier.height(4.dp))
+                        }
                     }
-                entriesByInstance.forEach { (inst, entries) ->
+                }
+
+                multiModelProviders.forEach { (inst, entries) ->
                     item("p_${inst.id}") {
                         val collapsed = collapsedInstanceIds.contains(inst.id)
                         Column(
                             modifier = Modifier
                                 .padding(horizontal = 16.dp, vertical = 6.dp)
-                                .background(cardColor, cardShape)
-                                .clip(cardShape),
+                                .clip(cardShape)
+                                .background(cardColor)
+                                .border(0.6.dp, cardBorderColor, cardShape),
                         ) {
-                            // Provider header — main picker's embedded header:
-                            // start16/end8 top10/bottom8, 24dp circled chevron,
-                            // hairline under the name.
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 8.dp),
+                                    .padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 val providerName = inst.label.ifEmpty { inst.providerType.displayName }
@@ -739,14 +876,9 @@ fun UnifiedModelPickerSheet(
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
                                 )
-                                // [T-picker-section-counts] Selected / total per
-                                // section. "2 / 12" answers "is anything from this
-                                // provider in play?" without expanding it, which
-                                // is the only reason a user opens a 12-model
-                                // section in a picker that closes on tap.
                                 val selectedInSection = entries.count { e ->
                                     if (selectedId != null) e.id == selectedId
                                     else e.id == activeGroupMemberId
@@ -759,38 +891,31 @@ fun UnifiedModelPickerSheet(
                                     ),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.50f),
                                     modifier = Modifier.padding(end = 8.dp),
                                 )
                                 if (onEditProvider != null) {
-                                    // [T-android-picker-provider-edit-text] A text "Edit" link,
-                                    // styled like the Model Groups "Edit" (iOS a0acb1c0f replaced its
-                                    // icon button with this). Compact rather than a MinisTextButton so
-                                    // the header row keeps its height; still its own tap target, so it
-                                    // never folds the section.
                                     val editLabel = stringResource(R.string.model_picker_edit_provider, providerName)
                                     Text(
                                         stringResource(R.string.model_picker_groups_edit),
                                         style = MaterialTheme.typography.labelLarge,
+                                        fontSize = 12.5.sp,
                                         color = MaterialTheme.colorScheme.primary,
                                         maxLines = 1,
                                         softWrap = false,
                                         modifier = Modifier
-                                            .padding(end = 4.dp)
+                                            .padding(end = 6.dp)
                                             .clip(RoundedCornerShape(6.dp))
                                             .clickable { onEditProvider(inst.id) }
                                             .semantics { contentDescription = editLabel }
-                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                            .padding(horizontal = 6.dp, vertical = 4.dp),
                                     )
                                 }
                                 Box(
                                     modifier = Modifier
                                         .size(24.dp)
-                                        .background(
-                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
-                                            CircleShape,
-                                        )
                                         .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
                                         .clickable {
                                             collapsedInstanceIds =
                                                 if (collapsed) collapsedInstanceIds - inst.id
@@ -802,21 +927,21 @@ fun UnifiedModelPickerSheet(
                                         if (collapsed) AppIcons.KeyboardArrowDown
                                         else AppIcons.KeyboardArrowUp,
                                         contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
+                                        modifier = Modifier.size(15.dp),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                             }
-                            HorizontalDivider(
-                                modifier = Modifier.padding(start = 16.dp, end = 16.dp),
-                                thickness = 0.5.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                            )
                             if (!collapsed) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 14.dp, end = 14.dp),
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+                                )
                                 entries.forEachIndexed { i, entry ->
                                     if (i > 0) {
                                         HorizontalDivider(
-                                            modifier = Modifier.padding(start = 52.dp, end = 16.dp),
+                                            modifier = Modifier.padding(start = 62.dp, end = 14.dp),
                                             thickness = 0.5.dp,
                                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
                                         )
@@ -825,74 +950,45 @@ fun UnifiedModelPickerSheet(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clickable { select(entry.id) }
-                                            .padding(
-                                                start = 16.dp,
-                                                end = 8.dp,
-                                                top = 11.dp,
-                                                bottom = 11.dp,
-                                            ),
+                                            .padding(horizontal = 14.dp, vertical = 11.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        SelectionMark(selected = selectedId == entry.id)
-                                        Spacer(Modifier.width(10.dp))
-                                        com.openminis.app.ui.theme.ModelVariantIcon(
+                                        UnifiedRowIconBox(
+                                            inst = inst,
                                             modelIdOrName = entry.model.id,
-                                            fallbackProviderType = inst.providerType,
-                                            size = 26.dp,
                                             customIconToken = entry.customIcon,
-                                            fallbackCustomIconToken = inst.customIcon,
+                                            isOfflineVoice = false,
+                                            isDark = isDark,
                                         )
-                                        Spacer(Modifier.width(10.dp))
+                                        Spacer(Modifier.width(12.dp))
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 entry.model.displayName.ifBlank { entry.model.id },
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 fontWeight = FontWeight.SemiBold,
                                             )
-                                            // [T-model-row-premature-wrap] Id, "·" and the
-                                            // modality chips on one line when they fit;
-                                            // else the id keeps the full width and the
-                                            // chips drop below it (iOS entryRow). The
-                                            // chips never break internally (ModalityBadge).
                                             val badges = modalityBadges(entry.model)
                                             FitOrWrapLine(
                                                 separator = if (badges.isNotEmpty()) {
                                                     { ModelRowSeparatorDot() }
-                                                } else {
-                                                    null
-                                                },
+                                                } else null,
                                                 lead = {
-                                                    // [T-model-row-context-length] The id
-                                                    // answers "which variant", the window
-                                                    // answers "how much can I paste" —
-                                                    // the second question is asked far
-                                                    // more often, so the number rides the
-                                                    // same line instead of costing a row.
                                                     val ctx = entry.model.contextWindowTokens
                                                     Text(
-                                                        text = if (ctx > 0) {
-                                                            entry.baseModel.id + " · " + contextWindowLabel(ctx)
-                                                        } else {
-                                                            entry.baseModel.id
-                                                        },
+                                                        text = if (ctx > 0) "${entry.baseModel.id} · ${contextWindowLabel(ctx)}" else entry.baseModel.id,
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     )
                                                 },
-                                                tags = { badges.forEach { badge -> ModalityBadge(badge) } },
+                                                tags = { badges.forEach { badge -> UnifiedModalityBadge(badge, modalityFilter) } },
                                             )
                                         }
-                                        IconButton(
+                                        QuickTestIconButton(
                                             onClick = { quickTestEntry = entry },
-                                            modifier = Modifier.size(32.dp),
-                                        ) {
-                                            Icon(
-                                                AppIcons.Bolt,
-                                                contentDescription = stringResource(R.string.quicktest_button),
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(18.dp),
-                                            )
-                                        }
+                                            isDark = isDark,
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        SelectionMark(selected = selectedId == entry.id)
                                     }
                                 }
                                 Spacer(Modifier.height(4.dp))
@@ -914,7 +1010,6 @@ fun UnifiedModelPickerSheet(
     }
 }
 
-/** Card-embedded section header, main-picker typography. */
 @Composable
 private fun PickerSectionHeader(
     label: String,
@@ -927,107 +1022,194 @@ private fun PickerSectionHeader(
         Text(
             label,
             style = MaterialTheme.typography.titleMedium,
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 16.dp, top = 14.dp, bottom = 6.dp),
+                .padding(start = 14.dp, top = 12.dp, bottom = 6.dp),
         )
         trailing?.invoke()
     }
 }
 
-/**
- * [T-picker-selection-mark-a] The app's one "this is picked" drawing: a solid
- * circle with a hand-drawn check, or a bare ring when it is not.
- *
- * It used to be Material's boxed checkbox / radio button tinted iOS-blue here
- * and a different green in the group row — two colours, two glyphs and a 20dp
- * box all meaning the same thing, none of them matching the session list's own
- * multi-select mark. The ring carries the same weight as the filled state, so a
- * column of marks reads as one control rather than as "checked / unchecked
- * checkboxes".
- */
+/** 统一样式的标准圆环勾选图标，匹配全 App 交互规范。 */
 @Composable
 private fun SelectionMark(selected: Boolean) {
-    val markSize = 22.dp
     if (selected) {
-        Box(
-            modifier = Modifier
-                .size(markSize)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.onSurface),
-            contentAlignment = Alignment.Center,
-        ) {
-            androidx.compose.foundation.Canvas(modifier = Modifier.size(13.dp)) {
-                val stroke = 1.9.dp.toPx()
-                val path = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(size.width * 0.06f, size.height * 0.54f)
-                    lineTo(size.width * 0.38f, size.height * 0.84f)
-                    lineTo(size.width * 0.95f, size.height * 0.16f)
-                }
-                drawPath(
-                    path = path,
-                    color = Color.White,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(
-                        width = stroke,
-                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                        join = androidx.compose.ui.graphics.StrokeJoin.Round,
-                    ),
-                )
-            }
-        }
+        Icon(
+            imageVector = AppIcons.CheckBox,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(21.dp),
+        )
     } else {
         Box(
             modifier = Modifier
-                .size(markSize)
+                .size(20.dp)
                 .clip(CircleShape)
                 .border(
-                    width = 1.25.dp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f),
+                    width = 1.4.dp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.24f),
                     shape = CircleShape,
                 ),
         )
     }
 }
 
-/** [T-picker-scope-search-first] Which slice of the model list is showing. */
+@Composable
+private fun UnifiedRowIconBox(
+    inst: ProviderInstance?,
+    modelIdOrName: String,
+    customIconToken: String?,
+    isOfflineVoice: Boolean,
+    isDark: Boolean,
+) {
+    val bgTint = when {
+        inst == null && isOfflineVoice -> Color(0xFF059669).copy(alpha = if (isDark) 0.18f else 0.11f)
+        inst == null -> Color(0xFF2353B8).copy(alpha = if (isDark) 0.20f else 0.10f)
+        isDark -> Color.White.copy(alpha = 0.08f)
+        else -> Color(0xFFF6F4EE)
+    }
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(bgTint),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (inst != null) {
+            com.openminis.app.ui.theme.ModelVariantIcon(
+                modelIdOrName = modelIdOrName,
+                fallbackProviderType = inst.providerType,
+                size = 22.dp,
+                customIconToken = customIconToken,
+                fallbackCustomIconToken = inst.customIcon,
+            )
+        } else {
+            Icon(
+                imageVector = AppIcons.RecordVoiceOver,
+                contentDescription = null,
+                tint = if (isOfflineVoice) Color(0xFF059669) else Color(0xFF2353B8),
+                modifier = Modifier.size(19.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuickTestIconButton(
+    onClick: () -> Unit,
+    isDark: Boolean,
+) {
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .background(
+                if (isDark) Color.White.copy(alpha = 0.08f)
+                else Color.Black.copy(alpha = 0.045f),
+            )
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            AppIcons.Bolt,
+            contentDescription = stringResource(R.string.quicktest_button),
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(15.dp),
+        )
+    }
+}
+
+@Composable
+private fun UnifiedModalityBadge(
+    badge: String,
+    modalityFilter: PickerModalityFilter,
+) {
+    val highlight = badge == "audio" &&
+        (modalityFilter == PickerModalityFilter.AUDIO_INPUT || modalityFilter == PickerModalityFilter.AUDIO_OUTPUT)
+    Text(
+        badge,
+        fontSize = 9.sp,
+        lineHeight = 11.sp,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        softWrap = false,
+        color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .background(
+                if (highlight) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f),
+                RoundedCornerShape(4.dp),
+            )
+            .padding(horizontal = 5.dp, vertical = 1.5.dp),
+    )
+}
+
 private enum class PickerScope { ALL, GROUP }
 
-/** Scope pill: a filled dark capsule when active, a quiet tinted one when not. */
 @Composable
-private fun PickerScopePill(
-    label: String,
-    count: Int,
-    selected: Boolean,
-    onClick: () -> Unit,
+private fun PickerScopeSegmented(
+    allLabel: String,
+    allCount: Int,
+    groupLabel: String,
+    groupCount: Int,
+    selectedScope: PickerScope,
+    onSelectScope: (PickerScope) -> Unit,
+    isDark: Boolean,
 ) {
-    val container = if (selected) MaterialTheme.colorScheme.onSurface
-        else MaterialTheme.colorScheme.surfaceContainerHigh
-    val content = if (selected) MaterialTheme.colorScheme.surface
-        else MaterialTheme.colorScheme.onSurfaceVariant
+    val trackBg = if (isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.055f)
     Row(
         modifier = Modifier
+            .height(40.dp)
             .clip(RoundedCornerShape(50))
-            .background(container)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .background(trackBg)
+            .padding(3.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            color = content,
-        )
-        Text(
-            text = count.toString(),
-            style = MaterialTheme.typography.labelSmall,
-            fontSize = 11.sp,
-            color = content.copy(alpha = 0.65f),
-        )
+        listOf(
+            Triple(PickerScope.ALL, allLabel, allCount),
+            Triple(PickerScope.GROUP, groupLabel, groupCount),
+        ).forEach { (scope, label, count) ->
+            val selected = selectedScope == scope
+            val pillBg = when {
+                selected && isDark -> MaterialTheme.colorScheme.primary
+                selected -> Color.White
+                else -> Color.Transparent
+            }
+            val fgColor = when {
+                selected && isDark -> Color.White
+                selected -> MaterialTheme.colorScheme.primary
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(50))
+                    .background(pillBg)
+                    .clickable { onSelectScope(scope) }
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 12.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = fgColor,
+                    maxLines = 1,
+                )
+                Text(
+                    text = count.toString(),
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = fgColor.copy(alpha = 0.72f),
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
 
