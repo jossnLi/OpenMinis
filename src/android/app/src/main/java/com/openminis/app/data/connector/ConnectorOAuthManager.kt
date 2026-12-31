@@ -28,31 +28,37 @@ object ConnectorOAuthManager {
     private const val DEFAULT_OUTLOOK_PORT = 18922
     private const val DEFAULT_DINGTALK_PORT = 18923
 
+    private const val DINGTALK_MCP_BASE = "https://mcp.dingtalk.com"
+
     data class DingTalkDevicePrompt(
+        val clientId: String,
         val deviceCode: String,
         val userCode: String,
         val verificationUri: String,
+        val flowId: String = "",
         val intervalSec: Long,
         val expiresInSec: Long,
     )
 
     /**
-     * 钉钉设备授权（第一步）：向钉钉请求设备码与用户验证码。
+     * 钉钉设备授权（第一步）：若未提供自建应用 Client ID，则自动向钉钉官方 CLI
+     * 接口拉取公共 Client ID，再请求设备码与用户确认链接（无需 AppSecret）。
      */
     suspend fun requestDingTalkDeviceCode(
-        clientId: String,
+        clientId: String = "",
         scope: String = "openid corpid",
     ): Result<DingTalkDevicePrompt> = withContext(Dispatchers.IO) {
         runCatching {
-            val cleanId = clientId.trim()
-            require(cleanId.isNotEmpty()) { "请填写钉钉 Client ID (AppKey)" }
+            val resolvedClientId = clientId.trim().ifEmpty { fetchPublicDingTalkClientId() }
             val json = postForm(
                 "https://login.dingtalk.com/oauth2/device/code.json",
-                mapOf("client_id" to cleanId, "scope" to scope),
+                mapOf("client_id" to resolvedClientId, "scope" to scope),
             )
-            val body = json.optJSONObject("serviceResult") ?: json
+            assertDingTalkSuccess(json, "获取钉钉设备授权码失败")
+            val body = json.optJSONObject("result") ?: json.optJSONObject("serviceResult") ?: json
             val deviceCode = body.optString("deviceCode").ifBlank { body.optString("device_code") }
             val userCode = body.optString("userCode").ifBlank { body.optString("user_code") }
+            val flowId = body.optString("flowId").ifBlank { body.optString("flow_id") }
             val verificationUri = body.optString("verificationUriComplete")
                 .ifBlank { body.optString("verificationUri") }
                 .ifBlank { body.optString("verification_uri") }
@@ -61,10 +67,12 @@ object ConnectorOAuthManager {
                 "获取钉钉设备授权码失败：${json.optString("error_description", json.toString())}"
             }
             DingTalkDevicePrompt(
+                clientId = resolvedClientId,
                 deviceCode = deviceCode,
                 userCode = userCode,
                 verificationUri = verificationUri,
-                intervalSec = body.optLong("interval", 3L).coerceIn(2L, 10L),
+                flowId = flowId,
+                intervalSec = body.optLong("interval", 5L).coerceIn(2L, 15L),
                 expiresInSec = body.optLong("expiresIn", body.optLong("expires_in", 300L)).coerceAtLeast(60L),
             )
         }
@@ -72,38 +80,81 @@ object ConnectorOAuthManager {
 
     /**
      * 钉钉设备授权（第二步）：轮询等待用户在浏览器/钉钉确认并兑换 User AccessToken。
+     * 当使用公共 CLI 客户端时无需提供 [clientSecret]。
      */
     suspend fun pollDingTalkDeviceToken(
         context: Context,
-        clientId: String,
-        clientSecret: String,
+        clientId: String = "",
+        clientSecret: String = "",
         prompt: DingTalkDevicePrompt,
         onStatus: (String) -> Unit = {},
     ): Result<ConnectorDirectStore.OAuthConfig> = withContext(Dispatchers.IO) {
         runCatching {
-            val cleanId = clientId.trim()
+            val cleanId = clientId.trim().ifEmpty { prompt.clientId }
             val cleanSecret = clientSecret.trim()
-            require(cleanId.isNotEmpty() && cleanSecret.isNotEmpty()) {
-                "钉钉设备授权需提供 Client ID 与 Client Secret"
-            }
+            require(cleanId.isNotEmpty()) { "钉钉设备授权缺少 Client ID" }
             ConnectorDirectStore.saveOAuthClientMeta(context, ConnectorDirectStore.ID_DINGTALK, cleanId, cleanSecret, "")
 
+            var intervalMs = prompt.intervalSec * 1000L
             val deadline = System.currentTimeMillis() + prompt.expiresInSec * 1000L
             while (System.currentTimeMillis() < deadline) {
-                kotlinx.coroutines.delay(prompt.intervalSec * 1000L)
+                kotlinx.coroutines.delay(intervalMs)
+                if (prompt.flowId.isNotBlank()) {
+                    val pollUrl = "$DINGTALK_MCP_BASE/cli/oauth/device/poll?flowId=${URLEncoder.encode(prompt.flowId, "UTF-8")}"
+                    val pollRes = runCatching { getJsonUnauthenticated(pollUrl) }.getOrNull() ?: continue
+                    val payload = pollRes.optJSONObject("data")?.takeIf { it.has("status") }
+                        ?: pollRes.optJSONObject("result")
+                        ?: pollRes
+                    when (parseDingTalkDevicePollStatus(pollRes)) {
+                        DingTalkPollState.Approved -> {
+                            val authCode = payload.optString("authCode").ifBlank { payload.optString("code") }
+                            if (authCode.isNotBlank()) {
+                                withContext(Dispatchers.Main) { onStatus("已确认授权，正在换取钉钉令牌…") }
+                                exchangeCodeForTokens(
+                                    context = context,
+                                    providerId = ConnectorDirectStore.ID_DINGTALK,
+                                    clientId = cleanId,
+                                    clientSecret = cleanSecret,
+                                    redirectUri = "",
+                                    code = authCode,
+                                    codeVerifier = "",
+                                )
+                                return@runCatching ConnectorDirectStore.getOAuthConfig(context, ConnectorDirectStore.ID_DINGTALK)
+                                    ?: error("保存钉钉令牌失败")
+                            }
+                        }
+                        DingTalkPollState.Denied -> error("已在钉钉中拒绝或取消本次授权。")
+                        DingTalkPollState.Expired -> error("设备授权码已过期，请重新获取。")
+                        DingTalkPollState.SlowDown -> intervalMs = (intervalMs + 5000L).coerceAtMost(20_000L)
+                        DingTalkPollState.Pending -> Unit
+                    }
+                    continue
+                }
+
+                val formParams = linkedMapOf(
+                    "client_id" to cleanId,
+                    "device_code" to prompt.deviceCode,
+                    "grant_type" to "urn:ietf:params:oauth:grant-type:device_code",
+                )
+                if (cleanSecret.isNotEmpty()) formParams["client_secret"] = cleanSecret
+
                 val pollRes = runCatching {
-                    postForm(
-                        "https://login.dingtalk.com/oauth2/device/token.json",
-                        mapOf(
-                            "client_id" to cleanId,
-                            "client_secret" to cleanSecret,
-                            "device_code" to prompt.deviceCode,
-                            "grant_type" to "urn:ietf:params:oauth:grant-type:device_code",
-                        ),
-                    )
+                    postForm("https://login.dingtalk.com/oauth2/device/token.json", formParams)
                 }.getOrNull() ?: continue
 
-                val result = pollRes.optJSONObject("serviceResult") ?: pollRes
+                val err = pollRes.optString("error").ifBlank { pollRes.optString("errorCode") }
+                when (err.lowercase()) {
+                    "access_denied", "rejected", "cancelled" -> error("已在钉钉中拒绝或取消本次授权。")
+                    "expired_token", "expired" -> error("设备授权码已过期，请重新获取。")
+                    "slow_down" -> {
+                        intervalMs = (intervalMs + 5000L).coerceAtMost(20_000L)
+                        continue
+                    }
+                }
+
+                val result = pollRes.optJSONObject("result")
+                    ?: pollRes.optJSONObject("serviceResult")
+                    ?: pollRes
                 val authCode = result.optString("authCode").ifBlank { result.optString("code") }
                 if (authCode.isNotBlank()) {
                     withContext(Dispatchers.Main) { onStatus("已确认授权，正在换取钉钉令牌…") }
@@ -400,25 +451,44 @@ object ConnectorOAuthManager {
             }
 
             ConnectorDirectStore.ID_DINGTALK -> {
-                val body = JSONObject().apply {
-                    put("clientId", clientId)
-                    put("clientSecret", clientSecret)
-                    put("code", code)
-                    put("grantType", "authorization_code")
-                }
-                val json = postJson("https://api.dingtalk.com/v1.0/oauth2/userAccessToken", body)
-                val accessToken = json.getString("accessToken")
-                val refreshToken = json.optString("refreshToken", "").ifBlank { null }
-                val expiresIn = json.optLong("expireIn", 7200L)
-                val nick = runCatching {
-                    val me = getJson(
-                        url = "https://api.dingtalk.com/v1.0/contact/users/me",
-                        accessToken = accessToken,
-                        customHeaderName = "x-acs-dingtalk-access-token",
+                val json = if (clientSecret.isNotEmpty()) {
+                    postJson(
+                        "https://api.dingtalk.com/v1.0/oauth2/userAccessToken",
+                        JSONObject().apply {
+                            put("clientId", clientId)
+                            put("clientSecret", clientSecret)
+                            put("code", code)
+                            put("grantType", "authorization_code")
+                        },
                     )
-                    me.optString("nick", "")
-                }.getOrDefault("")
-                ConnectorDirectStore.saveOAuthTokens(context, providerId, accessToken, refreshToken, expiresIn, nick)
+                } else {
+                    postJson(
+                        "$DINGTALK_MCP_BASE/oauth2/getToken",
+                        JSONObject().apply {
+                            put("clientId", clientId)
+                            put("authCode", code)
+                            put("grantType", "authorization_code")
+                        },
+                    )
+                }
+                assertDingTalkSuccess(json, "换取钉钉令牌失败")
+                val payload = json.optJSONObject("result") ?: json.optJSONObject("data") ?: json
+                val accessToken = payload.getString("accessToken")
+                val refreshToken = payload.optString("refreshToken", "").ifBlank { null }
+                val expiresIn = payload.optLong("expireIn", payload.optLong("expiresIn", 7200L))
+                val label = payload.optString("userName")
+                    .ifBlank { payload.optString("corpName") }
+                    .ifBlank {
+                        runCatching {
+                            getJson(
+                                url = "https://api.dingtalk.com/v1.0/contact/users/me",
+                                accessToken = accessToken,
+                                customHeaderName = "x-acs-dingtalk-access-token",
+                            ).optString("nick", "")
+                        }.getOrDefault("")
+                    }
+                    .ifBlank { "钉钉已授权" }
+                ConnectorDirectStore.saveOAuthTokens(context, providerId, accessToken, refreshToken, expiresIn, label)
             }
         }
     }
@@ -470,20 +540,35 @@ object ConnectorOAuthManager {
             }
 
             ConnectorDirectStore.ID_DINGTALK -> {
-                val body = JSONObject().apply {
-                    put("clientId", cfg.clientId)
-                    put("clientSecret", cfg.clientSecret)
-                    put("refreshToken", cfg.refreshToken)
-                    put("grantType", "refresh_token")
+                val json = if (cfg.clientSecret.isNotEmpty()) {
+                    postJson(
+                        "https://api.dingtalk.com/v1.0/oauth2/userAccessToken",
+                        JSONObject().apply {
+                            put("clientId", cfg.clientId)
+                            put("clientSecret", cfg.clientSecret)
+                            put("refreshToken", cfg.refreshToken)
+                            put("grantType", "refresh_token")
+                        },
+                    )
+                } else {
+                    postJson(
+                        "$DINGTALK_MCP_BASE/oauth2/refreshToken",
+                        JSONObject().apply {
+                            put("clientId", cfg.clientId)
+                            put("refreshToken", cfg.refreshToken)
+                            put("grantType", "refresh_token")
+                        },
+                    )
                 }
-                val json = postJson("https://api.dingtalk.com/v1.0/oauth2/userAccessToken", body)
-                val newAccess = json.getString("accessToken")
+                assertDingTalkSuccess(json, "刷新钉钉令牌失败")
+                val payload = json.optJSONObject("result") ?: json.optJSONObject("data") ?: json
+                val newAccess = payload.getString("accessToken")
                 ConnectorDirectStore.saveOAuthTokens(
                     context,
                     cfg.providerId,
                     newAccess,
-                    json.optString("refreshToken", "").ifBlank { cfg.refreshToken },
-                    json.optLong("expireIn", 7200L),
+                    payload.optString("refreshToken", "").ifBlank { cfg.refreshToken },
+                    payload.optLong("expireIn", payload.optLong("expiresIn", 7200L)),
                     cfg.accountLabel,
                 )
                 newAccess
@@ -568,6 +653,61 @@ object ConnectorOAuthManager {
             setRequestProperty("Content-Type", "application/json; charset=UTF-8")
         }
         conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+        return readJsonResponse(conn)
+    }
+
+    internal enum class DingTalkPollState {
+        Pending,
+        SlowDown,
+        Approved,
+        Denied,
+        Expired,
+    }
+
+    internal fun parsePublicDingTalkClientId(json: JSONObject): String {
+        assertDingTalkSuccess(json, "获取钉钉公共客户端标识失败")
+        val id = json.optString("result").trim()
+        require(id.isNotEmpty()) { "钉钉未返回有效的公共 Client ID" }
+        return id
+    }
+
+    internal fun parseDingTalkDevicePollStatus(pollRes: JSONObject): DingTalkPollState {
+        val payload = pollRes.optJSONObject("data")?.takeIf { it.has("status") }
+            ?: pollRes.optJSONObject("result")
+            ?: pollRes
+        return when (payload.optString("status").uppercase()) {
+            "APPROVED" -> if (pollRes.optBoolean("success", true)) DingTalkPollState.Approved else DingTalkPollState.Pending
+            "REJECTED", "CANCELLED", "ACCESS_DENIED" -> DingTalkPollState.Denied
+            "EXPIRED", "EXPIRED_TOKEN" -> DingTalkPollState.Expired
+            "SLOW_DOWN" -> DingTalkPollState.SlowDown
+            else -> DingTalkPollState.Pending
+        }
+    }
+
+    private fun fetchPublicDingTalkClientId(): String =
+        parsePublicDingTalkClientId(getJsonUnauthenticated("$DINGTALK_MCP_BASE/cli/clientId"))
+
+    private fun assertDingTalkSuccess(json: JSONObject, fallbackMessage: String) {
+        if (json.has("success") && !json.optBoolean("success", true)) {
+            val msg = json.optString("errorMsg")
+                .ifBlank { json.optString("errorCode") }
+                .ifBlank { fallbackMessage }
+            error(msg)
+        }
+        val errCode = json.optString("errorCode").ifBlank { json.optString("error") }
+        val errMsg = json.optString("errorMsg").ifBlank { json.optString("error_description") }
+        // 设备码等待状态交由轮询分支细化处理，此处仅拦截明确失败的业务错误
+        if (errCode.isNotBlank() && errCode != "0" && errCode !in setOf("authorization_pending", "slow_down", "PENDING")) {
+            error(errMsg.ifBlank { "$fallbackMessage ($errCode)" })
+        }
+    }
+
+    private fun getJsonUnauthenticated(url: String): JSONObject {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15000
+            readTimeout = 15000
+        }
         return readJsonResponse(conn)
     }
 

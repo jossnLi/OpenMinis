@@ -72,10 +72,12 @@ object ConnectorTools {
                         val mail = ConnectorDirectStore.getMailConfig(context, id)
                         return if (mail != null) "- $name: 已通过账号密码连接 (${mail.email})" else "- $name: 未配置"
                     }
+                    val dingActiveToken = ConnectorOAuthManager.ensureValidAccessToken(context, ConnectorDirectStore.ID_DINGTALK)
                     val dingOauth = ConnectorDirectStore.getOAuthConfig(context, ConnectorDirectStore.ID_DINGTALK)
                     val dingWebhook = ConnectorDirectStore.getDingTalkConfig(context)
                     val dingDesc = when {
-                        dingOauth?.hasValidToken == true -> "- 钉钉: 已通过 OAuth 2.0 连接 (${dingOauth.accountLabel.ifBlank { "已授权" }})"
+                        !dingActiveToken.isNullOrBlank() || dingOauth?.hasValidToken == true ->
+                            "- 钉钉: 已通过 OAuth 2.0 连接 (${dingOauth?.accountLabel?.ifBlank { "已授权" } ?: "已授权"})"
                         dingWebhook != null -> "- 钉钉: 已连接群机器人 Webhook"
                         else -> "- 钉钉: 未配置"
                     }
@@ -90,7 +92,15 @@ object ConnectorTools {
 
                 "dingtalk_send" -> {
                     val cfg = ConnectorDirectStore.getDingTalkConfig(context)
-                        ?: return ToolExecutionResult("Error: 钉钉连接器未配置，请前往「设置 → 连接器 → 钉钉」填写 Webhook 地址。", false, toolTitle = toolTitle)
+                        ?: run {
+                            val hasOAuth = ConnectorDirectStore.getOAuthConfig(context, ConnectorDirectStore.ID_DINGTALK)?.hasValidToken == true
+                            val tip = if (hasOAuth) {
+                                "Error: 当前钉钉已通过个人 OAuth 连接；发送群消息需在「设置 → 连接器 → 钉钉」高级选项中绑定群机器人 Webhook。"
+                            } else {
+                                "Error: 钉钉连接器未配置，请前往「设置 → 连接器 → 钉钉」完成授权或绑定 Webhook。"
+                            }
+                            return ToolExecutionResult(tip, false, toolTitle = toolTitle)
+                        }
                     val content = obj.optString("content", "").trim()
                     if (content.isEmpty()) {
                         return ToolExecutionResult("Error: content is required for dingtalk_send", false, toolTitle = toolTitle)
