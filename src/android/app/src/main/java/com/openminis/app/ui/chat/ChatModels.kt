@@ -163,6 +163,8 @@ data class ChatMessage(
     // Mirrors iOS ChatMessage.isQueued / queuedPromptId.
     val isQueued: Boolean = false,
     val queuedPromptId: String? = null,
+    /** When queued: true = step-boundary steer after active tool finishes; false = wait until full turn finishes. */
+    val queuedInterruptAtBoundary: Boolean = true,
     // Set to true when this message belongs to a range that has been folded
     // into a compact summary marker. Mirrors iOS ChatMessage.isCompactedHistory:
     // the message stays in the UI, but renders at reduced opacity so the user
@@ -306,6 +308,8 @@ data class QueuedPrompt(
      *  model this finished sub agent callback is waiting; see
      *  [QueuedCallbackReminder]. In memory only. */
     val reminderSent: Boolean = false,
+    /** True (default): inject at the next tool boundary (steer). False: queue until active turn converges. */
+    val interruptAtBoundary: Boolean = true,
 ) {
     val isScheduledFire: Boolean get() = scheduledTaskId != null
 }

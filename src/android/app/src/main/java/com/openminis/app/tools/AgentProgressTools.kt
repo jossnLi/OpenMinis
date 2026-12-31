@@ -23,10 +23,11 @@ object AgentProgressTools {
     const val PROMPT_GUIDANCE = """
 <progress_reporting>
 - Skip both `update_steps` and `update_focus` in Advisory / Pure Q&A Mode or simple 1-step lookups.
-- Required Plan-First workflow for Builder / Multi-step Mode (writing/editing files, shell commands, browsing, batch media/OCR, subagent delegation, or any 2+ step task):
+- Required 4-phase loop (Plan -> Execute/Delegate -> Verify -> Finish) for Builder / Multi-step Mode:
   1. **Plan first**: On every new user task (replacing any prior turn's plan), call `update_steps` (3-6 concise imperative steps: first `in_progress`, remaining `pending`) and `update_focus` (3-8 words) FIRST before running execution tools (`shell_execute`, `file_write`, `file_edit`, `browser_use`, `subagent_task`) so the user sees the execution plan ahead of execution.
-  2. **Execute & sync**: Execute steps (or parallel `subagent_task` batches) according to the plan, updating `update_steps` and `update_focus` on every phase transition (`done`, `in_progress`, `failed`).
-  3. **Finish**: Mark all steps `done` before writing your final response.
+  2. **Execute / Parallel Delegate**: Run steps according to the plan (offload 3+ independent items or heavy exploration to parallel `subagent_task` calls so main context stays clean), updating `update_steps` and `update_focus` on every phase transition.
+  3. **Verify before done**: For code, script, web UI, or generated files, inspect outputs or run targeted build/test commands AFTER the final edit before marking the concluding step `done` (read `/var/minis/docs/verification-guardrails.md` for full checklist when needed).
+  4. **Finish**: Mark all steps `done` (or `failed`) and reply concisely with verified results.
 </progress_reporting>"""
 
     const val PLAN_FIRST_REMINDER_MARKER = "[minis:plan-first-reminder]"

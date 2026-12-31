@@ -27,9 +27,14 @@ internal object QueuedPromptBatching {
 
     /** What to slip in at a tool boundary; empty = nothing may go in now. */
     fun nextInsertBatch(queue: List<QueuedPrompt>): List<QueuedPrompt> {
-        val first = queue.firstOrNull { it.isScheduledFire || it.origin == QueuedPromptOrigin.USER }
-            ?: return emptyList()
-        return if (first.isScheduledFire) listOf(first) else queue.filterNot { it.isScheduledFire }
+        val first = queue.firstOrNull {
+            it.isScheduledFire || (it.origin == QueuedPromptOrigin.USER && it.interruptAtBoundary)
+        } ?: return emptyList()
+        return if (first.isScheduledFire) {
+            listOf(first)
+        } else {
+            queue.filter { !it.isScheduledFire && it.origin == QueuedPromptOrigin.USER && it.interruptAtBoundary }
+        }
     }
 
     /** What the drain sends as its next turn; empty = the queue is empty. */

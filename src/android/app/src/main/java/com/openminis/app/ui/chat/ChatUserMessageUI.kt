@@ -236,6 +236,7 @@ internal fun UserMessageBubble(
     // action — same streaming gate as Retry/Edit/Delete From Here.
     onCompactAbove: (() -> Unit)? = null,
     onWithdraw: (() -> Unit)? = null,
+    onToggleQueueMode: (() -> Unit)? = null,
     onPreviewFile: (Uri, String) -> Unit = { _, _ -> },
     // [T-multi-select-share] Opens the share picker with this message's round
     // selected. Null hides the action.
@@ -452,8 +453,60 @@ internal fun UserMessageBubble(
                         }
                     }
 
-                    // 气泡下方右对齐轻量元信息行（相对时间 + 复制 + 重试）
-                    if (!isQueued) {
+                    // 气泡下方右对齐轻量元信息行（非排队：时间+复制+重试；排队：Steer/Wait 模式切换胶囊）
+                    if (isQueued && onToggleQueueMode != null) {
+                        val isSteer = message.queuedInterruptAtBoundary
+                        val isDarkTheme = ChatColors.isDark
+                        val pillBg = when {
+                            isSteer && isDarkTheme -> Color(0xFF1E293B).copy(alpha = 0.85f)
+                            isSteer -> Color(0xFFEFF6FF)
+                            isDarkTheme -> Color(0xFF22201C)
+                            else -> Color(0xFFF4F2EC)
+                        }
+                        val pillBorder = when {
+                            isSteer -> Color(0xFF3B82F6).copy(alpha = 0.32f)
+                            else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+                        }
+                        val dotColor = if (isSteer) Color(0xFF3B82F6) else Color(0xFF8C877D)
+                        val labelColor = if (isSteer) {
+                            if (isDarkTheme) Color(0xFF93C5FD) else Color(0xFF1D4ED8)
+                        } else {
+                            secondaryTextColor
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier
+                                .padding(top = 3.dp, end = 48.dp)
+                                .clip(CircleShape)
+                                .background(pillBg)
+                                .border(0.75.dp, pillBorder, CircleShape)
+                                .clickable {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onToggleQueueMode()
+                                }
+                                .padding(horizontal = 9.dp, vertical = 4.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(dotColor),
+                            )
+                            Text(
+                                text = if (isSteer) "本步完插队" else "等本轮结束后发",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = labelColor,
+                            )
+                            Icon(
+                                imageVector = AppIcons.Autorenew,
+                                contentDescription = "切换发送时机",
+                                tint = labelColor.copy(alpha = 0.8f),
+                                modifier = Modifier.size(12.dp),
+                            )
+                        }
+                    } else if (!isQueued) {
                         val relTime = remember(message.createdAtMs) {
                             message.createdAtMs?.let { formatRelativeUserTime(it) }
                         }

@@ -4945,6 +4945,9 @@ fun ChatScreen(
                                 onWithdraw = if (item.message.isQueued) {
                                     { safeMutate { viewModel.withdrawQueuedMessage(item.message.id) } }
                                 } else null,
+                                onToggleQueueMode = if (item.message.isQueued) {
+                                    { viewModel.toggleQueuedPromptDeliveryMode(item.message.id) }
+                                } else null,
                                 // [T-multi-select-share] Share Chat… with this round preselected.
                                 // Queued bubbles offer it too, as on iOS; a queued message is
                                 // not selectable, so the picker opens with nothing selected.

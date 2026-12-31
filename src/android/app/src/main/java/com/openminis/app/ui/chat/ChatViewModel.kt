@@ -9182,6 +9182,28 @@ class ChatViewModel(
         Log.i(TAG, "Withdrew queued message, queue=${_promptQueue.value.size}")
     }
 
+    /** Toggle a queued user prompt between step-boundary steer (`true`) and wait-until-turn-end (`false`). */
+    fun toggleQueuedPromptDeliveryMode(messageId: String) {
+        val msg = _messages.value.firstOrNull { it.id == messageId } ?: return
+        if (!msg.isQueued) return
+        val pid = msg.queuedPromptId ?: return
+        var updatedMode: Boolean? = null
+        _promptQueue.value = _promptQueue.value.map { q ->
+            if (q.id == pid) {
+                val next = !q.interruptAtBoundary
+                updatedMode = next
+                q.copy(interruptAtBoundary = next)
+            } else {
+                q
+            }
+        }
+        val mode = updatedMode ?: return
+        _messages.value = _messages.value.map { m ->
+            if (m.id == messageId) m.copy(queuedInterruptAtBoundary = mode) else m
+        }
+        Log.i(TAG, "Toggled queued prompt delivery mode: pid=$pid interruptAtBoundary=$mode")
+    }
+
     /**
      * [T-android-queued-message-interrupt-on-toolclose] Mid-tool-loop
      * interrupt: take everything in [_promptQueue] right now, finalize the
@@ -13534,7 +13556,7 @@ class ChatViewModel(
                 // the user's own message, which decides instead (iOS clears the
                 // flag when user prompts are injected at turn end).
                 val cleanStop = turnFinishReason == "stop" || turnFinishReason == "end_turn"
-                val userPromptWaiting = _promptQueue.value.any { it.origin == QueuedPromptOrigin.USER }
+                val userPromptWaiting = _promptQueue.value.any { it.origin == QueuedPromptOrigin.USER && it.interruptAtBoundary }
                 if (scheduledResumeNudgeOwed && !isEmptyTurn && cleanStop && !userPromptWaiting) {
                     scheduledResumeNudgeOwed = false
                     val nudge = ChatMessage.SCHEDULED_RESUME_NUDGE_TEXT
@@ -14909,7 +14931,7 @@ class ChatViewModel(
                 // to background so the parent can answer now.
                 // [T-stop-choice] So does "Stop Current Tool Only": the user
                 // stopped the wait, not the sub agent, which reports back later.
-                val userFollowUp = _promptQueue.value.any { it.origin == QueuedPromptOrigin.USER }
+                val userFollowUp = _promptQueue.value.any { it.origin == QueuedPromptOrigin.USER && it.interruptAtBoundary }
                 if (userFollowUp || delegateDetach.value != detachSeen) {
                     AppLogger.info(
                         TAG,
@@ -16713,12 +16735,21 @@ Memory system (currently DISABLED):
             """
 
 <dynamic_delegation>
-Adaptively offload work to `subagent_task` to keep the main context light and finish multi-part tasks faster:
-- **Batch / parallel workloads (3+ independent items)**: When a task involves reading or transcribing multiple images (e.g., 4+ screenshots/photos via `read_image`), fetching multiple URLs, inspecting several files/modules, or running independent checks, do NOT process them one-by-one in the main loop (which bloats main context and slows down execution). Split items evenly into 2-3 parallel `subagent_task` calls (`wait=false`, e.g., items 1-4, 5-8, 9-12) in the same turn (up to ${com.openminis.app.agent.jobs.AgentJobRegistry.MAX_CONCURRENT_CHILD_JOBS_PER_PARENT} run concurrently; extra shards queue automatically), instruct each sub agent to return only concise structured output, and synthesize the final result once `<agent_callback>` messages arrive.
-- **Heavy exploration or noisy output**: Delegate multi-round repo surveys, long log diagnostics, or package/script troubleshooting so raw intermediate output stays in the child session rather than exhausting the main context.
-- **Direct execution**: Handle 1-2 step lookups, tight conversational edits, or tasks requiring mid-way `user_ask` confirmation directly without spawning a sub agent.
-- **Progress sync**: Update `update_steps` / `update_focus` when dispatching parallel sub agent batches and when merging their results.
+Adaptively offload heavy or parallel work (Planner -> parallel `subagent_task` Executors -> Verify & Synthesize):
+- **3+ independent items** (e.g., 4+ images via `read_image`, URLs, files, checks): split evenly into 2-3 parallel `subagent_task` calls (`wait=false`, max ${com.openminis.app.agent.jobs.AgentJobRegistry.MAX_CONCURRENT_CHILD_JOBS_PER_PARENT} concurrent), keep child reports concise, and synthesize on `<agent_callback>`. Read `/var/minis/docs/batch-subagent-playbook.md` on demand for batching patterns.
+- **Heavy exploration / noisy logs**: delegate multi-round surveys or troubleshooting to protect main context; handle 1-2 step lookups directly.
 </dynamic_delegation>"""
+        } else ""
+        val builtInDocsSection = if (helperConfig == null) {
+            """
+
+<minis_docs>
+Built-in reference docs live at `/var/minis/docs/`. Keep context lean—ONLY call `file_read` on a doc when the task actually needs it:
+- `/var/minis/docs/openminis-guide.md` — App settings deep links, connectors, model groups, and queue/steer behavior.
+- `/var/minis/docs/skill-mcp-authoring.md` — Standard `SKILL.md` format & `minis-mcp-cli` setup rules.
+- `/var/minis/docs/batch-subagent-playbook.md` — Sharding & parallel subagent orchestration patterns.
+- `/var/minis/docs/verification-guardrails.md` — Pre-completion verification checklist before marking steps `done`.
+</minis_docs>"""
         } else ""
         val browserPromptBullet = if (browserToolEnabled) """- browser_use: Web browsing (navigate, screenshot, click, type, get_text, scroll, scroll_and_collect, get_readable, get_backbone, fetch, etc.). Starts with a desktop Chrome user agent. Use screenshot to see the page.
   当 browser_use 触达 Google 登录 / OAuth 页（accounts.google.com、signin.google.com、myaccount.google.com、oauth2.googleapis.com 等）或网页返回 "disallowed_useragent" / 403 包含 "browser is not secure" 字样时，**不要重试或尝试登录** — Google 永久禁止 in-app WebView 完成登录，重试只会浪费 turn。改为告诉用户："此页面需要在系统 Chrome 完成登录" 并给出可点击的 Markdown link [在 Chrome 中打开](https://accounts.google.com/...)。点该 link 时 app 会跳出 Custom Tab；用户在 Chrome 完成操作后，请他**把所需结果（邮件正文 / 文档摘要 / 表格数据）粘贴回 chat**，你再继续帮他处理。这是 Android 平台限制，不是 bug。${toolListMemoryBullets}""" else ""
@@ -16781,7 +16812,7 @@ Shell, packages & search guidelines:
 - **Builder / Action Mode** (coding, file edits, commands, documents, web UI): Suppress routine low-risk tool narration ("Let me check..."); execute cleanly and report results with `minis://` links.
 - For mixed requests (e.g., explain X and build a demo): complete the build steps quietly, then deliver the full structured explanation.
 </tone_and_mode>
-${if (helperConfig == null) com.openminis.app.tools.AgentProgressTools.PROMPT_GUIDANCE else ""}${dynamicDelegationGuidance}
+${if (helperConfig == null) com.openminis.app.tools.AgentProgressTools.PROMPT_GUIDANCE else ""}${dynamicDelegationGuidance}${builtInDocsSection}
 
 <device_and_memory>
 Android framework CLIs on PATH (`/usr/local/bin/android-*`, print JSON, run `<cmd> --help` for full usage; Shizuku/A11y tools return `permission_denied` when ungranted — guide user to [Settings → Permissions](minis://settings/permissions)):

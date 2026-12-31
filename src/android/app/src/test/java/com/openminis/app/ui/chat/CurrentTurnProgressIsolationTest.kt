@@ -140,4 +140,19 @@ class CurrentTurnProgressIsolationTest {
                 .contains(AgentProgressTools.PLAN_FIRST_REMINDER_MARKER),
         )
     }
+
+    @Test
+    fun `queued prompt respects interruptAtBoundary flag for wait vs steer`() {
+        val waitPrompt = QueuedPrompt(
+            id = "q1",
+            text = "等做完再帮我写测试",
+            origin = QueuedPromptOrigin.USER,
+            interruptAtBoundary = false,
+        )
+        assertTrue(QueuedPromptBatching.nextInsertBatch(listOf(waitPrompt)).isEmpty())
+        assertEquals(listOf("q1"), QueuedPromptBatching.nextDrainBatch(listOf(waitPrompt)).map { it.id })
+
+        val steerPrompt = waitPrompt.copy(id = "q2", interruptAtBoundary = true)
+        assertEquals(listOf("q2"), QueuedPromptBatching.nextInsertBatch(listOf(waitPrompt, steerPrompt)).map { it.id })
+    }
 }
